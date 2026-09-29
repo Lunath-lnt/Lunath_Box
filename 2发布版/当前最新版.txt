@@ -39,8 +39,9 @@ v10.1.0 安装包尚未产出: 本机可用内存约 2.6GB，不足以编译客�
   2 https://box.lunath.top/downloads/icc-tools.zip 实测 Content-Length: 0，
      是 deploy.sh 首次部署时生成的空占位，从未被真实文件替换。
      商店版(MSIX)客户端在 1纯源码/客户端/src-tauri/src/display_filter.rs:1407 按需用它补滤镜工具，
-     下载到的是空包。已用本地 5 个工具重打好正式包(顶层平铺，解压端两种布局都兼容):
-       2发布版/icc-tools.zip  243102 字节
+     下载到的是空包。正式包已用仓库内 1纯源码/客户端/src-tauri/resources/binaries/icc-tools
+     的五个工具重打(顶层平铺，解压端两种布局都兼容)，产物放本目录 icc-tools.zip(发行物不进源码仓库):
+       icc-tools.zip  243102 字节
        SHA256 316d2a37c005f03a9323ac950c3dbc1a319366174b4a27f3181108d354c42d6e
      上传覆盖 /opt/box-backend/downloads/icc-tools.zip 即可，无需重启服务。
   3 旧记录里的"默认背景图 404"已不复现：
