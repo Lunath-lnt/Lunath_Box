@@ -2132,6 +2132,10 @@
       "title": "外观设置",
       "theme": "主题",
       "themeStyle": "主题样式",
+      "uiStyle": "界面风格",
+      "uiStyleHint": "切换立即生效；导航排序与显隐设置各风格共用，不满意可随时切回经典侧栏。",
+      "uiStyleChanged": "界面风格已切换",
+      "uiStyleCurrent": "当前使用",
       "themeStyles": {
         "light": "浅色",
         "dark": "深色"
@@ -3312,5 +3316,24 @@
     "disableEco": "关闭能效模式",
     "affinityHint": "CPU 亲和性默认使用全部核心（自动避开能效核），可在后续版本中单独指定核心。",
     "storeUnsupported": "商店版不提供该功能"
+  },
+  "gameEnv": 
+{
+    "pageTitle": "游戏环境精修",
+    "pageDesc": "一组只改当前用户配置的注册表开关：关掉动画、后台录制与弹窗干扰。每项改前自动备份原值，可随时单独还原。",
+    "appliedCount": "已应用 {{done}}/{{total}}",
+    "refresh": "刷新",
+    "applyAll": "一键应用全部",
+    "appliedAll": "已应用全部优化项",
+    "revertAll": "全部还原",
+    "revertedAll": "已还原全部改动",
+    "safetyNote": "全部改动仅写入当前用户配置，不影响其他账户",
+    "loading": "正在读取当前系统配置...",
+    "failed": "应用失败",
+    "loadFailed": "读取优化项状态失败",
+    "statusApplied": "已优化",
+    "statusIdle": "未优化",
+    "needsRelogin": "需重新登录",
+    "reverted": "已还原"
   }
 }

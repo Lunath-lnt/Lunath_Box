@@ -2,7 +2,7 @@
 
 为 PC 游戏玩家打造的一站式游戏工具箱：硬件监控 / 系统优化 / 显示增强 / 游戏辅助 / 音乐播放器 / Steam 库管理。
 
-基于 [NexBox](https://github.com/MuLiuSaMa/NexBox)（原作者 MuLiuSaMa）二次开发，遵循 GPL-3.0 开源，保留原作者署名。
+基于 [NexBox](https://github.com/MuLiuSaMa/NexBox)（原作者木流老师，账号 MuLiuSaMa）二次开发，遵循 GPL-3.0 开源，保留原作者署名。
 
 当前版本：**10.1.0**
 
@@ -15,7 +15,7 @@
 - 问题反馈: https://box.lunath.top/feedback/
 - 心境心声墙: https://box.lunath.top/love
 - 发行版页面（源码存档 + 安装包附件）: https://gitcode.com/Lunath/Lunath_Box/releases
-- 原作者 NexBox 仓库: https://github.com/MuLiuSaMa/NexBox
+- 木流老师的 NexBox 原仓库: https://github.com/MuLiuSaMa/NexBox
 - 原作者官网: https://nexbox.cn
 
 ## 目录结构
@@ -68,4 +68,4 @@ node --check server.cjs   # 后端语法检查
 
 ## 开源许可
 
-GPL-3.0。NexBox 原作者：MuLiuSaMa。第三方组件许可见 [OPEN_SOURCE_NOTICES.md](1纯源码/客户端/OPEN_SOURCE_NOTICES.md)。
+GPL-3.0。NexBox 原作者：木流老师（账号 MuLiuSaMa）。第三方组件许可见 [OPEN_SOURCE_NOTICES.md](1纯源码/客户端/OPEN_SOURCE_NOTICES.md)。

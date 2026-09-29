@@ -14,7 +14,9 @@ npm run tauri:build -- --no-bundle
 if ($LASTEXITCODE -ne 0) { throw "Installer build failed" }
 
 # Rename output
-$builtExe = "$InstallerProject\src-tauri\target\release\lunathbox-installer.exe"
+# 与 pack-payload.ps1 一致: 设了 CARGO_TARGET_DIR 时产物在共享目标目录里
+$TargetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "$InstallerProject\src-tauri\target" }
+$builtExe = Join-Path $TargetDir "release\lunathbox-installer.exe"
 $outputName = "Lunath_Box_${version}.exe"
 $outputPath = "$InstallerProject\$outputName"
 

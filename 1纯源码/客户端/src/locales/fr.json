@@ -1530,6 +1530,10 @@
       "title": "Paramètres d'apparence",
       "theme": "Thème",
       "themeStyle": "Style de thème",
+      "uiStyle": "Style d'interface",
+      "uiStyleHint": "Appliqué immédiatement. L'ordre et l'affichage de la navigation sont communs à tous les styles.",
+      "uiStyleChanged": "Style d'interface modifié",
+      "uiStyleCurrent": "Actuel",
       "themeStyles": {
         "light": "Clair",
         "dark": "Sombre"
@@ -1999,5 +2003,24 @@
     "andMore": "et {{n}} autres",
     "scanning": "Analyse des enregistrements..."
   },
-  "filterDisabledDegraded": "Filtre désactivé (nettoyage dégradé : la calibration d'origine peut ne pas être restaurée)"
+  "filterDisabledDegraded": "Filtre désactivé (nettoyage dégradé : la calibration d'origine peut ne pas être restaurée)",
+  "gameEnv": 
+{
+    "pageTitle": "Réglage de l'environnement de jeu",
+    "pageDesc": "Des clés de registre qui ne touchent que votre session : désactivez animations, capture en arrière-plan et pop-ups. Chaque valeur est sauvegardée avant modification et peut être rétablie individuellement.",
+    "appliedCount": "Appliqué {{done}}/{{total}}",
+    "refresh": "Actualiser",
+    "applyAll": "Tout appliquer",
+    "appliedAll": "Tous les réglages appliqués",
+    "revertAll": "Tout annuler",
+    "revertedAll": "Toutes les modifications annulées",
+    "safetyNote": "Les modifications ne concernent que le compte actuel",
+    "loading": "Lecture des paramètres système...",
+    "failed": "Échec de l'application",
+    "loadFailed": "Impossible de lire l'état",
+    "statusApplied": "Appliqué",
+    "statusIdle": "Par défaut",
+    "needsRelogin": "Reconnexion requise",
+    "reverted": "annulé"
+  }
 }

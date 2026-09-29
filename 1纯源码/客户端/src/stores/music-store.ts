@@ -177,6 +177,16 @@ interface MusicState {
   currentQuality: string;
   currentBitrate: number;
 
+  // 倍速播放（0.5~2.0，作用于 <audio>.playbackRate）
+  playbackSpeed: number;
+
+  // 睡眠定时：到点自动暂停。endAt 为绝对时间戳，跨标签页/挂钟跳变时以时间戳为准
+  sleepMinutes: number | null;
+  sleepEndsAt: number | null;
+  sleepRemainingSec: number;
+  // 「播完当前歌曲停止」：本曲结束即收工，不再推进队列
+  sleepAfterTrack: boolean;
+
   // 代理端口
   proxyPort: number;
 
@@ -274,6 +284,10 @@ interface MusicState {
   externalControl: (action: "play-pause" | "prev" | "next" | "seek", valueMs?: number) => void;
   loadHeartbeatSongs: (baseSong: Song | null) => Promise<void>;
   setPlaybackQuality: (quality: PlaybackQuality) => Promise<void>;
+  setPlaybackSpeed: (speed: number) => void;
+  setSleepTimer: (minutes: number | null) => void;
+  setSleepAfterTrack: (on: boolean) => void;
+  finishAfterTrack: () => void;
   setLyricsFontSize: (size: number) => Promise<void>;
   setLyricsHighlightColor: (color: string) => Promise<void>;
   setVinylColorMode: (mode: "auto" | "custom") => Promise<void>;
@@ -595,6 +609,7 @@ function bindSmtcHandlers(audio: HTMLAudioElement) {
   audio.addEventListener("pause", onSmtcPause);
   audio.addEventListener("loadedmetadata", onSmtcLoadedMetadata);
   audio.addEventListener("ended", onSmtcEnded);
+  audio.addEventListener("loadedmetadata", onSpeedReapply);
 }
 function unbindSmtcHandlers(audio: HTMLAudioElement | null) {
   if (!audio) return;
@@ -603,6 +618,43 @@ function unbindSmtcHandlers(audio: HTMLAudioElement | null) {
   audio.removeEventListener("pause", onSmtcPause);
   audio.removeEventListener("loadedmetadata", onSmtcLoadedMetadata);
   audio.removeEventListener("ended", onSmtcEnded);
+  audio.removeEventListener("loadedmetadata", onSpeedReapply);
+}
+// 倍速：换源/重新取址后 WebView 可能把 playbackRate 复位，元数据到位时补写一次
+function onSpeedReapply() {
+  const { audioRef, playbackSpeed } = useMusicStore.getState();
+  if (audioRef && audioRef.playbackRate !== playbackSpeed) {
+    audioRef.playbackRate = playbackSpeed;
+  }
+}
+let sleepTimer: ReturnType<typeof setInterval> | null = null;
+
+function stopSleepTicker() {
+  if (sleepTimer) {
+    clearInterval(sleepTimer);
+    sleepTimer = null;
+  }
+}
+
+function startSleepTicker() {
+  stopSleepTicker();
+  sleepTimer = setInterval(() => {
+    const state = useMusicStore.getState();
+    if (state.sleepEndsAt == null) {
+      stopSleepTicker();
+      return;
+    }
+    const left = Math.round((state.sleepEndsAt - Date.now()) / 1000);
+    if (left <= 0) {
+      stopSleepTicker();
+      useMusicStore.setState({ sleepEndsAt: null, sleepMinutes: null, sleepRemainingSec: 0 });
+      // 走 togglePlay 才能复用淡出渐变与 SMTC/桌面歌词同步
+      if (!state.audioRef?.paused) state.togglePlay();
+      useMusicStore.setState({ musicToast: { type: "success", message: "睡眠定时到点，已停止播放" } });
+      return;
+    }
+    if (left !== state.sleepRemainingSec) useMusicStore.setState({ sleepRemainingSec: left });
+  }, 1000);
 }
 // 存储 Tauri 事件监听器的取消函数，防止内存泄漏
 const unlistenFns: (() => void)[] = [];
@@ -940,6 +992,11 @@ export const useMusicStore = create<MusicState>((set, get) => ({
   playbackQuality: "hires",
   currentQuality: "",
   currentBitrate: 0,
+  playbackSpeed: 1,
+  sleepMinutes: null,
+  sleepEndsAt: null,
+  sleepRemainingSec: 0,
+  sleepAfterTrack: false,
   lyricsFontSize: 18,
   lyricsHighlightColor: "#fff0b8",
   vinylColorMode: "auto",
@@ -1149,6 +1206,7 @@ export const useMusicStore = create<MusicState>((set, get) => ({
       const vol = await store.get<number>("volume");
       const mode = await store.get<PlayMode>("playMode");
       const quality = await store.get<PlaybackQuality>("quality");
+      const speed = await store.get<number>("playbackSpeed");
       const fontSize = await store.get<number>("lyricsFontSize");
       const highlightColor = await store.get<string>("lyricsHighlightColor");
       const dlFontSize = await store.get<number>("desktopLyricsFontSize");
@@ -1162,6 +1220,7 @@ export const useMusicStore = create<MusicState>((set, get) => ({
       if (vol != null) set({ volume: vol, prevVolume: vol > 0 ? vol : 0.7 });
       if (mode) set({ playMode: mode });
       if (quality) set({ playbackQuality: quality });
+      if (typeof speed === "number" && speed >= 0.5 && speed <= 2) set({ playbackSpeed: speed });
       if (fontSize != null) set({ lyricsFontSize: fontSize });
       const expStyle = await store.get<string>("expandedStyle");
       if (highlightColor) set({ lyricsHighlightColor: highlightColor });
@@ -1528,6 +1587,7 @@ export const useMusicStore = create<MusicState>((set, get) => ({
       // 绑定 SMTC 推送与播放状态同步：无论音频被前端/系统媒体键/外部路径暂停或恢复，
       // isPlaying 都跟随 <audio> 真实状态，保证灵动岛/播放器按钮图标始终同步。
       bindSmtcHandlers(audio);
+      audio.playbackRate = get().playbackSpeed;
     }
     set({ audioRef: audio });
   },
@@ -2339,6 +2399,45 @@ export const useMusicStore = create<MusicState>((set, get) => ({
 
   setCurrentTime: (t) => set({ currentTime: t }),
   setDuration: (d) => set({ duration: d }),
+
+  setPlaybackSpeed: (speed) => {
+    const clamped = Math.min(2, Math.max(0.5, speed));
+    set({ playbackSpeed: clamped });
+    const audio = get().audioRef;
+    if (audio) audio.playbackRate = clamped;
+    getStore().then((s) => s.set("playbackSpeed", clamped).then(() => s.save()));
+  },
+
+  setSleepTimer: (minutes) => {
+    if (!minutes) {
+      stopSleepTicker();
+      set({ sleepMinutes: null, sleepEndsAt: null, sleepRemainingSec: 0 });
+      return;
+    }
+    // 用绝对时间戳而非累加秒数：窗口挂起、系统休眠后仍然按真实时间到点
+    set({
+      sleepMinutes: minutes,
+      sleepEndsAt: Date.now() + minutes * 60_000,
+      sleepRemainingSec: minutes * 60,
+      sleepAfterTrack: false,
+    });
+    startSleepTicker();
+  },
+
+  setSleepAfterTrack: (on) => {
+    if (!on) {
+      set({ sleepAfterTrack: false });
+      return;
+    }
+    stopSleepTicker();
+    set({ sleepAfterTrack: true, sleepMinutes: null, sleepEndsAt: null, sleepRemainingSec: 0 });
+  },
+
+  // 「播完当前停止」到点：由 ended 监听调用，复位开关并提示
+  finishAfterTrack: () => {
+    set({ sleepAfterTrack: false });
+    set({ musicToast: { type: "success", message: "已播完当前歌曲，停止播放" } });
+  },
 
   setPlaybackQuality: async (quality) => {
     const state = get();

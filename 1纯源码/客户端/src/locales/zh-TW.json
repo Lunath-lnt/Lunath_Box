@@ -1524,6 +1524,10 @@
       "title": "外觀設定",
       "theme": "主題",
       "themeStyle": "主題樣式",
+      "uiStyle": "介面風格",
+      "uiStyleHint": "切換立即生效；導覽排序與顯示設定各風格共用，不滿意可隨時切回經典側欄。",
+      "uiStyleChanged": "介面風格已切換",
+      "uiStyleCurrent": "目前使用",
       "themeStyles": {
         "light": "淺色",
         "dark": "深色"
@@ -1993,5 +1997,24 @@
     "andMore": "等 {{n}} 個",
     "scanning": "正在掃描錄製影片..."
   },
-  "filterDisabledDegraded": "濾鏡已關閉（降級清除：未能恢復原有色彩校正）"
+  "filterDisabledDegraded": "濾鏡已關閉（降級清除：未能恢復原有色彩校正）",
+  "gameEnv": 
+{
+    "pageTitle": "遊戲環境精修",
+    "pageDesc": "一組只改目前使用者設定的登錄檔開關：關閉動畫、背景錄製與彈窗干擾。每項變更前自動備份原值，可隨時單獨還原。",
+    "appliedCount": "已套用 {{done}}/{{total}}",
+    "refresh": "重新整理",
+    "applyAll": "一鍵套用全部",
+    "appliedAll": "已套用全部最佳化項",
+    "revertAll": "全部還原",
+    "revertedAll": "已還原全部變更",
+    "safetyNote": "所有變更僅寫入目前使用者設定，不影響其他帳戶",
+    "loading": "正在讀取目前系統設定...",
+    "failed": "套用失敗",
+    "loadFailed": "讀取最佳化項狀態失敗",
+    "statusApplied": "已最佳化",
+    "statusIdle": "未最佳化",
+    "needsRelogin": "需重新登入",
+    "reverted": "已還原"
+  }
 }

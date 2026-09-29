@@ -19,6 +19,7 @@ import {
   MousePointer2,
   Download,
   Rocket,
+  Sparkles,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ViewGrid } from "@/components/special/view-grid";
@@ -56,6 +57,14 @@ const defaultTools: ViewItem[] = [
     titleKey: "optimization.aceOptimize.title",
     descriptionKey: "optimization.aceOptimize.description",
     color: "#DD6B20",
+  },
+  {
+    id: "game-env",
+    path: "/optimize/game-env",
+    icon: Sparkles,
+    titleKey: "gameEnv.pageTitle",
+    descriptionKey: "gameEnv.pageDesc",
+    color: "#0EA5E9",
   },
   {
     id: "memory-limit",

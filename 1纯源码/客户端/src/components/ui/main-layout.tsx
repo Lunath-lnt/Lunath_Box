@@ -10,6 +10,11 @@ import { FloatingScrollbar } from "./floating-scrollbar";
 import { useBackground } from "@/contexts/background-context";
 import { useAppStartup } from "@/contexts/app-startup-context";
 import { useThemeColor } from "@/contexts/theme-color-context";
+import { useUiStyle } from "@/contexts/ui-style-context";
+import { DockShell } from "./shells/dock-shell";
+import { ConsoleShell } from "./shells/console-shell";
+import { MosaicShell } from "./shells/mosaic-shell";
+import { PaperShell } from "./shells/paper-shell";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { store } from "@/lib/store";
@@ -49,9 +54,21 @@ interface MainLayoutProps {
 
 export function MainLayout({ children }: MainLayoutProps) {
   const bgColor = useColorModeValue("#fafafa", "#0a0a0a");
-  const { backgroundMode, customBgImages, activeBgIndex, dynamicBgVideo, activePresetIndex, presetBackgrounds, backgroundBlur, jellyBounceEnabled, mrColorMode, mrCustomColor } = useBackground();
+  const {
+    backgroundMode,
+    customBgImages,
+    activeBgIndex,
+    dynamicBgVideo,
+    activePresetIndex,
+    presetBackgrounds,
+    backgroundBlur,
+    jellyBounceEnabled,
+    mrColorMode,
+    mrCustomColor,
+  } = useBackground();
   const { config } = useThemeColor();
   const navPosition = useNavPosition();
+  const { style } = useUiStyle();
   useEscBack();
   const location = useLocation();
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -91,11 +108,7 @@ export function MainLayout({ children }: MainLayoutProps) {
   const [bgLayers, setBgLayers] = useState<BgLayer[]>([]);
 
   useEffect(() => {
-    const src = showPresetBg
-      ? activePreset?.path ?? null
-      : showImageBg
-        ? activeImage
-        : null;
+    const src = showPresetBg ? (activePreset?.path ?? null) : showImageBg ? activeImage : null;
 
     if (!src) {
       setBgLayers([]);
@@ -122,7 +135,7 @@ export function MainLayout({ children }: MainLayoutProps) {
       setVideoReady(false);
     } else {
       setVideoReady(false);
-    };
+    }
   }, [dynamicBgVideo]);
 
   useEffect(() => {
@@ -231,19 +244,17 @@ export function MainLayout({ children }: MainLayoutProps) {
   const isNavTop = navPosition === "top";
 
   return (
-    <Box
-      position="relative"
-      minHeight="100vh"
-      bg="transparent"
-    >
+    <Box position="relative" minHeight="100vh" bg="transparent">
       {/* 背景交叉淡化层：用 <img> 而非 CSS background-image，
           原因：CSS value 有约 2MB 上限，大图 data URL 会被截断导致黑色 */}
-      <Box sx={{
-        "@keyframes bgFadeIn": {
-          from: { opacity: 0 },
-          to: { opacity: 1 },
-        },
-      }}>
+      <Box
+        sx={{
+          "@keyframes bgFadeIn": {
+            from: { opacity: 0 },
+            to: { opacity: 1 },
+          },
+        }}
+      >
         {bgLayers.map((layer) => (
           <Box
             key={layer.id}
@@ -304,51 +315,77 @@ export function MainLayout({ children }: MainLayoutProps) {
           />
         </Box>
       )}
-      {showMrBg && !(managedHomeBackground && location.pathname === "/") && <MRBackground blur={backgroundBlur} colors={mrColors} />}
-      {managedHomeBackground && location.pathname === "/" && (backgroundMode === "mr" || backgroundMode === "preset") && <Box position="fixed" inset="0" backgroundImage={`url(${managedHomeBackground})`} backgroundSize="cover" backgroundPosition="center" pointerEvents="none" zIndex={0} />}
+      {showMrBg && !(managedHomeBackground && location.pathname === "/") && (
+        <MRBackground blur={backgroundBlur} colors={mrColors} />
+      )}
+      {managedHomeBackground &&
+        location.pathname === "/" &&
+        (backgroundMode === "mr" || backgroundMode === "preset") && (
+          <Box
+            position="fixed"
+            inset="0"
+            backgroundImage={`url(${managedHomeBackground})`}
+            backgroundSize="cover"
+            backgroundPosition="center"
+            pointerEvents="none"
+            zIndex={0}
+          />
+        )}
       <TitleBar />
-      <Sidebar />
-      <Box 
-        id="app-main-scroll"
-        tabIndex={-1}
-        outline="none"
-        position="relative"
-        zIndex={1}
-        ml={isNavTop ? 0 : "96px"}
-        pt={isNavTop ? "120px" : "56px"}
-        pb={8}
-        transition="margin 0.15s ease-out, padding 0.15s ease-out"
-        px={8} 
-        pr="40px" 
-        overflowY="auto"
-        overflowX="hidden"
-        h="calc(100vh)"
-        sx={{
-          scrollbarGutter: "stable",
-          "&::-webkit-scrollbar": {
-            width: "6px",
-            height: "6px",
-          },
-          "&::-webkit-scrollbar-track": {
-            background: "transparent",
-            margin: "10px 0",
-          },
-          "&::-webkit-scrollbar-thumb": {
-            background: config.primaryColor,
-            borderRadius: "3px",
-            minHeight: "40px",
-          },
-          "&::-webkit-scrollbar-thumb:hover": {
-            background: config.primaryColor,
-            opacity: 0.8,
-            filter: "brightness(0.9)",
-          },
-        }}
-      >
-        <Box position="relative" minHeight="100%">
-          {children}
-        </Box>
-      </Box>
+      {style === "classic" ? (
+        <>
+          <Sidebar />
+          <Box
+            id="app-main-scroll"
+            tabIndex={-1}
+            outline="none"
+            position="relative"
+            zIndex={1}
+            ml={isNavTop ? 0 : "96px"}
+            pt={isNavTop ? "120px" : "56px"}
+            pb={8}
+            transition="margin 0.15s ease-out, padding 0.15s ease-out"
+            px={8}
+            pr="40px"
+            overflowY="auto"
+            overflowX="hidden"
+            h="calc(100vh)"
+            sx={{
+              scrollbarGutter: "stable",
+              "&::-webkit-scrollbar": {
+                width: "6px",
+                height: "6px",
+              },
+              "&::-webkit-scrollbar-track": {
+                background: "transparent",
+                margin: "10px 0",
+              },
+              "&::-webkit-scrollbar-thumb": {
+                background: config.primaryColor,
+                borderRadius: "3px",
+                minHeight: "40px",
+              },
+              "&::-webkit-scrollbar-thumb:hover": {
+                background: config.primaryColor,
+                opacity: 0.8,
+                filter: "brightness(0.9)",
+              },
+            }}
+          >
+            <Box position="relative" minHeight="100%">
+              {children}
+            </Box>
+          </Box>
+        </>
+      ) : style === "dock" ? (
+        <DockShell>{children}</DockShell>
+      ) : style === "console" ? (
+        <ConsoleShell>{children}</ConsoleShell>
+      ) : style === "mosaic" ? (
+        <MosaicShell>{children}</MosaicShell>
+      ) : (
+        <PaperShell>{children}</PaperShell>
+      )}
       <FloatingScrollbar targetId="app-main-scroll" />
     </Box>
   );

@@ -8,6 +8,7 @@ import OptimizePage from "./pages/OptimizePage";
 import MemoryLimitPage from "./pages/MemoryLimitPage";
 import MemoryCleanupPage from "./pages/MemoryCleanupPage";
 import AceOptimizePage from "./pages/AntiCheatOptimizePage";
+import GameEnvPage from "./pages/GameEnvPage";
 import DisplayFilterPage from "./pages/DisplayFilterPage";
 import SettingsPage from "./pages/SettingsPage";
 import CrosshairPage from "./pages/CrosshairPage";
@@ -170,6 +171,12 @@ function App() {
                     path="/optimize/ace-optimize"
                     element={
                       <AceOptimizePage />
+                    }
+                  />
+                  <Route
+                    path="/optimize/game-env"
+                    element={
+                      <GameEnvPage />
                     }
                   />
                   <Route

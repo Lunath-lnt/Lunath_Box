@@ -14,6 +14,7 @@ import { AppStartupProvider } from "./contexts/app-startup-context";
 import { UpdateProvider } from "./contexts/update-context";
 import { FontProvider } from "./contexts/font-context";
 import { ThemeModeProvider } from "./contexts/theme-mode-context";
+import { UiStyleProvider } from "./contexts/ui-style-context";
 import { LiquidGlassSvgFilter } from "./components/special/liquid-glass-svg-filter";
 import theme from "./lib/theme";
 import { mockIPC, mockWindows, mockConvertFileSrc } from "@tauri-apps/api/mocks";
@@ -21,6 +22,23 @@ import { mockIPC, mockWindows, mockConvertFileSrc } from "@tauri-apps/api/mocks"
 // Mock Tauri APIs when running in browser dev mode (no top-level await needed)
 if (typeof window !== "undefined" && !("__TAURI_INTERNALS__" in window)) {
   const npmMockStore = new Map<string, unknown>();
+  const gameEnvApplied = new Set<string>();
+  const gameEnvSpecs: Array<{
+    id: string;
+    title: string;
+    desc: string;
+    category: string;
+    needsRelogin: boolean;
+  }> = [
+    { id: "visual_effects", title: "关闭桌面动画与视觉特效", desc: "把视觉效果方案切到「最佳性能」，去掉窗口动画、淡入淡出与阴影，窗口切换更跟手。", category: "视觉响应", needsRelogin: true },
+    { id: "menu_show_delay", title: "菜单弹出零延迟", desc: "系统默认给菜单约 400ms 显示延迟，归零后右键菜单与子菜单立即弹出。", category: "视觉响应", needsRelogin: true },
+    { id: "drag_full_windows", title: "拖动窗口显示完整内容", desc: "开启后拖动窗口不再只画一个虚线框，多屏挪窗时不再出现空白残影。", category: "视觉响应", needsRelogin: true },
+    { id: "transparency", title: "关闭透明效果", desc: "关掉亚克力透明，减少 DWM 合成分支，低端显卡与高刷屏下更稳。", category: "视觉响应", needsRelogin: false },
+    { id: "gamebar_capture", title: "关闭游戏栏后台录制", desc: "关掉 GameDVR 后台录制与游戏栏捕获，避免它常驻占用 GPU 编码器与磁盘写入。", category: "后台干扰", needsRelogin: false },
+    { id: "toast_notifications", title: "关闭通知弹窗", desc: "停掉 Toast 通知，对局中不再被消息弹窗抢焦点。还原即恢复通知。", category: "后台干扰", needsRelogin: true },
+    { id: "taskbar_widgets", title: "隐藏任务栏小组件", desc: "小组件进程会在后台持续拉取资讯，关掉可去掉这个常驻开销。", category: "后台干扰", needsRelogin: false },
+    { id: "recent_docs_tracking", title: "不追踪最近打开的文件", desc: "关闭 Start_TrackDocs，不再为跳转列表维护最近文件记录，同时少一处隐私外泄。", category: "隐私与开销", needsRelogin: true },
+  ];
   mockWindows("main");
   mockConvertFileSrc("windows");
   mockIPC(
@@ -79,6 +97,22 @@ if (typeof window !== "undefined" && !("__TAURI_INTERNALS__" in window)) {
           return;
         case "download_update":
           return "downloaded.exe";
+        case "get_game_env_tweaks":
+          return gameEnvSpecs.map((s) => ({
+            ...s,
+            applied: gameEnvApplied.has(s.id),
+            revertible: gameEnvApplied.has(s.id),
+          }));
+        case "apply_game_env_tweaks": {
+          const a = args as { ids?: string[] };
+          (a.ids ?? []).forEach((id) => gameEnvApplied.add(id));
+          return;
+        }
+        case "revert_game_env_tweaks": {
+          const a = args as { ids?: string[] };
+          (a.ids ?? []).forEach((id) => gameEnvApplied.delete(id));
+          return;
+        }
         default:
           if (cmd.startsWith("plugin:")) return;
           console.warn("[Tauri Mock] Unhandled command:", cmd, args);
@@ -127,7 +161,9 @@ function Root() {
                       <FontProvider>
                         <LiquidGlassSvgFilter />
                         <ThemeModeProvider>
-                          <App />
+                          <UiStyleProvider>
+                            <App />
+                          </UiStyleProvider>
                         </ThemeModeProvider>
                       </FontProvider>
                     </ThemeColorProvider>

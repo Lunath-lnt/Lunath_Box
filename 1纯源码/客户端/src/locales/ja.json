@@ -1974,6 +1974,10 @@
       "title": "外観設定",
       "theme": "テーマ",
       "themeStyle": "テーマスタイル",
+      "uiStyle": "インターフェーススタイル",
+      "uiStyleHint": "切り替えは即時反映されます。ナビの並び順と表示設定は全スタイル共通で、いつでもクラシックに戻せます。",
+      "uiStyleChanged": "インターフェーススタイルを変更しました",
+      "uiStyleCurrent": "使用中",
       "themeStyles": {
         "light": "ライト",
         "dark": "ダーク"
@@ -2530,5 +2534,24 @@
     "andMore": "他 {{n}} 件",
     "scanning": "録画をスキャン中..."
   },
-  "filterDisabledDegraded": "フィルター無効化（劣化クリア：元の色調整は復元されない可能性があります）"
+  "filterDisabledDegraded": "フィルター無効化（劣化クリア：元の色調整は復元されない可能性があります）",
+  "gameEnv": 
+{
+    "pageTitle": "ゲーム環境チューニング",
+    "pageDesc": "現在のユーザー設定のみを変更するレジストリスイッチ。アニメーション、背景録画、ポップアップ干渉を無効化します。各项目変更前に元の値を自動バックアップし、個別に復元できます。",
+    "appliedCount": "適用済み {{done}}/{{total}}",
+    "refresh": "更新",
+    "applyAll": "すべて適用",
+    "appliedAll": "すべての項目を適用しました",
+    "revertAll": "すべて復元",
+    "revertedAll": "すべての変更を復元しました",
+    "safetyNote": "変更は現在のユーザーにのみ適用され、他のアカウントには影響しません",
+    "loading": "現在のシステム設定を読み込み中...",
+    "failed": "適用に失敗しました",
+    "loadFailed": "項目の状態を取得できませんでした",
+    "statusApplied": "適用済み",
+    "statusIdle": "未適用",
+    "needsRelogin": "再ログインが必要",
+    "reverted": "復元しました"
+  }
 }

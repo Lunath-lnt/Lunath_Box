@@ -130,8 +130,10 @@ export function MusicProvider({ children }: { children: ReactNode }) {
 
   const loadMusicFiles = async () => {
     try {
-      const files = await invoke<MusicFile[]>("get_music_files");
-      setMusicFiles(files);
+      const files = await invoke<MusicFile[] | null>("get_music_files");
+      // 后端返回 null（目录不存在 / IPC 失败）时若不兜底，musicFiles 变成 null，
+      // 后续 .length 会在 MusicProvider 里抛错，整棵 React 树被卸载、界面全白。
+      setMusicFiles(files ?? []);
     } catch (error) {
       console.error("Failed to load music files:", error);
     }

@@ -7,11 +7,17 @@
  * - 位置记忆
  */
 
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getCurrentWindow, type Window } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { Store } from "@tauri-apps/plugin-store";
 
-const lyricsWindow = getCurrentWindow();
+// 延迟获取：模块顶层调用 getCurrentWindow() 会在 Tauri 上下文建立之前执行
+// （尤其是被其他模块 import 时），直接抛错并拖垮整条 import 链。
+let lyricsWindow: Window | null = null;
+function getLyricsWindow(): Window {
+  if (!lyricsWindow) lyricsWindow = getCurrentWindow();
+  return lyricsWindow;
+}
 
 let storeInstance: Store | null = null;
 async function getStore(): Promise<Store> {
@@ -24,7 +30,7 @@ async function getStore(): Promise<Store> {
 /** 开始拖动窗口 */
 export async function startDragging() {
   try {
-    await lyricsWindow.startDragging();
+    await getLyricsWindow().startDragging();
   } catch (e) {
     console.error("[DesktopLyrics] startDragging failed:", e);
   }
@@ -38,7 +44,7 @@ export async function startDragging() {
  */
 export async function setIgnoreCursorEvents(ignore: boolean) {
   try {
-    await lyricsWindow.setIgnoreCursorEvents(ignore);
+    await getLyricsWindow().setIgnoreCursorEvents(ignore);
   } catch (e) {
     console.error("[DesktopLyrics] setIgnoreCursorEvents failed:", e);
   }
@@ -58,7 +64,7 @@ export async function clampToWorkArea(): Promise<boolean> {
 export async function saveWindowPosition() {
   try {
     await clampToWorkArea();
-    const pos = await lyricsWindow.outerPosition();
+    const pos = await getLyricsWindow().outerPosition();
     const store = await getStore();
     await store.set("desktopLyricsPosition", { x: pos.x, y: pos.y });
     await store.save();
@@ -74,7 +80,7 @@ export async function restoreWindowPosition() {
     const pos = await store.get<{ x: number; y: number }>("desktopLyricsPosition");
     if (pos) {
       const { LogicalPosition } = await import("@tauri-apps/api/window");
-      await lyricsWindow.setPosition(new LogicalPosition(pos.x, pos.y));
+      await getLyricsWindow().setPosition(new LogicalPosition(pos.x, pos.y));
     }
     await clampToWorkArea();
   } catch (e) {
@@ -146,8 +152,8 @@ export async function isCursorInWindow(): Promise<boolean> {
   try {
     const cursor = await invoke<{ x: number; y: number }>("get_cursor_position");
     const [pos, size] = await Promise.all([
-      lyricsWindow.outerPosition(),
-      lyricsWindow.outerSize(),
+      getLyricsWindow().outerPosition(),
+      getLyricsWindow().outerSize(),
     ]);
     // Tauri v2 的 outerPosition()/outerSize() 以及 Win32 GetCursorPos
     // 均返回物理屏幕坐标，无需乘以 devicePixelRatio。
@@ -172,8 +178,8 @@ export async function isCursorInUnlockArea(): Promise<boolean> {
   try {
     const cursor = await invoke<{ x: number; y: number }>("get_cursor_position");
     const [pos, size] = await Promise.all([
-      lyricsWindow.outerPosition(),
-      lyricsWindow.outerSize(),
+      getLyricsWindow().outerPosition(),
+      getLyricsWindow().outerSize(),
     ]);
     // 解锁按钮位于窗口顶部中央
     const unlockWidth = Math.min(120, size.width as number);

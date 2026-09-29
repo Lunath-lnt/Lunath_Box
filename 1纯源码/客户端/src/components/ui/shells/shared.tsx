@@ -1,0 +1,130 @@
+import { Box, Flex, Image, Text, useColorMode } from "@chakra-ui/react";
+import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
+import type { NavItem } from "@/config/nav-items";
+import { useThemeColor } from "@/contexts/theme-color-context";
+
+/** 导航图标：lucide 组件与自定义 webp 图标两种来源统一出口 */
+export function NavGlyph({ item, size = 20 }: { item: NavItem; size?: number }) {
+  const { colorMode } = useColorMode();
+  if (item.icon) {
+    const Icon = item.icon;
+    return <Icon size={size} strokeWidth={1.75} />;
+  }
+  const src = colorMode === "dark" && item.customIconDark ? item.customIconDark : item.customIcon;
+  if (!src) return null;
+  return <Image src={src} alt="" boxSize={item.customIconSize ?? "20px"} fallbackSrc={item.customIcon} />;
+}
+
+interface ContentFrameProps {
+  children: ReactNode;
+  /** 给固定导航让位的内边距 */
+  paddingTop?: string;
+  paddingBottom?: string;
+  paddingLeft?: string;
+  paddingRight?: string;
+  maxWidth?: string;
+  centerContent?: boolean;
+}
+
+/**
+ * 内容滚动容器。id 必须是 app-main-scroll：FloatingScrollbar、use-esc-back
+ * 以及各页面的滚动定位都挂在它上面，换风格不能改这个契约。
+ */
+export function ContentFrame({
+  children,
+  paddingTop = "56px",
+  paddingBottom = "32px",
+  paddingLeft = "32px",
+  paddingRight = "40px",
+  maxWidth,
+  centerContent,
+}: ContentFrameProps) {
+  const { config } = useThemeColor();
+  return (
+    <Box
+      id="app-main-scroll"
+      tabIndex={-1}
+      outline="none"
+      position="relative"
+      zIndex={1}
+      pt={paddingTop}
+      pb={paddingBottom}
+      pl={paddingLeft}
+      pr={paddingRight}
+      overflowY="auto"
+      overflowX="hidden"
+      h="100vh"
+      sx={{
+        scrollbarGutter: "stable",
+        "&::-webkit-scrollbar": { width: "6px", height: "6px" },
+        "&::-webkit-scrollbar-track": { background: "transparent", margin: "10px 0" },
+        "&::-webkit-scrollbar-thumb": { background: config.primaryColor, borderRadius: "3px", minHeight: "40px" },
+      }}
+    >
+      <Box
+        position="relative"
+        minHeight="100%"
+        maxWidth={maxWidth}
+        mx={centerContent ? "auto" : undefined}
+      >
+        {children}
+      </Box>
+    </Box>
+  );
+}
+
+/** 顶栏下方固定条的通用外观（坞/分段导航/状态栏共用） */
+export function useSurface() {
+  const { colorMode } = useColorMode();
+  const { config } = useThemeColor();
+  const dark = colorMode === "dark";
+  return {
+    dark,
+    accent: config.primaryColor,
+    panel: dark ? "rgba(17,17,17,0.72)" : "rgba(255,255,255,0.78)",
+    border: dark ? "rgba(255,255,255,0.12)" : "rgba(15,23,42,0.10)",
+    text: dark ? "rgba(255,255,255,0.86)" : "rgba(15,23,42,0.86)",
+    muted: dark ? "rgba(255,255,255,0.5)" : "rgba(15,23,42,0.52)",
+  };
+}
+
+/**
+ * 风格底纹：夹在背景层(zIndex 0，先渲染)与内容(zIndex 1)之间，
+ * 让四种风格即使共用同一张背景图也有各自的质感。
+ */
+export function StyleWash({ kind }: { kind: "dock" | "console" | "mosaic" | "paper" }) {
+  const s = useSurface();
+  const wash: Record<typeof kind, string> = {
+    dock: s.dark
+      ? "radial-gradient(120% 80% at 50% 120%, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0) 60%)"
+      : "radial-gradient(120% 80% at 50% 120%, rgba(15,23,42,0.16) 0%, rgba(15,23,42,0) 60%)",
+    console: s.dark
+      ? "repeating-linear-gradient(0deg, rgba(148,163,184,0.06) 0 1px, rgba(0,0,0,0) 1px 4px)"
+      : "repeating-linear-gradient(0deg, rgba(15,23,42,0.05) 0 1px, rgba(0,0,0,0) 1px 4px)",
+    mosaic: s.dark
+      ? "radial-gradient(70% 55% at 12% 0%, rgba(245,158,11,0.16) 0%, rgba(0,0,0,0) 70%)"
+      : "radial-gradient(70% 55% at 12% 0%, rgba(245,158,11,0.18) 0%, rgba(0,0,0,0) 70%)",
+    paper: s.dark
+      ? "linear-gradient(180deg, rgba(250,250,249,0.05) 0%, rgba(250,250,249,0.02) 100%)"
+      : "linear-gradient(180deg, rgba(250,250,249,0.72) 0%, rgba(245,245,244,0.5) 100%)",
+  };
+  return <Box position="fixed" inset="0" zIndex={0} pointerEvents="none" bg={wash[kind]} />;
+}
+
+export function NavLinkText({ item, active }: { item: NavItem; active: boolean }) {
+  const s = useSurface();
+  return (
+    <Text
+      as="span"
+      fontSize="13px"
+      fontWeight={active ? 600 : 400}
+      color={active ? s.accent : s.text}
+      whiteSpace="nowrap"
+    >
+      {item.shortLabel}
+    </Text>
+  );
+}
+
+export { Link };

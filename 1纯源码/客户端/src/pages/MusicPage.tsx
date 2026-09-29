@@ -83,6 +83,7 @@ import {
   Image as ImageIcon,
   AlertCircle,
   History,
+  Timer,
 } from "lucide-react";
 import { useMusicStore, coverProxyUrl, stopTimeSync } from "@/stores/music-store";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
@@ -242,6 +243,15 @@ const QUALITY_OPTIONS: { value: string; label: string; desc: string; svip: boole
   { value: "exhigh",   label: "极高",     desc: "999k", svip: false },
   { value: "standard", label: "标准",     desc: "128k", svip: false },
 ];
+
+const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+const SLEEP_OPTIONS = [15, 30, 45, 60, 90];
+
+function formatSleepLeft(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
 
 // ═══════════════════════════════════════════════
 // LRC 解析工具：将 [mm:ss.xx] 格式的歌词文本解析为行数组
@@ -855,6 +865,10 @@ const ExpandedPlayer = memo(function ExpandedPlayer({ onClose }: ExpandedPlayerP
   const coverFilmEffect = useMusicStore((s) => s.coverFilmEffect);
   const desktopLyricsVisible = useMusicStore((s) => s.desktopLyricsVisible);
   const queuePanelOpen = useMusicStore((s) => s.queuePanelOpen);
+  const playbackSpeed = useMusicStore((s) => s.playbackSpeed);
+  const sleepMinutes = useMusicStore((s) => s.sleepMinutes);
+  const sleepRemainingSec = useMusicStore((s) => s.sleepRemainingSec);
+  const sleepAfterTrack = useMusicStore((s) => s.sleepAfterTrack);
   const [isClosing, setIsClosing] = useState(false);
   // 关闭动画定时器，防止组件卸载后定时器仍触发
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1969,6 +1983,134 @@ const ExpandedPlayer = memo(function ExpandedPlayer({ onClose }: ExpandedPlayerP
               </Tooltip>
               </>
               )}
+              {/* 倍速播放：0.5x~2x，写进 <audio>.playbackRate 并持久化 */}
+              <Popover placement="top-end" isLazy strategy="fixed">
+                <Tooltip label="播放倍速">
+                  <PopoverTrigger>
+                    <IconButton
+                      aria-label="Playback speed"
+                      icon={<Box as="span" fontSize="11px" fontWeight="bold">{playbackSpeed}x</Box>}
+                      size="md"
+                      variant="ghost"
+                      sx={{ color: playbackSpeed === 1 ? effectiveTextColor : activeColor, minW: "auto", px: 1.5, _hover: { bg: effectiveHoverBg } }}
+                    />
+                  </PopoverTrigger>
+                </Tooltip>
+                <Portal>
+                  <Fade in>
+                    <PopoverContent w="150px" bg={menuBg} border="1px solid" borderColor={menuBorder} borderRadius="lg" boxShadow="lg">
+                      <PopoverBody p={1}>
+                        {SPEED_OPTIONS.map((sp) => (
+                          <HStack
+                            key={sp}
+                            spacing={2}
+                            px={3}
+                            py={1.5}
+                            cursor="pointer"
+                            borderRadius="md"
+                            bg={sp === playbackSpeed ? `${activeColor}22` : "transparent"}
+                            _hover={{ bg: "rgba(0,0,0,0.05)" }}
+                            onClick={() => useMusicStore.getState().setPlaybackSpeed(sp)}
+                          >
+                            <Text fontSize="sm" fontWeight={sp === playbackSpeed ? "bold" : "normal"} color={menuText}>{sp}x</Text>
+                            {sp === 1 && <Text fontSize="xs" color={menuMuted}>原速</Text>}
+                          </HStack>
+                        ))}
+                      </PopoverBody>
+                    </PopoverContent>
+                  </Fade>
+                </Portal>
+              </Popover>
+              {/* 睡眠定时：到点淡出暂停，或播完当前歌曲停止 */}
+              <Popover placement="top-end" isLazy strategy="fixed">
+                <Tooltip
+                  label={
+                    sleepAfterTrack
+                      ? "播完当前歌曲后停止"
+                      : sleepMinutes
+                        ? `${sleepMinutes} 分钟定时，剩余 ${formatSleepLeft(sleepRemainingSec)}`
+                        : "睡眠定时"
+                  }
+                >
+                  <PopoverTrigger>
+                    <HStack spacing={0}>
+                      <IconButton
+                        aria-label="Sleep timer"
+                        icon={<Timer size={20} />}
+                        size="md"
+                        variant="ghost"
+                        sx={{
+                          color: sleepMinutes || sleepAfterTrack ? activeColor : effectiveTextColor,
+                          _hover: { bg: effectiveHoverBg },
+                          opacity: sleepMinutes || sleepAfterTrack ? 1 : 0.7,
+                        }}
+                      />
+                      {sleepMinutes && (
+                        <Text fontSize="xs" color={activeColor} fontWeight="bold" mr={1}>
+                          {formatSleepLeft(sleepRemainingSec)}
+                        </Text>
+                      )}
+                    </HStack>
+                  </PopoverTrigger>
+                </Tooltip>
+                <Portal>
+                  <Fade in>
+                    <PopoverContent w="190px" bg={menuBg} border="1px solid" borderColor={menuBorder} borderRadius="lg" boxShadow="lg">
+                      <PopoverBody p={1}>
+                        {SLEEP_OPTIONS.map((m) => (
+                          <HStack
+                            key={m}
+                            spacing={2}
+                            px={3}
+                            py={1.5}
+                            cursor="pointer"
+                            borderRadius="md"
+                            bg={m === sleepMinutes ? `${activeColor}22` : "transparent"}
+                            _hover={{ bg: "rgba(0,0,0,0.05)" }}
+                            onClick={() => useMusicStore.getState().setSleepTimer(m)}
+                          >
+                            <Text fontSize="sm" fontWeight={m === sleepMinutes ? "bold" : "normal"} color={menuText}>{m} 分钟后停止</Text>
+                          </HStack>
+                        ))}
+                        <Box my={1} borderTop="1px solid" borderColor={menuBorder} />
+                        <HStack
+                          spacing={2}
+                          px={3}
+                          py={1.5}
+                          cursor="pointer"
+                          borderRadius="md"
+                          bg={sleepAfterTrack ? `${activeColor}22` : "transparent"}
+                          _hover={{ bg: "rgba(0,0,0,0.05)" }}
+                          onClick={() => useMusicStore.getState().setSleepAfterTrack(!sleepAfterTrack)}
+                        >
+                          <Text fontSize="sm" fontWeight={sleepAfterTrack ? "bold" : "normal"} color={menuText}>播完当前歌曲</Text>
+                          {sleepAfterTrack && <Text fontSize="xs" color={menuMuted}>已开启</Text>}
+                        </HStack>
+                        {(sleepMinutes || sleepAfterTrack) && (
+                          <>
+                            <Box my={1} borderTop="1px solid" borderColor={menuBorder} />
+                            <HStack
+                              spacing={2}
+                              px={3}
+                              py={1.5}
+                              cursor="pointer"
+                              borderRadius="md"
+                              _hover={{ bg: "rgba(0,0,0,0.05)" }}
+                              onClick={() => {
+                                const s = useMusicStore.getState();
+                                s.setSleepTimer(null);
+                                s.setSleepAfterTrack(false);
+                              }}
+                            >
+                              <Text fontSize="sm" color={menuText}>关闭定时</Text>
+                            </HStack>
+                          </>
+                        )}
+                      </PopoverBody>
+                    </PopoverContent>
+                  </Fade>
+                </Portal>
+              </Popover>
               <Popover placement="top-end" isLazy strategy="fixed">
                 <Tooltip label="音质选择">
                   <PopoverTrigger>
@@ -3942,7 +4084,13 @@ export default function MusicPage() {
 
     if (!isExisting) {
       audio.addEventListener("ended", () => {
-        useMusicStore.getState().nextTrack();
+        const st = useMusicStore.getState();
+        // 「播完当前停止」：本曲结束即收工，不再推进队列
+        if (st.sleepAfterTrack) {
+          st.finishAfterTrack();
+          return;
+        }
+        st.nextTrack();
       });
 
       let recovering = false;

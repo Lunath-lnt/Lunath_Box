@@ -57,6 +57,7 @@ import { useTranslation } from "react-i18next";
 import { useBackground } from "@/contexts/background-context";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import { useThemeMode } from "@/contexts/theme-mode-context";
+import { useUiStyle } from "@/contexts/ui-style-context";
 
 import { useFont } from "@/contexts/font-context";
 import { IS_STORE_BUILD } from "@/lib/build-flags";
@@ -115,6 +116,8 @@ const settingItems = [
   { id: "sponsor", labelKey: "settings.sponsor", icon: LuHeart },
   { id: "about", labelKey: "settings.about", icon: LuInfo },
 ];
+
+const SETTINGS_TAB_KEY = "lunathbox_settings_tab";
 
 function SortableNavItem({
   id,
@@ -1518,6 +1521,7 @@ function AppearanceSettings() {
   ];
 
   const { themeMode, setThemeMode } = useThemeMode();
+  const { style: uiStyle, setStyle: setUiStyle, styles: uiStyles } = useUiStyle();
 
   const handleThemeChange = (value: string) => {
     setThemeMode(value as "system" | "light" | "dark");
@@ -1614,6 +1618,65 @@ function AppearanceSettings() {
             />
           </HStack>
         </LiquidGlassCard>
+      </Box>
+
+      <Box mb={6}>
+        <Text
+          fontSize="xs"
+          fontWeight="semibold"
+          color={subLabelColor}
+          mb={3}
+          textTransform="uppercase"
+          letterSpacing="0.05em"
+        >
+          {t("settings.appearanceSettings.uiStyle")}
+        </Text>
+        <SimpleGrid columns={{ base: 1, md: 2, xl: 3 }} spacing={3}>
+          {uiStyles.map((meta) => {
+            const isActive = meta.id === uiStyle;
+            return (
+              <LiquidGlassCard
+                key={meta.id}
+                px={4}
+                py={3.5}
+                boxShadow="sm"
+                cursor="pointer"
+                borderWidth="2px"
+                borderColor={isActive ? getActiveColor() : "transparent"}
+                onClick={() => {
+                  if (isActive) return;
+                  setUiStyle(meta.id);
+                  toast({
+                    title: `${t("settings.appearanceSettings.uiStyleChanged")}：${meta.name}`,
+                    status: "success",
+                    duration: 1500,
+                    isClosable: true,
+                  });
+                }}
+              >
+                <HStack spacing={1.5} mb={2}>
+                  {meta.swatch.map((c) => (
+                    <Box key={c} boxSize="14px" borderRadius="4px" bg={c} border="1px solid" borderColor={cardBorder} />
+                  ))}
+                  {isActive && (
+                    <Text fontSize="11px" color={getActiveColor()} fontWeight="semibold" ml="auto">
+                      {t("settings.appearanceSettings.uiStyleCurrent")}
+                    </Text>
+                  )}
+                </HStack>
+                <Text fontSize="sm" fontWeight="medium" color={labelColor}>
+                  {meta.name}
+                </Text>
+                <Text fontSize="xs" color={subLabelColor} mt={0.5} lineHeight="1.5">
+                  {meta.desc}
+                </Text>
+              </LiquidGlassCard>
+            );
+          })}
+        </SimpleGrid>
+        <Text fontSize="xs" color={subLabelColor} mt={2}>
+          {t("settings.appearanceSettings.uiStyleHint")}
+        </Text>
       </Box>
 
       <Box mb={6}>
@@ -2970,7 +3033,7 @@ function AboutSettings() {
             </Text>
           </HStack>
           <Text fontSize="xs" color={subLabelColor} pointerEvents="none">
-            基于 NexBox（作者 MuLiuSaMa）二次开发 · 原项目 GPL-3.0 ·{" "}
+            基于木流老师的 NexBox 二次开发 · 原项目 GPL-3.0 ·{" "}
             <Box
               as="span"
               color={getActiveColor()}
@@ -3203,7 +3266,7 @@ function AboutSettings() {
               </Text>
             </VStack>
             <Flex align="center" gap={2}>
-              <Tooltip label="原作者 MuLiuSaMa · 小黑盒">
+              <Tooltip label="木流老师 · 小黑盒">
                 <Box
                   w="30px"
                   h="30px"
@@ -3223,7 +3286,7 @@ function AboutSettings() {
                   />
                 </Box>
               </Tooltip>
-              <Tooltip label="原作者 MuLiuSaMa · Bilibili">
+              <Tooltip label="木流老师 · Bilibili">
                 <Box
                   w="30px"
                   h="30px"
@@ -3240,7 +3303,7 @@ function AboutSettings() {
                   <RiBilibiliFill size={20} />
                 </Box>
               </Tooltip>
-              <Tooltip label="原作者 MuLiuSaMa · 抖音">
+              <Tooltip label="木流老师 · 抖音">
                 <Box
                   w="30px"
                   h="30px"
@@ -3691,7 +3754,14 @@ function HotkeySettings() {
 }
 
 export default function SettingsPage() {
-  const [activeItem, setActiveItem] = useState("general");
+  // 切换界面风格会重建 MainLayout 子树、本页随之重挂载；不记住当前子菜单的话
+  // 用户点一下风格卡就会被弹回「通用」。
+  const [activeItem, setActiveItem] = useState(
+    () => {
+      const saved = localStorage.getItem(SETTINGS_TAB_KEY);
+      return saved && settingItems.some((item) => item.id === saved) ? saved : "general";
+    },
+  );
   const [searchParams] = useSearchParams();
   const { t } = useTranslation();
   const { config } = useThemeColor();
@@ -3705,6 +3775,14 @@ export default function SettingsPage() {
       setActiveItem(section);
     }
   }, [searchParams]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SETTINGS_TAB_KEY, activeItem);
+    } catch {
+      /* localStorage 不可用时忽略 */
+    }
+  }, [activeItem]);
 
   // 子菜单切换时触发果冻弹跳动画（跳过首次挂载，避免与路由切换动画重复）
   useEffect(() => {

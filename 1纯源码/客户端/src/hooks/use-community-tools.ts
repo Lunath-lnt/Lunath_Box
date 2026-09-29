@@ -91,7 +91,7 @@ export function useCommunityTools() {
     setError(null);
     try {
       await invoke("invalidate_community_cache");
-      const data = await invoke<CommunityTool[]>("get_community_tools");
+      const data = (await invoke<CommunityTool[] | null>("get_community_tools")) ?? [];
       setTools(data);
       setCategories([...new Set(data.map((t) => t.category))].sort());
     } catch (e) {
@@ -117,7 +117,10 @@ export function useCommunityTools() {
 
   const refreshLogin = useCallback(async () => {
     try {
-      const status = await invoke<GitCodeLoginStatus>("get_gitcode_login_status");
+      const status = await invoke<GitCodeLoginStatus | null>("get_gitcode_login_status");
+      // IPC 失败/未登录时可能返回 null，直接 setLoginStatus(null) 会让下游
+      // loginStatus.logged_in 崩掉整个 MusicProvider 之外的主页树。
+      if (!status) return;
       setLoginStatus(status);
       if (status.logged_in && status.user) {
         await loadAvatarData(status.user.login);

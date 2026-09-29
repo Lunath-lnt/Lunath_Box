@@ -2263,6 +2263,10 @@
       "title": "Appearance Settings",
       "theme": "Theme",
       "themeStyle": "Theme Style",
+      "uiStyle": "Interface Style",
+      "uiStyleHint": "Applies instantly. Nav order and visibility are shared across styles; switch back to Classic anytime.",
+      "uiStyleChanged": "Interface style changed",
+      "uiStyleCurrent": "Current",
       "themeStyles": {
         "light": "Light",
         "dark": "Dark"
@@ -3315,5 +3319,24 @@
     "disableEco": "Disable EcoQoS",
     "affinityHint": "CPU affinity defaults to all cores while avoiding efficiency cores; per-core selection may come later.",
     "storeUnsupported": "Not available in the Store build"
+  },
+  "gameEnv": 
+{
+    "pageTitle": "Game Environment Tuning",
+    "pageDesc": "Registry switches that only touch your current user profile: disable animations, background recording and pop-up interruptions. Every item backs up its original value first and can be reverted individually.",
+    "appliedCount": "Applied {{done}}/{{total}}",
+    "refresh": "Refresh",
+    "applyAll": "Apply all",
+    "appliedAll": "All tweaks applied",
+    "revertAll": "Revert all",
+    "revertedAll": "All changes reverted",
+    "safetyNote": "Changes only affect the current user account, never other profiles",
+    "loading": "Reading current system settings...",
+    "failed": "Failed to apply",
+    "loadFailed": "Failed to read tweak status",
+    "statusApplied": "Tuned",
+    "statusIdle": "Default",
+    "needsRelogin": "Sign out required",
+    "reverted": "reverted"
   }
 }

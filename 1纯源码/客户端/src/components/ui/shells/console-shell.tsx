@@ -1,0 +1,116 @@
+import { Box, Flex, Text } from "@chakra-ui/react";
+import type { ReactNode } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { useColorMode } from "@chakra-ui/react";
+import { useNavItems } from "@/hooks/use-nav-items";
+import { APP_VERSION_TAG } from "@/lib/app-version";
+import { ContentFrame, NavGlyph, useSurface, StyleWash } from "./shared";
+
+const MONO = "ui-monospace, Consolas, 'Cascadia Mono', Menlo, monospace";
+const GROUP_ORDER: Array<"系统" | "优化" | "娱乐" | "其他"> = ["系统", "优化", "娱乐", "其他"];
+
+/** 任务控制台：左侧分组导航 + 等宽排版 + 底部状态栏 */
+export function ConsoleShell({ children }: { children: ReactNode }) {
+  const items = useNavItems();
+  const location = useLocation();
+  const s = useSurface();
+  const { colorMode } = useColorMode();
+
+  return (
+    <>
+      <StyleWash kind="console" />
+      <Flex
+        position="fixed"
+        top="48px"
+        left="0"
+        bottom="26px"
+        w="236px"
+        direction="column"
+        px={3}
+        py={4}
+        overflowY="auto"
+        bg={s.dark ? "rgba(10,14,18,0.86)" : "rgba(248,250,252,0.9)"}
+        borderRight="1px solid"
+        borderColor={s.border}
+        backdropFilter="blur(14px)"
+        zIndex={997}
+        className="lunath-console-nav"
+        sx={{ scrollbarWidth: "none" }}
+      >
+        <Text fontFamily={MONO} fontSize="11px" letterSpacing="0.16em" color={s.accent} mb={1}>
+          LUNATH//CONSOLE
+        </Text>
+        <Box h="1px" bg={s.border} mb={4} />
+
+        {GROUP_ORDER.map((group) => {
+          const rows = items.filter((i) => i.group === group);
+          if (rows.length === 0) return null;
+          return (
+            <Box key={group} mb={5}>
+              <Text fontFamily={MONO} fontSize="10px" letterSpacing="0.14em" color={s.muted} mb={1.5}>
+                {group.toUpperCase()}
+              </Text>
+              {rows.map((item) => {
+                const isActive = item.path === location.pathname;
+                return (
+                  <Link key={item.path} to={item.path} aria-label={item.ariaLabel}>
+                    <Flex
+                      align="center"
+                      gap={2.5}
+                      h="30px"
+                      pl={2}
+                      borderLeft="2px solid"
+                      borderColor={isActive ? s.accent : "transparent"}
+                      bg={isActive ? (s.dark ? "rgba(255,255,255,0.06)" : "rgba(15,23,42,0.05)") : "transparent"}
+                      color={isActive ? s.accent : s.text}
+                      transition="background .14s ease-out, border-color .14s ease-out"
+                      _hover={{ bg: s.dark ? "rgba(255,255,255,0.05)" : "rgba(15,23,42,0.04)" }}
+                    >
+                      <Box display="flex" opacity={isActive ? 1 : 0.7}>
+                        <NavGlyph item={item} size={15} />
+                      </Box>
+                      <Text fontFamily={MONO} fontSize="12.5px" letterSpacing="0.02em">
+                        {item.shortLabel}
+                      </Text>
+                    </Flex>
+                  </Link>
+                );
+              })}
+            </Box>
+          );
+        })}
+      </Flex>
+
+      <ContentFrame paddingTop="48px" paddingBottom="44px" paddingLeft="260px" paddingRight="28px">
+        {children}
+      </ContentFrame>
+
+      <Flex
+        position="fixed"
+        bottom="0"
+        left="0"
+        right="0"
+        h="26px"
+        align="center"
+        gap={4}
+        px={3}
+        pl="248px"
+        fontFamily={MONO}
+        fontSize="11px"
+        color={s.muted}
+        bg={s.dark ? "rgba(10,14,18,0.9)" : "rgba(248,250,252,0.92)"}
+        borderTop="1px solid"
+        borderColor={s.border}
+        zIndex={997}
+      >
+        <Text as="span" color={s.accent}>
+          {location.pathname}
+        </Text>
+        <Text as="span">Lunath Box {APP_VERSION_TAG}</Text>
+        <Text as="span" ml="auto">
+          {colorMode === "dark" ? "DARK" : "LIGHT"} · 任务控制台
+        </Text>
+      </Flex>
+    </>
+  );
+}

@@ -461,3 +461,45 @@ Lunath_Box_10.0.5.exe    64,493,056 字节  SHA256 8094bb1b371244abe99dacc1814fb
   https://box.lunath.top/downloads/media/default-bg.webp 实测 200(49658 字节)。
   线上 v10.0.10 的 asset 直链实测 GET 404，全站"下载最新版"按钮仍是坏链，
   待安装包上传后随 10.1.0 一起收尾。
+
+2026-09-29 补记: v10.2.0 一轮(界面风格 界面优化功能 传感器链路)
+一 界面风格可切换(不推翻原 UI)
+  设置 外观 增加"界面风格"，默认仍是原有经典侧栏，另加四套自研布局:
+  悬浮坞(侧栏收成悬浮竖坞)、任务控制台(顶栏分组 无侧栏)、磁贴墙(全屏磁贴导航)、
+  素纸(浅色留白 纸面分栏)。切换即时生效不重启，五种风格共用导航排序与显隐配置。
+  实现集中在 src/components/ui/shells/ 与 src/contexts/ui-style-context.tsx，
+  不改各功能页内部逻辑，避免把已有页面重写一遍。
+二 新增系统优化: 游戏环境精修
+  src-tauri/src/game_env.rs，8 项只写 HKCU 的开关(视觉特效 菜单延迟 拖动完整窗口 透明效果
+  游戏栏后台录制 通知弹窗 任务栏小组件 最近文件追踪)，改前把原值备份到
+  应用数据目录 game-env-backup.json，可单项还原也可全部还原，不需要管理员权限。
+  页面 /optimize/game-env，从优化中心卡片进入。
+三 新增在线音乐功能
+  倍速播放 0.5x 到 2.0x，写 audio.playbackRate 并持久化，换源后用 loadedmetadata 回填
+  防止 WebView 复位；睡眠定时支持 15/30/45/60/90 分钟与"播完当前歌曲"，
+  用绝对时间戳计时(休眠后仍按真实时间到点)，到点走既有淡出停止而不是硬停。
+四 显卡与传感器无数据的真因
+  两处独立问题: 一是设备枚举字段用错导致独显被跳过(hardware.rs 已修)；
+  二是打包里的硬件监控子程序仍是原项目旧名 NexBoxMonitor.exe，而主程序七个候选路径
+  一律找 LunathBoxMonitor.exe，等于监控子进程从来没被启动。
+  本机没有 .NET SDK(只有运行时)，自带 csc 是"for C# 5"编不了现代语法，
+  改为下载 Microsoft.Net.Compilers.Toolset 4.8.0 解压后用其中 Roslyn csc 直接编译，
+  依赖 DLL 用仓库里已有的 0.9.6 与 System.Text.Json 8.0.0，源码未改一行。
+  实测本机 stdin 送 {"cmd":"read"} 返回 103 个传感器，含 RTX 3060 温度 65 核心 1972MHz，
+  CPU 48 存储 17 内存 6 项齐全。
+  防复发: pack-payload.ps1 第 4 步缺文件直接中断(已存在)，OPEN_SOURCE_NOTICES.md 补了
+  dotnet build monitor/LunathBoxMonitor.csproj -c Release 的重建说明；
+  项目根残留的旧名配置模板改名 App.config，将来有 SDK 时会自动产出正确文件名的配置。
+五 构建与发布链路修复
+  16GB 机器默认 codegen-units 会在链接阶段吃光内存，实测
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS=64 CARGO_BUILD_JOBS=3 可完整构建(7m37s 通过)。
+  installer/build-installer.ps1 原来把产物路径写死在 installer\src-tauri\target，
+  设了 CARGO_TARGET_DIR 就永远找不到且只打印 BUILD FAILED 不报错，已改成与
+  pack-payload.ps1 一致的环境变量优先。
+  发布脚本按 主程序 卸载器 payload 安装器 四步串成一条，每步产物即时复制出缓存目录。
+六 事故记录
+  20:49 机器上的清理类程序把 C:\Lunath_Build(8.1GB cargo 缓存)整目录送进回收站，
+  时间点在"构建成功"之后、产物取出之前，缓存与刚链好的 exe 一起丢失，回收站数据已清空无法恢复。
+  同批被清的还有 C:\tmp。处置: 构建缓存迁到项目内独立目录，
+  发布脚本改为每步产物立刻复制出缓存目录，最终安装包直接落 2发布版。
+  提醒: C 盘根目录新建的临时文件夹随时可能被清理程序带走，不要在那里放长周期构建状态。

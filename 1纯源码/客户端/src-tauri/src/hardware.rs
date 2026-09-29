@@ -983,8 +983,12 @@ pub(crate) fn get_gpus_static_from_wmi() -> Vec<GpuStaticInfo> {
         // 排除基础显示适配器、RDP 远程显示、SWD 软件设备、虚拟化伪 PCI 显卡、
         // 以及 MuMu / GameViewer 等非 PCI 路径的 IDD 虚拟显示器。
         let device_id = row.get("DeviceID").and_then(|v| v_str(v)).unwrap_or_default();
-        if !is_physical_pci_gpu(&device_id) {
-            log::debug!("跳过非物理 PCI 显卡(WMI): {} ({})", name, device_id);
+        // Win32_VideoController.DeviceID 只是 "VideoControllerN"，PCI 实例路径在 PNPDeviceID 里；
+        // 拿 DeviceID 过 PCI\VEN_ 会把所有真实显卡筛掉，这里必须以 PNPDeviceID 为准。
+        let pnp_device_id = row.get("PNPDeviceID").and_then(|v| v_str(v)).unwrap_or_default();
+        let instance_path = if pnp_device_id.is_empty() { &device_id } else { &pnp_device_id };
+        if !is_physical_pci_gpu(instance_path) {
+            log::debug!("跳过非物理 PCI 显卡(WMI): {} ({})", name, instance_path);
             continue;
         }
         // 已知虚拟显示产品名黑名单兜底（万一以 PCI 路径出现）
@@ -1043,10 +1047,7 @@ pub(crate) fn get_gpus_static_from_wmi() -> Vec<GpuStaticInfo> {
             resolution_height: row.get("CurrentVerticalResolution").and_then(|v| v_u32(v)),
             refresh_rate: row.get("CurrentRefreshRate").and_then(|v| v_u32(v)),
             device_id: row.get("DeviceID").and_then(|v| v_str(v)).unwrap_or_default(),
-            pnp_device_id: row
-                .get("PNPDeviceID")
-                .and_then(|v| v_str(v))
-                .unwrap_or_default(),
+            pnp_device_id,
             status: row.get("Status").and_then(|v| v_str(v)).unwrap_or_default(),
             inf_filename: row.get("InfName").and_then(|v| v_str(v)).unwrap_or_default(),
             video_architecture: None,

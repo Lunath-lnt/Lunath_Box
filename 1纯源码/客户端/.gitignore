@@ -21,6 +21,9 @@ monitor/*.exe
 monitor/*.dll
 monitor/*.pdb
 monitor/*.config
+# App.config 是源码（程序集绑定重定向），不是编译产物，必须随仓库分发，
+# 否则从公开源码重建出的 LunathBoxMonitor.exe 在运行期加载不到 System.Memory 等依赖
+!monitor/App.config
 
 # 本地生成的图标源（可选用仓库内其他资源重新执行 `npx tauri icon`）
 icon-src.png

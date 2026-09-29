@@ -1539,6 +1539,10 @@
       "title": "Darstellungseinstellungen",
       "theme": "Design",
       "themeStyle": "Designstil",
+      "uiStyle": "Oberflächenstil",
+      "uiStyleHint": "Wirkt sofort. Reihenfolge und Sichtbarkeit der Navigation gelten stilübergreifend; jederzeit zurück zu Klassisch.",
+      "uiStyleChanged": "Oberflächenstil geändert",
+      "uiStyleCurrent": "Aktiv",
       "themeStyles": {
         "light": "Hell",
         "dark": "Dunkel"
@@ -2008,5 +2012,24 @@
     "andMore": "und {{n}} weitere",
     "scanning": "Aufnahmen werden gescannt..."
   },
-  "filterDisabledDegraded": "Filter deaktiviert (abgestuftes Zurücksetzen: ursprüngliche Kalibrierung ggf. nicht wiederhergestellt)"
+  "filterDisabledDegraded": "Filter deaktiviert (abgestuftes Zurücksetzen: ursprüngliche Kalibrierung ggf. nicht wiederhergestellt)",
+  "gameEnv": 
+{
+    "pageTitle": "Spielsystem-Feinschliff",
+    "pageDesc": "Registry-Schalter, die nur dein Benutzerprofil ändern: Animationen, Hintergrundaufnahme und Pop-ups deaktivieren. Jeder Wert wird vorher gesichert und lässt sich einzeln zurücksetzen.",
+    "appliedCount": "Aktiv {{done}}/{{total}}",
+    "refresh": "Aktualisieren",
+    "applyAll": "Alle aktivieren",
+    "appliedAll": "Alle Optimierungen aktiviert",
+    "revertAll": "Alle zurücksetzen",
+    "revertedAll": "Alle Änderungen zurückgesetzt",
+    "safetyNote": "Änderungen betreffen nur das aktuelle Benutzerkonto",
+    "loading": "Aktuelle Systemeinstellungen werden gelesen...",
+    "failed": "Anwenden fehlgeschlagen",
+    "loadFailed": "Status konnte nicht gelesen werden",
+    "statusApplied": "Aktiv",
+    "statusIdle": "Standard",
+    "needsRelogin": "Abmelden nötig",
+    "reverted": "zurückgesetzt"
+  }
 }

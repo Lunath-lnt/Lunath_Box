@@ -241,6 +241,11 @@ export function CommunityToolSection() {
   const sectionTitleColor = useColorModeValue("gray.800", "#ffffff");
   const dividerColor = useColorModeValue("gray.200", "#333333");
   const iconColor = useColorModeValue("gray.700", "#cccccc");
+  // 这几组配色原先写在 JSX 里，落在 {cond && ...} 子树中会让 hook 数量随渲染变化，
+  // React 检测到后会抛错并卸载整棵树，必须在这里无条件调用。
+  const mutedText = useColorModeValue("gray.500", "#999999");
+  const subText = useColorModeValue("gray.600", "#cccccc");
+  const surfaceBg = useColorModeValue("white", "#000000");
 
   const [category, setCategory] = useState("all");
   const [search, setSearch] = useState("");
@@ -383,7 +388,7 @@ export function CommunityToolSection() {
         <Text fontSize="sm" fontWeight="medium" color={sectionTitleColor} whiteSpace="nowrap">
           {t("tools.community.downloadDir")}
         </Text>
-        <Text fontSize="xs" color={useColorModeValue("gray.500", "#999999")} isTruncated maxW="340px">
+        <Text fontSize="xs" color={mutedText} isTruncated maxW="340px">
           {downloadDir}
         </Text>
         <Button size="xs" variant="outline" color={getActiveColor()} borderColor={getActiveColor()} onClick={pickDownloadDir}>
@@ -414,7 +419,7 @@ export function CommunityToolSection() {
         <Flex justify="center" py={10}>
           <HStack spacing={3}>
             <Spinner color={getActiveColor()} />
-            <Text fontSize="sm" color={useColorModeValue("gray.600", "#cccccc")}>
+            <Text fontSize="sm" color={subText}>
               正在获取社区工具...
             </Text>
           </HStack>
@@ -471,7 +476,7 @@ export function CommunityToolSection() {
 
       <AlertDialog isOpen={!!installTool} leastDestructiveRef={cancelRef as never} onClose={() => setInstallTool(null)}>
         <AlertDialogOverlay backdropFilter="blur(4px)" />
-        <AlertDialogContent bg={useColorModeValue("white", "#000000")}>
+        <AlertDialogContent bg={surfaceBg}>
           <AlertDialogHeader fontSize="lg" fontWeight="bold">
             {installTool?.name}
           </AlertDialogHeader>
@@ -495,7 +500,7 @@ export function CommunityToolSection() {
       {/* 详情弹窗：完整信息 + 下载/打开 + 进度条 */}
       <Modal isOpen={!!detailTool} onClose={() => setDetailTool(null)} isCentered size="lg" scrollBehavior="inside" closeOnOverlayClick={!installing}>
         <ModalOverlay backdropFilter="blur(4px)" />
-        <ModalContent bg={useColorModeValue("white", "#000000")}>
+        <ModalContent bg={surfaceBg}>
           <ModalHeader fontSize="lg">
             {detailLive?.name}
             {detailLive && (
@@ -507,7 +512,7 @@ export function CommunityToolSection() {
           <ModalCloseButton isDisabled={installing} />
           <ModalBody sx={themedScrollbar}>
             {detailLive?.description ? (
-              <Text fontSize="sm" mb={3} color={useColorModeValue("gray.700", "#cccccc")}>
+              <Text fontSize="sm" mb={3} color={iconColor}>
                 {detailLive.description}
               </Text>
             ) : null}
@@ -534,7 +539,7 @@ export function CommunityToolSection() {
                     {detailLive.homepage}
                   </Button>
                 ) : (
-                  <Text color={useColorModeValue("gray.600", "#cccccc")}>-</Text>
+                  <Text color={subText}>-</Text>
                 )}
               </HStack>
             </VStack>
@@ -549,7 +554,7 @@ export function CommunityToolSection() {
                   colorScheme="blue"
                   sx={{ "& > div": { background: getActiveColor() } }}
                 />
-                <Text fontSize="xs" color={useColorModeValue("gray.600", "#cccccc")}>
+                <Text fontSize="xs" color={subText}>
                   {installMessage ?? "下载中..."}
                   {installPercent != null ? `  ${installPercent}%` : ""}
                 </Text>
@@ -586,7 +591,7 @@ export function CommunityToolSection() {
 
       <AlertDialog isOpen={!!deleteTool} leastDestructiveRef={cancelRef as never} onClose={() => setDeleteTool(null)}>
         <AlertDialogOverlay backdropFilter="blur(4px)" />
-        <AlertDialogContent bg={useColorModeValue("white", "#000000")}>
+        <AlertDialogContent bg={surfaceBg}>
           <AlertDialogHeader fontSize="lg" fontWeight="bold">
             {t("tools.community.deleteTitle")}
           </AlertDialogHeader>
@@ -606,12 +611,12 @@ export function CommunityToolSection() {
       {/* 删除进行中：正在提交 PR */}
       <Modal isOpen={removing} onClose={() => {}} isCentered size="sm" closeOnOverlayClick={false} closeOnEsc={false}>
         <ModalOverlay backdropFilter="blur(4px)" />
-        <ModalContent bg={useColorModeValue("white", "#000000")}>
+        <ModalContent bg={surfaceBg}>
           <ModalHeader fontSize="md">正在提交 PR</ModalHeader>
           <ModalBody pb={4}>
             <HStack spacing={3}>
               <Spinner color={getActiveColor()} />
-              <Text fontSize="sm" color={useColorModeValue("gray.600", "#cccccc")}>
+              <Text fontSize="sm" color={subText}>
                 {removeProgress ?? "正在提交删除请求..."}
               </Text>
             </HStack>

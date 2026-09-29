@@ -1,6 +1,6 @@
-Lunath Box 10.1.0 开源与版权说明
+Lunath Box 10.2.0 开源与版权说明
 
-本项目是基于 NexBox（原作者 MuLiuSaMa）的二次开发版本，主体按 GPL-3.0 发布。原项目地址：https://github.com/MuLiuSaMa/NexBox
+本项目是基于木流老师的 NexBox 二次开发版本，主体按 GPL-3.0 发布。原项目地址：https://github.com/MuLiuSaMa/NexBox
 
 本版本的修改包括界面调整、下载线程设置、管理端配置、推荐工具配置、背景配置、启动进程与游戏进程优化合并、以及相关问题修复。完整许可证文本见 LICENSE 文件。
 
@@ -25,6 +25,14 @@ Lunath Box 10.1.0 开源与版权说明
     C# 传感器服务编译输出，可用仓库内源码重新编译得到
   安装器/卸载器的 payload.zip
     构建中间产物，由打包流程生成
+
+传感器服务是主程序读取 CPU/显卡/硬盘实时数据的子进程，必须编译好再打包，否则装完显卡监控是空的：
+
+  cd 1纯源码/客户端
+  dotnet build monitor/LunathBoxMonitor.csproj -c Release
+  # 产物 monitor/bin/Release/net48/LunathBoxMonitor.exe（x64，目标框架 .NET Framework 4.8）
+
+打包脚本 installer/pack-payload.ps1 在第 4 步检查这个文件，缺失会直接中断，不会静默产出无监控的安装包。
 
 二、构建完整性自检
 

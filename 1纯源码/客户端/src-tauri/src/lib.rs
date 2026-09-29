@@ -32,6 +32,7 @@ mod game_process_optimize;
 mod startup_process_optimize;
 mod game_win_key;
 mod game_ping;
+mod game_env;
 mod gpu_rename;
 mod hardware;
 mod hardware_report;
@@ -953,6 +954,10 @@ pub fn run() {
         game_mode::game_mode_get_status,
         game_win_key::get_game_win_key_status,
         game_win_key::set_game_win_key_enabled,
+        // === 游戏环境精修（HKCU 注册表开关，逐项可还原）===
+        game_env::get_game_env_tweaks,
+        game_env::apply_game_env_tweaks,
+        game_env::revert_game_env_tweaks,
         // === EQ 调音命令 ===
         audio_eq::check_virtual_audio_driver,
         audio_eq::install_virtual_audio_driver,

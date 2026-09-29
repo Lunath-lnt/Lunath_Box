@@ -41,8 +41,16 @@ if (Test-Path $powerPlans) {
     Write-Host "  [OK] power-plans/*"
 }
 
-# 4. Monitor files
+# 4. Monitor files (传感器桥接程序，Rust 侧按 monitor\LunathBoxMonitor.exe 查找)
 $monitorDir = "$MainProject\monitor\bin\Release\net48"
+$monitorExe = Join-Path $monitorDir "LunathBoxMonitor.exe"
+if (-not (Test-Path $monitorExe)) {
+    throw "缺少 monitor\LunathBoxMonitor.exe（在 $monitorDir）。先用 MSBuild/dotnet 构建 monitor\LunathBoxMonitor.csproj 再打包；bin 目录里残留的旧名 NexBoxMonitor.exe 不算，Rust 侧找不到它，装完就是传感器全瞎。"
+}
+if (Test-Path "$monitorDir\NexBoxMonitor.exe") {
+    Remove-Item "$monitorDir\NexBoxMonitor.exe" -Force
+    Write-Warning "  [WARN] 已剔除 bin 目录里的旧名残留 NexBoxMonitor.exe"
+}
 if (Test-Path $monitorDir) {
     New-Item -ItemType Directory -Path "$TempDir\monitor" -Force | Out-Null
     Copy-Item "$monitorDir\*" "$TempDir\monitor\" -Recurse -Force
