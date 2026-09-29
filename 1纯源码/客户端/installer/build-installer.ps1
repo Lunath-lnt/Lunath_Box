@@ -1,4 +1,4 @@
-param([string]$Root = (Split-Path $PSScriptRoot))
+﻿param([string]$Root = (Split-Path $PSScriptRoot))
 
 $ErrorActionPreference = "Stop"
 $InstallerProject = "$Root\installer"

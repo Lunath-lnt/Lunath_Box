@@ -1,56 +1,44 @@
 Lunath Box 发行文件说明
-更新日期 2026-09-29
+更新日期 2026-09-29 21:35
 
-一 本机现存安装包
+一 当前最新版安装包
 
-Lunath_Box_10.0.10.exe   64507904 字节   2026-09-29 16:00
+Lunath_Box_10.2.0.exe   64811008 字节   2026-09-29 21:31
+  SHA256 b3a036c5457086dab9f30f669fb970770ae02072a0dd030b6a86f2ac4574ef93
+  构建链: 主程序 release(16m41s) -> 卸载器 release(4m49s) -> payload.zip(339 文件 60109627 字节)
+          -> 安装器 release。构建参数 CARGO_PROFILE_RELEASE_CODEGEN_UNITS=64 CARGO_BUILD_JOBS=3，
+          16GB 内存机器可完整构建。
+  已核对: 安装包内嵌的 payload 与本地 payload.zip 逐字节一致(SHA256 相同)，
+          payload 内含 monitor/LunathBoxMonitor.exe 与其 .config 共 20 个文件，
+          显卡与传感器监控子进程随包分发，不再出现"装完监控全空"。
+  已核对: 主程序二进制内 10.2.0 字样存在、10.1.0 残留为零，
+          get/apply/revert_game_env_tweaks 三个命令均已编进产物。
+  前端为压缩产物单独体检通过: 五种界面风格全部挂载并可切换、设置/优化中心/游戏环境精修/
+  在线音乐四页正常渲染、无横向溢出、未捕获异常 0、资源加载失败 0。
+
+  待办(需要服务器接入，本机无通道):
+    1 上传本文件到 /opt/box-backend/downloads/Lunath_Box_10.2.0.exe，
+      先用 GET 探活确认直链返回 200 且首两字节为 MZ，再部署 changelog；
+      顺序反了会让官网"下载最新版"按钮把 404 从旧版本号平移到新版本号。
+    2 同时上传 2发布版/icc-tools.zip(243102 字节)覆盖线上同名空占位文件。
+    3 部署后复核 /api/releases/latest 返回 v10.2.0。
+
+二 本机留存的历史安装包
+
+Lunath_Box_10.0.10.exe  64507904 字节  2026-09-29 16:00
   SHA256 6d351f5968dfbd2a082e7bfde546c3c1bb3926dead650dd2553b844f6ce0d0bc
-  说明: 版本号写法有误(10.0.10 不符合语义化版本)，且构建时间早于本轮客户端修复定稿，
-        不能作为 v10.1.0 安装包对外发布，仅留作历史构建记录。
-Lunath_Box_10.0.9.exe    64509440 字节   2026-09-29 15:37
+  说明: 版本号写法有误(10.0.10 不符合语义化版本)，且 payload 里没有传感器桥接程序，
+        仅作历史构建记录，不对外发布。
+Lunath_Box_10.0.9.exe   64509440 字节  2026-09-29 15:37
   SHA256 1c052f5645fea4ec1c5b6d74b6dd4aedb963f95bbaec26d7c2af3818580521df
+  说明: 同样缺少传感器桥接程序，历史留档。
 
-二 当前对外的"最新版"
-
-源码与配置侧版本号为 10.1.0(单一真值 1纯源码/客户端/package.json)。
-v10.1.0 安装包尚未产出: 本机可用内存约 2.6GB，不足以编译客户端依赖图
-(windows 0.58 系列单主需要 4-8GB)，需在内存充足的机器上执行
-  cd 1纯源码/客户端 && npm run tauri:build
-产物复制为 2发布版/Lunath_Box_10.1.0.exe，并上传到服务器
-/opt/box-backend/downloads/Lunath_Box_10.1.0.exe，本目录与 changelog 再收尾。
-
-三 直链渠道选择(本轮实测结论，很重要)
+三 直链渠道选择(实测结论，很重要)
 
   用 https://box.lunath.top/downloads/<文件名>.exe —— 后端按文件名取文件，
     文件没上传就是 404，坏得诚实，版本号与文件一一对应。
-  不要用 https://pan.lunath.top/gmy/<任意>.exe —— 实测该前缀是"万能回包"：
-    Lunath_Box_10.0.10.exe / Lunath_Box_10.1.0.exe / 乱写的文件名 三者都返回 206，
-    Content-Range 总长恒为 64493056 字节(同一个文件)。
-    也就是说这条链不区分版本，写任何版本号都会"下载成功"，
-    无法作为版本直链，还会让探活脚本误判通过。
-  changelog 的 v10.1.0 asset 与 downloads.json 的 exe_url 已统一改走 box.lunath.top/downloads/。
-
-四 线上待修项(2026-09-29 实测)
-
-  1 线上最新版仍是 v10.0.10，其 asset 指向
-     https://box.lunath.top/downloads/Lunath_Box_10.0.10.exe 实测 GET 404。
-     官网"下载最新版"按钮当前是坏链。本机留有同版本 exe，上传即可修好历史条目；
-     但更稳妥的做法是先上传 10.1.0 安装包，再部署 changelog，否则同一个故障只是换了版本号。
-  2 https://box.lunath.top/downloads/icc-tools.zip 实测 Content-Length: 0，
-     是 deploy.sh 首次部署时生成的空占位，从未被真实文件替换。
-     商店版(MSIX)客户端在 1纯源码/客户端/src-tauri/src/display_filter.rs:1407 按需用它补滤镜工具，
-     下载到的是空包。正式包已用仓库内 1纯源码/客户端/src-tauri/resources/binaries/icc-tools
-     的五个工具重打(顶层平铺，解压端两种布局都兼容)，产物放本目录 icc-tools.zip(发行物不进源码仓库):
-       icc-tools.zip  243102 字节
-       SHA256 316d2a37c005f03a9323ac950c3dbc1a319366174b4a27f3181108d354c42d6e
-     上传覆盖 /opt/box-backend/downloads/icc-tools.zip 即可，无需重启服务。
-  3 旧记录里的"默认背景图 404"已不复现：
-     https://box.lunath.top/downloads/media/default-bg.webp 实测 200(49658 字节)。
-  4 后端只注册了 GET 路由，HEAD 请求一律 404。所有探活/健康检查必须用 GET，
-     deploy.sh 第 7 步已改为 GET 分段请求并校验开头两字节是 MZ(pe)。
-
-五 发布渠道分工
-
-  源码仓库    GitCode 打 tag 后自动生成的 4 个 source code 存档(zip/tar.gz/tar.bz2/tar)
-  安装包      Release 页面附件(能传则传) + box.lunath.top/downloads 直链
-  本目录      保留各历史版本发行文件，不覆盖；安装包本体不进源码仓库(见根 .gitignore)
+  不要用 https://pan.lunath.top/gmy/<任意>.exe —— 实测该前缀是"万能回包":
+    写 10.0.10、10.1.0 甚至乱写的文件名都返回 206，Content-Range 总长恒为 64493056 字节，
+    即不区分版本，任何版本号都会"下载成功"，不能当版本直链，还会让探活脚本误判通过。
+  后端只为 GET 注册路由，HEAD 一律 404，探活必须用 GET 并校验响应首两字节为 MZ。
+  changelog 的 v10.2.0 asset 与 downloads.json 的 exe_url 已统一走 box.lunath.top/downloads/。
