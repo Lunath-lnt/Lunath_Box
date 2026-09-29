@@ -40,3 +40,14 @@ Lunath_Box_10.0.9.exe   64509440 字节  2026-09-29 15:37
     即不区分版本，任何版本号都会"下载成功"，不能当版本直链，还会让探活脚本误判通过。
   后端只为 GET 注册路由，HEAD 一律 404，探活必须用 GET 并校验响应首两字节为 MZ。
   changelog 的 v10.2.0 asset 与 downloads.json 的 exe_url 已统一走 box.lunath.top/downloads/。
+
+四 GitCode 发行版页面(2026-09-29 重新开源)
+
+  仓库: https://gitcode.com/Lunath/Lunath_Box  标签: v10.2.0
+  发行版页面: https://gitcode.com/Lunath/Lunath_Box/releases/v10.2.0
+    附件 Lunath_Box_10.2.0.exe 匿名下载实测 200，长度 64811008，
+    SHA256 b3a036c5457086dab9f30f669fb970770ae02072a0dd030b6a86f2ac4574ef93，
+    与 2发布版 本地文件、服务器 /opt/box-backend/downloads/ 线上文件三者一致。
+    页面底部 4 个 source code 存档由标签自动生成，只含源码。
+  对应源码核验: 按标签克隆远端仓库与本地 HEAD 逐对象比对，1231 个文件全部一致。
+  历史安装包(10.0.9 / 10.0.10)只走官网直链，不作为最新版推荐。
