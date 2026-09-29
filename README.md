@@ -4,7 +4,7 @@
 
 基于 [NexBox](https://github.com/MuLiuSaMa/NexBox)（原作者木流老师，账号 MuLiuSaMa）二次开发，遵循 GPL-3.0 开源，保留原作者署名。
 
-当前版本：**10.1.0**
+当前版本：**10.2.0**
 
 ## 相关链接
 
