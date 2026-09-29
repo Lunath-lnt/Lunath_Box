@@ -123,13 +123,16 @@ if [ -n "${LIVE_TAG}" ] && [ -n "${LOCAL_TAG}" ] && [ "${LIVE_TAG}" != "${LOCAL_
   echo "      若本次就是要发这个版本 -> 忽略；若是误用旧副本 -> 从 $BK 恢复 data 后 restart。"
 fi
 # 安装包可达性: v10.0.10 那次就是日志里写了地址、文件却没上传，全站下载按钮 404 了两天
+#   必须用 GET 探活: 后端只注册 GET 路由，HEAD 一律 404，用 curl -I 会永远误报坏链。
+#   再校验开头两个字节是 MZ(pe): 防止"任意路径都回同一份内容"的网盘端点被当成下载成功。
 if [ -n "$ASSET_URL" ]; then
-  CODE=$(curl -s -o /dev/null -I -m 20 -w "%{http_code}" "$ASSET_URL")
+  CODE=$(curl -s -o /dev/null -m 25 -w "%{http_code}" -r 0-512 "$ASSET_URL")
+  MAGIC=$(curl -s -m 25 -r 0-1 "$ASSET_URL" 2>/dev/null | head -c 2)
 
-  if [ "$CODE" = "200" ]; then
+  if { [ "$CODE" = "200" ] || [ "$CODE" = "206" ]; } && [ "$MAGIC" = "MZ" ]; then
     echo "      最新版安装包可下载: $ASSET_URL"
   else
-    echo "      警告: 最新版安装包 HTTP=${CODE} —— $ASSET_URL"
+    echo "      警告: 最新版安装包 HTTP=${CODE} 开头=${MAGIC}(应为 MZ) —— $ASSET_URL"
     echo "      日志里写了地址但文件不在，全站下载按钮都是坏链。请把 exe 上传到该地址后再收尾。"
   fi
 else

@@ -16,20 +16,40 @@ Lunath_Box_10.0.9.exe    64509440 字节   2026-09-29 15:37
 v10.1.0 安装包尚未产出: 本机可用内存约 2.6GB，不足以编译客户端依赖图
 (windows 0.58 系列单主需要 4-8GB)，需在内存充足的机器上执行
   cd 1纯源码/客户端 && npm run tauri:build
-产物复制为 2发布版/Lunath_Box_10.1.0.exe，并回来更新本文件与
-1纯源码/管理端/data/config/changelog.json、downloads.json 的 asset 链接。
+产物复制为 2发布版/Lunath_Box_10.1.0.exe，并上传到服务器
+/opt/box-backend/downloads/Lunath_Box_10.1.0.exe，本目录与 changelog 再收尾。
 
-三 重要: 先发安装包，再发版本号
+三 直链渠道选择(本轮实测结论，很重要)
 
-线上 /api/releases/latest 目前返回 v10.0.10，其 asset 指向的
-https://pan.lunath.top/gmy/Lunath_Box_10.0.10.exe 实测 404。
-也就是说官网"下载最新版"按钮现在就是坏链。
-在把 changelog 的 10.1.0 条目部署上线之前，必须先把
-Lunath_Box_10.1.0.exe 放到 asset 声明的地址，否则会把同一个坏链故障
-从 10.0.10 平移到 10.1.0。deploy.sh 第 7 步会对此报警，别忽略。
+  用 https://box.lunath.top/downloads/<文件名>.exe —— 后端按文件名取文件，
+    文件没上传就是 404，坏得诚实，版本号与文件一一对应。
+  不要用 https://pan.lunath.top/gmy/<任意>.exe —— 实测该前缀是"万能回包"：
+    Lunath_Box_10.0.10.exe / Lunath_Box_10.1.0.exe / 乱写的文件名 三者都返回 206，
+    Content-Range 总长恒为 64493056 字节(同一个文件)。
+    也就是说这条链不区分版本，写任何版本号都会"下载成功"，
+    无法作为版本直链，还会让探活脚本误判通过。
+  changelog 的 v10.1.0 asset 与 downloads.json 的 exe_url 已统一改走 box.lunath.top/downloads/。
 
-四 发布渠道分工
+四 线上待修项(2026-09-29 实测)
+
+  1 线上最新版仍是 v10.0.10，其 asset 指向
+     https://box.lunath.top/downloads/Lunath_Box_10.0.10.exe 实测 GET 404。
+     官网"下载最新版"按钮当前是坏链。本机留有同版本 exe，上传即可修好历史条目；
+     但更稳妥的做法是先上传 10.1.0 安装包，再部署 changelog，否则同一个故障只是换了版本号。
+  2 https://box.lunath.top/downloads/icc-tools.zip 实测 Content-Length: 0，
+     是 deploy.sh 首次部署时生成的空占位，从未被真实文件替换。
+     商店版(MSIX)客户端在 1纯源码/客户端/src-tauri/src/display_filter.rs:1407 按需用它补滤镜工具，
+     下载到的是空包。已用本地 5 个工具重打好正式包(顶层平铺，解压端两种布局都兼容):
+       2发布版/icc-tools.zip  243102 字节
+       SHA256 316d2a37c005f03a9323ac950c3dbc1a319366174b4a27f3181108d354c42d6e
+     上传覆盖 /opt/box-backend/downloads/icc-tools.zip 即可，无需重启服务。
+  3 旧记录里的"默认背景图 404"已不复现：
+     https://box.lunath.top/downloads/media/default-bg.webp 实测 200(49658 字节)。
+  4 后端只注册了 GET 路由，HEAD 请求一律 404。所有探活/健康检查必须用 GET，
+     deploy.sh 第 7 步已改为 GET 分段请求并校验开头两字节是 MZ(pe)。
+
+五 发布渠道分工
 
   源码仓库    GitCode 打 tag 后自动生成的 4 个 source code 存档(zip/tar.gz/tar.bz2/tar)
-  安装包      Release 页面附件(能传则传) + 官网下载页直链
+  安装包      Release 页面附件(能传则传) + box.lunath.top/downloads 直链
   本目录      保留各历史版本发行文件，不覆盖；安装包本体不进源码仓库(见根 .gitignore)

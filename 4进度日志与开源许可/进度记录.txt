@@ -438,3 +438,26 @@ Lunath_Box_10.0.5.exe    64,493,056 字节  SHA256 8094bb1b371244abe99dacc1814fb
     现有 2发布版/Lunath_Box_10.0.10.exe 是错误版本号的历史构建, 不作为 10.1.0 发布。
   2 上线未完成: 服务器凭据更换后无接入通道, 待用户提供接入方式后执行 deploy.sh。
   3 重新开源未完成: 仓库需重建, 推送前必须先过公开内容自检。
+
+2026-09-29 补记: 线上实测发现的三个问题
+一 直链渠道不能再用网盘前缀
+  实测 https://pan.lunath.top/gmy/ 下任意文件名都返回 206，Content-Range 总长恒为 64493056 字节，
+  即该前缀是"万能回包"，不区分版本: 写 10.0.10、10.1.0 甚至乱写的文件名都"下载成功"，
+  拿到的永远是同一个文件。版本直链一律改走
+  https://box.lunath.top/downloads/<文件名>.exe —— 后端按文件名取文件，没上传就 404，坏得诚实。
+  changelog 的 v10.1.0 asset 与 downloads.json 的 exe_url 已按此改写。
+二 探活必须用 GET
+  后端只为 GET 注册路由，HEAD 一律 404(连 /api/releases/latest 用 HEAD 探也是 404)。
+  发布校验脚本若用 curl -I 会把好链判成坏链。deploy.sh 第 7 步已改为 GET 分段请求，
+  并校验响应开头两字节为 MZ(pe)，防止回包成网页时被当成下载成功。
+三 滤镜工具包是空文件
+  https://box.lunath.top/downloads/icc-tools.zip 实测 Content-Length 0，
+  是首次部署时生成的空占位，从未被真实文件替换；商店版(MSIX)客户端在
+  1纯源码/客户端/src-tauri/src/display_filter.rs:1407 按需用它补滤镜工具，下载到的是空包。
+  已用本地五个工具(DVChange/GammaAdjust/GammaApplier/icc_gen/xcalib)重打正式包 243102 字节，
+  解压端兼容顶层平铺布局，上传覆盖服务器同名文件即可，无需重启服务。
+四 旧记录复核
+  历史交接里挂着的"默认背景图 404"已不复现:
+  https://box.lunath.top/downloads/media/default-bg.webp 实测 200(49658 字节)。
+  线上 v10.0.10 的 asset 直链实测 GET 404，全站"下载最新版"按钮仍是坏链，
+  待安装包上传后随 10.1.0 一起收尾。
