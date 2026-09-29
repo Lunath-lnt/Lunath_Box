@@ -1,0 +1,38 @@
+[
+  {
+    "id": 1,
+    "category_id": 1,
+    "weapon_name": "M4A1",
+    "code": "LX-M4A1-001",
+    "description": "通用全图 M4A1 稳定流，适配零号大坝与长弓溪谷。",
+    "cost": 0,
+    "author": "Lunath",
+    "likes": 3,
+    "status": "active",
+    "created_at": "2026-09-27T00:00:00.000Z"
+  },
+  {
+    "id": 2,
+    "category_id": 2,
+    "weapon_name": "MP7",
+    "code": "LX-MP7-002",
+    "description": "巷战冲脸 MP7，近战爆头快，潮汐监狱常用。",
+    "cost": 0,
+    "author": "Lunath",
+    "likes": 1,
+    "status": "active",
+    "created_at": "2026-09-27T00:00:00.000Z"
+  },
+  {
+    "id": 3,
+    "category_id": 3,
+    "weapon_name": "AWM",
+    "code": "LX-AWM-003",
+    "description": "航天基地远程对枪 AWM，配合倍镜点位。",
+    "cost": 0,
+    "author": "Lunath",
+    "likes": 0,
+    "status": "active",
+    "created_at": "2026-09-27T00:00:00.000Z"
+  }
+]

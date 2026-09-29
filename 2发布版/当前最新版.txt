@@ -1,0 +1,35 @@
+Lunath Box 发行文件说明
+更新日期 2026-09-29
+
+一 本机现存安装包
+
+Lunath_Box_10.0.10.exe   64507904 字节   2026-09-29 16:00
+  SHA256 6d351f5968dfbd2a082e7bfde546c3c1bb3926dead650dd2553b844f6ce0d0bc
+  说明: 版本号写法有误(10.0.10 不符合语义化版本)，且构建时间早于本轮客户端修复定稿，
+        不能作为 v10.1.0 安装包对外发布，仅留作历史构建记录。
+Lunath_Box_10.0.9.exe    64509440 字节   2026-09-29 15:37
+  SHA256 1c052f5645fea4ec1c5b6d74b6dd4aedb963f95bbaec26d7c2af3818580521df
+
+二 当前对外的"最新版"
+
+源码与配置侧版本号为 10.1.0(单一真值 1纯源码/客户端/package.json)。
+v10.1.0 安装包尚未产出: 本机可用内存约 2.6GB，不足以编译客户端依赖图
+(windows 0.58 系列单主需要 4-8GB)，需在内存充足的机器上执行
+  cd 1纯源码/客户端 && npm run tauri:build
+产物复制为 2发布版/Lunath_Box_10.1.0.exe，并回来更新本文件与
+1纯源码/管理端/data/config/changelog.json、downloads.json 的 asset 链接。
+
+三 重要: 先发安装包，再发版本号
+
+线上 /api/releases/latest 目前返回 v10.0.10，其 asset 指向的
+https://pan.lunath.top/gmy/Lunath_Box_10.0.10.exe 实测 404。
+也就是说官网"下载最新版"按钮现在就是坏链。
+在把 changelog 的 10.1.0 条目部署上线之前，必须先把
+Lunath_Box_10.1.0.exe 放到 asset 声明的地址，否则会把同一个坏链故障
+从 10.0.10 平移到 10.1.0。deploy.sh 第 7 步会对此报警，别忽略。
+
+四 发布渠道分工
+
+  源码仓库    GitCode 打 tag 后自动生成的 4 个 source code 存档(zip/tar.gz/tar.bz2/tar)
+  安装包      Release 页面附件(能传则传) + 官网下载页直链
+  本目录      保留各历史版本发行文件，不覆盖；安装包本体不进源码仓库(见根 .gitignore)

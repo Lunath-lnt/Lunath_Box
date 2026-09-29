@@ -1,0 +1,97 @@
+# ===== 依赖与构建产物 =====
+node_modules/
+.next/
+out/
+dist/
+target/
+**/src-tauri/target/
+*.log
+debug.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# C# / .NET 编译输出（源码在 1纯源码/客户端/tools 与 monitor，输出不入库）
+bin/
+obj/
+**/monitor/bin/
+**/monitor/obj/
+*.pdb
+
+# 打包中间件与产物
+payload.zip
+*.msi
+*.msix
+*.appx
+installer/LunathBox_*.exe
+
+# ===== 发行产物不随源码分发（进 2发布版，公开渠道用 Release 附件/直链） =====
+*.exe
+*.7z
+*.zip
+Lunath_Box_*_backup_*.zip
+
+# ===== 第三方专有二进制（禁止公开再分发，构建前从发行包补齐） =====
+1纯源码/客户端/nvidiaProfileInspector.exe
+1纯源码/客户端/nvidiaProfileInspector.exe.config
+1纯源码/客户端/Reference.xml
+1纯源码/客户端/src-tauri/resources/binaries/PawnIO_setup.exe
+1纯源码/客户端/src-tauri/resources/binaries/fxvad/fxvad.sys
+1纯源码/客户端/src-tauri/resources/binaries/fxvad/fxvad.inf
+1纯源码/客户端/src-tauri/resources/binaries/fxvad/fxvadntamd64.cat
+1纯源码/客户端/src-tauri/resources/qishui-auth/bdms.node
+1纯源码/客户端/src-tauri/resources/qishui-auth/metasecml.dll
+1纯源码/客户端/src-tauri/resources/qishui-auth/node.exe
+1纯源码/客户端/汽水文件/
+1纯源码/客户端/src-tauri/resources/binaries/icc-tools/
+
+# ===== 凭据与本机运维信息（绝对禁止入库） =====
+.adminkey
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.ppk
+id_rsa*
+sshpassext/
+SSH_ASKPASS*
+
+# ===== 服务器运行态与访客数据（隐私，且覆盖会丢线上内容） =====
+1纯源码/管理端/data/mood_posts.json
+1纯源码/管理端/data/feedback.json
+1纯源码/管理端/data/uploads/
+1纯源码/管理端/downloads/
+1纯源码/管理端/_backup/
+
+# ===== 本地参考资料与第三方源码快照 =====
+Mineradio-main/
+CrystalDiskInfo-master/
+Pavise-Game-main/
+SteamTools-develop/
+LunathBox-main/
+doralite_lite-main/
+RyTuneX-main/
+Steam520-main/
+liquid-glass-main/
+Lunath-Tools/
+box-server/
+LunathBox_网页_源码/
+icon-src.png
+
+# ===== 本地编辑/调试工具目录 =====
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.uploads/
+.shared-target/
+.asset_backup_app/
+
+# ===== 内部交接与检查脚本（不对公开仓库分发） =====
+4进度日志与开源许可/交接说明.txt
+4进度日志与开源许可/工作注意事项.md
+4进度日志与开源许可/交接文档_*.md
+4进度日志与开源许可/发布前检查.sh

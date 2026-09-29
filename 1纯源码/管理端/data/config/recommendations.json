@@ -1,0 +1,137 @@
+{
+  "update_time": "2026-09-28",
+  "items": [
+    {
+      "name": "Watt Toolkit",
+      "desc": "Steam++ 全能网络加速工具，开源免费、支持 GitHub/Steam 等加速。",
+      "icon": "watt-toolkit",
+      "url": "https://steampp.net/"
+    },
+    {
+      "name": "Pyisland",
+      "desc": "Windows 灵动岛新时代 — 打造现代控制中心",
+      "icon": "pyisland",
+      "url": "https://pyisland.com/"
+    },
+    {
+      "name": "图吧工具箱-CE",
+      "desc": "WinUI 3 原生 · 完全免费 · 开源 PC 硬件检测利器",
+      "icon": "tuba",
+      "url": "https://tubawinui3.cn/"
+    },
+    {
+      "name": "MCTier",
+      "desc": "虚拟局域网通用组网工具",
+      "icon": "mctier",
+      "url": "https://mctier.pmhs.top/"
+    },
+    {
+      "name": "SJMCL",
+      "desc": "上海交通大学开发的第三方我的世界启动器",
+      "icon": "sjmcl",
+      "url": "https://mc.sjtu.cn/sjmcl/"
+    },
+    {
+      "name": "Axolotl Launcher",
+      "desc": "Tauri v2 · Rust · Vue 3 免费、开源、无广告的跨平台 Minecraft Java 版启动器",
+      "icon": "axolotl",
+      "url": "https://axlmc.org/"
+    },
+    {
+      "name": "东东电竞",
+      "desc": "@i18n:tools.ddegameDesc",
+      "icon": "ddegame",
+      "url": "https://www.ddegame.cn/"
+    },
+    {
+      "name": "火绒安全",
+      "desc": "@i18n:tools.huorongDesc",
+      "icon": "huorong",
+      "url": "https://www.huorong.cn/"
+    },
+    {
+      "name": "Steam",
+      "desc": "@i18n:tools.steamDesc",
+      "icon": "steam",
+      "url": "https://store.steampowered.com/"
+    },
+    {
+      "name": "Epic Games",
+      "desc": "@i18n:tools.epicGamesDesc",
+      "icon": "epic-games",
+      "url": "https://www.epicgames.com/"
+    },
+    {
+      "name": "NVIDIA APP",
+      "desc": "@i18n:tools.nvidiaAppDesc",
+      "icon": "nvidia-app",
+      "url": "https://www.nvidia.cn/software/nvidia-app/"
+    },
+    {
+      "name": "PCL2",
+      "desc": "@i18n:tools.pcl2Desc",
+      "icon": "pcl2",
+      "url": "https://ifdian.net/a/LTcat"
+    },
+    {
+      "name": "OBS Studio",
+      "desc": "@i18n:tools.obsDesc",
+      "icon": "obs",
+      "url": "https://obsproject.com/download"
+    },
+    {
+      "name": "Wallpaper Engine",
+      "desc": "在 Windows 桌面上使用精美绝伦的动态壁纸。",
+      "icon": "wallpaper",
+      "url": "https://www.wallpaperengine.io/zh-hans"
+    },
+    {
+      "name": "TieZ",
+      "desc": "开源美观剪切板工具",
+      "icon": "tiez",
+      "url": "https://tiez.name666.top/zh/"
+    },
+    {
+      "name": "Mineradio",
+      "desc": "随音乐律动的沉浸式可视化音乐播放器，把每一首歌，变成一场只属于你的私人视觉演出。",
+      "icon": "mr",
+      "url": "https://mineradio.cn/"
+    },
+    {
+      "name": "DeepSeek Harness",
+      "desc": "@i18n:tools.deepseekHarnessDesc",
+      "icon": "deepseek",
+      "url": "https://www.deepseek.com/harness/"
+    },
+    {
+      "name": "灵动标签",
+      "desc": "@i18n:tools.lingtabDesc",
+      "icon": "lingtab",
+      "url": "https://lingtab.nexbox.top/"
+    },
+    {
+      "name": "落雪音乐",
+      "desc": "@i18n:tools.lxmusicDesc",
+      "icon": "lx",
+      "url": "https://lxmusic.toside.cn/"
+    },
+    {
+      "name": "游戏加加",
+      "desc": "@i18n:tools.gameppDesc",
+      "icon": "gamepp",
+      "url": "https://gamepp.com/"
+    },
+    {
+      "name": "鼠大侠",
+      "desc": "@i18n:tools.shudaxiaDesc",
+      "icon": "sdx",
+      "url": "https://www.shudaxia.com/"
+    },
+    {
+      "name": "鼠鼠格式",
+      "desc": "一款鼠鼠主题、可离线使用的 Windows 文件格式转换工具。",
+      "icon": "mouse-idle",
+      "url": "https://github.com/LaoFeng-mouse/flyingmouse-format"
+    }
+  ]
+}

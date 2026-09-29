@@ -1,0 +1,8 @@
+{
+  "update_time": "2026-09-27",
+  "drivers": [
+    { "id": "razer", "name": "雷蛇 Razer", "icon": "", "url": "https://synapse.razer.com/", "kind": "online" },
+    { "id": "logitech", "name": "罗技 Logitech", "icon": "", "url": "https://www.logitechg.com/en-us/software/ghub", "kind": "download" },
+    { "id": "steelseries", "name": "赛睿 SteelSeries", "icon": "", "url": "https://steelseries.com/gg", "kind": "download" }
+  ]
+}

@@ -1,0 +1,81 @@
+"use client";
+
+// Lunath Box 更新检查 —— 指向自托管 box.lunath.top 的 release API。
+// （原 GitCode 仓库 Lunath/lunathbox 已弃用，不再依赖第三方代码托管；
+//   换服务器时只需改 DNS，本文件无需改动。）
+const BOX_API_BASE = "https://box.lunath.top/api";
+
+export interface ReleaseInfo {
+  tag_name: string;
+  name: string;
+  body: string;
+  assets: Array<{
+    name: string;
+    browser_download_url: string;
+    size: number;
+  }>;
+  published_at: string;
+  html_url: string;
+}
+
+// 自托管服务: 列表接口不返回 html_url, 统一指向官网
+function releaseHtmlUrl(tagName: string): string {
+  return `https://box.lunath.top/releases/tag/${encodeURIComponent(tagName)}`;
+}
+
+export async function fetchLatestRelease(): Promise<ReleaseInfo | null> {
+  try {
+    const response = await fetch(`${BOX_API_BASE}/releases/latest`);
+    if (!response.ok) return null;
+    const data = await response.json();
+    if (!data) return null;
+    return { ...data, html_url: releaseHtmlUrl(data.tag_name) };
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchAllReleases(): Promise<ReleaseInfo[]> {
+  try {
+    const response = await fetch(`${BOX_API_BASE}/releases`);
+    if (!response.ok) return [];
+    const data = await response.json();
+    if (!Array.isArray(data)) return [];
+    return data.map((r: ReleaseInfo) => ({
+      ...r,
+      html_url: releaseHtmlUrl(r.tag_name),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchReleaseByTag(tag: string): Promise<ReleaseInfo | null> {
+  try {
+    const response = await fetch(
+      `${BOX_API_BASE}/releases/tags/${encodeURIComponent(tag)}`
+    );
+    if (!response.ok) return null;
+    const data = await response.json();
+    return { ...data, html_url: releaseHtmlUrl(data.tag_name) };
+  } catch {
+    return null;
+  }
+}
+
+export function compareVersions(current: string, latest: string): boolean {
+  const cleanCurrent = current.replace(/^v/, "");
+  const cleanLatest = latest.replace(/^v/, "");
+
+  const currentParts = cleanCurrent.split(".").map(Number);
+  const latestParts = cleanLatest.split(".").map(Number);
+
+  for (let i = 0; i < Math.max(currentParts.length, latestParts.length); i++) {
+    const currentPart = currentParts[i] || 0;
+    const latestPart = latestParts[i] || 0;
+
+    if (latestPart > currentPart) return true;
+    if (latestPart < currentPart) return false;
+  }
+  return false;
+}

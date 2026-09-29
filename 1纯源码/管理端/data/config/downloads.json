@@ -1,0 +1,18 @@
+{
+  "update_time": "2026-09-29",
+  "follow_latest": true,
+  "exe_url": "https://pan.lunath.top/gmy/Lunath_Box_10.1.0.exe",
+  "zip_url": "",
+  "version": "",
+  "date": "",
+  "req": "Windows 10 / 11 · x86_64",
+  "clone_cmd": "git clone https://gitcode.com/Lunath/Lunath_Box.git\ncd Lunath_Box",
+  "mirrors": [],
+  "repos": [
+    {
+      "name": "GitCode",
+      "tag": "开源仓库",
+      "url": "https://gitcode.com/Lunath/Lunath_Box"
+    }
+  ]
+}

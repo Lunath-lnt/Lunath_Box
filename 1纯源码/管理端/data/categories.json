@@ -1,0 +1,8 @@
+[
+  { "id": 1, "name": "突击步枪", "icon": "rifle", "sort_order": 1 },
+  { "id": 2, "name": "冲锋枪", "icon": "smg", "sort_order": 2 },
+  { "id": 3, "name": "狙击步枪", "icon": "sniper", "sort_order": 3 },
+  { "id": 4, "name": "机枪", "icon": "mg", "sort_order": 4 },
+  { "id": 5, "name": "霰弹枪", "icon": "shotgun", "sort_order": 5 },
+  { "id": 6, "name": "手枪", "icon": "pistol", "sort_order": 6 }
+]

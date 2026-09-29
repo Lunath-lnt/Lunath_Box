@@ -1,0 +1,272 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="下载Lunath Box v10.1.0 — 为现代玩家打造的游戏工具箱。集成硬件信息、辅助准星、显示滤镜、悬浮面板、显卡改写、音乐播放器、N 卡设置、三角洲 DLSS 等工具，以及内存清理、着色器缓存清理、内存限制、ACE 优化、关闭 Windows 更新、外设/网络/电源管理、启动项管理等系统优化。提供官网极速源与 GitCode 开源仓库，全部代码开源。">
+  <link rel="icon" href="logo/LunathBoxB.png" type="image/png">
+  <link rel="alternate icon" href="favicon.ico" type="image/x-icon">
+  <link rel="shortcut icon" href="logo/LunathBoxB.png" type="image/png">
+  <title>下载Lunath Box - Lunath Box 官方版多源下载</title>
+  <link rel="canonical" href="https://box.lunath.top/download.html">
+  <link rel="stylesheet" href="styles.index.css?v=49">
+  <script>
+    (function () {
+      /* 进入页面始终回到顶部：避免浏览器恢复滚动位置，导致导航状态(全宽/胶囊)不一致 */
+      if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+      window.scrollTo(0, 0);
+      document.documentElement.classList.add('js');
+      var s = localStorage.getItem('lunathbox-theme');
+      var dark = s ? s === 'dark' : false;
+      if (dark) document.documentElement.classList.add('dark');
+    })();
+  </script>
+</head>
+<body>
+
+<!-- ░░ 动态极光背景 ░░ -->
+<div class="aurora" aria-hidden="true">
+  <span class="b1"></span><span class="b2"></span><span class="b3"></span><span class="b4"></span><span class="b5"></span>
+</div>
+
+<!-- ░░ NAV ░░ -->
+<nav class="nav">
+  <div class="container nav-inner">
+    <a class="nav-brand" href="index.html">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 34 34" fill="none"><path d="M17 3.4 29.4 10.5v13L17 30.6 4.6 23.5v-13L17 3.4Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M4.6 10.5 17 17.4l12.4-6.9M17 17.4v13.2" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span>
+      <span class="brand-word">Lunath Box</span></a>
+    <ul class="nav-links">
+      <li><a href="index.html">主页</a></li>
+      <li><a href="download.html" class="active">下载</a></li>
+      <li><a href="changelog.html">更新日志</a></li>
+      <li><a href="author.html">作者</a></li>
+      <li><a href="feedback/">问题反馈</a></li>
+      <li><a href="docs.html">使用文档</a></li>
+      <li><a href="love.html">心境</a></li>
+    </ul>
+    <div class="nav-right">
+      <button class="theme-toggle" id="themeToggle" aria-label="切换主题">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+      <button class="btn btn-invert" id="navDl" type="button">极速下载</button>
+      <button class="nav-menu-btn" id="menuBtn" aria-label="菜单">
+        <svg viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round">
+          <line x1="3" y1="7" x2="21" y2="7"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="17" x2="21" y2="17"></line>
+        </svg>
+      </button>
+    </div>
+  </div>
+</nav>
+<!-- 抽屉移出 nav：避免 backdrop-filter 嵌套失效导致浮岛抽屉无模糊 -->
+<div class="nav-drawer" id="drawer">
+  <ul class="nav-drawer-links">
+    <li><a href="index.html">主页</a></li>
+    <li><a href="download.html">下载</a></li>
+    <li><a href="changelog.html">更新日志</a></li>
+    <li><a href="author.html">作者</a></li>
+    <li><a href="feedback/">问题反馈</a></li>
+    <li><a href="docs.html">使用文档</a></li>
+    <li><a href="love.html">心境</a></li>
+  </ul>
+</div>
+
+<!-- ░░ DOWNLOAD ░░ -->
+<section>
+  <div class="container page-head">
+    <div class="sec-head reveal">
+      <div class="sec-eyebrow">Download</div>
+      <h1 class="sec-title">下载Lunath Box</h1>
+      <p class="sec-desc">为现代玩家打造的游戏工具箱 · 免费开源 · 纯本地运行</p>
+    </div>
+
+    <div class="dl-bar reveal">
+      <div class="dl-bar-item"><span class="k">最新版本</span><span class="v" id="dlbVer">v10.1.0</span></div>
+      <span class="dl-bar-sep"></span>
+      <div class="dl-bar-item"><span class="k">系统要求</span><span class="v" id="dlbReq">Windows 10 / 11 · x86_64</span></div>
+      <span class="dl-bar-sep"></span>
+      <div class="dl-bar-item"><span class="k">发行日期</span><span class="v" id="dlbDate">2026-09-25</span></div>
+      <a class="dl-bar-link" href="changelog.html">查看更新日志 →</a>
+    </div>
+
+    <div class="dl-grid">
+
+      <!-- Windows 正式版 -->
+      <div class="dl-card reveal">
+        <div class="dl-card-head">
+          <div class="cell-icon ic-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg></div>
+          <div class="dl-card-title">Windows 正式版</div>
+        </div>
+        <p class="dl-card-desc">官方安装包，双击安装并自动创建快捷方式，适合绝大多数用户。</p>
+
+        <div class="dl-group">官方源下载<span class="dl-tag">最快</span></div>
+        <div class="dl-list">
+          <button class="btn btn-invert" id="dlExeBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+            立即下载 (x64)<span class="dl-meta">EXE</span>
+          </button>
+          <div class="hint" id="dlExeNote" style="display:none;margin-top:8px">官方安装包尚未发布，敬请期待。</div>
+        </div>
+      </div>
+
+      <!-- 开源仓库 -->
+      <div class="dl-card reveal">
+        <div class="dl-card-head">
+          <div class="cell-icon ic-violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></div>
+          <div class="dl-card-title">开源仓库</div>
+        </div>
+        <p class="dl-card-desc">Lunath Box所有代码全部开源（GPL-3.0），可自由审计、构建与贡献。</p>
+
+        <div class="dl-group">代码仓库</div>
+        <div class="dl-list" id="dlRepos"><div class="hint">暂未配置仓库链接。</div></div>
+
+        <div class="dl-group">从源码构建</div>
+        <pre class="dl-code"><code><span class="cm"># 1. 克隆仓库</span>
+<span id="dlCloneLine">git clone https://box.lunath.top.git</span>
+
+<span class="cm"># 2. 安装前端依赖</span>
+npm install
+
+<span class="cm"># 3. 启动开发模式（带热重载）</span>
+npm run tauri:dev
+
+<span class="cm"># 4. 构建生产版本</span>
+npm run tauri:build</code></pre>
+      </div>
+
+    </div>
+
+    <div class="dl-note reveal">
+      <b>下载提示</b>：若浏览器提示「保留文件」或下载拦截，选择保留即可；安装过程需要管理员权限属正常行为。
+      使用问题请查阅 <a href="docs.html">使用文档</a>，或在 <a href="feedback/">问题反馈</a> 提交日志。
+      <br>数字签名即将由 SignPath 提供
+    </div>
+  </div>
+</section>
+
+<!-- ░░ FOOTER ░░ -->
+<footer>
+  <div class="container footer-inner">
+    <div class="footer-brand">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 34 34" fill="none"><path d="M17 3.4 29.4 10.5v13L17 30.6 4.6 23.5v-13L17 3.4Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M4.6 10.5 17 17.4l12.4-6.9M17 17.4v13.2" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span>
+      <span class="brand-word">Lunath Box</span>
+    </div>
+    <div class="footer-note">
+      为现代玩家打造的游戏工具箱<br>
+      <span style="opacity:.7">© 2026 Lunath Box · All rights reserved</span> <span id="icp-line" style="display:none"></span>
+    </div>
+  </div>
+</footer>
+
+<script>
+  (function () {
+    var btn = document.getElementById('themeToggle');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var dark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('lunathbox-theme', dark ? 'dark' : 'light');
+    });
+  })();
+  (function () {
+    var menuBtn = document.getElementById('menuBtn');
+    var drawer = document.getElementById('drawer');
+    if (menuBtn && drawer) {
+      menuBtn.addEventListener('click', function () { drawer.classList.toggle('open'); });
+      document.addEventListener('click', function (e) {
+        if (!drawer.contains(e.target) && !menuBtn.contains(e.target)) drawer.classList.remove('open');
+      });
+    }
+  })();
+  /* 灵动岛导航：下拉后收缩为居中悬浮胶囊 */
+  (function () {
+    var nav = document.querySelector('.nav');
+    if (!nav) return;
+    var pinned = false;
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function update() {
+      var p = (window.scrollY || window.pageYOffset) > 60;
+      if (p !== pinned) { pinned = p; nav.classList.toggle('is-pinned', p); }
+    }
+    window.addEventListener('scroll', update, { passive: true });
+    if (!reduce) update();
+  })();
+  (function () {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e, i) {
+        if (e.isIntersecting) {
+          setTimeout(function () { e.target.classList.add('in'); }, (i % 5) * 90);
+          io.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
+    document.querySelectorAll('.reveal').forEach(function (el) { io.observe(el); });
+  })();
+</script>
+
+<script>document.addEventListener("contextmenu",function(e){e.preventDefault();});</script>
+
+  <script>
+  /* 下载链接全部运行时解析(不在 HTML 中, 悬停/右键/查看源码均不暴露) */
+  (function(){
+    var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
+    var SELF=/^https:\/\/box\.lunath\.top\//;
+    function openUrl(u){ if(!u)return; if(SELF.test(u)){window.location.href=u;}else{window.open(u,'_blank','noopener');} }
+    function dynList(container,items,kind,emptyHint){
+      var withUrl=(items||[]).filter(function(x){return x&&x.url;});
+      if(!withUrl.length){container.innerHTML='<div class="hint">'+emptyHint+'</div>';return;}
+      container.innerHTML='';
+      withUrl.forEach(function(it){
+        var b=document.createElement('button');
+        b.type='button';
+        b.className='btn btn-ghost';
+        b.innerHTML=(kind==='mirror'
+          ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>'
+          : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>')
+          + '<span>'+esc(it.name)+'</span>'+(it.tag?'<span class="dl-meta">'+esc(it.tag)+'</span>':'');
+        (function(url){b.addEventListener('click',function(){openUrl(url);});})(it.url);
+        container.appendChild(b);
+      });
+    }
+    fetch('/config/downloads.json').then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})
+    .then(function(dl){
+      dl=dl||{};
+      return fetch('/api/releases/latest').then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})
+      .then(function(rel){
+        var assets=(rel&&rel.assets)||[];
+        var exe=dl.exe_url||'';
+        if(!exe&&dl.follow_latest!==false){var a=assets.find(function(x){return /\.exe$/i.test(x.name||'');});if(a)exe=a.browser_download_url||'';}
+        if(dl.version)document.getElementById('dlbVer').textContent=dl.version;
+        else if(rel&&rel.name)document.getElementById('dlbVer').textContent=rel.name;
+        if(dl.req)document.getElementById('dlbReq').textContent=dl.req;
+        if(dl.date)document.getElementById('dlbDate').textContent=dl.date;
+        else if(rel&&rel.published_at)document.getElementById('dlbDate').textContent=String(rel.published_at).slice(0,10);
+        var exeBtn=document.getElementById('dlExeBtn');
+        if(exe){ exeBtn.style.display=''; document.getElementById('dlExeNote').style.display='none';
+          exeBtn.addEventListener('click',function(){openUrl(exe);});
+        } else { exeBtn.style.display='none'; document.getElementById('dlExeNote').style.display=''; }
+        dynList(document.getElementById('dlRepos'),dl.repos||[],'repo','暂未配置仓库链接。');
+        if(dl.clone_cmd)document.getElementById('dlCloneLine').textContent=dl.clone_cmd;
+      });
+    });
+  })();
+  </script>
+  <script src="assets/dl-nav.js?v=2"></script>
+
+  <script>
+  (function(){
+    fetch('/config/site.json').then(function(r){return r.json();}).then(function(c){
+      if(!c)return;
+      document.querySelectorAll('[data-slot]').forEach(function(el){
+        var k=el.getAttribute('data-slot');var u=c[k];
+        if(u){var im=el.querySelector('.slot-img');if(im){im.src=u;el.classList.add('has-img');}}
+      });
+      function set(id,v){var e=document.getElementById(id);if(e&&v)e.textContent=v;}
+      set('author-name',c.author_name);set('author-role',c.author_role);set('author-desc',c.author_desc);
+      var av=document.getElementById('author-avatar');if(av&&c.author_avatar){av.src=c.author_avatar;av.style.display='block';}
+      var ic=document.getElementById('icp-line');if(ic){if(c.icp){ic.textContent=c.icp;ic.style.display='';}}
+    }).catch(function(){});
+  })();
+  </script>
+  <script src="assets/hidden-links.js?v=2"></script>
+</body>
+</html>

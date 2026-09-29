@@ -1,0 +1,13 @@
+﻿桌面客户端
+TypeScript 和 TSX 位于 1纯源码\客户端\src。
+Rust 位于 1纯源码\客户端\src-tauri\src 和 1纯源码\客户端\src-tauri\nx-dl-engine。
+安装器前端 TypeScript 和 TSX 位于 3图标和UI\安装器UI源码，安装器 Rust 位于 1纯源码\客户端\installer\src-tauri\src。
+卸载器前端 TypeScript 和 TSX 位于 1纯源码\客户端\uninstaller\src，卸载器 Rust 位于 1纯源码\客户端\uninstaller\src-tauri\src。
+网站客户端
+HTML、CSS 和 JavaScript 位于 1纯源码\管理端\public。
+网站管理端
+HTML、CSS 和 JavaScript 位于 1纯源码\管理端\admin。
+网站后端
+JavaScript 位于 1纯源码\管理端\server.cjs。
+接口配置位于 1纯源码\管理端\data\config，后端默认端口为 5216，仅监听本机地址 127.0.0.1。
+运行时数据位于 1纯源码\管理端\data（心声墙留言 mood_posts.json、反馈 feedback.json），由后端自动读写。

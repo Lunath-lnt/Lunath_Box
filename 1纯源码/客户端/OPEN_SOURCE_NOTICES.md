@@ -1,0 +1,42 @@
+Lunath Box 10.1.0 开源与版权说明
+
+本项目是基于 NexBox（原作者 MuLiuSaMa）的二次开发版本，主体按 GPL-3.0 发布。原项目地址：https://github.com/MuLiuSaMa/NexBox
+
+本版本的修改包括界面调整、下载线程设置、管理端配置、推荐工具配置、背景配置、启动进程与游戏进程优化合并、以及相关问题修复。完整许可证文本见 LICENSE 文件。
+
+分发本项目或修改版本时，请保留 LICENSE、原项目版权与作者信息、源码中的第三方许可证和免责声明，并提供对应的完整源代码。nx-dl-engine 中含有来自 FluxDown 的 AGPL-3.0 相关代码；React、Chart.js、winapp2.ini 及其他组件仍按各自许可证执行。
+
+一、公开源码中不包含的运行组件
+
+以下文件因许可证或体积原因不进公开源码仓库（由根目录与各工程的 .gitignore 排除），
+本地构建前需从对应版本的发行包解出，或在本地自行编译/下载：
+
+  nvidiaProfileInspector.exe / .config / Reference.xml
+    NVIDIA 配置工具第三方可执行文件，构建时随包打进 resources
+  src-tauri/resources/binaries/PawnIO_setup.exe
+    PawnIO 反作弊驱动安装器，第三方分发
+  src-tauri/resources/binaries/icc-tools/（DVChange.exe、GammaAdjust.exe、GammaApplier.exe、icc_gen.exe、xcalib.exe）
+    ICC/亮度调节第三方命令行工具集
+  src-tauri/resources/binaries/fxvad/（fxvad.sys、fxvad.inf、fxvadntamd64.cat、fxdevcon64.exe）
+    虚拟音频驱动本体，第三方预编译组件，仓库内只保留 presets 数据；驱动文件从发行包补齐
+  src-tauri/resources/qishui-auth/ 下 bdms.node、metasecml.dll、node.exe
+    音乐平台签名所需的专有二进制，无再分发授权，禁止公开分发
+  monitor/bin/Release/net48/、tools/bin|obj
+    C# 传感器服务编译输出，可用仓库内源码重新编译得到
+  安装器/卸载器的 payload.zip
+    构建中间产物，由打包流程生成
+
+二、构建完整性自检
+
+  cd 1纯源码/客户端/src-tauri
+  node -e "for(const r of require('./tauri.conf.json').bundle.resources){const p=require('path').resolve('.',r.replace(/\/\*$/,''));try{require('fs').statSync(p)}catch(e){console.log('缺失 '+r)}}"
+
+逐行输出"缺失 ..."即为需要补齐的项；无输出表示可构建。
+
+三、其他
+
+未确认再分发授权的动漫图片、游戏素材、品牌图标不应直接放入公开发行包。
+管理端上传的背景图与用户图片属于运行时内容，不内置在公开发行包中，也不改变本项目源码许可证。
+公开源码不含任何服务器地址、口令、密钥与访客数据；部署所需的配置项由部署脚本在服务器本机生成。
+
+项目开源入口：https://gitcode.com/Lunath/Lunath_Box
