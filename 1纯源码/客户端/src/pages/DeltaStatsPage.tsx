@@ -2356,16 +2356,34 @@ export default function DeltaStatsPage() {
           <SegmentedTabs items={menuItems} value={activeTab} onChange={setActiveTab} />
 
           {activeTab === "personal" && (
-            <PersonalDetail
-              roleInfo={roleInfo || ({ openid: "", area: "" } as RoleInfo)}
-              onSwitchMode={() => {}}
-              onSessionExpired={handleSessionExpired}
-            />
+            <Box className="lunathbox-panel">
+              <PersonalDetail
+                roleInfo={roleInfo || ({ openid: "", area: "" } as RoleInfo)}
+                onSwitchMode={() => {}}
+                onSessionExpired={handleSessionExpired}
+              />
+            </Box>
           )}
-          {activeTab === "battle" && <BattleStats onSessionExpired={handleSessionExpired} />}
-          {activeTab === "analysis" && <AnalyzerStats onSessionExpired={handleSessionExpired} />}
-          {activeTab === "loot" && <LootStats onSessionExpired={handleSessionExpired} />}
-          {activeTab === "collection" && <Collections />}
+          {activeTab === "battle" && (
+            <Box className="lunathbox-panel">
+              <BattleStats onSessionExpired={handleSessionExpired} />
+            </Box>
+          )}
+          {activeTab === "analysis" && (
+            <Box className="lunathbox-panel">
+              <AnalyzerStats onSessionExpired={handleSessionExpired} />
+            </Box>
+          )}
+          {activeTab === "loot" && (
+            <Box className="lunathbox-panel">
+              <LootStats onSessionExpired={handleSessionExpired} />
+            </Box>
+          )}
+          {activeTab === "collection" && (
+            <Box className="lunathbox-panel">
+              <Collections />
+            </Box>
+          )}
         </VStack>
       )}
     </Box>

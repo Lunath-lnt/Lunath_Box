@@ -1,11 +1,12 @@
 "use client";
 
 import { Box, useColorModeValue } from "@chakra-ui/react";
-import { ReactNode, useEffect, useRef, useState, useMemo } from "react";
+import { ReactNode, useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { useLocation } from "react-router-dom";
 import { Sidebar } from "./sidebar";
 import { TitleBar } from "./title-bar";
 import { MRBackground } from "./MRBackground";
+import { ManagedBackground } from "./managed-background";
 import { FloatingScrollbar } from "./floating-scrollbar";
 import { useBackground } from "@/contexts/background-context";
 import { useAppStartup } from "@/contexts/app-startup-context";
@@ -15,6 +16,8 @@ import { DockShell } from "./shells/dock-shell";
 import { ConsoleShell } from "./shells/console-shell";
 import { MosaicShell } from "./shells/mosaic-shell";
 import { PaperShell } from "./shells/paper-shell";
+import { GlassShell } from "./shells/glass-shell";
+import { usePageReplay } from "./shells/shared";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { store } from "@/lib/store";
@@ -50,12 +53,22 @@ export function useNavPosition() {
 
 interface MainLayoutProps {
   children: ReactNode;
+  /**
+   * 启动揭示阶段：
+   *   startup —— 启动页期间，背景与主界面一律不挂载（启动期不铺壁纸，省 GPU 也不闪）
+   *   bg      —— 初始化已完成，先把背景铺出来
+   *   ui      —— 背景就位后，再进入主界面
+   */
+  phase?: "startup" | "bg" | "ui";
+  /** 背景就位（首张壁纸解码上屏或确定取不到）时回调 */
+  onBackgroundReady?: () => void;
 }
 
-export function MainLayout({ children }: MainLayoutProps) {
+export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLayoutProps) {
   const bgColor = useColorModeValue("#fafafa", "#0a0a0a");
   const {
     backgroundMode,
+    backgroundModeUserChosen,
     customBgImages,
     activeBgIndex,
     dynamicBgVideo,
@@ -63,6 +76,7 @@ export function MainLayout({ children }: MainLayoutProps) {
     presetBackgrounds,
     backgroundBlur,
     jellyBounceEnabled,
+    carouselEnabled,
     mrColorMode,
     mrCustomColor,
   } = useBackground();
@@ -74,8 +88,40 @@ export function MainLayout({ children }: MainLayoutProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [videoReady, setVideoReady] = useState(false);
   const { siteConfig } = useAppStartup();
-  const managedHomeBackground = siteConfig.home_background_url || null;
+  // 管理端下发的壁纸：background_images 是列表，老配置只有 home_background_url 时也能用
+  const managedUrls = useMemo(() => {
+    const list = Array.isArray(siteConfig.background_images) ? siteConfig.background_images : [];
+    const single = siteConfig.home_background_url;
+    const all = single ? [...list, single] : [...list];
+    return Array.from(new Set(all.filter((u): u is string => typeof u === "string" && u.length > 0)));
+  }, [siteConfig.background_images, siteConfig.home_background_url]);
   const idCounter = useRef(0);
+  // 经典外壳的内容层：换页时只重放进入动画，不重挂载（其余五种风格在 ContentFrame 里同款处理）
+  const pageRef = usePageReplay(location.pathname);
+
+  // 启动揭示时序：startup 阶段什么都不铺；bg 阶段只铺背景；ui 阶段才挂顶栏与页面
+  const bgOn = phase !== "startup";
+  const chromeOn = phase === "ui";
+  // bg 阶段的最短停留：壁纸命中缓存时会瞬间就绪，不留一点时间的话启动页那 0.4s 淡出
+  // 会被直接掐掉，看起来就是"啪"地跳进主界面。最长停留则兜住断网/图挂了的场景。
+  const bgReadyNotBeforeRef = useRef(0);
+  const onReadyRef = useRef(onBackgroundReady);
+  onReadyRef.current = onBackgroundReady;
+  const revealUi = useCallback(() => {
+    const wait = Math.max(0, bgReadyNotBeforeRef.current - Date.now());
+    window.setTimeout(() => onReadyRef.current?.(), wait);
+  }, []);
+  useEffect(() => {
+    // CSS 靠这个标记决定"屏幕上确实有壁纸"时才启用毛玻璃，避免无壁纸时卡片发灰
+    document.documentElement.dataset.bgOn = bgOn ? "1" : "0";
+  }, [bgOn]);
+  useEffect(() => {
+    if (phase !== "bg") return;
+    bgReadyNotBeforeRef.current = Date.now() + 420;
+    // 兜底：壁纸一直加载不出来（断网、图挂了）也不能卡在只有背景的一步
+    const timer = setTimeout(revealUi, 900);
+    return () => clearTimeout(timer);
+  }, [phase, revealUi]);
 
   // MR 背景配色：适配主题色（config.primaryColor）或自定义颜色，派生三通道霓虹色
   const mrColors = useMemo(() => {
@@ -89,6 +135,16 @@ export function MainLayout({ children }: MainLayoutProps) {
   const showDynamicBg = backgroundMode === "dynamic" && dynamicBgVideo;
   const showPresetBg = backgroundMode === "preset" && activePreset;
   const showMrBg = backgroundMode === "mr";
+  // 托管背景出现条件：用户没主动挑过背景时全站兜底（首启自动写入的默认渐变不算主动挑）；
+  // 用户自己选的图片/视频背景优先，首页仍由管理端说了算（动态视频例外，
+  // 不能让静态图盖住用户自己选的壁纸视频）。
+  const userChoseOwnBg =
+    backgroundMode === "image" ||
+    backgroundMode === "dynamic" ||
+    ((backgroundMode === "mr" || backgroundMode === "preset") && backgroundModeUserChosen);
+  const showManagedBg =
+    managedUrls.length > 0 &&
+    (!userChoseOwnBg || (location.pathname === "/" && backgroundMode !== "dynamic"));
   // 始终保存最新的"是否显示动态背景"，供窗口可见性监听使用（避免 effect 反复重订阅）
   const showDynamicBgRef = useRef(showDynamicBg);
   useEffect(() => {
@@ -141,7 +197,7 @@ export function MainLayout({ children }: MainLayoutProps) {
   useEffect(() => {
     let bgColorToUse = bgColor;
 
-    if (showImageBg || showPresetBg || showDynamicBg || showMrBg) {
+    if (bgOn && (showImageBg || showPresetBg || showDynamicBg || showMrBg || showManagedBg)) {
       bgColorToUse = "transparent";
     }
 
@@ -150,7 +206,7 @@ export function MainLayout({ children }: MainLayoutProps) {
     return () => {
       document.body.style.backgroundColor = "";
     };
-  }, [showImageBg, showDynamicBg, showPresetBg, showMrBg, bgColor]);
+  }, [bgOn, showImageBg, showDynamicBg, showPresetBg, showMrBg, showManagedBg, bgColor]);
 
   useEffect(() => {
     // 窗口隐藏时保持暂停，避免切回动态背景后视频在托盘状态下继续解码
@@ -159,41 +215,66 @@ export function MainLayout({ children }: MainLayoutProps) {
     }
   }, [dynamicBgVideo, showDynamicBg]);
 
-  // 窗口最小化 / 隐藏到托盘时自动暂停动态背景视频，减少 CPU 占用；
-  // 恢复显示后自动继续播放。双保险：
-  //   1) 标准 Web API visibilitychange（覆盖最小化场景）
-  //   2) Rust 端 window-visibility-changed 事件（覆盖隐藏到托盘等 visibilitychange 不可靠的场景）
+  // 窗口最小化 / 隐藏到托盘时暂停动态背景视频、并停掉 body 绘制，省 CPU/GPU。
+  //
+  // 这里出过一个很狠的事故（#35 白屏）：以前只要 Rust 报"窗口隐藏"就把 body 设成
+  // content-visibility:hidden，而恢复只依赖 window-visibility-changed 这一条事件。
+  // 用任务栏 / Alt+Tab / 全屏游戏退出唤回窗口时，那条事件根本不会发，body 就一直 hidden，
+  // 用户看到的就是"挂着挂着再打开只剩一片白"（DOM 还在、文字却一行都画不出来）。
+  // 现在三条路一起保证能自愈：
+  //   1) 必须 Rust 说隐藏 + 浏览器自己也说隐藏（且窗口没焦点）才真的停绘；
+  //   2) 每 2s 用页面自身的 visibilityState 复核，事件丢了也能翻回来；
+  //   3) Rust 侧改为按窗口真实状态（is_visible/is_minimized）轮询广播可见性，不再只靠调用点。
   useEffect(() => {
-    const applyVisibility = (visible: boolean) => {
-      // 隐藏时停止 WebView2 GPU 渲染，释放 GPU 资源
-      document.body.style.contentVisibility = visible ? "" : "hidden";
-      // 暂停/恢复视频背景
+    let rustHidden = false;
+
+    // 两件事必须分开判：
+    //   · 停 body 绘制 —— 只有"页面自己也说看不见"才做。判断错了就是永久白屏（#35 的教训：
+    //     Rust 的 hide() 并不总让 Chromium 进入 hidden，于是清除用的 visibilitychange 根本不会来）。
+    //   · 暂停背景视频 —— 看 Rust 的窗口状态就够了。判断错了最多是托盘里多解一会儿码、
+    //     或唤回后 2 秒内画面是静止的，代价小得多。
+    const sync = () => {
+      const stopPaint =
+        rustHidden && document.visibilityState === "hidden" && !document.hasFocus();
+      document.body.style.contentVisibility = stopPaint ? "hidden" : "";
+
       if (!showDynamicBgRef.current) return;
       const video = videoRef.current;
       if (!video) return;
-      if (visible) {
-        video.play().catch(() => {});
-      } else {
+      if (rustHidden) {
         video.pause();
+      } else {
+        video.play().catch(() => {});
       }
     };
 
-    const onVisibilityChange = () => applyVisibility(!document.hidden);
+    const onVisibilityChange = () => sync();
+    const onFocus = () => sync();
     document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("pageshow", onFocus);
+    const poll = window.setInterval(sync, 2000);
 
     let unlisten: UnlistenFn | undefined;
     let disposed = false;
     listen<boolean>("window-visibility-changed", (e) => {
-      applyVisibility(e.payload);
+      rustHidden = !e.payload;
+      sync();
     }).then((fn) => {
       if (disposed) fn();
       else unlisten = fn;
     });
 
+    sync();
     return () => {
       disposed = true;
+      window.clearInterval(poll);
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("pageshow", onFocus);
       unlisten?.();
+      // 组件卸载（理论上只有热更新）时一定把绘制还回来，别把白屏留给下一帧
+      document.body.style.contentVisibility = "";
     };
   }, []);
 
@@ -255,7 +336,7 @@ export function MainLayout({ children }: MainLayoutProps) {
           },
         }}
       >
-        {bgLayers.map((layer) => (
+        {(bgOn ? bgLayers : []).map((layer) => (
           <Box
             key={layer.id}
             position="fixed"
@@ -266,8 +347,8 @@ export function MainLayout({ children }: MainLayoutProps) {
             zIndex={0}
             opacity={layer.fading ? 0 : 1}
             overflow="hidden"
-            transition={layer.fading ? "opacity 0.15s ease-in-out" : undefined}
-            animation={!layer.fading ? "bgFadeIn 0.15s ease-in-out" : undefined}
+            transition={layer.fading ? "opacity 0.4s ease-in-out" : undefined}
+            animation={!layer.fading ? "bgFadeIn 0.4s ease-in-out" : undefined}
           >
             <img
               src={layer.url}
@@ -284,7 +365,7 @@ export function MainLayout({ children }: MainLayoutProps) {
           </Box>
         ))}
       </Box>
-      {showDynamicBg && (
+      {bgOn && showDynamicBg && (
         <Box
           position="fixed"
           top={0}
@@ -315,24 +396,18 @@ export function MainLayout({ children }: MainLayoutProps) {
           />
         </Box>
       )}
-      {showMrBg && !(managedHomeBackground && location.pathname === "/") && (
-        <MRBackground blur={backgroundBlur} colors={mrColors} />
+      {bgOn && showMrBg && !showManagedBg && <MRBackground blur={backgroundBlur} colors={mrColors} />}
+      {bgOn && showManagedBg && (
+        <ManagedBackground
+          urls={managedUrls}
+          blur={backgroundBlur}
+          rotate={carouselEnabled}
+          onReady={revealUi}
+        />
       )}
-      {managedHomeBackground &&
-        location.pathname === "/" &&
-        (backgroundMode === "mr" || backgroundMode === "preset") && (
-          <Box
-            position="fixed"
-            inset="0"
-            backgroundImage={`url(${managedHomeBackground})`}
-            backgroundSize="cover"
-            backgroundPosition="center"
-            pointerEvents="none"
-            zIndex={0}
-          />
-        )}
-      <TitleBar />
-      {style === "classic" ? (
+      {chromeOn && <TitleBar />}
+      {chromeOn &&
+        (style === "classic" ? (
         <>
           <Sidebar />
           <Box
@@ -372,7 +447,8 @@ export function MainLayout({ children }: MainLayoutProps) {
               },
             }}
           >
-            <Box position="relative" minHeight="100%">
+            {/* 换页只重放进入动画，不重挂载子树（见 usePageReplay） */}
+            <Box ref={pageRef} position="relative" minHeight="100%" className="lunathbox-page">
               {children}
             </Box>
           </Box>
@@ -383,10 +459,12 @@ export function MainLayout({ children }: MainLayoutProps) {
         <ConsoleShell>{children}</ConsoleShell>
       ) : style === "mosaic" ? (
         <MosaicShell>{children}</MosaicShell>
-      ) : (
+      ) : style === "paper" ? (
         <PaperShell>{children}</PaperShell>
-      )}
-      <FloatingScrollbar targetId="app-main-scroll" />
+      ) : (
+        <GlassShell>{children}</GlassShell>
+        ))}
+      {chromeOn && <FloatingScrollbar targetId="app-main-scroll" />}
     </Box>
   );
 }

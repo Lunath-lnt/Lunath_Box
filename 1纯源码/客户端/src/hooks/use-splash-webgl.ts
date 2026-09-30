@@ -153,12 +153,21 @@ function compileShader(
 export function useSplashWebgl(
   canvasRef: RefObject<HTMLCanvasElement | null>,
   primaryColor: string,
+  // 启动页淡出后置 false：满屏片段着色器是纯填充率开销，
+  // 淡出之后还继续跑就会和主界面挂载抢 GPU，正是启动卡顿的来源之一。
+  active = true,
 ) {
   // 主题色变化时刷新派生配色（启动页渲染期间也能跟随）
   const colorsRef = useRef<SplashColors>(deriveSplashColors(primaryColor));
   useEffect(() => {
     colorsRef.current = deriveSplashColors(primaryColor);
   }, [primaryColor]);
+  const activeRef = useRef(active);
+  useEffect(() => {
+    activeRef.current = active;
+  }, [active]);
+  // 供 active 变化时重新拉起绘制循环（初始化 effect 内部赋值）
+  const startLoopRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -228,8 +237,18 @@ export function useSplashWebgl(
 
     const resize = () => {
       const dpr = Math.min(1.6, Math.max(1, window.devicePixelRatio || 1));
-      const w = Math.max(1, Math.floor(window.innerWidth * dpr));
-      const h = Math.max(1, Math.floor(window.innerHeight * dpr));
+      let w = Math.max(1, Math.floor(window.innerWidth * dpr));
+      let h = Math.max(1, Math.floor(window.innerHeight * dpr));
+      // 这个着色器是纯填充率密集型（每像素 3 次 animatedLoop + 6 项循环），
+      // 集显或高分屏上按原生分辨率跑必然掉帧，还会抢走主界面挂载需要的 GPU。
+      // 离屏分辨率限制在约 130 万像素内，再由 CSS 线性拉伸回满屏，霓虹细线基本无损。
+      const BUDGET = 1_300_000;
+      const over = (w * h) / BUDGET;
+      if (over > 1) {
+        const k = Math.sqrt(over);
+        w = Math.max(1, Math.floor(w / k));
+        h = Math.max(1, Math.floor(h / k));
+      }
       canvas.width = w;
       canvas.height = h;
       gl!.viewport(0, 0, w, h);
@@ -240,6 +259,9 @@ export function useSplashWebgl(
     const startedAt = performance.now();
     let rafId = 0;
     const draw = () => {
+      rafId = 0;
+      // 淡出开始就停止绘制，画布保留最后一帧随启动页一起消失
+      if (!activeRef.current) return;
       const elapsed = (performance.now() - startedAt) / 1000;
       gl!.viewport(0, 0, canvas.width, canvas.height);
       gl!.useProgram(program);
@@ -255,10 +277,16 @@ export function useSplashWebgl(
       gl!.drawArrays(gl!.TRIANGLES, 0, 3);
       rafId = requestAnimationFrame(draw);
     };
-    rafId = requestAnimationFrame(draw);
+    const start = () => {
+      if (!rafId && activeRef.current) rafId = requestAnimationFrame(draw);
+    };
+    startLoopRef.current = start;
+    start();
 
     return () => {
       cancelAnimationFrame(rafId);
+      rafId = 0;
+      startLoopRef.current = null;
       window.removeEventListener("resize", resize);
       gl!.deleteBuffer(buffer);
       gl!.deleteProgram(program);
@@ -267,4 +295,9 @@ export function useSplashWebgl(
       // 组件卸载后 canvas 从 DOM 移除即可释放 GPU 资源，StrictMode 下则复用同一上下文重初始化。
     };
   }, [canvasRef]);
+
+  // active 由 false 回到 true（例如启动进度回退）时重新拉起绘制循环
+  useEffect(() => {
+    if (active) startLoopRef.current?.();
+  }, [active]);
 }

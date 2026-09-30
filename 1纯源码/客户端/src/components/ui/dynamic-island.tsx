@@ -573,9 +573,15 @@ function useSongLevels(playing: boolean): number[] {
       return;
     }
     let t = 0;
-    const tick = () => {
-      // 多正弦叠加+轻微噪声，得到连续、起伏不乱的「音量波动」
-      t += 0.06;
+    let last = 0;
+    const tick = (now: number) => {
+      rafRef.current = requestAnimationFrame(tick);
+      // 波形本身是秒级的慢正弦，60fps 逐帧 setState 只会白白重渲染整棵灵动岛子树。
+      // 采样限制在 ~15fps，观感不变，主线程开销降到四分之一。
+      if (now - last < 66) return;
+      last = now;
+      t += 0.24;
+      // 多正弦叠加，得到连续、起伏不乱的「音量波动」
       const next: number[] = [];
       for (let i = 0; i < BAR_COUNT; i++) {
         const envelope = 0.5 + 0.5 * Math.sin(t * 1.7 + i * 1.1) * Math.sin(t * 0.9 + i * 0.7);
@@ -583,7 +589,6 @@ function useSongLevels(playing: boolean): number[] {
         next.push(Math.max(0.06, Math.min(1, envelope * 0.7 + ripple * 0.5)));
       }
       setLevels(next);
-      rafRef.current = requestAnimationFrame(tick);
     };
     rafRef.current = requestAnimationFrame(tick);
     return () => {
@@ -1078,6 +1083,78 @@ const MUSIC_COLLAPSED_HEIGHT = 30;
 const MUSIC_COLLAPSED_WIDTH = 200;
 const MUSIC_EXPANDED_HEIGHT = 150;
 
+/* 文案长度自适应：展开态原来是写死 320×(34|62)，标题稍长就被 overflow:hidden
+   直接切掉，描述超过两行也被 maxHeight 夹掉——用户看到的就是「长文案显示不全」。
+   这里按实测文字宽度决定展开宽，再按换行后的行数决定展开高。 */
+const EXPANDED_MIN_WIDTH = 320;
+const EXPANDED_SIDE_GAP = 48; // 距离窗口左右各留的边距
+const EXPANDED_MAX_HEIGHT = 168;
+const DETAIL_LINE_HEIGHT = 16; // 描述行高（10.5px × 1.35 ≈ 14.2，留一点余量）
+
+let measureCanvas: HTMLCanvasElement | null = null;
+function measureTextWidth(text: string, font: string): number {
+  if (!text) return 0;
+  if (typeof document === "undefined") return text.length * 12;
+  if (!measureCanvas) measureCanvas = document.createElement("canvas");
+  const ctx = measureCanvas.getContext("2d");
+  if (!ctx) return text.length * 12;
+  ctx.font = font;
+  return ctx.measureText(text).width;
+}
+
+/** 岛内字体族与界面一致，取不到就用系统默认，误差控制在几像素内 */
+function islandFontFamily(): string {
+  if (typeof document === "undefined") return "sans-serif";
+  const f = getComputedStyle(document.body).fontFamily;
+  return f && f !== "none" && f !== "" ? f : "sans-serif";
+}
+
+/** 折叠态文案：胶囊能显示多宽就裁到多宽，宁可留一个省略号，也不要半截字 */
+const COLLAPSED_TEXT_MAX = 208;
+function fitCollapsedText(text: string): string {
+  if (!text) return text;
+  const font = `600 11.5px ${islandFontFamily()}`;
+  if (measureTextWidth(text, font) <= COLLAPSED_TEXT_MAX) return text;
+  let lo = 1;
+  let hi = text.length;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (measureTextWidth(text.slice(0, mid) + "…", font) <= COLLAPSED_TEXT_MAX) lo = mid;
+    else hi = mid - 1;
+  }
+  return text.slice(0, lo) + "…";
+}
+
+/** 展开态宽度：既要装下最长的一行标题，也不能顶到窗口边 */
+function expandedWidthOf(item: IslandItem | null): number {
+  if (!item || item.kind === "music") return EXPANDED_WIDTH;
+  const fam = islandFontFamily();
+  const titleW = measureTextWidth(item.title || item.description || "", `700 12px ${fam}`);
+  const descW = item.title && item.description ? measureTextWidth(item.description, `400 10.5px ${fam}`) : 0;
+  const widest = Math.max(titleW, descW);
+  // 30px 图标 + 左右内边距，再加 6px 余量
+  const wanted = Math.ceil(widest) + 30 + 22 + 6;
+  const vw = typeof window !== "undefined" ? window.innerWidth : 900;
+  const cap = Math.max(EXPANDED_MIN_WIDTH, vw - EXPANDED_SIDE_GAP);
+  return Math.max(EXPANDED_MIN_WIDTH, Math.min(cap, wanted));
+}
+
+/** 展开态高度：按当前宽度算描述要占几行；持久岛仍是单行长条 */
+function expandedHeightOf(item: IslandItem | null, width: number): number {
+  if (!item) return COLLAPSED_HEIGHT;
+  if (item.kind === "music") return MUSIC_EXPANDED_HEIGHT;
+  if (item.persistent) return COLLAPSED_HEIGHT;
+  const fam = islandFontFamily();
+  const desc = item.title && item.description ? item.description : "";
+  if (!desc) return 34;
+  const textWidth = Math.max(120, width - 30 - 24);
+  const descW = measureTextWidth(desc, `400 10.5px ${fam}`);
+  const lines = Math.max(1, Math.min(6, Math.ceil(descW / textWidth)));
+  // 单行描述时旧实现给 62（标题 17 + 间距 + 一行描述 + 内边距），
+  // 这里保持同一量级，再多出来的行数按行高加上去
+  return Math.min(EXPANDED_MAX_HEIGHT, 48 + (lines - 1) * DETAIL_LINE_HEIGHT);
+}
+
 export function DynamicIslandHost() {
   const snapshot = useSyncExternalStore(subscribe, getSnapshot);
   const { item, revision } = snapshot;
@@ -1225,6 +1302,11 @@ export function DynamicIslandHost() {
     // 展开中收到新提示：直接换内容，保持展开状态
     if (expandedRef.current) {
       setDisplayed(next);
+      // 尺寸得跟着新文案重算，否则换上来的长文案仍被旧尺寸切掉
+      if (next.kind !== "music") {
+        const w = expandedWidthOf(next);
+        void controls.start({ width: w, height: expandedHeightOf(next, w) });
+      }
       return;
     }
     // 1. 缩成圆形（隐藏文字，图标保留在圆形上）
@@ -1273,11 +1355,11 @@ export function DynamicIslandHost() {
     expandedRef.current = true;
     setExpanded(true);
     // 横向扩散成圆角长矩形（折叠短文案保持可见，稍后交叉淡出）
-    // 持久更新岛为单行长条（30px 高）；普通提示按内容行数决定高度
-    const expandHeight =
-      next.persistent ? COLLAPSED_HEIGHT : next.description ? 62 : 34;
+    // 尺寸按文案实测长度决定：长标题/多行描述不再被 overflow:hidden 切掉
+    const expandWidth = expandedWidthOf(next);
+    const expandHeight = expandedHeightOf(next, expandWidth);
     await controls.start({
-      width: EXPANDED_WIDTH,
+      width: expandWidth,
       height: expandHeight,
     });
     if (!expandedRef.current) return;
@@ -1403,9 +1485,9 @@ export function DynamicIslandHost() {
   const descColor = useColorModeValue("rgba(0,0,0,0.62)", "rgba(255,255,255,0.66)");
   const barTrack = useColorModeValue("rgba(0,0,0,0.08)", "rgba(255,255,255,0.14)");
 
-  // 折叠：只显示精简短文案；展开：显示完整标题 + 详细描述
+  // 折叠：只显示精简短文案（裁到胶囊放得下的宽度）；展开：显示完整标题 + 详细描述
   const collapsedText = displayed
-    ? shortenMessage(displayed.title || displayed.description || "")
+    ? fitCollapsedText(shortenMessage(displayed.title || displayed.description || "") || "")
     : "";
   const detailTitle = displayed?.title || displayed?.description || "";
   const detailDesc =
@@ -1490,7 +1572,8 @@ export function DynamicIslandHost() {
               color: titleColor,
               whiteSpace: "nowrap",
               overflow: "hidden",
-              maxWidth: 120,
+              // 折叠胶囊里的短文案上限：文案已按实测宽度裁 fit，这里再兜一层底
+              maxWidth: COLLAPSED_TEXT_MAX + 2,
               minWidth: 0,
               // 溢出时右端淡出，而不是显示省略号
               maskImage: textOverflowing
@@ -1666,6 +1749,8 @@ export function DynamicIslandHost() {
                       color: titleColor,
                       whiteSpace: "nowrap",
                       overflow: "hidden",
+                      // 标题长过展开上限（窄窗口）时收成省略号，而不是切掉半个字
+                      textOverflow: "ellipsis",
                     }}
                   >
                     {detailTitle}
@@ -1676,7 +1761,8 @@ export function DynamicIslandHost() {
                         fontSize: 10.5,
                         lineHeight: 1.35,
                         color: descColor,
-                        maxHeight: 30,
+                        // 高度按行数算（expandedHeightOf），这里不再写死 30 夹掉第三行
+                        maxHeight: DETAIL_LINE_HEIGHT * 8,
                         overflow: "hidden",
                       }}
                     >

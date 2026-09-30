@@ -208,7 +208,9 @@ export default function HomePage() {
     <Box pt={8} pr={4} pb={4} pl={4} h="calc(100vh - 120px)" position="relative" overflowX="hidden">
       <Flex gap={6} h="100%" align="flex-start">
         <Box flex={1}>
-          <Text fontSize="3xl" fontWeight="bold" color={adaptiveTextColor.text} textShadow={adaptiveTextColor.shadow} lineHeight="1.4">
+          {/* 3xl(30px) 比其它页面的大标题（Heading size=lg，实测 24px）还号外一档，
+              用户反馈"板块过大、不协调"里首页这一行最扎眼；统一到 2xl=24px */}
+          <Text fontSize="2xl" fontWeight="bold" color={adaptiveTextColor.text} textShadow={adaptiveTextColor.shadow} lineHeight="1.4">
             {greetingEmoji ? (
               <>
                 {greetingMain}

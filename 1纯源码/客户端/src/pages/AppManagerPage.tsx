@@ -340,7 +340,6 @@ export default function AppManagerPage() {
             sx={{
               transform: "translateZ(0)",
               WebkitTransform: "translateZ(0)",
-              transition: "backdrop-filter 0.45s cubic-bezier(0.4, 0, 0.2, 1)",
             }}
           />
         </Box>

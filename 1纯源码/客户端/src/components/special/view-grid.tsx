@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import {
   Box,
   SimpleGrid,
+  HStack,
   VStack,
   Text,
   Icon,
@@ -27,6 +28,7 @@ import {
   rectSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { useCardFrost } from "@/components/ui/shells/shared";
 import { LiquidGlassCard } from "./liquid-glass-card";
 import { PressTilt } from "./press-tilt";
 import { useBackground } from "@/contexts/background-context";
@@ -39,6 +41,15 @@ interface ViewGridProps {
   onReorder?: (tools: ViewItem[]) => void;
 }
 
+// #37 卡片密度（用户反馈"整个 UI 板块过大，不协调"）：
+// 以前是"竖排：48px 图标底板 + lg 标题 + 说明"，卡片还强制 minH 200 + p 6，
+// 结果优化页九张只有一行说明的卡各占 350×200，近一半是空白，三屏才刷得完。
+// 现在横排（图标在左）+ 高度收到 104 + p 4，同一屏能看全九张；六种风格共用这一份常量，避免各页又长歪。
+const CARD_MIN_H = "104px";
+const CARD_PAD = 4;
+const CARD_ICON_BOX = 10;
+const CARD_ICON_PX = 20;
+
 function SortableGridCard({ tool }: { tool: ViewItem }) {
   const { t } = useTranslation();
   const { liquidGlassEnabled } = useBackground();
@@ -50,6 +61,11 @@ function SortableGridCard({ tool }: { tool: ViewItem }) {
   const IconComponent = tool.icon;
   const isDark = useColorModeValue(false, true);
   const hoverBg = useColorModeValue("gray.50", "#1a1a1a");
+  // 次元玻璃壳下"液态玻璃"开关关掉时，LiquidGlassCard 会退回不透明白卡，而硬件页的卡走
+  // useCardFrost 的半透明毛玻璃 —— 同一个壳下两种质感就是用户说的"不协调"。这里跟硬件页共用一个 hook。
+  const frost = useCardFrost(cardBg);
+  // 玻璃下悬停不能退回不透明灰，否则一悬停就把毛玻璃盖死
+  const frostHoverBg = isDark ? "rgba(28,28,32,0.62)" : "rgba(255,255,255,0.78)";
   const dragHandleColor = useColorModeValue("gray.400", "#666666");
   const dragHandleBg = useColorModeValue("rgba(0,0,0,0.06)", "rgba(255,255,255,0.06)");
   const dragHandleHoverBg = useColorModeValue("rgba(0,0,0,0.12)", "rgba(255,255,255,0.12)");
@@ -92,28 +108,29 @@ function SortableGridCard({ tool }: { tool: ViewItem }) {
           BETA
         </Box>
       )}
-      <VStack align="start" spacing={4}>
+      <HStack spacing={3} align="center" h="full">
         <Box
-          w={12}
-          h={12}
-          borderRadius="xl"
+          w={CARD_ICON_BOX}
+          h={CARD_ICON_BOX}
+          flexShrink={0}
+          borderRadius="lg"
           bg={`${tool.color}20`}
           display="flex"
           alignItems="center"
           justifyContent="center"
           color={tool.color}
         >
-          <IconComponent size={28} />
+          <IconComponent size={CARD_ICON_PX} />
         </Box>
-        <VStack align="start" spacing={1}>
-          <Text color={headingColor} fontSize="lg" fontWeight="bold">
+        <VStack align="start" spacing={0.5} flex={1} minW={0}>
+          <Text color={headingColor} fontSize="sm" fontWeight="bold" noOfLines={1} w="full">
             {t(tool.titleKey)}
           </Text>
-          <Text color={subTextColor} fontSize="sm">
+          <Text color={subTextColor} fontSize="xs" noOfLines={2} lineHeight="1.35" w="full">
             {t(tool.descriptionKey)}
           </Text>
         </VStack>
-      </VStack>
+      </HStack>
     </>
   );
 
@@ -121,24 +138,27 @@ function SortableGridCard({ tool }: { tool: ViewItem }) {
     <LiquidGlassCard
       w="full"
       h="full"
-      minH="200px"
-      p={6}
+      minH={CARD_MIN_H}
+      p={CARD_PAD}
+      pl={CARD_PAD + 3}
       position="relative"
     >
       {cardContent}
     </LiquidGlassCard>
   ) : (
     <Box
-      bg={cardBg}
+      bg={frost.bg}
+      className={frost.className}
       borderRadius="xl"
-      p={6}
-      minH="200px"
-      border="2px solid"
+      p={CARD_PAD}
+      pl={CARD_PAD + 3}
+      minH={CARD_MIN_H}
+      border="1px solid"
       borderColor={cardBorder}
-      transition="all 0.2s"
+      transition="border-color 0.2s ease-out, background-color 0.2s ease-out"
       _hover={{
         borderColor: isDragging ? cardBorder : tool.color,
-        bg: hoverBg,
+        bg: frost.className ? frostHoverBg : hoverBg,
       }}
       position="relative"
       overflow="hidden"
@@ -198,6 +218,11 @@ function StaticGridCard({ tool }: { tool: ViewItem }) {
   const IconComponent = tool.icon;
   const isDark = useColorModeValue(false, true);
   const hoverBg = useColorModeValue("gray.50", "#1a1a1a");
+  // 次元玻璃壳下"液态玻璃"开关关掉时，LiquidGlassCard 会退回不透明白卡，而硬件页的卡走
+  // useCardFrost 的半透明毛玻璃 —— 同一个壳下两种质感就是用户说的"不协调"。这里跟硬件页共用一个 hook。
+  const frost = useCardFrost(cardBg);
+  // 玻璃下悬停不能退回不透明灰，否则一悬停就把毛玻璃盖死
+  const frostHoverBg = isDark ? "rgba(28,28,32,0.62)" : "rgba(255,255,255,0.78)";
 
   const cardContent = (
     <>
@@ -218,28 +243,29 @@ function StaticGridCard({ tool }: { tool: ViewItem }) {
           BETA
         </Box>
       )}
-      <VStack align="start" spacing={4}>
+      <HStack spacing={3} align="center" h="full">
         <Box
-          w={12}
-          h={12}
-          borderRadius="xl"
+          w={CARD_ICON_BOX}
+          h={CARD_ICON_BOX}
+          flexShrink={0}
+          borderRadius="lg"
           bg={`${tool.color}20`}
           display="flex"
           alignItems="center"
           justifyContent="center"
           color={tool.color}
         >
-          <IconComponent size={28} />
+          <IconComponent size={CARD_ICON_PX} />
         </Box>
-        <VStack align="start" spacing={1}>
-          <Text color={headingColor} fontSize="lg" fontWeight="bold">
+        <VStack align="start" spacing={0.5} flex={1} minW={0}>
+          <Text color={headingColor} fontSize="sm" fontWeight="bold" noOfLines={1} w="full">
             {t(tool.titleKey)}
           </Text>
-          <Text color={subTextColor} fontSize="sm">
+          <Text color={subTextColor} fontSize="xs" noOfLines={2} lineHeight="1.35" w="full">
             {t(tool.descriptionKey)}
           </Text>
         </VStack>
-      </VStack>
+      </HStack>
     </>
   );
 
@@ -250,9 +276,9 @@ function StaticGridCard({ tool }: { tool: ViewItem }) {
           <LiquidGlassCard
             w="full"
             h="full"
-            minH="200px"
+            minH={CARD_MIN_H}
             cursor="pointer"
-            p={6}
+            p={CARD_PAD}
             position="relative"
           >
             {cardContent}
@@ -266,17 +292,18 @@ function StaticGridCard({ tool }: { tool: ViewItem }) {
     <Link to={tool.path}>
       <PressTilt color={tool.color}>
         <Box
-          bg={cardBg}
+          bg={frost.bg}
+          className={frost.className}
           borderRadius="xl"
-          p={6}
-          minH="200px"
+          p={CARD_PAD}
+          minH={CARD_MIN_H}
           cursor="pointer"
-          border="2px solid"
+          border="1px solid"
           borderColor={cardBorder}
-          transition="all 0.2s"
+          transition="border-color 0.2s ease-out, background-color 0.2s ease-out"
           _hover={{
             borderColor: tool.color,
-            bg: hoverBg,
+            bg: frost.className ? frostHoverBg : hoverBg,
           }}
           position="relative"
           overflow="hidden"
@@ -345,7 +372,7 @@ export function ViewGrid({ tools, onReorder }: ViewGridProps) {
   // Without onReorder, render a simple static grid (no drag-and-drop overhead)
   if (!onReorder) {
     return (
-      <SimpleGrid columns={{ base: 1, md: 2, lg: 3 }} spacing={4} w="full">
+      <SimpleGrid columns={{ base: 1, sm: 2, md: 3, lg: 4, xl: 4 }} spacing={4} w="full">
         {tools.map((tool) => (
           <StaticGridCard key={tool.id} tool={tool} />
         ))}
@@ -366,7 +393,7 @@ export function ViewGrid({ tools, onReorder }: ViewGridProps) {
     >
       <SortableContext items={toolIds} strategy={rectSortingStrategy}>
         <Box ref={containerRef} overflow="hidden" w="full">
-          <SimpleGrid columns={{ base: 1, md: 2, lg: 3 }} spacing={4} w="full">
+          <SimpleGrid columns={{ base: 1, sm: 2, md: 3, lg: 4, xl: 4 }} spacing={4} w="full">
             {tools.map((tool) => (
               <SortableGridCard key={tool.id} tool={tool} />
             ))}

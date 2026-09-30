@@ -2615,11 +2615,16 @@ pub async fn restore_ace_registry_limits() -> Result<PerfTweakResult, String> {
 
     for &(proc_name, values) in ACE_IFEO_PERF {
         let path = ifeo_perf_options_path(proc_name);
-        let key = RegKey::predef(HKEY_LOCAL_MACHINE)
-            .open_subkey(&path)
-            .map_err(|e| format!("打开注册表键失败 ({}): {}", proc_name, e))?;
+        // 只读句柄 delete_value 一定失败，这里换成 KEY_SET_VALUE；键不存在就当已经恢复。
+        let Ok(key) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(&path, KEY_SET_VALUE) else {
+            continue;
+        };
         for &(value_name, _) in values {
-            let _ = key.delete_value(value_name);
+            match key.delete_value(value_name) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => log::warn!("恢复 ACE 注册表限制失败 {}\\{}：{}", path, value_name, e),
+            }
         }
     }
 

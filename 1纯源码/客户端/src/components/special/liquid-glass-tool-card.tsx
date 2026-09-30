@@ -4,6 +4,7 @@ import { Box, BoxProps, useColorModeValue } from "@chakra-ui/react";
 import { useBackground } from "@/contexts/background-context";
 import { useGlowEffect, getBorderGlowStyle } from "@/hooks/use-glow-effect";
 import { useLiquidGlassRefraction } from "@/components/special/liquid-glass-svg-filter";
+import { useCardFrost } from "@/components/ui/shells/shared";
 
 interface LiquidGlassToolCardProps extends BoxProps {
   children: React.ReactNode;
@@ -42,6 +43,12 @@ export function LiquidGlassToolCard({
   const borderRadius = size === "sm" ? "lg" : "xl";
   const isReal = liquidGlassEnabled && liquidGlassMode === "real" && !isDashed;
 
+  // 「液态玻璃」开关关掉时原来是实心灰卡：工具页在次元玻璃壳里就成了一屏不透明的白块，
+  // 和硬件页/应用管理页的半透明卡对不上（#37 看图发现）。这里只在这一条分支换成
+  // useCardFrost —— 非玻璃壳拿到的还是原来的 baseBg，其它五种风格行为不变。
+  const frost = useCardFrost(defaultBg);
+  const frostHoverBg = useColorModeValue("rgba(255,255,255,0.78)", "rgba(28,28,32,0.62)");
+
   const backdropFilter = isReal
     ? (svgSupported
         ? `url(#lunathbox-liquid-glass-filter) saturate(1.4)`
@@ -51,16 +58,16 @@ export function LiquidGlassToolCard({
   if (!liquidGlassEnabled) {
     return (
       <Box
-        className={`jelly-bounce-tool-card${className ? ` ${className}` : ""}`}
+        className={`jelly-bounce-tool-card${frost.className ? ` ${frost.className}` : ""}${className ? ` ${className}` : ""}`}
         onClick={onClick}
         cursor={cursor}
-        bg={defaultBg}
+        bg={frost.bg}
         borderRadius={borderRadius}
         p={padding}
         border={isDashed ? "1px dashed" : "1px solid"}
         borderColor={defaultBorder}
-        _hover={{ bg: defaultHoverBg }}
-        transition="all 0.2s"
+        _hover={{ bg: frost.className ? frostHoverBg : defaultHoverBg }}
+        transition="background-color 0.2s ease-out, border-color 0.2s ease-out"
         sx={{
           transform: "translateZ(0)",
           WebkitTransform: "translateZ(0)",
@@ -87,7 +94,7 @@ export function LiquidGlassToolCard({
       borderColor={glassBorder}
       backdropFilter={backdropFilter}
       WebkitBackdropFilter={backdropFilter}
-      transition="background 0.45s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.45s cubic-bezier(0.4, 0, 0.2, 1), backdrop-filter 0.45s cubic-bezier(0.4, 0, 0.2, 1)"
+      transition="background 0.45s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.45s cubic-bezier(0.4, 0, 0.2, 1)"
       position="relative"
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}

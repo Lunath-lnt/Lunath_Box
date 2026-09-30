@@ -1664,7 +1664,7 @@ export default function DisplayFilterPage() {
             backfaceVisibility: "hidden",
             willChange: "backdrop-filter, transform",
           }}
-          transition="background 0.45s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.45s cubic-bezier(0.4, 0, 0.2, 1), backdrop-filter 0.45s cubic-bezier(0.4, 0, 0.2, 1)"
+          transition="background 0.45s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.45s cubic-bezier(0.4, 0, 0.2, 1)"
           border={liquidGlassEnabled ? "1px solid" : "none"}
           borderColor={liquidGlassEnabled ? miniGlassBorder : "transparent"}
         >
@@ -1773,7 +1773,7 @@ export default function DisplayFilterPage() {
             backfaceVisibility: "hidden",
             willChange: "backdrop-filter, transform",
           }}
-          transition="background 0.45s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.45s cubic-bezier(0.4, 0, 0.2, 1), backdrop-filter 0.45s cubic-bezier(0.4, 0, 0.2, 1)"
+          transition="background 0.45s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.45s cubic-bezier(0.4, 0, 0.2, 1)"
           border={liquidGlassEnabled ? "1px solid" : "none"}
           borderColor={liquidGlassEnabled ? miniGlassBorder : "transparent"}
         >
@@ -2262,7 +2262,7 @@ export default function DisplayFilterPage() {
                     backfaceVisibility: "hidden",
                     willChange: "backdrop-filter, transform",
                   }}
-                  transition="background 0.45s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.45s cubic-bezier(0.4, 0, 0.2, 1), backdrop-filter 0.45s cubic-bezier(0.4, 0, 0.2, 1)"
+                  transition="background 0.45s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.45s cubic-bezier(0.4, 0, 0.2, 1)"
                   _hover={{
                     borderColor: accentColor,
                   }}
@@ -2347,7 +2347,7 @@ export default function DisplayFilterPage() {
                 backfaceVisibility: "hidden",
                 willChange: "backdrop-filter, transform",
               }}
-              transition="background 0.45s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.45s cubic-bezier(0.4, 0, 0.2, 1), backdrop-filter 0.45s cubic-bezier(0.4, 0, 0.2, 1)"
+              transition="background 0.45s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.45s cubic-bezier(0.4, 0, 0.2, 1)"
               _hover={{
                 borderColor: presetColors["custom"],
               }}
@@ -2443,7 +2443,7 @@ export default function DisplayFilterPage() {
                     backfaceVisibility: "hidden",
                     willChange: "backdrop-filter, transform",
                   }}
-                  transition="background 0.45s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.45s cubic-bezier(0.4, 0, 0.2, 1), backdrop-filter 0.45s cubic-bezier(0.4, 0, 0.2, 1)"
+                  transition="background 0.45s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.45s cubic-bezier(0.4, 0, 0.2, 1)"
                   _hover={{
                     borderColor: accentColor,
                   }}
@@ -2574,7 +2574,7 @@ export default function DisplayFilterPage() {
                     backfaceVisibility: "hidden",
                     willChange: "backdrop-filter, transform",
                   }}
-                  transition="background 0.45s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.45s cubic-bezier(0.4, 0, 0.2, 1), backdrop-filter 0.45s cubic-bezier(0.4, 0, 0.2, 1)"
+                  transition="background 0.45s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.45s cubic-bezier(0.4, 0, 0.2, 1)"
                   _hover={{
                     borderColor: accentColor,
                   }}

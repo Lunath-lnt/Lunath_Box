@@ -85,6 +85,8 @@ interface StartupEntry {
   boost_gpu: boolean;
   boost_memory: boolean;
   disable_eco: boolean;
+  /** 在 Windows 图形设置里把该 exe 登记为「高性能」 */
+  gpu_pref: boolean;
 }
 
 interface UnifiedEntry extends GameOptimizeConfig {
@@ -96,6 +98,7 @@ interface UnifiedEntry extends GameOptimizeConfig {
   boost_gpu: boolean;
   boost_memory: boolean;
   disable_eco: boolean;
+  gpu_pref: boolean;
 }
 
 interface GameAutoStatus {
@@ -538,8 +541,9 @@ function EntryCard({
     checked: boolean,
     onChange: (v: boolean) => void,
     disabled = false,
+    hint?: string,
   ) => (
-    <HStack spacing={1.5} px={2.5} py={1.5} borderRadius="lg" bg={rowBg} border="1px solid" borderColor={borderColor}>
+    <HStack spacing={1.5} px={2.5} py={1.5} borderRadius="lg" bg={rowBg} border="1px solid" borderColor={borderColor} title={hint}>
       <Box color={getActiveColor()} display="flex" alignItems="center">
         {icon}
       </Box>
@@ -639,6 +643,14 @@ function EntryCard({
       <HStack spacing={2} flexWrap="wrap">
         {chipSwitch(<Eye size={13} />, t("startupOptimize.enable"), entry.monitor_enabled, (v) => onToggleField(entry.id, { monitor_enabled: v }))}
         {chipSwitch(<ShieldAlert size={13} />, t("startupOptimize.permanent"), entry.permanent, (v) => onToggleField(entry.id, { permanent: v }), !isAdmin)}
+        {chipSwitch(
+          <Zap size={13} />,
+          t("startupOptimize.gpuPref"),
+          entry.gpu_pref,
+          (v) => onToggleField(entry.id, { gpu_pref: v }),
+          !entry.exe_path,
+          entry.exe_path ? t("startupOptimize.gpuPrefHint") : t("startupOptimize.gpuPrefNoPath")
+        )}
         <HStack spacing={1.5} px={2.5} py={1.5} borderRadius="lg" bg={rowBg} border="1px solid" borderColor={borderColor} wrap="wrap">
           <Box color={getActiveColor()} display="flex" alignItems="center">
             <Cpu size={13} />
@@ -777,6 +789,7 @@ export default function StartupProcessOptimizePage() {
           boost_gpu: se?.boost_gpu ?? true,
           boost_memory: se?.boost_memory ?? true,
           disable_eco: se?.disable_eco ?? true,
+          gpu_pref: se?.gpu_pref ?? false,
           priority: se?.priority ?? gc.priority,
         };
       });
@@ -852,6 +865,7 @@ export default function StartupProcessOptimizePage() {
           boost_gpu: u.boost_gpu,
           boost_memory: u.boost_memory,
           disable_eco: u.disable_eco,
+          gpu_pref: u.gpu_pref,
         }));
       try {
         await invoke("save_game_optimize_configs", { configs: gameCfgs });
@@ -1044,6 +1058,9 @@ export default function StartupProcessOptimizePage() {
         boost_gpu: true,
         boost_memory: true,
         disable_eco: true,
+        // 手动选 exe 的基本都是游戏，默认帮他在图形设置里选高性能；
+        // 没勾永久增强，退出后会自动收回。
+        gpu_pref: true,
         priority: "high",
       };
       await persist([...entries, newEntry]);
@@ -1080,6 +1097,8 @@ export default function StartupProcessOptimizePage() {
         boost_gpu: true,
         boost_memory: true,
         disable_eco: true,
+        // 没有 exe 路径（从进程列表/过滤游戏添加）就登记不了图形设置，保持关闭
+        gpu_pref: false,
         priority: "high",
       };
       await persist([...entries, newEntry]);
@@ -1115,6 +1134,8 @@ export default function StartupProcessOptimizePage() {
         boost_gpu: true,
         boost_memory: true,
         disable_eco: true,
+        // 没有 exe 路径（从进程列表/过滤游戏添加）就登记不了图形设置，保持关闭
+        gpu_pref: false,
         priority: "high",
       };
       await persist([...entries, newEntry]);
@@ -1124,8 +1145,26 @@ export default function StartupProcessOptimizePage() {
   );
 
   const addEntryCard = (title: string, desc: string, icon: React.ReactNode, onClick: () => void) => {
+    // 点击挂在整张卡片上。以前 onClick 只绑在内层 HStack，卡片那圈 16px 内边距点了没反应，
+    // 而鼠标扫过去整张卡片又都显示成可点的样子——用户看到的就是"选择可执行文件点不动"。
+    const cardProps = {
+      p: 4,
+      cursor: "pointer",
+      onClick,
+      role: "button",
+      tabIndex: 0,
+      className: "lunath-lift",
+      onKeyDown: (e: React.KeyboardEvent) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onClick();
+        }
+      },
+      _hover: { transform: "translateY(-2px)", borderColor: getActiveColor() },
+      transition: "transform 0.2s ease-out, border-color 0.2s ease-out",
+    };
     const content = (
-      <HStack spacing={3} align="center" cursor="pointer" onClick={onClick} _hover={{ opacity: 0.85 }} transition="opacity 0.15s">
+      <HStack spacing={3} align="center">
         <Box w={10} h={10} borderRadius="lg" bg={`${getActiveColor()}15`} display="flex" alignItems="center" justifyContent="center" color={getActiveColor()} flexShrink={0}>
           {icon}
         </Box>
@@ -1141,13 +1180,11 @@ export default function StartupProcessOptimizePage() {
     );
     if (liquidGlassEnabled) {
       return (
-        <LiquidGlassCard p={4} _hover={{ transform: "translateY(-2px)" }} transition="transform 0.2s">
-          {content}
-        </LiquidGlassCard>
+        <LiquidGlassCard {...cardProps}>{content}</LiquidGlassCard>
       );
     }
     return (
-      <Box p={4} borderRadius="xl" bg={cardBg} border="1px solid" borderColor={borderColorVal} _hover={{ transform: "translateY(-2px)" }} transition="transform 0.2s">
+      <Box borderRadius="xl" bg={cardBg} border="1px solid" borderColor={borderColorVal} {...cardProps}>
         {content}
       </Box>
     );
@@ -1174,6 +1211,7 @@ export default function StartupProcessOptimizePage() {
 
       <Text fontSize="sm" color="gray.500" mb={6}>
         添加程序后，启动时自动应用高优先级（CPU / GPU / 内存 / 磁盘 IO），退出后自动还原；「启动并优化」会直接拉起程序。
+        勾选「GPU 高性能」还会在 Windows 图形设置里把这个 exe 指定为高性能 GPU——没有同时勾选「永久增强」时，程序退出后会把图形设置恢复原样。
       </Text>
 
       <SimpleGrid columns={{ base: 1, md: 3 }} spacing={4} mb={6}>

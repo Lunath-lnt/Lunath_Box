@@ -2126,7 +2126,17 @@
       "sidebarShowLabelNoText": "无字",
       "sidebarShowLabelWithText": "有字",
       "navButtonVisibility": "导航栏按钮显示",
-      "navButtonVisibilityDesc": "控制导航栏中每个按钮的显示和隐藏，设置项始终可见"
+      "navButtonVisibilityDesc": "控制导航栏中每个按钮的显示和隐藏，设置项始终可见",
+      "communityDownload": "社区工具下载",
+      "communityDownloadDesc": "这里管的是「社区工具」页下载的文件放在哪儿。原版 NexBox 固定放在「下载\\NexBox」，本版本放在「下载\\LunathBox」，两者互不读写；那个文件夹只是落地位置，删掉不影响软件运行，下次下载会自动重建。不想让它建文件夹就打开下面的开关。",
+      "communityDirLabel": "当前下载位置",
+      "communityDirPick": "更改…",
+      "communityDirResetBtn": "恢复默认",
+      "communityNoFolderLabel": "不创建 LunathBox 文件夹",
+      "communityNoFolderDesc": "打开后下载文件直接放进「下载」根目录，不再新建子文件夹",
+      "communityDirChanged": "社区工具下载位置已更改",
+      "communityDirReset": "已恢复默认下载位置",
+      "communityDirFailed": "更改下载位置失败"
     },
     "appearanceSettings": {
       "title": "外观设置",
@@ -3311,14 +3321,16 @@
     "permanent": "永久增强",
     "priority": "CPU 优先级",
     "boostIo": "磁盘 IO",
-    "boostGpu": "GPU 调度",
+    "boostGpu": "GPU 调度优先级",
+    "gpuPref": "GPU 高性能",
+    "gpuPrefHint": "在 Windows 图形设置里把该 exe 指定为「高性能」GPU；未勾选永久增强时，进程退出会自动恢复原来的设置。",
+    "gpuPrefNoPath": "该条目没有可执行文件路径，无法写入 Windows 图形设置。请通过「选择可执行文件」重新添加。",
     "boostMemory": "内存优先级",
     "disableEco": "关闭能效模式",
     "affinityHint": "CPU 亲和性默认使用全部核心（自动避开能效核），可在后续版本中单独指定核心。",
     "storeUnsupported": "商店版不提供该功能"
   },
-  "gameEnv": 
-{
+  "gameEnv": {
     "pageTitle": "游戏环境精修",
     "pageDesc": "一组只改当前用户配置的注册表开关：关掉动画、后台录制与弹窗干扰。每项改前自动备份原值，可随时单独还原。",
     "appliedCount": "已应用 {{done}}/{{total}}",

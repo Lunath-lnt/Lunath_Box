@@ -8,14 +8,14 @@ import { useSplashWebgl } from "@/hooks/use-splash-webgl";
 const DEFAULT_LOGO = "/logo/LunathBoxW.png";
 
 export function SplashScreen() {
-  const { startupProgress, siteConfig } = useAppStartup();
+  const { startupProgress } = useAppStartup();
   const { getActiveColor } = useThemeColor();
   const primaryColor = getActiveColor();
   // WebGL 霓虹线动画背景（配色跟随主题色，与 Mineradio 区分）
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  useSplashWebgl(canvasRef, primaryColor);
-  // 启动背景由启动流程统一加载，避免进入主程序后才闪切
-  const managedBackground = siteConfig.startup_background_url || null;
+  useSplashWebgl(canvasRef, primaryColor, startupProgress < 100);
+  // 启动阶段一律不铺壁纸：背景要等初始化彻底完成后再出现（见 App.tsx 的揭示时序），
+  // 这里只保留启动页自己的渐变 + WebGL 霓虹线。
   const [logoSrc, setLogoSrc] = useState<string>(() => {
     try {
       return localStorage.getItem("lunathbox_splash_logo") || DEFAULT_LOGO;
@@ -51,9 +51,10 @@ export function SplashScreen() {
       data-tauri-drag-region
       opacity={startupProgress >= 100 ? 0 : 1}
       transition="opacity 0.4s ease-out"
+      // 淡出过程中已经完全透明的一整屏遮罩不能继续吃掉点击（bg 阶段它还要留在页面上做交叉淡入）
+      pointerEvents={startupProgress >= 100 ? "none" : "auto"}
       willChange="opacity"
     >
-      {managedBackground && <Box position="absolute" inset="0" backgroundImage={`url(${managedBackground})`} backgroundSize="cover" backgroundPosition="center" opacity={0.28} pointerEvents="none" />}
       {/* 背景层：渐变斜光 + 网格线 + 呼吸（对应 Mineradio #splash::before） */}
       <Box className="lunathbox-splash-grid" />
       {/* 背景层：WebGL 霓虹线动画（对应 Mineradio #splash-canvas） */}

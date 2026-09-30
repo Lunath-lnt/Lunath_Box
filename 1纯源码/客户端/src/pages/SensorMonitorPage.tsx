@@ -481,19 +481,19 @@ export default function SensorMonitorPage() {
     const updateVisible = (visible: boolean) => {
       visibleRef.current = visible;
       if (!visible) {
-        // 隐藏时：暂停轮询 + 停止 WebView2 GPU 渲染
+        // 隐藏时：只暂停轮询。
+        // 以前这里还会顺手把 document.body 设成 content-visibility:hidden 来"释放 GPU"，
+        // 但那是 #35 白屏的第二个入口：body 是全局的，页面组件没有资格去关整站绘制，
+        // 而且这一条恢复路径只依赖 window-visibility-changed 事件 —— 事件丢了（全屏游戏把
+        // 我们最小化、再从任务栏唤回时 Resized 未必按预期成对到达）body 就永久不绘制，
+        // 用户看到的正是"挂着挂着再打开只剩一片白"。停绘统一交给 main-layout 那个
+        // 带 2s 复核的 owner，这里只停轮询。
         if (intervalRef.current) {
           clearInterval(intervalRef.current);
           intervalRef.current = null;
         }
-        // content-visibility: hidden 让 Chromium 跳过该元素渲染，
-        // 从而释放 WebView2 GPU 进程的 GPU 占用
-        document.body.style.contentVisibility = "hidden";
-        document.body.style.overflow = "hidden";
       } else {
-        // 恢复时：恢复渲染 + 拉取最新数据 + 恢复轮询
-        document.body.style.contentVisibility = "";
-        document.body.style.overflow = "";
+        // 恢复时：拉取最新数据 + 恢复轮询
         if (isMounted.current) {
           const fetchData = createFetchFn();
           fetchData();

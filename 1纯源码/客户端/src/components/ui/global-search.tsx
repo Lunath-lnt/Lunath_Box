@@ -241,7 +241,8 @@ export function GlobalSearch() {
     <Box id="global-search" position="relative" ref={containerRef}>
       <InputGroup
         size="sm"
-        w="180px"
+        w="200px"
+        className="lunathbox-search"
         onMouseDown={(e) => {
           // 只有鼠标真实按下搜索框才展开下拉。
           // 不能用 onFocus：Chakra Modal 关闭时会焦点恢复（把焦点还给弹窗打开前的元素），
@@ -262,7 +263,8 @@ export function GlobalSearch() {
           bg={inputBg}
           borderColor={inputBorderColor}
           color={textColor}
-          borderRadius="lg"
+          borderRadius="full"
+          h="34px"
           _placeholder={{ color: placeholderColor }}
           _focus={{
             borderColor: activeBg,
@@ -273,7 +275,6 @@ export function GlobalSearch() {
             transform: "translateZ(0)",
             WebkitTransform: "translateZ(0)",
             willChange: "auto",
-            transition: "backdrop-filter 0.45s cubic-bezier(0.4, 0, 0.2, 1)",
           }}
           pr="60px"
         />
@@ -293,6 +294,9 @@ export function GlobalSearch() {
 
       {isOpen && (
         <Box
+          // Ctrl+K 搜索结果面板是自己画的浮层，不走 Chakra Menu/Popover，
+          // 不挂这个 class 就是"啪"地整块出现（需求：所有切换都要有过渡）。
+          className="lunathbox-pop"
           position="absolute"
           top="calc(100% + 8px)"
           left={0}
@@ -309,7 +313,6 @@ export function GlobalSearch() {
             transform: "translateZ(0)",
             WebkitTransform: "translateZ(0)",
             willChange: "auto",
-            transition: "backdrop-filter 0.45s cubic-bezier(0.4, 0, 0.2, 1)",
             "&::-webkit-scrollbar": {
               width: "4px",
             },

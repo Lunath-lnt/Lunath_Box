@@ -96,8 +96,11 @@ pub async fn get_default_delta_force_game() -> Option<GameShortcut> {
     })
 }
 
+// 必须是同步命令：Tauri 只把非 async 命令放在主线程执行，而 rfd 的 Windows 文件对话框
+// 要有消息泵的线程来创建。写成 async 就被丢到 tokio 工作线程，对话框可能根本不弹，
+// 前端 await 永远不返回，用户看到的就是"点选择按钮没反应"。
 #[tauri::command]
-pub async fn select_exe_file() -> Option<String> {
+pub fn select_exe_file() -> Option<String> {
     let file = rfd::FileDialog::new()
         .set_title("选择游戏可执行文件")
         .add_filter("可执行文件和快捷方式", &["exe", "lnk"])

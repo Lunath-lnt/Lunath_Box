@@ -398,3 +398,375 @@ input.lyrics-vol-slider::-webkit-slider-thumb {
   cursor: pointer;
 }
 
+/* ============================================================
+   全局动效（纯 CSS）：页面切换 / 背景换图 / 卡片与导航反馈
+   时长压在 240ms 以内，保证"有过渡但不拖手感"。
+   ============================================================ */
+
+/* 路由内容进入：淡入 + 轻微上浮（main-layout 与 ContentFrame 都挂 .lunathbox-page，
+   并用 key={pathname} 让换页时重挂载一次，从而重新播放动画） */
+@keyframes lunathbox-page-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.994);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+.lunathbox-page {
+  animation: lunathbox-page-in 0.28s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+/* 换页时把滚动位置带回顶部由 use-esc-back / 各页面自己处理，
+   这里只负责"进入"这一段动效；页面内二级面板（设置子页等）用同一条曲线，
+   保证所有层级的切换看起来是同一套动作。 */
+@keyframes lunathbox-panel-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.995);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+.lunathbox-panel {
+  animation: lunathbox-panel-in 0.22s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+/* 页面内 Tabs 的二级切换也走同一条曲线。
+   Chakra 的 TabPanel 靠 hidden 属性切显隐：从 hidden 变成可见的那一刻，
+   元素重新开始匹配下面这条规则，动画自动重播，不需要 key 重挂载、
+   也不会把已经加载好的面板重新拉一遍数据（重挂载 = 重新发 IPC = 卡顿）。 */
+[role="tabpanel"]:not([hidden]) {
+  animation: lunathbox-panel-in 0.22s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+/* 浮层（下拉、气泡、右键菜单）统一进入动效 */
+@keyframes lunathbox-pop-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+.lunathbox-pop {
+  animation: lunathbox-pop-in 0.16s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+/* 长文字轮播：位移量 --marquee-x 由组件测量后写入，动画跑在合成器线程上。
+   两端各留 8% 停留，节奏与旧版逐帧 JS 实现一致，但不占主线程。 */
+@keyframes lunath-marquee {
+  0%,
+  8% {
+    transform: translate3d(0, 0, 0);
+  }
+  92%,
+  100% {
+    transform: translate3d(var(--marquee-x, 0px), 0, 0);
+  }
+}
+.lunath-marquee {
+  animation: lunath-marquee 12s linear infinite;
+  will-change: transform;
+}
+
+/* 界面风格切换：整个外壳淡入一次，避免"啪"地换了一套皮 */
+@keyframes lunathbox-shell-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.lunath-glass-nav,
+.lunath-dock,
+.lunath-console-nav,
+.lunath-mosaic-nav,
+.lunath-paper-nav {
+  animation: lunathbox-shell-in 0.28s ease-out both;
+}
+
+/* 次元玻璃导航：胶囊逐颗错峰进场（--nav-i 由组件按序号写入） */
+@keyframes lunath-glass-pill-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-10px, 0, 0) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+.lunath-glass-pill {
+  animation: lunath-glass-pill-in 0.26s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+  animation-delay: calc(var(--nav-i, 0) * 22ms);
+}
+
+/* 悬停"弹起"的元件必须浮在邻居上面。
+   DOM 里靠后的兄弟后画，抬起 2px 就会把上一个的描边和投影压住，
+   看起来正是"弹起来反而有遮挡"。抬起的地方一律 position: relative，
+   hover 时抬 z-index，弹起才真的是浮起来。
+   .lunath-lift 给组件里用 _hover transform 的卡片当公共开关。 */
+.lunath-glass-pill,
+.lunath-dock-item,
+.jelly-bounce-nav-button,
+.lunath-window-btn,
+.lunath-lift {
+  position: relative;
+}
+.lunath-glass-pill:hover,
+.lunath-dock-item:hover,
+.jelly-bounce-nav-button:hover,
+.lunath-window-btn:hover,
+.lunath-lift:hover {
+  z-index: 4;
+}
+/* 背景没铺出来时（启动阶段 / 无背景模式），身后就是纯色，模糊纯属白烧 GPU。
+   用 :not([data-bg-on="1"]) 而不是 [data-bg-on="0"]：属性还没写上的首帧也不会开模糊。 */
+:root:not([data-bg-on="1"]) .lunath-glass-pill > span,
+:root:not([data-bg-on="1"]) #main-sidebar,
+:root:not([data-bg-on="1"]) .lunath-dock,
+:root:not([data-bg-on="1"]) .lunath-console-nav,
+:root:not([data-bg-on="1"]) .lunath-mosaic-nav,
+:root:not([data-bg-on="1"]) .lunath-frost,
+:root[data-ui-style="glass"]:not([data-bg-on="1"]) .jelly-bounce-card {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* 次元玻璃下的页面卡片：透出壁纸 + 毛玻璃（底色由 useCardFrost 给成半透明） */
+:root[data-ui-style="glass"][data-bg-on="1"] .lunath-frost {
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+}
+
+/* ============================================================
+   经典侧栏落在壁纸上时的一体感：
+   原来侧栏是实心白块，贴上全站壁纸后像贴了一张纸。
+   这里只换底色与描边，不动尺寸与拖动逻辑。
+   ============================================================ */
+:root[data-ui-style="classic"][data-bg-on="1"] #main-sidebar {
+  background: rgba(255, 255, 255, 0.58) !important;
+  border-color: rgba(255, 255, 255, 0.6) !important;
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.6) !important;
+}
+:root[data-ui-style="classic"][data-bg-on="1"][data-color-mode="dark"] #main-sidebar {
+  background: rgba(16, 20, 28, 0.58) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+/* 卡片透出一点壁纸，但文字可读性优先，透明度只降一点点 */
+:root[data-ui-style="classic"][data-bg-on="1"] .jelly-bounce-card {
+  background: rgba(255, 255, 255, 0.86) !important;
+}
+:root[data-ui-style="classic"][data-bg-on="1"][data-color-mode="dark"] .jelly-bounce-card {
+  background: rgba(17, 17, 17, 0.82) !important;
+}
+
+/* 管理端壁纸换图：淡入 + 极轻微放大，避免生硬跳变 */
+@keyframes lunathbox-bg-in {
+  from {
+    opacity: 0;
+    transform: scale(1.02);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.lunathbox-bg-fade {
+  animation: lunathbox-bg-in 0.5s ease-out both;
+}
+
+/* 卡片反馈：用亮度与阴影，不用 transform。
+   transform 会给 position:fixed 的子元素创建包含块，
+   卡片里的浮层/下拉会跟着错位，这里刻意避开。
+   （transition 加 !important：LiquidGlassCard 通过 emotion 类自带 transition，
+   运行时注入的样式排在后面，同优先级会盖掉这里的过渡设置。）
+   这里以前还带 `backdrop-filter 0.45s ease`，而且因为 !important 是全站生效的：
+   换风格时几十个毛玻璃面的模糊值各播 0.45 s 过渡，实测一次点风格卡主线程 66–86 ms 长任务
+   （#4 操作卡顿的实测来源，见进度日志 4.13）。backdrop-filter 的动画是逐帧重算模糊，
+   没有合成器加速，所以只让它瞬变，其余属性照常过渡。 */
+.jelly-bounce-card {
+  transition:
+    filter 0.18s ease-out,
+    box-shadow 0.2s ease-out,
+    border-color 0.2s ease-out,
+    background 0.45s ease !important;
+}
+.jelly-bounce-card:hover {
+  filter: brightness(1.04);
+}
+
+/* 导航按钮：悬停轻抬、按下回弹 */
+.jelly-bounce-nav-button {
+  transition: transform 0.16s ease-out, background-color 0.16s ease-out, color 0.16s ease-out,
+    box-shadow 0.16s ease-out;
+}
+.jelly-bounce-nav-button:hover {
+  transform: translateY(-2px);
+}
+.jelly-bounce-nav-button:active {
+  transform: translateY(0) scale(0.96);
+}
+
+/* 通用按钮按压反馈 */
+.jelly-bounce-button {
+  transition: transform 0.14s ease-out, box-shadow 0.16s ease-out, background-color 0.16s ease-out,
+    color 0.16s ease-out;
+}
+.jelly-bounce-button:active {
+  transform: scale(0.97);
+}
+
+/* ============================================================
+   次元玻璃（data-ui-style="glass"）：卡片统一毛玻璃
+   LiquidGlassCard 的底色来自 emotion 类，这里用 !important 统一覆盖，
+   不需要改动 59 处调用点。
+
+   所有 backdrop-filter 都挂在 [data-bg-on="1"] 上：
+   启动阶段（背景还没出现）和"无背景"模式下，身后是纯色，
+   再模糊一遍只是白烧 GPU —— 这是操作卡顿的一个真实来源。
+   半径从 18px 压到 14px，视觉上几乎无差别，填充成本低一截。
+   ============================================================ */
+:root[data-ui-style="glass"] .jelly-bounce-card {
+  background: rgba(255, 255, 255, 0.5) !important;
+  border-color: rgba(255, 255, 255, 0.62) !important;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.55) !important;
+}
+:root[data-ui-style="glass"][data-color-mode="dark"] .jelly-bounce-card {
+  background: rgba(14, 17, 24, 0.5) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+}
+:root[data-ui-style="glass"][data-bg-on="1"] .jelly-bounce-card {
+  backdrop-filter: blur(14px) saturate(165%);
+  -webkit-backdrop-filter: blur(14px) saturate(165%);
+}
+:root[data-ui-style="glass"][data-bg-on="1"] .jelly-bounce-card:hover {
+  background: rgba(255, 255, 255, 0.6) !important;
+  border-color: rgba(255, 255, 255, 0.8) !important;
+}
+:root[data-ui-style="glass"][data-bg-on="1"][data-color-mode="dark"] .jelly-bounce-card:hover {
+  background: rgba(22, 26, 36, 0.6) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+}
+
+/* 顶栏在玻璃风格下完全透明，只留一颗颗磨砂控件 */
+:root[data-ui-style="glass"] .lunathbox-titlebar {
+  background: transparent;
+}
+:root[data-ui-style="glass"][data-bg-on="1"] #global-search input {
+  background: rgba(255, 255, 255, 0.5) !important;
+  border-color: rgba(255, 255, 255, 0.66) !important;
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+}
+:root[data-ui-style="glass"][data-bg-on="1"][data-color-mode="dark"] #global-search input {
+  background: rgba(16, 20, 28, 0.5) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+:root[data-ui-style="glass"] #global-search input::placeholder {
+  color: rgba(60, 60, 60, 0.62);
+}
+:root[data-ui-style="glass"][data-color-mode="dark"] #global-search input::placeholder {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* 窗口控制圆钮：所有风格统一"悬停抬起 / 按下回弹"，关闭键整颗变红 */
+.lunath-window-btn {
+  transition:
+    transform 0.16s cubic-bezier(0.34, 1.4, 0.64, 1),
+    background-color 0.16s ease-out,
+    color 0.16s ease-out,
+    box-shadow 0.16s ease-out !important;
+}
+.lunath-window-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16);
+}
+.lunath-window-btn:active {
+  transform: translateY(0) scale(0.94);
+}
+.lunath-window-close:hover {
+  box-shadow: 0 6px 18px rgba(239, 68, 68, 0.4);
+}
+
+/* 细滚动条：跟随主题强调色，玻璃风格下再压一点存在感 */
+:root[data-ui-style="glass"] #app-main-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+:root[data-ui-style="glass"] #app-main-scroll::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+}
+
+/* ============================================================
+   通用过渡：让"所有切换"都有过程，而不是瞬间跳变。
+   只给颜色/阴影/位移这类便宜属性加过渡，不给 width/height 加，
+   后者会触发整页重排，是掉帧的主要来源。
+   ============================================================ */
+.chakra-tabs__tab {
+  transition: color 0.18s ease-out, background-color 0.18s ease-out, border-color 0.18s ease-out,
+    box-shadow 0.18s ease-out, transform 0.16s ease-out;
+}
+.chakra-accordion__button {
+  transition: color 0.18s ease-out, background-color 0.18s ease-out, border-color 0.18s ease-out;
+}
+.chakra-menu__menu-list,
+.chakra-popover__popper,
+.chakra-tooltip__popper {
+  animation: lunathbox-pop-in 0.16s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+.chakra-switch__track {
+  transition: background-color 0.2s ease-out;
+}
+.chakra-slider__thumb,
+.chakra-slider__track {
+  transition: background-color 0.18s ease-out, box-shadow 0.18s ease-out;
+}
+.chakra-button {
+  transition: transform 0.14s ease-out, background-color 0.16s ease-out, color 0.16s ease-out,
+    border-color 0.16s ease-out, box-shadow 0.16s ease-out;
+}
+.chakra-button:active {
+  transform: scale(0.97);
+}
+/* 输入框聚焦：描边淡入，不要"啪"地出现 */
+.chakra-input,
+.chakra-textarea,
+.chakra-select__trigger {
+  transition: border-color 0.18s ease-out, box-shadow 0.18s ease-out, background-color 0.18s ease-out;
+}
+
+/* 无障碍：系统开了"减少动态效果"时，只保留不引起位移的反馈 */
+@media (prefers-reduced-motion: reduce) {
+  .lunathbox-page,
+  .lunathbox-panel,
+  .lunathbox-pop,
+  .lunath-glass-pill,
+  .lunath-glass-nav,
+  .lunathbox-bg-fade,
+  .chakra-menu__menu-list,
+  .chakra-popover__popper,
+  .chakra-tooltip__popper {
+    animation: none !important;
+  }
+  .jelly-bounce-nav-button:hover,
+  .jelly-bounce-nav-button:active,
+  .jelly-bounce-button:active,
+  .lunath-window-btn:hover,
+  .lunath-window-btn:active,
+  .chakra-button:active {
+    transform: none;
+  }
+}
+

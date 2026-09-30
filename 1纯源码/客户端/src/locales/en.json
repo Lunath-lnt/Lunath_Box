@@ -2257,7 +2257,17 @@
       "sidebarShowLabelNoText": "Icons Only",
       "sidebarShowLabelWithText": "Icons & Text",
       "navButtonVisibility": "Nav Button Visibility",
-      "navButtonVisibilityDesc": "Show or hide individual navigation buttons. Settings is always visible."
+      "navButtonVisibilityDesc": "Show or hide individual navigation buttons. Settings is always visible.",
+      "communityDownload": "Community tool downloads",
+      "communityDownloadDesc": "This controls where files downloaded from the Community Tools page are saved. The original NexBox always used Downloads\\NexBox; this build uses Downloads\\LunathBox and never reads or writes the old folder. It is only a landing folder - deleting it is harmless and it is recreated on the next download. Turn on the switch below to stop creating it entirely.",
+      "communityDirLabel": "Current download location",
+      "communityDirPick": "Change...",
+      "communityDirResetBtn": "Reset to default",
+      "communityNoFolderLabel": "Do not create a LunathBox folder",
+      "communityNoFolderDesc": "Downloads go straight into the Downloads folder instead of a subfolder",
+      "communityDirChanged": "Community tool download location updated",
+      "communityDirReset": "Download location reset",
+      "communityDirFailed": "Failed to change download location"
     },
     "appearanceSettings": {
       "title": "Appearance Settings",
@@ -3314,14 +3324,16 @@
     "permanent": "Permanent",
     "priority": "CPU priority",
     "boostIo": "Disk IO",
-    "boostGpu": "GPU scheduling",
+    "boostGpu": "GPU scheduling priority",
+    "gpuPref": "High-performance GPU",
+    "gpuPrefHint": "Registers this exe as \"High performance\" in Windows graphics settings; unless Permanent is on, the previous value is restored when the process exits.",
+    "gpuPrefNoPath": "This entry has no executable path, so Windows graphics settings cannot be updated. Re-add it with \"Pick executable\".",
     "boostMemory": "Memory priority",
     "disableEco": "Disable EcoQoS",
     "affinityHint": "CPU affinity defaults to all cores while avoiding efficiency cores; per-core selection may come later.",
     "storeUnsupported": "Not available in the Store build"
   },
-  "gameEnv": 
-{
+  "gameEnv": {
     "pageTitle": "Game Environment Tuning",
     "pageDesc": "Registry switches that only touch your current user profile: disable animations, background recording and pop-up interruptions. Every item backs up its original value first and can be reverted individually.",
     "appliedCount": "Applied {{done}}/{{total}}",

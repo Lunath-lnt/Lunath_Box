@@ -1,6 +1,7 @@
 import { Routes, Route, useLocation, Navigate } from "react-router-dom";
 import { Box } from "@chakra-ui/react";
 import { MainLayout } from "./components/ui/main-layout";
+import { PageErrorBoundary } from "./components/ui/page-error-boundary";
 import HomePage from "./pages/HomePage";
 import HardwarePage from "./pages/HardwarePage";
 import ToolsPage from "./pages/ToolsPage";
@@ -56,7 +57,7 @@ import VacRepairPage from "./pages/VacRepairPage";
 import TimeSyncPage from "./pages/TimeSyncPage";
 import ScreenTestPage from "./pages/ScreenTestPage";
 import BsodLogPage from "./pages/BsodLogPage";
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
 import { UpdateModal } from "./components/UpdateModal";
@@ -79,6 +80,16 @@ function StartupAdHost() {
 function App() {
   const { isStartupComplete } = useAppStartup();
   const location = useLocation();
+
+  // 启动揭示时序：startup(只有启动页，背景与主界面都不挂载)
+  //   → bg(初始化彻底完成，先把背景铺出来)
+  //   → ui(背景就位，再进入主界面)
+  const [phase, setPhase] = useState<"startup" | "bg" | "ui">("startup");
+  useEffect(() => {
+    if (isStartupComplete) setPhase((p) => (p === "startup" ? "bg" : p));
+    else setPhase("startup");
+  }, [isStartupComplete]);
+  const enterUi = useCallback(() => setPhase((p) => (p === "bg" ? "ui" : p)), []);
 
   // Tray menu: render standalone, no main layout
   if (location.pathname === "/tray-menu") {
@@ -120,22 +131,45 @@ function App() {
     })();
   }, []);
 
+  // 白屏兜底心跳（#35）：每 5 秒告诉后端「渲染进程还活着、JS 还跑得动」，并带上页面自报的可见性。
+  // 后端发现窗口可见却 30 秒没心跳（渲染进程崩了 / JS 死循环卡死），就把主窗口 Reload 拉回来。
+  useEffect(() => {
+    const beat = () => {
+      invoke("webview_beat", { pageVisible: document.visibilityState === "visible" }).catch(
+        () => {},
+      );
+    };
+    beat();
+    const timer = window.setInterval(beat, 5000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   return (
     <MusicProvider>
       <>
-        {!isStartupComplete && <SplashScreen />}
-        {isStartupComplete && <StartupAdHost />}
+        {/* 启动页留到 ui 阶段再卸载：bg 阶段它正好用自带的 0.4s 淡出与新铺出的背景交叉淡入，
+            不会出现"啪"地跳一下。主界面依旧只在完全启动成功后挂载。 */}
+        {phase !== "ui" && <SplashScreen />}
+        {phase === "ui" && <StartupAdHost />}
         {/* <MiniMusicPlayer /> */}
-        <MainLayout>
+        <MainLayout phase={phase} onBackgroundReady={enterUi}>
+          {/* 主界面在背景就位之后才挂载：启动期不渲染页面树，冷启动明显更稳 */}
+          {phase === "ui" && (
+          <>
           {/* 主页常驻挂载：路由切换只隐藏、不卸载，避免每次回到主页重新加载硬件信息与快捷启动 */}
           <Box display={location.pathname === "/" ? "block" : "none"}>
-            <HomePage />
+            <PageErrorBoundary>
+              <HomePage />
+            </PageErrorBoundary>
           </Box>
           {/* 工具页常驻挂载：路由切换只隐藏、不卸载，避免每次进入工具页时各栏目（官方/社区/第三方）重新加载 */}
           <Box display={location.pathname === "/tools" ? "block" : "none"}>
-            <ToolsPage />
+            <PageErrorBoundary>
+              <ToolsPage />
+            </PageErrorBoundary>
           </Box>
           {location.pathname !== "/" && location.pathname !== "/tools" && (
+              <PageErrorBoundary resetKey={location.pathname}>
               <Routes location={location}>
                   <Route
                     path="/hardware"
@@ -441,7 +475,14 @@ function App() {
                       <BsodLogPage />
                     }
                   />
+                  {/* 兜底：任何没登记的路径都回老家。之前没有这条，地址栏一旦落到不存在的
+                      路径（后台链接写错、外部唤起带了怪参数），主页被 display:none 藏起来、
+                      Routes 又匹配不到任何东西，整窗就是一片空白。 */}
+                  <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
+              </PageErrorBoundary>
+          )}
+          </>
           )}
         </MainLayout>
 

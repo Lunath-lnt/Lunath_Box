@@ -308,6 +308,10 @@ details.adv .advbody{padding:16px 0 6px}
       </div>
       <div class="panel">
         <h3>背景设置</h3><p class="sub">上传后作为官网主页和客户端启动页背景使用。图片只保存在服务器媒体目录，不会内置进安装包。</p><div class="row"><input id="site-home-bg" placeholder="官网主页背景 URL"><input type="file" id="site-home-bg-file" accept="image/*"><button class="btn d sm" type="button" onclick="clearBg('home_background_url','site-home-bg','site-home-bg-preview')">清空</button></div><img id="site-home-bg-preview" class="up-preview" style="display:none;margin:8px 0;max-height:160px" alt="主页背景预览"><div class="row"><input id="site-start-bg" placeholder="客户端启动页背景 URL"><input type="file" id="site-start-bg-file" accept="image/*"><button class="btn d sm" type="button" onclick="clearBg('startup_background_url','site-start-bg','site-start-bg-preview')">清空</button></div><img id="site-start-bg-preview" class="up-preview" style="display:none;margin:8px 0;max-height:160px" alt="启动页背景预览">
+        <h4 style="margin:14px 0 2px">客户端全站壁纸</h4>
+        <p class="sub">按顺序在这些页面之间轮播（每 30 秒一张），客户端所有页面都会铺上，不只是首页。用户在「设置 - 背景」里自己选过图片/视频背景时以用户的为准。</p>
+        <div id="bg-list"></div>
+        <div class="row" style="margin-top:6px"><button class="btn d sm" type="button" onclick="bgAdd()">+ 添加一张</button></div>
       </div>
       <div class="panel">
         <h3>作者与备案</h3>
@@ -741,6 +745,7 @@ async function siteLoad(){
   $('#site-home-bg').value=SITE.home_background_url||'';$('#site-start-bg').value=SITE.startup_background_url||''; [['site-home-bg-preview',SITE.home_background_url],['site-start-bg-preview',SITE.startup_background_url]].forEach(([id,u])=>{const im=document.getElementById(id);if(u){im.src=u;im.style.display='block';}});
   [['site-home-bg','site-home-bg-file','home_background_url'],['site-start-bg','site-start-bg-file','startup_background_url']].forEach(([inp,file,key])=>{document.getElementById(file).onchange=async e=>{const f=e.target.files[0];if(!f)return;const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(f)});fetch('/api/upload',{method:'POST',headers:hd(),body:JSON.stringify({subdir:'media',filename:f.name,dataBase64:b64})}).then(x=>{if(!guard(x))return failTip();return x.json()}).then(r=>{if(!r||!r.url)return;SITE[key]=r.url;document.getElementById(inp).value=r.url;const pr=document.getElementById(inp+'-preview');if(pr){pr.src=r.url;pr.style.display='block';}toast('已上传 '+f.name)}).catch(()=>toast('上传失败: 网络异常',1))}});
   $('#site-an').value=SITE.author_name||'';$('#site-ar').value=SITE.author_role||'';$('#site-ad').value=SITE.author_desc||'';$('#site-icp').value=SITE.icp||'';
+  bgRender();
   siteLinkRender(Array.isArray(SITE.author_links)?SITE.author_links:[]);
   // 把 home_sections 回写进 SITE, 否则「保存站点设置」会把板块勾选状态抹掉
   SITE.home_sections=Object.assign({}, SITE.home_sections||{});
@@ -757,11 +762,33 @@ async function siteLoad(){
     });
   }
 }
+// ── 客户端全站壁纸：数组顺序就是轮播顺序，客户端每个页面都铺 ──────────
+function bgArr(){ if(!Array.isArray(SITE.background_images)) SITE.background_images=[]; return SITE.background_images; }
+function bgRender(){
+  const box=$('#bg-list'); if(!box) return;
+  const arr=bgArr(); box.innerHTML='';
+  if(!arr.length){ box.innerHTML='<p class="sub" style="margin:4px 0">暂无壁纸，客户端会退回内置背景。</p>'; return; }
+  arr.forEach((u,i)=>{
+    const row=document.createElement('div'); row.className='row'; row.style.alignItems='center';
+    row.innerHTML='<img class="bgt" alt="" style="width:96px;height:54px;object-fit:cover;border-radius:6px;flex:0 0 auto"><input class="bgu" placeholder="壁纸 URL"><input type="file" accept="image/*" class="bgf"><button class="btn d sm bgup" type="button">上移</button><button class="btn d sm bgdn" type="button">下移</button><button class="btn d sm bgdel" type="button">删除</button>';
+    const img=row.querySelector('.bgt'), inp=row.querySelector('.bgu'), file=row.querySelector('.bgf');
+    inp.value=u||''; if(u){ img.src=u; } else { img.style.display='none'; }
+    inp.onchange=()=>{ arr[i]=inp.value.trim(); if(arr[i]){ img.src=arr[i]; img.style.display='block'; } else img.style.display='none'; };
+    file.onchange=async e=>{const f=e.target.files[0];if(!f)return;const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(f)});fetch('/api/upload',{method:'POST',headers:hd(),body:JSON.stringify({subdir:'media',filename:f.name,dataBase64:b64})}).then(x=>{if(!guard(x))return failTip();return x.json()}).then(r=>{if(!r||!r.url)return;arr[i]=r.url;inp.value=r.url;img.src=r.url;img.style.display='block';toast('已上传 '+f.name)}).catch(()=>toast('上传失败: 网络异常',1))};
+    row.querySelector('.bgup').onclick=()=>{ if(i>0){ const t=arr[i-1]; arr[i-1]=arr[i]; arr[i]=t; bgRender(); } };
+    row.querySelector('.bgdn').onclick=()=>{ if(i<arr.length-1){ const t=arr[i+1]; arr[i+1]=arr[i]; arr[i]=t; bgRender(); } };
+    row.querySelector('.bgdel').onclick=()=>{ arr.splice(i,1); bgRender(); };
+    box.appendChild(row);
+  });
+}
+function bgAdd(){ bgArr().push(''); bgRender(); }
 function clearBg(key,input,preview){SITE[key]='';document.getElementById(input).value='';const im=document.getElementById(preview);if(im)im.style.display='none';}
 function siteSave(){
   SLOTS.forEach(function(kk){ if(SITE[kk[0]]===undefined) SITE[kk[0]]=''; });
   if(SITE.author_avatar===undefined)SITE.author_avatar='';
   SITE.home_background_url=$('#site-home-bg').value.trim();SITE.startup_background_url=$('#site-start-bg').value.trim();
+  // 全站壁纸：丢掉空行并去重，避免客户端轮播到同一张
+  SITE.background_images=Array.from(new Set(bgArr().map(s=>String(s||'').trim()).filter(Boolean)));
   SITE.author_name=$('#site-an').value.trim();SITE.author_role=$('#site-ar').value.trim();SITE.author_desc=$('#site-ad').value.trim();SITE.icp=$('#site-icp').value.trim();
   SITE.author_links=siteLinkCollect();
   // 板块勾选状态以界面为准一起带上, 避免只改作者信息却把板块设置清空

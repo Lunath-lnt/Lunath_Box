@@ -84,6 +84,59 @@ const theme = extendTheme({
       baseStyle: {
         borderRadius: "lg",
         fontWeight: "medium",
+        // 所有按钮统一带过渡：换色、描边、阴影、按压位移都不该瞬间跳
+        transition:
+          "transform 0.14s ease-out, background-color 0.16s ease-out, color 0.16s ease-out, border-color 0.16s ease-out, box-shadow 0.16s ease-out",
+        _active: { transform: "scale(0.97)" },
+      },
+    },
+    // 弹层类：Chakra 自带 motionPreset 负责进场，这里补齐"关闭后残留元素"的观感，
+    // 并给内部结构一层柔和底色过渡
+    Modal: {
+      baseStyle: {
+        overlay: { transition: "opacity 0.2s ease-out" },
+        dialogContent: { transition: "opacity 0.2s ease-out, transform 0.22s cubic-bezier(0.22,0.61,0.36,1)" },
+      },
+      defaultProps: { motionPreset: "scale" },
+    },
+    Drawer: {
+      baseStyle: {
+        overlay: { transition: "opacity 0.2s ease-out" },
+      },
+    },
+    Menu: {
+      baseStyle: {
+        list: { transition: "opacity 0.15s ease-out, transform 0.15s ease-out" },
+        item: { transition: "background-color 0.14s ease-out, color 0.14s ease-out" },
+      },
+    },
+    Popover: {
+      baseStyle: {
+        content: { transition: "opacity 0.15s ease-out, transform 0.15s ease-out" },
+      },
+    },
+    Tabs: {
+      baseStyle: {
+        tab: {
+          transition:
+            "color 0.18s ease-out, background-color 0.18s ease-out, border-color 0.18s ease-out",
+        },
+      },
+    },
+    Accordion: {
+      baseStyle: {
+        button: { transition: "background-color 0.18s ease-out, color 0.18s ease-out" },
+      },
+    },
+    Switch: {
+      baseStyle: {
+        track: { transition: "background-color 0.2s ease-out" },
+        thumb: { transition: "transform 0.18s cubic-bezier(0.34,1.4,0.64,1), width 0.18s ease-out" },
+      },
+    },
+    Input: {
+      baseStyle: {
+        field: { transition: "border-color 0.18s ease-out, box-shadow 0.18s ease-out, background-color 0.18s ease-out" },
       },
     },
     Card: {

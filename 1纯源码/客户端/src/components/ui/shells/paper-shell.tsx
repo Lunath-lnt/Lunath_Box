@@ -25,6 +25,7 @@ export function PaperShell({ children }: { children: ReactNode }) {
         borderRight="1px solid"
         borderColor={s.border}
         zIndex={996}
+        className="lunath-paper-nav"
       >
         {items.map((item) => {
           const isActive = item.path === location.pathname;

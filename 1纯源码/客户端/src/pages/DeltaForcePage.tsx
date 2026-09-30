@@ -144,7 +144,7 @@ function PasswordCard() {
   const loadPasswords = async () => {
     try {
       const data = await invoke<DeltaPasswordItem[]>("get_delta_passwords");
-      setPasswords(data);
+      setPasswords(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error("Failed to load passwords:", error);
     } finally {
@@ -700,7 +700,7 @@ const GunLoadoutBrowser = memo(function GunLoadoutBrowser() {
     (async () => {
       try {
         const cats = await apiGet<Category[]>("/api/categories");
-        setCategories(cats);
+        setCategories(Array.isArray(cats) ? cats : []);
       } catch (err) {
         console.error("Failed to load categories:", err);
       }
@@ -732,9 +732,11 @@ const GunLoadoutBrowser = memo(function GunLoadoutBrowser() {
       }
       const result: LoadoutsResponse = await res.json();
       if (controller.signal.aborted) return;
-      setLoadouts(result.data);
-      setTotal(result.total);
-      setTotalPages(result.totalPages);
+      // 后端偶发返回 data 缺失的响应（维护、鉴权失败、分页越界），
+      // 直接塞进 state 会让 render 里的 loadouts.length 抛错、整页白屏。
+      setLoadouts(Array.isArray(result.data) ? result.data : []);
+      setTotal(Number(result.total) || 0);
+      setTotalPages(Number(result.totalPages) || 0);
       setIsInitialLoading(false);
     } catch (err: unknown) {
       if (err instanceof Error && err.name === "AbortError") return;
@@ -762,7 +764,8 @@ const GunLoadoutBrowser = memo(function GunLoadoutBrowser() {
       (async () => {
         try {
           const weapons = await apiGet<WeaponItem[]>(`/api/weapons/${selectedCategoryId}`);
-          setWeaponsMap((prev) => ({ ...prev, [selectedCategoryId]: weapons }));
+          // 同 loadouts：后端可能给出 null，写进 map 后渲染 weapons.length 会整页崩
+          setWeaponsMap((prev) => ({ ...prev, [selectedCategoryId]: Array.isArray(weapons) ? weapons : [] }));
         } catch (err) {
           console.error("Failed to load weapons:", err);
         }
@@ -840,7 +843,7 @@ const GunLoadoutBrowser = memo(function GunLoadoutBrowser() {
   const loadUploadWeapons = useCallback(async (catId: string) => {
     try {
       const weapons = await apiGet<WeaponItem[]>(`/api/weapons/${catId}`);
-      setUploadWeapons(weapons);
+      setUploadWeapons(Array.isArray(weapons) ? weapons : []);
     } catch {
       setUploadWeapons([]);
     }

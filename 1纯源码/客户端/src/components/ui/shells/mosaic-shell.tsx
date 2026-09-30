@@ -31,12 +31,13 @@ export function MosaicShell({ children }: { children: ReactNode }) {
         borderColor={s.border}
         backdropFilter="blur(18px) saturate(150%)"
         zIndex={996}
+        className="lunath-mosaic-nav"
         sx={{ scrollbarWidth: "none" }}
       >
         {items.map((item) => {
           const isActive = item.path === location.pathname;
           return (
-            <Link key={item.path} to={item.path} aria-label={item.ariaLabel}>
+            <Link key={item.path} to={item.path} aria-label={item.ariaLabel} className="lunath-lift">
               <Flex
                 as="span"
                 align="center"
@@ -68,7 +69,7 @@ export function MosaicShell({ children }: { children: ReactNode }) {
         {location.pathname === "/" && tiles.length > 0 && (
           <Flex gap={3} mb={5} flexWrap="wrap">
             {tiles.map((item) => (
-              <Link key={item!.path} to={item!.path}>
+              <Link key={item!.path} to={item!.path} className="lunath-lift">
                 <Flex
                   as="span"
                   align="center"

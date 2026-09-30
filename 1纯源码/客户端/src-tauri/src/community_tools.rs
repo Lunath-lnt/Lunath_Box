@@ -7,11 +7,13 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex as StdMutex, OnceLock};
 use std::time::{Duration, Instant};
 use futures_util::future::join_all;
 use tokio::sync::Semaphore;
 use tauri::{Emitter, Manager};
+use tauri_plugin_store::StoreExt;
 
 /// 读取社区工具列表时的最大并发请求数（GitCode 有 50/min 限流，宁可稍慢也不要触发 429）
 const MAX_CONCURRENT: usize = 12;
@@ -289,11 +291,27 @@ async fn api_post(
     }
 }
 
-// ============================== 配置持久化（settings.json，与 hotkey.rs 一致） ==============================
+// ============================== 配置持久化（settings.json） ==============================
+//
+// 必须走 tauri-plugin-store 的共享缓存，不能裸写文件：
+// 前端 `LazyStore("settings.json")` 只是 Rust 端那份缓存的代理（按 rid 取），
+// 任何一次 `store.save()` 都会把**整份缓存**写回磁盘。
+// 所以 Rust 这边要是绕过缓存直接改文件，前端下一次保存就会把刚写的键抹掉
+// —— 18:58 实测「不创建 LunathBox 文件夹」写进去、点了别的设置项就没了，正是这个。
+// （项目里早有前科：GameLauncher 为了躲这个坑，把自己的数据挪到了单独文件。）
+
+const SETTINGS_STORE: &str = "settings.json";
 
 fn save_settings_value(app: &tauri::AppHandle, key: &str, value: serde_json::Value) {
+    if let Ok(store) = app.store(SETTINGS_STORE) {
+        store.set(key, value.clone());
+        if store.save().is_ok() {
+            return;
+        }
+    }
+    // 兜底：插件缓存拿不到时退回裸写（读盘-改-整体回写，至少不丢别人的键）
     let Ok(dir) = app.path().app_data_dir() else { return };
-    let path = dir.join("settings.json");
+    let path = dir.join(SETTINGS_STORE);
     let mut json: serde_json::Value = std::fs::read_to_string(&path)
         .ok()
         .and_then(|c| serde_json::from_str(&c).ok())
@@ -307,8 +325,11 @@ fn save_settings_value(app: &tauri::AppHandle, key: &str, value: serde_json::Val
 }
 
 fn read_settings_value(app: &tauri::AppHandle, key: &str) -> Option<serde_json::Value> {
+    if let Some(v) = app.store(SETTINGS_STORE).ok()?.get(key) {
+        return Some(v);
+    }
     let dir = app.path().app_data_dir().ok()?;
-    let path = dir.join("settings.json");
+    let path = dir.join(SETTINGS_STORE);
     let content = std::fs::read_to_string(path).ok()?;
     let json: serde_json::Value = serde_json::from_str(&content).ok()?;
     json.get(key).cloned()
@@ -1423,19 +1444,28 @@ async fn delete_file(
 /// 社区工具下载根目录（可在设置/页面上修改，默认「下载 / LunathBox / 社区工具」）
 static DOWNLOAD_DIR: OnceLock<StdMutex<Option<PathBuf>>> = OnceLock::new();
 
+/// 「不创建 LunathBox 子文件夹」：开了之后落地目录就是「下载」根目录本身，
+/// 应用不会再往「下载」里塞任何属于我们的文件夹。
+static DOWNLOAD_NO_SUBFOLDER: AtomicBool = AtomicBool::new(false);
+
 fn download_dir_lock() -> &'static StdMutex<Option<PathBuf>> {
     DOWNLOAD_DIR.get_or_init(|| StdMutex::new(None))
 }
 
 fn default_download_dir() -> Option<PathBuf> {
     let mut path = dirs::download_dir()?;
-    path.push("LunathBox");
-    path.push("社区工具");
+    if !DOWNLOAD_NO_SUBFOLDER.load(Ordering::SeqCst) {
+        path.push("LunathBox");
+        path.push("社区工具");
+    }
     Some(path)
 }
 
 /// 应用启动时从 settings 载入用户配置的下载位置（无则不覆盖默认）
 pub fn init_community_download_dir(app: &tauri::AppHandle) {
+    if let Some(v) = read_settings_value(app, "community_download_no_folder") {
+        DOWNLOAD_NO_SUBFOLDER.store(v.as_bool().unwrap_or(false), Ordering::SeqCst);
+    }
     if let Some(serde_json::Value::String(s)) = read_settings_value(app, "community_download_dir") {
         if !s.trim().is_empty() && PathBuf::from(&s).is_absolute() {
             *download_dir_lock().lock().unwrap() = Some(PathBuf::from(s));
@@ -1443,11 +1473,20 @@ pub fn init_community_download_dir(app: &tauri::AppHandle) {
     }
 }
 
+/// 只负责"算出"落地目录，**不建目录**：
+/// 以前这里无条件 `create_dir_all`，导致只要打开过社区工具页就会在「下载」里多出一个文件夹，
+/// 而绝大多数用户根本没下载过任何东西（原版 NexBox 也是这个行为，用户明确要求可关闭）。
 fn download_tools_dir() -> Option<PathBuf> {
     let root = match download_dir_lock().lock().unwrap().clone() {
         Some(r) if r.is_absolute() => r,
         _ => default_download_dir()?,
     };
+    Some(root)
+}
+
+/// 真正要往落地目录写文件时才调用
+fn ensure_download_tools_dir() -> Option<PathBuf> {
+    let root = download_tools_dir()?;
     let _ = std::fs::create_dir_all(&root);
     Some(root)
 }
@@ -1482,6 +1521,10 @@ pub fn set_community_download_dir(app: tauri::AppHandle, dir: String) -> Result<
     std::fs::create_dir_all(&p).map_err(|e| format!("创建目录失败：{e}"))?;
     save_settings_value(&app, "community_download_dir", serde_json::json!(dir));
     *download_dir_lock().lock().unwrap() = Some(p);
+    // 自定义路径优先于「不建文件夹」开关；顺手把开关关掉并落盘，
+    // 否则设置页把开关显示成关、重启后又自己弹回开（前端只认后端那个 bool）。
+    DOWNLOAD_NO_SUBFOLDER.store(false, Ordering::SeqCst);
+    save_settings_value(&app, "community_download_no_folder", serde_json::Value::Bool(false));
     Ok(dir)
 }
 
@@ -1491,6 +1534,36 @@ pub fn pick_community_download_dir() -> Option<String> {
         .set_title("选择社区工具下载位置")
         .pick_folder()
         .map(|f| f.to_string_lossy().into_owned())
+}
+
+/// 清掉自定义路径，回到「下载 / LunathBox / 社区工具」（或开了"不建文件夹"时的「下载」）
+#[tauri::command]
+pub fn reset_community_download_dir(app: tauri::AppHandle) -> String {
+    *download_dir_lock().lock().unwrap() = None;
+    save_settings_value(&app, "community_download_dir", serde_json::Value::Null);
+    default_download_dir()
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn get_community_download_no_folder() -> bool {
+    DOWNLOAD_NO_SUBFOLDER.load(Ordering::SeqCst)
+}
+
+/// 开关「不创建 LunathBox 文件夹」。返回切换后的实际落地目录，前端直接刷新显示。
+#[tauri::command]
+pub fn set_community_download_no_folder(app: tauri::AppHandle, enabled: bool) -> String {
+    DOWNLOAD_NO_SUBFOLDER.store(enabled, Ordering::SeqCst);
+    save_settings_value(&app, "community_download_no_folder", serde_json::json!(enabled));
+    // 自定义路径优先于这个开关；为了让开关立刻可见，切到"不建文件夹"时一并清掉自定义
+    if enabled {
+        *download_dir_lock().lock().unwrap() = None;
+        save_settings_value(&app, "community_download_dir", serde_json::Value::Null);
+    }
+    default_download_dir()
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 /// 在资源管理器中定位某个文件
@@ -1622,7 +1695,8 @@ pub async fn install_community_tool(
     file: Option<String>,
     download_url: Option<String>,
 ) -> Result<String, String> {
-    let Some(root) = download_tools_dir() else { return Err("无法定位安装目录".to_string()) };
+    // 只有真的要落文件时才建目录
+    let Some(root) = ensure_download_tools_dir() else { return Err("无法定位安装目录".to_string()) };
 
     let rel_dir = format!("{PLUGINS_PATH}/{category}/{id}");
 
@@ -1752,8 +1826,11 @@ pub async fn run_community_tool(
     Ok(())
 }
 
+// 必须是同步命令：Tauri 只把非 async 命令放在主线程执行，而 rfd 的 Windows 文件对话框
+// 要有消息泵的线程来创建。写成 async 就被丢到 tokio 工作线程，对话框可能根本不弹，
+// 前端 await 永远不返回，用户看到的就是"点选择按钮没反应"。
 #[tauri::command]
-pub async fn pick_community_package() -> Option<String> {
+pub fn pick_community_package() -> Option<String> {
     rfd::FileDialog::new()
         .set_title("选择社区工具压缩包")
         .add_filter("压缩包", &["zip"])
@@ -1762,8 +1839,11 @@ pub async fn pick_community_package() -> Option<String> {
         .map(|f| f.to_string_lossy().into_owned())
 }
 
+// 必须是同步命令：Tauri 只把非 async 命令放在主线程执行，而 rfd 的 Windows 文件对话框
+// 要有消息泵的线程来创建。写成 async 就被丢到 tokio 工作线程，对话框可能根本不弹，
+// 前端 await 永远不返回，用户看到的就是"点选择按钮没反应"。
 #[tauri::command]
-pub async fn pick_community_icon() -> Option<String> {
+pub fn pick_community_icon() -> Option<String> {
     rfd::FileDialog::new()
         .set_title("选择社区工具图标")
         .add_filter("图标", &["png", "jpg", "jpeg", "ico", "bmp"])

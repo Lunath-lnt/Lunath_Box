@@ -19,6 +19,7 @@ import { useDynamicIsland } from "@/components/ui/dynamic-island";
 import { useAppStartup } from "@/contexts/app-startup-context";
 import { useBackground } from "@/contexts/background-context";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
+import { useCardFrost } from "@/components/ui/shells/shared";
 import HardwareDetailModal, { type SpecItem } from "@/components/HardwareDetailModal";
 import type { CpuInfo, GpuInfo, MemoryInfo, MotherboardInfo, DiskDetailInfo, SoundCardInfo, NetworkCardInfo, MonitorInfo } from "@/lib/hardware";
 import {
@@ -223,7 +224,7 @@ function StatCard({
   liquidGlassEnabled: boolean;
 }) {
   const cardContent = (
-    <Box position="relative" overflow="hidden" p={5} height="140px">
+    <Box position="relative" overflow="hidden" p={4} height="128px">
       <VStack align="start" spacing={2} position="relative" zIndex={2}>
         <HStack spacing={2}>
           <IconComponent size={16} color={color} />
@@ -250,6 +251,8 @@ function StatCard({
     </Box>
   );
 
+  const frost = useCardFrost(cardBg);
+
   if (liquidGlassEnabled) {
     return (
       <LiquidGlassCard
@@ -265,7 +268,8 @@ function StatCard({
 
   return (
     <Box
-      bg={cardBg}
+      bg={frost.bg}
+      className={frost.className}
       borderRadius="xl"
       border="1px solid"
       borderColor="white"
@@ -316,29 +320,44 @@ function DetailCard({
                 : "#f59e0b";
 
   const cardContent = (
-    <Box position="relative" overflow="hidden" p={5} minH="140px">
-      <VStack align="start" spacing={3} position="relative" zIndex={2}>
+    <Box position="relative" overflow="hidden" p={4} minH="118px">
+      <VStack align="start" spacing={2} position="relative" zIndex={2}>
         <HStack spacing={2} width="full">
-          <IconComponent size={18} color={iconColor} />
-          <Text fontSize="md" fontWeight="bold" color={textColor} flex={1}>
+          <IconComponent size={16} color={iconColor} />
+          <Text fontSize="sm" fontWeight="bold" color={textColor} flex={1} minW={0} noOfLines={1}>
             {title}
           </Text>
           <BrandLogo text={brandText} />
         </HStack>
 
-        <VStack align="start" spacing={1.5} width="full">
+        <VStack align="start" spacing={1} width="full">
           {info.map((item, index) => (
-            <HStack key={index} justify="space-between" width="full" spacing={3}>
-              <Text fontSize="sm" color={subTextColor} noOfLines={1} flexShrink={0} maxW="35%">
+            <HStack key={index} justify="space-between" width="full" spacing={2} align="baseline">
+              <Text fontSize="xs" color={subTextColor} noOfLines={1} flexShrink={0} maxW="38%">
                 {item.name}
               </Text>
-              <MarqueeText text={item.value} color={textColor} />
+              {/* 参考图（桌面那张）里长值是省略号截断的，不是滚动轮播：
+                  四列密排后几乎每行都会触发轮播，一屏十几条文字各滑各的，看着就是"乱、不协调"。
+                  这里改成截断 + 悬停看全文，字号也按 1230 窗口对参考图的比例收一档。 */}
+              <Text
+                fontSize="xs"
+                color={textColor}
+                flex={1}
+                minW={0}
+                textAlign="right"
+                noOfLines={1}
+                title={item.value}
+              >
+                {item.value}
+              </Text>
             </HStack>
           ))}
         </VStack>
       </VStack>
     </Box>
   );
+
+  const frost = useCardFrost(cardBg);
 
   if (liquidGlassEnabled) {
     return (
@@ -357,7 +376,8 @@ function DetailCard({
 
   return (
     <Box
-      bg={cardBg}
+      bg={frost.bg}
+      className={frost.className}
       borderRadius="xl"
       border="1px solid"
       borderColor="white"
@@ -920,8 +940,18 @@ export default function HardwarePage() {
                   flex={1}
                 >
                   <HStack spacing={1}>
-                    <Box flex={1} overflow="hidden">
-                      <MarqueeText text={activeGpuData?.name || activeGpuData?.hardware_type || "GPU"} />
+                    <Box flex={1} minW={0} overflow="hidden">
+                      {/* 原来是 MarqueeText 轮播：静态截图里名字被切在半截词上（"RTX 3060 Lapto"），
+                          参考图的做法是省略号截断 + 悬浮看全文，这里跟值行保持同一套 */}
+                      <Text
+                        fontSize="sm"
+                        color={subTextColor}
+                        fontWeight="medium"
+                        noOfLines={1}
+                        title={activeGpuData?.name || activeGpuData?.hardware_type || "GPU"}
+                      >
+                        {activeGpuData?.name || activeGpuData?.hardware_type || "GPU"}
+                      </Text>
                     </Box>
                     <ChevronDown size={12} />
                   </HStack>
@@ -990,7 +1020,10 @@ export default function HardwarePage() {
           templateColumns={{
             base: "1fr",
             md: "repeat(2, 1fr)",
-            lg: "repeat(3, 1fr)",
+            // 参考图是 1920 宽下四列（单块约占 22% 屏宽）；以前这里 lg 只给三列，
+            // 1230 窗口里每块被撑到 350px（28%），块大字少 → 用户说的"板块过大、不协调"。
+            lg: "repeat(4, 1fr)",
+            xl: "repeat(5, 1fr)",
           }}
           gap={4}
         >

@@ -203,20 +203,89 @@ static LAST_RESTART_TIME: std::sync::atomic::AtomicU64 = std::sync::atomic::Atom
 static RESTART_ATTEMPT_COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 pub static SENSOR_CHILD_EXE_PATH: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
 
-/// 启动传感器子进程
-pub fn start_sensor_process(app: &App) {
+/// 串行化「查活 → 拉起子进程 → 装回全局槽」。
+/// 老代码是 drop(锁) → spawn → 覆盖，两个并发命令（CPU 负载 + GPU 温度同时到）
+/// 可以都看到槽是空的，各起一个 LunathBoxMonitor，被覆盖那个的 child 没人收尸 → 孤儿进程白白占 CPU。
+static SPAWN_LOCK: Mutex<()> = Mutex::new(());
+
+/// 退出流程一旦开始就**绝不再拉起**子进程。
+/// 实机日志（07:35:16）抓到过一遍完整事故：`stop_sensor_process` 刚 kill 掉 pid=25452，
+/// 后面 `overlay_panel::cleanup()` 等清理项仍在读传感器，看到空槽又 spawn 出 pid=26888，
+/// 于是"退出程序"之后机器上留一个常驻的 LunathBoxMonitor（占 CPU、占驱动句柄、卸载后还是活的）。
+static SHUTTING_DOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// 传感器子进程是否已进入退出流程（供退出期间的其它清理项判断"别再折腾了"）。
+pub fn is_shutting_down() -> bool {
+    SHUTTING_DOWN.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// 把新桥装回全局槽；槽里若还挂着旧桥，先干净地关掉它，绝不留孤儿。
+fn install_bridge(bridge: SensorBridge) {
+    let old = SENSOR_BRIDGE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .replace(bridge);
+    if let Some(mut old) = old {
+        if old.is_alive() {
+            log::warn!(
+                "槽里还挂着一个活的 LunathBoxMonitor (pid={})，先关闭以免重复采集",
+                old.child.id()
+            );
+        }
+        old.shutdown();
+    }
+}
+
+/// 保证全局槽里有一个活的桥。返回 true = 刚刚新建/替换过，调用方应"稍后重试"。
+/// 所有并发调用只会拉起一个子进程（先拿到 SPAWN_LOCK 的那个）。
+fn ensure_bridge() -> Result<bool, String> {
+    let _spawn_guard = SPAWN_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+
+    // 退出期间一律不新建：清理链里的读取方（overlay/滤镜/硬件报告）比 kill 晚跑，
+    // 放它们过去就会在用户已经退出后留一个活的 LunathBoxMonitor。
+    if SHUTTING_DOWN.load(std::sync::atomic::Ordering::SeqCst) {
+        return Err("客户端正在退出，不再拉起传感器子进程".into());
+    }
+
+    // 拿锁后必须重新看一眼：可能已经被先到的线程建好了
+    {
+        let mut guard = SENSOR_BRIDGE
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
+        if let Some(bridge) = guard.as_mut() {
+            if bridge.is_alive() {
+                return Ok(false);
+            }
+            let pid = bridge.child.id();
+            log::debug!("LunathBoxMonitor (pid={pid}) 已退出，清槽后重新拉起");
+            *guard = None; // 这里只是丢结构体，进程早已退出
+        }
+    }
+
     match spawn_sensor() {
         Ok(Some(bridge)) => {
-            log::info!("已启动 LunathBoxMonitor 子进程 (pid={})", bridge.child.id());
-            *SENSOR_BRIDGE.lock().unwrap() = Some(bridge);
+            log::info!("已拉起 LunathBoxMonitor 子进程 (pid={})", bridge.child.id());
+            install_bridge(bridge);
+            Ok(true)
+        }
+        Ok(None) => Err("LunathBoxMonitor 未找到".to_string()),
+        Err(e) => Err(format!("启动 LunathBoxMonitor 失败: {e}")),
+    }
+}
+
+/// 启动传感器子进程
+pub fn start_sensor_process(app: &App) {
+    // 统一走带锁入口：setup 之后前端会立刻并发打好几个传感器命令，
+    // 各自 "看到空槽就 spawn" 会拉起多个 LunathBoxMonitor。
+    match ensure_bridge() {
+        Ok(_) => {
             app.manage(SensorChild(Mutex::new(None))); // 保持兼容
-        }
-        Ok(None) => {
-            log::info!("LunathBoxMonitor 未找到，跳过启动");
-            app.manage(SensorChild(Mutex::new(None)));
-        }
-        Err(e) => {
-            log::warn!("启动 LunathBoxMonitor 失败: {e}");
+        }        Err(e) => {
+            if e.contains("未找到") {
+                log::info!("LunathBoxMonitor 未找到，跳过启动");
+            } else {
+                log::warn!("启动 LunathBoxMonitor 失败: {e}");
+            }
             app.manage(SensorChild(Mutex::new(None)));
         }
     }
@@ -224,6 +293,10 @@ pub fn start_sensor_process(app: &App) {
 
 /// 停止传感器子进程
 pub fn stop_sensor_process(app: &AppHandle) {
+    // 立此标记：从现在起任何"槽空了就重新拉起"的路径一律拒绝，
+    // 否则退出期间的其它清理项读传感器会把刚 kill 掉的子进程又复活成孤儿。
+    SHUTTING_DOWN.store(true, std::sync::atomic::Ordering::SeqCst);
+
     // 先处理旧的 SensorChild（兼容）
     if let Some(state) = app.try_state::<SensorChild>() {
         let child = {
@@ -400,14 +473,12 @@ fn read_lhm_sensors_inner() -> Result<SensorsResponse, String> {
                 LAST_RESTART_TIME.store(now, std::sync::atomic::Ordering::Relaxed);
                 RESTART_ATTEMPT_COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 drop(guard);
-                match spawn_sensor() {
-                    Ok(Some(new_bridge)) => {
-                        log::info!("LunathBoxMonitor 重启成功 (pid={})", new_bridge.child.id());
+                match ensure_bridge() {
+                    Ok(_) => {
                         RESTART_ATTEMPT_COUNT.store(0, std::sync::atomic::Ordering::Relaxed);
-                        *SENSOR_BRIDGE.lock().unwrap() = Some(new_bridge);
                         return Err("子进程已重启，请重试".to_string());
                     }
-                    _ => return Err("LunathBoxMonitor 不可用".to_string()),
+                    Err(e) => return Err(e),
                 }
             }
             // 重启成功或进程正常，重置计数
@@ -442,13 +513,10 @@ fn read_lhm_sensors_inner() -> Result<SensorsResponse, String> {
         None => {
             // 尝试启动
             drop(guard);
-            match spawn_sensor() {
-                Ok(Some(bridge)) => {
-                    log::info!("延迟启动 LunathBoxMonitor (pid={})", bridge.child.id());
-                    *SENSOR_BRIDGE.lock().unwrap() = Some(bridge);
-                    Err("子进程已启动，请重试".to_string())
-                }
-                _ => Err("LunathBoxMonitor 不可用".to_string()),
+            match ensure_bridge() {
+                Ok(true) => Err("子进程已启动，请重试".to_string()),
+                Ok(false) => Err("传感器正在就绪，请重试".to_string()),
+                Err(e) => Err(e),
             }
         }
     }
@@ -609,6 +677,14 @@ fn spawn_sensor() -> std::io::Result<Option<SensorBridge>> {
 /// 安装 PawnIO 后调用，让新进程加载驱动
 pub fn restart_sensor_process_internal() -> Result<(), String> {
     log::info!("[restart_monitor] 开始重启 LunathBoxMonitor 子进程");
+
+    if SHUTTING_DOWN.load(std::sync::atomic::Ordering::SeqCst) {
+        log::info!("[restart_monitor] 客户端正在退出，跳过重启监控进程");
+        return Err("客户端正在退出".into());
+    }
+    // 全程持锁：这条路径自己 spawn、自己写槽，不跟 ensure_bridge 抢锁的话
+    // 会和并发读取的线程各起一个子进程，被覆盖那个就成了没人收尸的孤儿。
+    let _spawn_guard = SPAWN_LOCK.lock().unwrap_or_else(|p| p.into_inner());
 
     // 1. 强制终止旧的子进程（用 kill 而非 shutdown，更快更可靠）
     if let Some(mut bridge) = SENSOR_BRIDGE.lock().unwrap().take() {

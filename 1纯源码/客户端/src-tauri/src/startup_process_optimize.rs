@@ -10,9 +10,15 @@
 //! - 内存优先级
 //! - GPU 调度优先级
 //! - 关闭能效模式 EcoQoS（避免被系统降频调度）
+//! - 系统 GPU 调度：把该 exe 登记进 Windows「设置 → 显示 → 图形」并选高性能 GPU
 //!
 //! 「永久增强」通过 IFEO 的 PerfOptions 写入注册表，使 CPU / IO 优先级在
 //! 进程创建瞬间由系统直接应用，重启后依然有效；取消勾选即清除。
+//! 图形首选项本身就是注册表项（HKCU 的 UserGpuPreferences），系统只在进程
+//! 创建时读取一次，所以写入必须发生在启动之前；未勾选「永久增强」时，
+//! 监控线程发现进程退出就把这条值删掉（原本是用户自己设过的值则写回原值）。
+//! 改动前的原值记在 `app_data_dir/gpu-pref-backup.json`：本机图形设置里
+//! 常有用户手动设过的高性能条目，只有落盘的备份才能既回收我们的残留、又不误删用户的设置。
 //!
 //! 后台每 3 秒轮询一次进程列表：检测到目标启动即应用，目标退出即重置状态。
 //! 配置持久化到 `app.store("startup_process_optimize.json")`。
@@ -20,12 +26,13 @@
 use std::collections::HashMap;
 use std::panic;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use std::thread;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use sysinfo::System;
+use tauri::Manager;
 use tauri_plugin_store::StoreExt;
 use winreg::enums::*;
 use winreg::RegKey;
@@ -68,6 +75,10 @@ pub struct StartupOptimizeEntry {
     pub boost_memory: bool,
     #[serde(default = "default_true")]
     pub disable_eco: bool,
+    /// GPU 调度：在 Windows「图形设置」里把该 exe 设为「高性能」首选 GPU。
+    /// 未勾选「永久增强」时，进程退出后把注册表恢复原样（原本没有值就删掉）。
+    #[serde(default)]
+    pub gpu_pref: bool,
 }
 
 fn default_true() -> bool {
@@ -396,8 +407,240 @@ fn sync_ifeo(new: &[StartupOptimizeEntry], old: &[StartupOptimizeEntry]) {
     }
 }
 
-// ─── 状态 ───
+// ─── 系统 GPU 调度（Windows 图形设置里的「首选图形处理器」） ───
+//
+// 系统与 IFEO 是两套东西：这里是 HKCU\Software\Microsoft\DirectX\UserGpuPreferences，
+// 值名 = exe 的完整路径，值数据 = "GpuPreference=2;"（1=省电，2=高性能，0/不存在=系统默认）。
+// 系统在**创建进程时**读取它，所以必须在启动前写好，进程跑起来再写已经来不及了；
+// 运行期能改的是 set_process_gpu_priority（调度优先级），两者互补。
 
+const GPU_PREF_KEY: &str = r"Software\Microsoft\DirectX\UserGpuPreferences";
+const GPU_PREF_HIGH: &str = "GpuPreference=2;";
+
+/// 一条我们替用户改过的 exe：改动前的原值（None = 原本没有这条值，恢复时应删除）。
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+struct GpuPrefRecord {
+    /// 登记时的原样路径（注册表值名大小写不敏感，但图形设置里按这个显示）
+    path: String,
+    /// 我们写入之前的值；null 表示原本没有这条值
+    prev: Option<String>,
+}
+
+type GpuPrefLedger = HashMap<String, GpuPrefRecord>;
+
+/// 已替用户改过的 exe → 原值。**落盘**到 app_data_dir/gpu-pref-backup.json。
+/// 必须落盘：这台机器上用户自己在图形设置里手动设过十几条 `GpuPreference=2;`，
+/// 只在内存里记的话，重启后就把它们当成"上次没退干净的残留"删掉了——那是改用户的设置，
+/// 不是恢复原样。有了备份表，残留能精确回滚，不属于我们的值一律不碰。
+static GPU_PREF_LEDGER: Mutex<Option<GpuPrefLedger>> = Mutex::new(None);
+/// 备份表写在应用数据目录里，需要一个 AppHandle（init 时存下，监控线程也能用）
+static GPU_PREF_APP: OnceLock<tauri::AppHandle> = OnceLock::new();
+const GPU_PREF_BACKUP_FILE: &str = "gpu-pref-backup.json";
+
+fn gpu_ledger_lock() -> std::sync::MutexGuard<'static, Option<GpuPrefLedger>> {
+    let mut lock = GPU_PREF_LEDGER.lock().unwrap_or_else(|e| e.into_inner());
+    if lock.is_none() {
+        *lock = Some(
+            gpu_ledger_file()
+                .and_then(|p| std::fs::read_to_string(p).ok())
+                .and_then(|s| serde_json::from_str::<GpuPrefLedger>(&s).ok())
+                .unwrap_or_default(),
+        );
+    }
+    lock
+}
+
+fn gpu_ledger_file() -> Option<std::path::PathBuf> {
+    let dir = GPU_PREF_APP.get()?.path().app_data_dir().ok()?;
+    if std::fs::create_dir_all(&dir).is_err() {
+        return None;
+    }
+    Some(dir.join(GPU_PREF_BACKUP_FILE))
+}
+
+fn gpu_ledger_persist(map: &GpuPrefLedger) {
+    let Some(file) = gpu_ledger_file() else { return };
+    let Ok(json) = serde_json::to_string_pretty(map) else { return };
+    if let Err(e) = std::fs::write(&file, json) {
+        log::warn!("[启动进程优化] 图形设置备份表写入失败: {}", e);
+    }
+}
+
+fn gpu_ledger_put(exe_path: &str, prev: Option<String>) {
+    let snapshot = {
+        let mut lock = gpu_ledger_lock();
+        let map = lock.get_or_insert_with(HashMap::new);
+        // 已有记录就保留最早的原值：中途重复应用不该把"我们写的高性能"记成原值
+        if map.contains_key(&gpu_pref_id(exe_path)) {
+            return;
+        }
+        map.insert(
+            gpu_pref_id(exe_path),
+            GpuPrefRecord { path: exe_path.trim().to_string(), prev },
+        );
+        map.clone()
+    };
+    gpu_ledger_persist(&snapshot);
+}
+
+fn gpu_ledger_take(exe_path: &str) -> Option<GpuPrefRecord> {
+    let (record, snapshot) = {
+        let mut lock = gpu_ledger_lock();
+        let map = lock.get_or_insert_with(HashMap::new);
+        let record = map.remove(&gpu_pref_id(exe_path));
+        (record, map.clone())
+    };
+    if record.is_some() {
+        gpu_ledger_persist(&snapshot);
+    }
+    record
+}
+
+fn gpu_ledger_snapshot() -> GpuPrefLedger {
+    gpu_ledger_lock().clone().unwrap_or_default()
+}
+
+/// 记录表用的键：注册表值名本身大小写不敏感，这里同样按小写去重，
+/// 免得 `Game.EXE` 与 `game.exe` 被当成两条、互相覆盖原值。
+fn gpu_pref_id(exe_path: &str) -> String {
+    exe_path.trim().to_ascii_lowercase()
+}
+
+fn gpu_pref_read(exe_path: &str) -> Option<String> {
+    let key = RegKey::predef(HKEY_CURRENT_USER).open_subkey(GPU_PREF_KEY).ok()?;
+    key.get_value::<String, _>(exe_path).ok()
+}
+
+fn gpu_pref_write_value(exe_path: &str, data: &str) -> Result<(), String> {
+    let (key, _) = RegKey::predef(HKEY_CURRENT_USER)
+        .create_subkey(GPU_PREF_KEY)
+        .map_err(|e| format!("打开图形设置注册表键失败: {}", e))?;
+    key.set_value(exe_path, &data.to_string())
+        .map_err(|e| format!("写入图形设置失败: {}", e))
+}
+
+/// 删掉某条图形设置值。
+/// 必须用带写权限的句柄：`open_subkey` 默认只给 KEY_READ，
+/// 直接 delete_value 会返回 ACCESS_DENIED（真机上就是这么把"取消勾选后没恢复"漏过去的）。
+fn gpu_pref_delete_value(exe_path: &str) -> Result<(), String> {
+    let (key, _) = RegKey::predef(HKEY_CURRENT_USER)
+        .create_subkey(GPU_PREF_KEY)
+        .map_err(|e| format!("打开图形设置注册表键失败: {}", e))?;
+    match key.delete_value(exe_path) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(format!("删除图形设置失败: {}", e)),
+    }
+}
+
+fn gpu_pref_saved_put(exe_path: &str, prev: Option<String>) {
+    gpu_ledger_put(exe_path, prev)
+}
+
+/// 写入「高性能」。返回是否处于高性能状态（失败只记日志，不阻断其它优化）。
+fn gpu_pref_apply(exe_path: &str) -> bool {
+    let path = exe_path.trim();
+    if path.is_empty() {
+        return false;
+    }
+    let current = gpu_pref_read(path);
+    // 原值原样记下，哪怕它恰好等于我们要写的字符串：用户自己在图形设置里设过高性能
+    // 是很常见的，把它当成"上次没退干净的残留"删掉等于擅自改用户的设置。
+    // 我们自己的残留靠落盘的备份表识别，不需要在这里猜。
+    gpu_pref_saved_put(path, current.clone());
+    if current.as_deref() == Some(GPU_PREF_HIGH) {
+        return true;
+    }
+    match gpu_pref_write_value(path, GPU_PREF_HIGH) {
+        Ok(()) => {
+            log::info!("[启动进程优化] 已在图形设置里登记为高性能: {}", path);
+            true
+        }
+        Err(e) => {
+            log::warn!("[启动进程优化] 图形设置登记失败 {}: {}", path, e);
+            false
+        }
+    }
+}
+
+/// 恢复原样：原本有值就写回，原本没有就删掉。
+/// 备份表里没有记录 = 这条值不是我们写的（用户自己设的，或配置被外部改动），一律不碰。
+fn gpu_pref_revert(exe_path: &str) {
+    let path = exe_path.trim();
+    if path.is_empty() {
+        return;
+    }
+    let Some(record) = gpu_ledger_take(path) else {
+        log::debug!("[启动进程优化] 图形设置不是我们登记的，保持原样: {}", path);
+        return;
+    };
+    let name = if record.path.is_empty() { path.to_string() } else { record.path.clone() };
+    match record.prev {
+        Some(prev) => {
+            if let Err(e) = gpu_pref_write_value(&name, &prev) {
+                log::warn!("[启动进程优化] 图形设置回写原值失败 {}: {}", name, e);
+            } else {
+                log::info!("[启动进程优化] 已恢复图形设置原值: {}", name);
+            }
+        }
+        None => {
+            if let Err(e) = gpu_pref_delete_value(&name) {
+                log::warn!("[启动进程优化] 图形设置移除失败 {}: {}", name, e);
+            } else {
+                log::info!("[启动进程优化] 已从图形设置移除: {}", name);
+            }
+        }
+    }
+}
+
+/// 配置变更时对齐图形设置：新勾选的写入，取消勾选/删除的还原。
+/// 「永久增强」只决定进程退出时要不要留着，用户明确把开关关掉就得收回。
+fn sync_gpu_pref(new: &[StartupOptimizeEntry], old: &[StartupOptimizeEntry]) {
+    let wanted = |list: &[StartupOptimizeEntry]| -> HashMap<String, String> {
+        let mut map = HashMap::new();
+        for e in list {
+            if e.gpu_pref && !e.exe_path.trim().is_empty() {
+                map.insert(gpu_pref_id(&e.exe_path), e.exe_path.trim().to_string());
+            }
+        }
+        map
+    };
+    let old_map = wanted(old);
+    let new_map = wanted(new);
+    for (id, path) in &old_map {
+        if new_map.contains_key(id) {
+            continue;
+        }
+        gpu_pref_revert(path);
+    }
+    for (id, path) in &new_map {
+        if old_map.contains_key(id) {
+            continue;
+        }
+        gpu_pref_apply(path);
+    }
+}
+
+/// 启动时收上次运行留下的痕迹，只看备份表里确实是我们写过的那些路径：
+/// - 已不再勾选 GPU（或配置被删）→ 精确还原
+/// - 仍勾选但没勾「永久增强」→ 同样还原（此刻进程肯定没跑，下次启动前会重新写）
+/// - 仍勾选且「永久增强」→ 值留着、记录也留着，日后取消勾选仍能还原
+/// 备份表以外的注册表值一律不碰：那是用户自己在图形设置里设的。
+fn cleanup_stale_gpu_pref(entries: &[StartupOptimizeEntry]) {
+    let wanted: HashMap<String, bool> = entries
+        .iter()
+        .filter(|e| e.gpu_pref && !e.exe_path.trim().is_empty())
+        .map(|e| (gpu_pref_id(&e.exe_path), e.permanent))
+        .collect();
+    for (id, record) in gpu_ledger_snapshot() {
+        if wanted.get(&id) == Some(&true) {
+            continue;
+        }
+        gpu_pref_revert(&record.path);
+    }
+}
+
+// ─── 状态 ───
 fn update_status(id: &str, running: bool, applied: bool, pids: Vec<u32>) {
     let mut lock = STATUS.lock().unwrap_or_else(|e| e.into_inner());
     let map = lock.get_or_insert_with(HashMap::new);
@@ -441,6 +684,11 @@ fn monitor_loop(generation: u64) {
 
             if is_running && !was_running {
                 let mut applied = false;
+                // 图形设置只对"之后创建的进程"生效：这里补写一次，
+                // 覆盖用户自己双击启动的情况（本轮至少下次启动就对了）。
+                if entry.gpu_pref {
+                    gpu_pref_apply(&entry.exe_path);
+                }
                 for pid in &pids {
                     if apply_entry_to_pid(entry, *pid) {
                         applied = true;
@@ -455,6 +703,10 @@ fn monitor_loop(generation: u64) {
                 );
             } else if !is_running && was_running {
                 update_status(&entry.id, false, false, Vec::new());
+                // 没勾永久增强 = 只是这轮游戏要高性能，退出就恢复原样
+                if entry.gpu_pref && !entry.permanent {
+                    gpu_pref_revert(&entry.exe_path);
+                }
                 log::info!("[启动进程优化] {} 已退出，恢复原配置", entry.name);
             } else if is_running {
                 let mut lock = STATUS.lock().unwrap_or_else(|e| e.into_inner());
@@ -493,12 +745,15 @@ fn ensure_loop() {
 // ─── 初始化 ───
 
 pub async fn init(app: tauri::AppHandle) -> Result<(), String> {
+    // 图形设置备份表要落在应用数据目录里，先存下 AppHandle 供监控线程使用
+    let _ = GPU_PREF_APP.set(app.clone());
     let entries = load_persisted(&app).await;
     {
         let mut lock = ENTRIES.lock().map_err(|e| e.to_string())?;
         *lock = Some(entries);
     }
     sync_ifeo(&get_entries(), &[]);
+    cleanup_stale_gpu_pref(&get_entries());
     ensure_loop();
     Ok(())
 }
@@ -517,6 +772,7 @@ pub async fn save_startup_optimize_configs(
 ) -> Result<(), String> {
     let old = get_entries();
     sync_ifeo(&configs, &old);
+    sync_gpu_pref(&configs, &old);
     save_persisted(&app, &configs).await;
     {
         let mut lock = ENTRIES.lock().map_err(|e| e.to_string())?;
@@ -527,8 +783,11 @@ pub async fn save_startup_optimize_configs(
 }
 
 /// 选择一个 exe 文件
+// 必须是同步命令：Tauri 只把非 async 命令放在主线程执行，而 rfd 的 Windows 文件对话框
+// 要有消息泵的线程来创建。写成 async 就被丢到 tokio 工作线程，对话框可能根本不弹，
+// 前端 await 永远不返回，用户看到的就是"点选择按钮没反应"。
 #[tauri::command]
-pub async fn select_startup_executable() -> Option<StartupExeInfo> {
+pub fn select_startup_executable() -> Option<StartupExeInfo> {
     let file = rfd::FileDialog::new()
         .set_title("选择要优化的程序")
         .add_filter("可执行文件", &["exe"])
@@ -537,8 +796,11 @@ pub async fn select_startup_executable() -> Option<StartupExeInfo> {
 }
 
 /// 选择一个目录，返回其中的全部 exe
+// 必须是同步命令：Tauri 只把非 async 命令放在主线程执行，而 rfd 的 Windows 文件对话框
+// 要有消息泵的线程来创建。写成 async 就被丢到 tokio 工作线程，对话框可能根本不弹，
+// 前端 await 永远不返回，用户看到的就是"点选择按钮没反应"。
 #[tauri::command]
-pub async fn select_startup_directory() -> Vec<StartupExeInfo> {
+pub fn select_startup_directory() -> Vec<StartupExeInfo> {
     let Some(dir) = rfd::FileDialog::new().set_title("选择程序目录").pick_folder() else {
         return Vec::new();
     };
@@ -584,6 +846,9 @@ pub async fn apply_startup_optimize_now(id: String) -> Result<bool, String> {
         return Ok(false);
     }
     let mut applied = false;
+    if entry.gpu_pref {
+        gpu_pref_apply(&entry.exe_path);
+    }
     for pid in &pids {
         if apply_entry_to_pid(&entry, *pid) {
             applied = true;
@@ -604,6 +869,10 @@ pub async fn restore_startup_optimize_now(id: String) -> Result<bool, String> {
     let pids = find_pids_by_name(&system, &entry.process_name);
     for pid in &pids {
         restore_entry_on_pid(&entry, *pid);
+    }
+    // 「立即还原」是用户显式要求回到原样，图形设置一并收回
+    if entry.gpu_pref {
+        gpu_pref_revert(&entry.exe_path);
     }
     update_status(&id, !pids.is_empty(), false, pids);
     Ok(true)
@@ -647,13 +916,30 @@ pub async fn launch_startup_entry(id: String) -> Result<(), String> {
         .parent()
         .map(|p| p.to_path_buf())
         .unwrap_or_else(|| std::path::PathBuf::from(""));
-    std::process::Command::new(&exe_path)
+    // 图形设置在进程创建那一刻读取，必须写在 spawn 之前
+    let gpu_written = entry.gpu_pref && gpu_pref_apply(&entry.exe_path);
+    let spawned = std::process::Command::new(&exe_path)
         .current_dir(&work_dir)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
-        .spawn()
-        .map_err(|e| format!("启动失败: {}", e))?;
-    log::info!("[启动进程优化] 用户手动启动并等待优化: {}", entry.exe_path);
+        .spawn();
+    let _child = spawned.map_err(|e| {
+        if gpu_written && !entry.permanent {
+            gpu_pref_revert(&entry.exe_path);
+        }
+        format!("启动失败: {}", e)
+    })?;
+    log::info!(
+        "[启动进程优化] 用户手动启动并等待优化: {}{}",
+        entry.exe_path,
+        if entry.gpu_pref { "（已登记高性能 GPU）" } else { "" }
+    );
     Ok(())
+}
+
+/// 查询某 exe 是否已在 Windows 图形设置里登记（供界面/自检使用）
+#[tauri::command]
+pub fn get_startup_gpu_pref_state(exe_path: String) -> bool {
+    gpu_pref_read(&exe_path).as_deref() == Some(GPU_PREF_HIGH)
 }

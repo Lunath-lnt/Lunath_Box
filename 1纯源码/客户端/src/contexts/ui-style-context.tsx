@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { store } from "@/lib/store";
 
-export type UiStyle = "classic" | "dock" | "console" | "mosaic" | "paper";
+export type UiStyle = "classic" | "dock" | "console" | "mosaic" | "paper" | "glass";
 
 export interface UiStyleMeta {
   id: UiStyle;
@@ -19,11 +19,52 @@ export const UI_STYLES: UiStyleMeta[] = [
   { id: "console", name: "任务控制台", desc: "左侧分组导航 + 等宽字体 + 底部状态栏，像一台调参台", swatch: ["#22D3EE", "#0F172A", "#1E293B"] },
   { id: "mosaic", name: "磁贴墙", desc: "顶部分段导航，主页改成大磁贴墙，搜索优先", swatch: ["#F59E0B", "#FEF3C7", "#1F2937"] },
   { id: "paper", name: "素纸", desc: "极窄文字导航、大留白、无玻璃拟态，只留排版", swatch: ["#0F766E", "#FAFAF9", "#A8A29E"] },
+  { id: "glass", name: "次元玻璃", desc: "竖排图标胶囊侧栏 + 全站壁纸透出 + 卡片统一毛玻璃", swatch: ["#F375B5", "#DBEAFE", "#FFFFFF"] },
 ];
 
-export const DEFAULT_UI_STYLE: UiStyle = "classic";
+/**
+ * 新装默认风格。
+ *
+ * 只在"用户从没挑过"时生效：已显式选过风格的老用户，settings.json 里存着自己的值，
+ * 升级后仍是他原来那套；这里改默认值不会影响他。
+ */
+export const DEFAULT_UI_STYLE: UiStyle = "glass";
 
 const STYLE_KEY = "lunathbox_ui_style";
+
+/**
+ * 一次性把"其实从没主动挑过风格"的老用户带到新默认。
+ *
+ * 老版本的默认值是 classic，而且挂载后会自动把它写进 settings.json，
+ * 所以磁盘上躺着 classic 的人里绝大多数并不是主动选的。
+ * 这里只在首次进入本版本时改一次，之后用户在设置里怎么挑都不再被覆盖。
+ */
+const STYLE_MIGRATED_KEY = "lunathbox_ui_style_migrated_glass";
+let needsMigrationCache: boolean | null = null;
+
+function needsMigration(): boolean {
+  if (needsMigrationCache === null) {
+    let flag: string | null = null;
+    try {
+      flag = localStorage.getItem(STYLE_MIGRATED_KEY);
+    } catch {
+      flag = null;
+    }
+    needsMigrationCache = flag !== "1";
+  }
+  return needsMigrationCache;
+}
+
+function applyStyleMigration(stored: UiStyle | null): UiStyle {
+  if (!needsMigration()) return stored ?? DEFAULT_UI_STYLE;
+  try {
+    localStorage.setItem(STYLE_MIGRATED_KEY, "1");
+  } catch {
+    // localStorage 不可用时下次启动再迁一次，不影响功能
+  }
+  // 没存过、或存的正是旧默认 → 用新默认；用户明确选过其它风格的保持不动
+  return !stored || stored === "classic" ? DEFAULT_UI_STYLE : stored;
+}
 
 function isUiStyle(v: unknown): v is UiStyle {
   return typeof v === "string" && UI_STYLES.some((s) => s.id === v);
@@ -31,7 +72,8 @@ function isUiStyle(v: unknown): v is UiStyle {
 
 function readStyle(): UiStyle {
   const raw = localStorage.getItem(STYLE_KEY);
-  return isUiStyle(raw) ? raw : DEFAULT_UI_STYLE;
+  const parsed = isUiStyle(raw) ? raw : null;
+  return parsed && !needsMigration() ? parsed : applyStyleMigration(parsed);
 }
 
 function applyStyleAttr(style: UiStyle) {
@@ -65,7 +107,7 @@ export function UiStyleProvider({ children }: { children: ReactNode }) {
     (async () => {
       try {
         const saved = await store.get<string>(STYLE_KEY);
-        if (isUiStyle(saved)) setStyleState(saved);
+        if (isUiStyle(saved)) setStyleState(applyStyleMigration(saved));
       } catch {
         // store 不可用时沿用 localStorage 的值
       } finally {

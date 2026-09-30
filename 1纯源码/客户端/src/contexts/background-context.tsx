@@ -25,6 +25,9 @@ type MrColorMode = "theme" | "custom";
 
 interface BackgroundContextType {
   backgroundMode: BackgroundMode;
+  /** 用户是否在设置里主动选过背景。首启自动写入的默认值不算，
+      这样管理端下发的全站壁纸才能盖住默认渐变，而不是盖住用户自己的选择。 */
+  backgroundModeUserChosen: boolean;
   customBgImages: string[];
   activeBgIndex: number;
   dynamicBgVideo: string | null;
@@ -59,6 +62,7 @@ interface BackgroundContextType {
 
 const BackgroundContext = createContext<BackgroundContextType>({
   backgroundMode: "none",
+  backgroundModeUserChosen: false,
   customBgImages: [],
   activeBgIndex: 0,
   dynamicBgVideo: null,
@@ -100,6 +104,7 @@ const MAX_BG_IMAGES = 3;
 
 export function BackgroundProvider({ children }: { children: ReactNode }) {
   const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>("none");
+  const [backgroundModeUserChosen, setModeUserChosen] = useState(false);
   const [customBgImages, setCustomBgImages] = useState<string[]>([]);
   const [activeBgIndex, setActiveBgIndex] = useState(0);
   const [dynamicBgVideo, setDynamicBgVideo] = useState<string | null>(null);
@@ -122,6 +127,8 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     const glass = liquidGlassEnabled;
     const isDark = colorMode === "dark";
+    // 供全局 CSS 按深浅主题取样的钩子（界面风格卡片配色依赖它，见 index.css）
+    root.dataset.colorMode = colorMode;
     const bg = glass
       ? isDark ? "rgba(28,28,32,0.66)" : "rgba(255,255,255,0.55)"
       : isDark ? "#262626" : "#ffffff";
@@ -139,7 +146,24 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
     async function loadSettings() {
       try {
         // 批量读取所有设置，减少 store IO 调用次数
-        const [savedMode, savedImages, savedActiveIndex, savedDynamicVideo, savedLiquidGlass, savedLiquidGlassBlur, savedLiquidGlassMode, savedIslandLiquidGlass, savedBgBlur, savedActivePreset, savedCarousel, savedJellyBounce, savedMrColorMode, savedMrCustomColor, hasLaunched] =
+        const [
+          savedMode,
+          savedImages,
+          savedActiveIndex,
+          savedDynamicVideo,
+          savedLiquidGlass,
+          savedLiquidGlassBlur,
+          savedLiquidGlassMode,
+          savedIslandLiquidGlass,
+          savedBgBlur,
+          savedActivePreset,
+          savedCarousel,
+          savedJellyBounce,
+          savedMrColorMode,
+          savedMrCustomColor,
+          hasLaunched,
+          savedModeUserSet,
+        ] =
           await Promise.all([
             store.get<string>("background-mode"),
             store.get<string[]>("custom-bg-images"),
@@ -156,6 +180,7 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
             store.get<string>("mr-color-mode"),
             store.get<string>("mr-custom-color"),
             store.get<boolean>("has-launched"),
+            store.get<boolean>("background-mode-user-set"),
           ]);
 
         // 兼容旧版 liquid-glass-enhanced 设置
@@ -192,6 +217,9 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
             setCarouselEnabled(savedCarousel);
           }
         }
+
+        // 用户在设置里主动选过背景吗？没选过时，管理端下发的全站壁纸负责兜底
+        if (savedModeUserSet === true) setModeUserChosen(true);
 
         if (savedImages && Array.isArray(savedImages)) {
           setCustomBgImages(savedImages);
@@ -291,6 +319,9 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
   const setBackgroundModePersist = useCallback((mode: BackgroundMode) => {
     setBackgroundMode(mode);
     persist("background-mode", mode);
+    // 只有从这里写入的才算"用户自己选的"，首启默认值走的是直接 store.set
+    setModeUserChosen(true);
+    persist("background-mode-user-set", true);
   }, [persist]);
 
   const setCustomBgImagesPersist = useCallback((images: string[]) => {
@@ -421,6 +452,7 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
   // useMemo 稳定 context value，避免每次渲染创建新对象导致所有消费者重渲染
   const value = useMemo(() => ({
     backgroundMode,
+    backgroundModeUserChosen,
     customBgImages,
     activeBgIndex,
     dynamicBgVideo,

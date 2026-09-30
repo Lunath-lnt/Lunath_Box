@@ -51,13 +51,23 @@ export function FloatingScrollbar({ targetId = "app-main-scroll" }: FloatingScro
   const [hover, setHover] = useState(false);
   const [dragging, setDragging] = useState(false);
   const elRef = useRef<HTMLElement | null>(null);
+  const thumbRef = useRef<HTMLDivElement | null>(null);
+  // 轨道几何只在尺寸变化时测量；滚动时直接把滑块位移写进 DOM。
+  // 旧实现每个 scroll 事件都 getComputedStyle + setState，翻页时等于逐帧强制重排 + 重渲染。
+  const layoutRef = useRef({ travel: 0, max: 1, thumbTop: 0 });
   const dragRef = useRef<{ startY: number; startScrollTop: number; max: number; travel: number } | null>(null);
 
-  // 重新计算轨道与滑块几何：轨道长度适中，滑块长度按可见比例、位移按滚动进度
-  const update = useCallback(() => {
+  const paintThumb = useCallback((thumbTop: number) => {
+    layoutRef.current.thumbTop = thumbTop;
+    const node = thumbRef.current;
+    if (node) node.style.transform = `translate(-50%, ${thumbTop}px)`;
+  }, []);
+
+  // 重新计算轨道与滑块尺寸：轨道长度适中，滑块长度按可见比例
+  const measure = useCallback(() => {
     const el = elRef.current;
     if (!el) return;
-    const { scrollTop, scrollHeight, clientHeight } = el;
+    const { scrollHeight, clientHeight } = el;
     const max = scrollHeight - clientHeight;
     if (max <= 1) {
       setGeom((prev) => (prev.visible ? HIDDEN : prev));
@@ -71,32 +81,50 @@ export function FloatingScrollbar({ targetId = "app-main-scroll" }: FloatingScro
     const ratio = clientHeight / scrollHeight;
     const thumbHeight = Math.min(Math.max(ratio * trackHeight, MIN_THUMB), trackHeight * THUMB_CAP, THUMB_MAX);
     const travel = Math.max(trackHeight - thumbHeight, 0);
-    const thumbTop = (scrollTop / max) * travel;
-    setGeom({ visible: true, trackTop, trackHeight, thumbTop, thumbHeight });
-  }, []);
+    layoutRef.current.travel = travel;
+    layoutRef.current.max = max;
+    paintThumb((el.scrollTop / max) * travel);
+    setGeom((prev) =>
+      prev.visible && prev.trackTop === trackTop && prev.trackHeight === trackHeight && prev.thumbHeight === thumbHeight
+        ? prev
+        : { visible: true, trackTop, trackHeight, thumbTop: layoutRef.current.thumbTop, thumbHeight },
+    );
+  }, [paintThumb]);
+
+  // 滚动只改滑块位移：不读布局、不进 React 状态
+  const onScroll = useCallback(() => {
+    const el = elRef.current;
+    if (!el) return;
+    const { travel, max } = layoutRef.current;
+    if (max <= 1) return;
+    paintThumb((el.scrollTop / max) * travel);
+  }, [paintThumb]);
 
   // 绑定滚动容器与事件监听；容器尚未挂载时用 rAF 重试
   useEffect(() => {
     let disposed = false;
     let ro: ResizeObserver | undefined;
     let rafId = 0;
+    let tries = 0;
 
     const attach = () => {
       if (disposed) return;
       const el = document.getElementById(targetId);
       if (!el) {
+        // 容器始终不出现（例如覆盖层路由）时不能无限空转 rAF
+        if (++tries > 240) return;
         rafId = requestAnimationFrame(attach);
         return;
       }
       elRef.current = el;
-      update();
-      el.addEventListener("scroll", update, { passive: true });
+      measure();
+      el.addEventListener("scroll", onScroll, { passive: true });
       if (typeof ResizeObserver !== "undefined") {
-        ro = new ResizeObserver(update);
+        ro = new ResizeObserver(measure);
         ro.observe(el);
         if (el.firstElementChild) ro.observe(el.firstElementChild);
       }
-      window.addEventListener("resize", update);
+      window.addEventListener("resize", measure);
     };
 
     attach();
@@ -105,23 +133,23 @@ export function FloatingScrollbar({ targetId = "app-main-scroll" }: FloatingScro
       disposed = true;
       cancelAnimationFrame(rafId);
       const el = elRef.current;
-      el?.removeEventListener("scroll", update);
+      el?.removeEventListener("scroll", onScroll);
       ro?.disconnect();
-      window.removeEventListener("resize", update);
+      window.removeEventListener("resize", measure);
       elRef.current = null;
     };
-  }, [targetId, update]);
+  }, [targetId, measure, onScroll]);
 
   // 路由切换后新内容挂载，重算一次
   useEffect(() => {
-    update();
-  }, [update]);
+    measure();
+  }, [measure]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const el = elRef.current;
     if (!el) return;
-    const max = el.scrollHeight - el.clientHeight;
-    const travel = Math.max(geom.trackHeight - geom.thumbHeight, 0);
+    const max = layoutRef.current.max;
+    const travel = layoutRef.current.travel;
     dragRef.current = { startY: e.clientY, startScrollTop: el.scrollTop, max, travel };
     setDragging(true);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -168,12 +196,13 @@ export function FloatingScrollbar({ targetId = "app-main-scroll" }: FloatingScro
     >
       <Box
         as="div"
+        ref={thumbRef}
         position="absolute"
         top={0}
         left="50%"
         width={`${THUMB_W}px`}
         height={`${geom.thumbHeight}px`}
-        transform={`translate(-50%, ${geom.thumbTop}px)`}
+        // transform 由 paintThumb 直接写进 DOM：滚动时绕开 React 重渲染
         background={config.primaryColor}
         opacity={active ? 0.95 : 0.7}
         borderRadius="999px"
@@ -186,6 +215,7 @@ export function FloatingScrollbar({ targetId = "app-main-scroll" }: FloatingScro
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         sx={{
+          transform: "translate(-50%, 0px)",
           willChange: "transform, height",
           transition: "opacity 0.15s ease, height 0.15s ease",
           touchAction: "none",

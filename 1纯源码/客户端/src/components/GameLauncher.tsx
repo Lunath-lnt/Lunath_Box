@@ -51,61 +51,39 @@ function MarqueeText({ text, color }: { text: string; color: string }) {
   const hiddenRef = useRef<HTMLSpanElement>(null);
   const textRef = useRef<HTMLSpanElement>(null);
   const [shouldScroll, setShouldScroll] = useState(false);
-  const [offset, setOffset] = useState(0);
-  const animRef = useRef<number | null>(null);
 
-  // 用隐藏的完整文本测量真实宽度，不受 noOfLines 影响
+  // 只在尺寸变化时测量一次，滚动本身交给 CSS 动画（合成器线程）。
+  // 旧实现每帧 requestAnimationFrame + 读 scrollWidth/clientWidth + setState：
+  // 每个轮播项每帧两次强制回流，主页快捷启动图标一多整界面就跟着掉帧。
   useEffect(() => {
-    const check = () => {
-      if (containerRef.current && hiddenRef.current) {
-        const textW = hiddenRef.current.scrollWidth;
-        const containerW = containerRef.current.clientWidth;
-        setShouldScroll(textW > containerW);
-      }
+    const measure = () => {
+      const c = containerRef.current;
+      const h = hiddenRef.current;
+      if (!c || !h) return;
+      const dist = h.scrollWidth - c.clientWidth;
+      setShouldScroll(dist > 0);
+      const t = textRef.current;
+      if (t) t.style.setProperty("--marquee-x", `-${Math.max(0, dist)}px`);
     };
-    check();
-    const observer = new ResizeObserver(check);
+    measure();
+    const observer = new ResizeObserver(measure);
     if (containerRef.current) observer.observe(containerRef.current);
     return () => observer.disconnect();
   }, [text]);
 
+  // shouldScroll 为真时文本节点才会挂载，挂载后再补一次位移量写入
   useEffect(() => {
-    if (!shouldScroll) { setOffset(0); return; }
-    let startTime: number | null = null;
-    const totalDuration = 12000;
-    const pauseRatio = 0.08;
-
-    const animate = (timestamp: number) => {
-      if (!startTime) startTime = timestamp;
-      const elapsed = (timestamp - startTime) % totalDuration;
-      const progress = elapsed / totalDuration;
-
-      let pos = 0;
-      if (progress >= pauseRatio && progress <= 1 - pauseRatio) {
-        const scrollProgress = (progress - pauseRatio) / (1 - 2 * pauseRatio);
-        if (textRef.current && containerRef.current) {
-          const textW = textRef.current.scrollWidth;
-          const containerW = containerRef.current.clientWidth;
-          const maxScroll = textW - containerW;
-          pos = maxScroll > 0 ? scrollProgress : 0;
-        }
-      }
-      if (textRef.current && containerRef.current) {
-        const textW = textRef.current.scrollWidth;
-        const containerW = containerRef.current.clientWidth;
-        const maxScroll = textW - containerW;
-        setOffset(maxScroll > 0 ? -pos * maxScroll : 0);
-      }
-      animRef.current = requestAnimationFrame(animate);
-    };
-
-    animRef.current = requestAnimationFrame(animate);
-    return () => { if (animRef.current) cancelAnimationFrame(animRef.current); };
-  }, [shouldScroll, text]);
+    if (!shouldScroll) return;
+    const c = containerRef.current;
+    const h = hiddenRef.current;
+    const t = textRef.current;
+    if (!c || !h || !t) return;
+    t.style.setProperty("--marquee-x", `-${Math.max(0, h.scrollWidth - c.clientWidth)}px`);
+  }, [shouldScroll]);
 
   return (
     <Box ref={containerRef} flex={1} overflow="hidden" position="relative" h="20px" display="flex" alignItems="center">
-      {/* 隐藏的测量用文本，始终能获取完整宽度 */}
+      {/* 隐藏的完整文本，仅用于测量真实宽度（不受 noOfLines 影响） */}
       <Text
         as="span"
         fontSize="sm"
@@ -122,12 +100,13 @@ function MarqueeText({ text, color }: { text: string; color: string }) {
       {shouldScroll ? (
         <Text
           as="span"
+          className="lunath-marquee"
           fontSize="sm"
           fontWeight="medium"
           color={color}
           whiteSpace="nowrap"
           ref={textRef}
-          style={{ transform: `translateX(${offset}px)`, display: "inline-block" }}
+          style={{ display: "inline-block" }}
         >
           {text}
         </Text>

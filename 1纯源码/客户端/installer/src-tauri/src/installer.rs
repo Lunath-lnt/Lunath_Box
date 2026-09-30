@@ -232,6 +232,12 @@ fn kill_running_app() {
         .creation_flags(CREATE_NO_WINDOW)
         .status();
 
+    // 老版本（NexBox 时代）的监控桥接还可能在跑，它会占住同名文件导致清理不掉
+    let _ = Command::new("taskkill")
+        .args(["/F", "/IM", "NexBoxMonitor.exe"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .status();
+
     // 等待进程完全退出、文件句柄释放
     std::thread::sleep(std::time::Duration::from_millis(500));
 }
@@ -248,6 +254,8 @@ pub fn install(
 
     // Cleanup old Inno Setup artifacts before installing
     cleanup_old_innosetup(&target);
+    // 覆盖解压不会删掉改名遗留的旧文件，先清一遍
+    cleanup_legacy_files(&target);
 
     // Create target directory
     fs::create_dir_all(&target)
@@ -397,7 +405,48 @@ fn get_common_programs_path() -> Option<String> {
     None
 }
 
+/// 升级时清掉改名遗留的旧文件。
+/// payload 是覆盖解压，不会删除已经不存在的文件；老版本的传感器桥接叫
+/// NexBoxMonitor.exe，留着既占空间，也会让人以为装了两套监控程序。
+fn cleanup_legacy_files(target: &Path) {
+    let mut stale: Vec<PathBuf> = vec![target.join("NexBoxMonitor.exe")];
+    stale.extend(
+        ["NexBoxMonitor.exe", "NexBoxMonitor.exe.config", "NexBoxMonitor.pdb"]
+            .iter()
+            .map(|n| target.join("monitor").join(n)),
+    );
+    for path in stale {
+        if path.is_file() {
+            let _ = fs::remove_file(&path);
+        }
+    }
+}
+
 // === Registry operations ===
+
+/// 递归统计目录实际字节数。注册表 EstimatedSize 的单位是 KB，
+/// 之前写死 250_000（≈244MB），而整套装完只有 115MB 左右，
+/// "设置 → 应用"里显示的大小一直是错的。目录读不动就返回 0，让调用方兜底。
+fn dir_size_bytes(path: &Path) -> u64 {
+    let mut total = 0u64;
+    let entries = match fs::read_dir(path) {
+        Ok(e) => e,
+        Err(_) => return 0,
+    };
+    for entry in entries.flatten() {
+        let p = entry.path();
+        let meta = match fs::symlink_metadata(&p) {
+            Ok(m) => m,
+            Err(_) => continue,
+        };
+        if meta.is_dir() {
+            total += dir_size_bytes(&p);
+        } else {
+            total += meta.len();
+        }
+    }
+    total
+}
 
 fn register_uninstall(install_dir: &str, version: &str) -> Result<(), String> {
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
@@ -409,6 +458,9 @@ fn register_uninstall(install_dir: &str, version: &str) -> Result<(), String> {
 
     let icon_path = format!("{}\\lunathbox.exe", install_dir);
     let uninstaller_path = format!("{}\\Uninstlunathbox.exe", install_dir);
+    // UninstallString 是"设置 → 应用"直接拿去执行的命令行，默认安装目录
+    // C:\Program Files\LunathBox 本身就带空格，不加引号会被截成 C:\Program 导致卸载失败。
+    let uninstall_cmd = format!("\"{}\"", uninstaller_path);
 
     key.set_value("DisplayName", &"Lunath Box")
         .map_err(|e| format!("写入注册表失败: {}", e))?;
@@ -420,15 +472,23 @@ fn register_uninstall(install_dir: &str, version: &str) -> Result<(), String> {
         .map_err(|e| format!("写入注册表失败: {}", e))?;
     key.set_value("InstallLocation", &install_dir)
         .map_err(|e| format!("写入注册表失败: {}", e))?;
-    key.set_value("UninstallString", &uninstaller_path)
+    key.set_value("UninstallString", &uninstall_cmd)
         .map_err(|e| format!("写入注册表失败: {}", e))?;
     key.set_value("NoModify", &1u32)
         .map_err(|e| format!("写入注册表失败: {}", e))?;
     key.set_value("NoRepair", &1u32)
         .map_err(|e| format!("写入注册表失败: {}", e))?;
-    key.set_value("EstimatedSize", &250_000u32)
+    // 统计失败（返回 0）时退回原来的保守值，别让"设置 → 应用"里显示 0 KB。
+    let size_kb = (dir_size_bytes(Path::new(install_dir)) / 1024) as u32;
+    key.set_value("EstimatedSize", &if size_kb > 0 { size_kb } else { 250_000u32 })
         .map_err(|e| format!("写入注册表失败: {}", e))?;
-    key.set_value("URLInfoAbout", &"https://www.box.lunath.top/")
+    // 官网是 box.lunath.top（www 子域没有解析，实测 https://www.box.lunath.top 连不上），
+    // 这里与全仓其余 31 处保持一致，避免"应用和功能"里点链接 404。
+    key.set_value("URLInfoAbout", &"https://box.lunath.top/")
+        .map_err(|e| format!("写入注册表失败: {}", e))?;
+    // 「设置 → 应用」里那行可点的链接读的是 HelpLink，控制面板那侧读的是 URLInfoAbout，
+    // 两个都写才不会出现"只有控制面板有链接、设置页空白"。
+    key.set_value("HelpLink", &"https://box.lunath.top/")
         .map_err(|e| format!("写入注册表失败: {}", e))?;
 
     Ok(())

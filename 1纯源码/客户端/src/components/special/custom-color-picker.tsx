@@ -173,6 +173,9 @@ export function CustomColorPicker({ color, onChange, compact }: { color: string;
         <Portal>
           <Box
             ref={panelContentRef}
+            // 全站浮层统一进入动效（lunathbox-pop-in 0.16s）：这是自己 Portal 出来的面板，
+            // 不走 Chakra Popover/Menu，所以必须显式挂 class，否则整块"啪"地出现。
+            className="lunathbox-pop"
             position="fixed"
             top={`${popoverPos.top}px`}
             left={`${popoverPos.left}px`}

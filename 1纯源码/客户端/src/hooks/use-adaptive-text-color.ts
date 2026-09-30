@@ -3,6 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useColorMode } from "@chakra-ui/react";
 import { useBackground } from "@/contexts/background-context";
+import {
+  getManagedBackgroundSrc,
+  managedScrimLuma,
+  subscribeManagedBackground,
+} from "@/components/ui/managed-background";
 
 export interface AdaptiveTextColor {
   text: string;
@@ -103,6 +108,30 @@ export function useAdaptiveTextColor(): AdaptiveTextColor {
   const { colorMode } = useColorMode();
   const [imgLuma, setImgLuma] = useState<number | null>(null);
   const [videoLuma, setVideoLuma] = useState<number | null>(null);
+  // 管理端下发的全站壁纸：它铺在最底下时，标题要按它的明暗取色，
+  // 不能再按 backgroundMode 猜（否则浅色壁纸配白字，标题直接看不见）。
+  const [managedSrc, setManagedSrc] = useState<string | null>(() => getManagedBackgroundSrc());
+  const [managedLuma, setManagedLuma] = useState<number | null>(null);
+
+  useEffect(() => subscribeManagedBackground(() => setManagedSrc(getManagedBackgroundSrc())), []);
+
+  useEffect(() => {
+    if (!managedSrc) {
+      setManagedLuma(null);
+      return;
+    }
+    let cancelled = false;
+    sampleImageLuma(managedSrc)
+      .then((l) => {
+        if (!cancelled) setManagedLuma(l);
+      })
+      .catch(() => {
+        if (!cancelled) setManagedLuma(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [managedSrc]);
 
   const mode = backgroundMode;
 
@@ -149,6 +178,12 @@ export function useAdaptiveTextColor(): AdaptiveTextColor {
 
   return useMemo(() => {
     const themeLuma = themeBgLuma(colorMode);
+    // 托管壁纸铺在屏幕上时优先按它取色（叠一层浅色/深色遮罩，按权重混进亮度）
+    if (managedSrc) {
+      const blended =
+        managedLuma === null ? themeLuma : managedLuma * 0.72 + managedScrimLuma(colorMode) * 0.28;
+      return pickColor(blended);
+    }
     switch (mode) {
       case "mr":
         // MR 为深色霓虹背景，固定用亮色文字
@@ -162,5 +197,5 @@ export function useAdaptiveTextColor(): AdaptiveTextColor {
       default:
         return pickColor(themeLuma);
     }
-  }, [mode, videoLuma, imgLuma, colorMode]);
+  }, [mode, videoLuma, imgLuma, colorMode, managedSrc, managedLuma]);
 }

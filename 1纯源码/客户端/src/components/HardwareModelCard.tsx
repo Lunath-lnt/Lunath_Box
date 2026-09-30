@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Box, Text, VStack, HStack, Spinner, useColorModeValue } from "@chakra-ui/react";
+import { Text, VStack, HStack, Spinner, useColorModeValue } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
 import type { HardwareInfo } from "@/lib/hardware";
@@ -151,16 +151,19 @@ export default function HardwareModelCard() {
 
   return (
     <LiquidGlassCard px={3} py={2} boxShadow="sm" minW="260px" maxW="360px">
-      <VStack spacing={1} align="start">
+      {/* #37：原来是"标签一行 + 值一行"，7 项就是 12 个文字行、整块 360×293，长值还会换行
+          （"Generic- SD/MMC USB Device (0GB); INTEL SSDPEKNU512GZ (476GB)" 实测占两行）。
+          改成和硬件页详情卡一样的单行"标签左 / 值右 + 省略号截断"，整块高度砍掉一半。 */}
+      <VStack spacing={0.5} align="stretch">
         {lines.map((l, i) => (
-          <Box key={i}>
-            <Text fontSize="xs" color={labelColor}>
+          <HStack key={i} spacing={2} align="baseline">
+            <Text fontSize="xs" color={labelColor} flexShrink={0} maxW="38%" noOfLines={1}>
               {l.label}
             </Text>
-            <Text fontSize="sm" color={valueColor} fontWeight="semibold">
+            <Text fontSize="xs" color={valueColor} fontWeight="semibold" flex={1} minW={0} noOfLines={1} title={l.value}>
               {l.value}
             </Text>
-          </Box>
+          </HStack>
         ))}
       </VStack>
     </LiquidGlassCard>

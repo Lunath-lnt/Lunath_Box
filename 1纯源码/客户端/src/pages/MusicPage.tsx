@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback, useMemo, memo } from "react";
+import { useEffect, useRef, useState, useCallback, useMemo, memo, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -94,7 +94,6 @@ import { useThemeColor } from "@/contexts/theme-color-context";
 import { buildKaraokeLines } from "@/lib/karaoke-lyrics";
 import { KaraokeLyricsView } from "@/components/KaraokeLyricsView";
 import { ImmersiveLyricsView, ImmersiveRippleField } from "@/components/ImmersiveLyricsView";
-import SpectrumScene from "@/components/SpectrumScene";
 import { VinylDisc } from "@/components/VinylDisc";
 import { CustomColorPicker } from "@/components/special/custom-color-picker";
 import { hexToHsv, hsvToHex } from "@/lib/color-utils";
@@ -106,6 +105,10 @@ import { DesktopLyricsSettingsModal } from "@/components/DesktopLyricsSettingsMo
 import { useCoverColor, useCoverEdgeColor } from "@/hooks/use-cover-color";
 import { isOverlayOpen } from "@/hooks/use-esc-back";
 import { motion, AnimatePresence } from "framer-motion";
+
+// three.js 3D 地形场景只有「音域回响」这一种播放器样式用得到。拆成按需加载的独立 chunk，
+// 避免整包 three.js 跟着主包在每次启动时被解析编译——主包实测因此瘦身约 700KB。
+const SpectrumScene = lazy(() => import("@/components/SpectrumScene"));
 
 // ═══════════════════════════════════════════════
 // 动画变体定义
@@ -1149,8 +1152,11 @@ const ExpandedPlayer = memo(function ExpandedPlayer({ onClose }: ExpandedPlayerP
       )}
       {/* 音域回响全屏 3D 地形场景：铺满整个播放器（含顶部/底部栏区域，z=1），
           控制栏透明悬浮其上不遮挡。常驻渲染（active 控制显隐），避免切换样式时
-          反复销毁/重建 WebGL context 导致切回无效果 */}
-      <SpectrumScene audioRef={audioRef} isPlaying={isPlaying} coverColor={vividBg} active={isSpectrum} />
+          反复销毁/重建 WebGL context 导致切回无效果。
+          Suspense 只包住这一层：chunk 到位前其余播放器界面照常出现，不整页白屏。 */}
+      <Suspense fallback={null}>
+        <SpectrumScene audioRef={audioRef} isPlaying={isPlaying} coverColor={vividBg} active={isSpectrum} />
+      </Suspense>
       {/* 顶部栏：关闭按钮 + 沉浸模式全屏按钮（光标无移动自动隐藏） */}
       <HStack
         justify="space-between"
@@ -3361,7 +3367,7 @@ function SearchProviderSwitcher({ onSwitch }: { onSwitch?: (provider: MusicProvi
   const contrastText = getContrastTextColor();
   // 模糊立即生效
   const effectiveBlur = liquidGlassEnabled ? liquidGlassBlur : 0;
-  const glassTransition = "background 0.45s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.45s cubic-bezier(0.4, 0, 0.2, 1), backdrop-filter 0.45s cubic-bezier(0.4, 0, 0.2, 1)";
+  const glassTransition = "background 0.45s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.45s cubic-bezier(0.4, 0, 0.2, 1)";
   // 未开启液态玻璃：不透明背景（hover 用不透明色，不透明不透视）
   const plainBg = useColorModeValue("#ffffff", "#1a1a1a");
   const plainHoverBg = useColorModeValue("#f0f0f0", "#2a2a2a");

@@ -227,6 +227,55 @@ function GeneralSettings() {
   const [autoStart, setAutoStart] = useState(false);
   const [autoStartLoading, setAutoStartLoading] = useState(true);
   const [minimizedStart, setMinimizedStart] = useState(false);
+
+  // 社区工具下载位置：原版（NexBox）会往「下载」里建 NexBox 文件夹，
+  // 二改版放到 LunathBox，并且这里提供"改路径 / 恢复默认 / 干脆不建子文件夹"三条出口。
+  const [communityDir, setCommunityDir] = useState<string>("");
+  const [communityNoFolder, setCommunityNoFolder] = useState(false);
+  useEffect(() => {
+    (async () => {
+      try {
+        const [dir, noFolder] = await Promise.all([
+          invoke<string>("get_community_download_dir"),
+          invoke<boolean>("get_community_download_no_folder"),
+        ]);
+        setCommunityDir(dir || "");
+        setCommunityNoFolder(!!noFolder);
+      } catch {
+        /* 拿不到就不显示路径，不影响其它设置项 */
+      }
+    })();
+  }, []);
+  const handlePickCommunityDir = async () => {
+    try {
+      const dir = await invoke<string | null>("pick_community_download_dir");
+      if (!dir) return;
+      await invoke<string>("set_community_download_dir", { dir });
+      setCommunityDir(dir);
+      setCommunityNoFolder(false);
+      toast({ title: t("settings.generalSettings.communityDirChanged", "社区工具下载位置已更改"), description: dir, status: "success", duration: 2000, isClosable: true });
+    } catch (e) {
+      toast({ title: t("settings.generalSettings.communityDirFailed", "更改下载位置失败"), description: String(e), status: "error", duration: 3000, isClosable: true });
+    }
+  };
+  const handleResetCommunityDir = async () => {
+    try {
+      const dir = await invoke<string>("reset_community_download_dir");
+      setCommunityDir(dir || "");
+      toast({ title: t("settings.generalSettings.communityDirReset", "已恢复默认下载位置"), description: dir, status: "info", duration: 2000, isClosable: true });
+    } catch (e) {
+      toast({ title: t("settings.generalSettings.communityDirFailed", "更改下载位置失败"), description: String(e), status: "error", duration: 3000, isClosable: true });
+    }
+  };
+  const handleCommunityNoFolderToggle = async (on: boolean) => {
+    try {
+      const dir = await invoke<string>("set_community_download_no_folder", { enabled: on });
+      setCommunityNoFolder(on);
+      setCommunityDir(dir || "");
+    } catch (e) {
+      toast({ title: t("settings.generalSettings.communityDirFailed", "更改下载位置失败"), description: String(e), status: "error", duration: 3000, isClosable: true });
+    }
+  };
   const { autoUpdateEnabled, setAutoUpdateEnabled } = useUpdate();
   const titleColor = useColorModeValue("gray.800", "#ffffff");
   const labelColor = useColorModeValue("gray.700", "#ffffff");
@@ -1372,6 +1421,58 @@ function GeneralSettings() {
                 })}
               </SortableContext>
             </DndContext>
+          </VStack>
+        </LiquidGlassCard>
+      </Box>
+
+      <Box mb={6}>
+        <Text
+          fontSize="xs"
+          fontWeight="semibold"
+          color={subLabelColor}
+          mb={3}
+          textTransform="uppercase"
+          letterSpacing="0.05em"
+        >
+          {t("settings.generalSettings.communityDownload", "社区工具下载")}
+        </Text>
+        <LiquidGlassCard p={4}>
+          <VStack align="stretch" spacing={3}>
+            <Text fontSize="xs" color={subLabelColor} lineHeight="1.7">
+              {t(
+                "settings.generalSettings.communityDownloadDesc",
+                "这里管的是「社区工具」页下载的文件放在哪儿。原版 NexBox 固定放在「下载\\NexBox」，本版本放在「下载\\LunathBox」，两者互不读写；那个文件夹只是落地位置，删掉不影响软件运行，下次下载会自动重建。不想让它建文件夹就打开下面的开关。"
+              )}
+            </Text>
+            <HStack spacing={2} align="flex-end">
+              <Box flex="1" minW={0}>
+                <Text fontSize="xs" color={subLabelColor} mb={1}>
+                  {t("settings.generalSettings.communityDirLabel", "当前下载位置")}
+                </Text>
+                <Tooltip label={communityDir || "-"}>
+                  <Text fontSize="sm" color={labelColor} fontWeight="medium" isTruncated>
+                    {communityDir || "-"}
+                  </Text>
+                </Tooltip>
+              </Box>
+              <Button size="xs" variant="outline" onClick={handlePickCommunityDir}>
+                {t("settings.generalSettings.communityDirPick", "更改…")}
+              </Button>
+              <Button size="xs" variant="ghost" onClick={handleResetCommunityDir}>
+                {t("settings.generalSettings.communityDirResetBtn", "恢复默认")}
+              </Button>
+            </HStack>
+            <HStack justify="space-between">
+              <Box minW={0}>
+                <Text fontSize="sm" color={labelColor} fontWeight="medium">
+                  {t("settings.generalSettings.communityNoFolderLabel", "不创建 LunathBox 文件夹")}
+                </Text>
+                <Text fontSize="xs" color={subLabelColor}>
+                  {t("settings.generalSettings.communityNoFolderDesc", "打开后下载文件直接放进「下载」根目录，不再新建子文件夹")}
+                </Text>
+              </Box>
+              <ThemeSwitch size="md" isChecked={communityNoFolder} onChange={(e) => handleCommunityNoFolderToggle(e.target.checked)} />
+            </HStack>
           </VStack>
         </LiquidGlassCard>
       </Box>

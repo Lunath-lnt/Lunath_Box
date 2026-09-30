@@ -690,6 +690,18 @@ pub(crate) struct GpuStaticInfo {
 }
 
 static STATIC_HARDWARE_CACHE: Mutex<Option<StaticHardwareInfo>> = Mutex::new(None);
+/// LHM（LunathBoxMonitor）还没就绪时用的"临时缓存"，只保留几秒。
+///
+/// 背景：静态缓存原本刻意"不写"（见 get_static_hardware_info 末尾的注释），
+/// 为的是避免把 GPU 列表不全的那一份缓存一整个会话。但代价是启动头几秒里
+/// 每一个调用方都要各自重跑一遍全量 WMI：20:17 那次实测 3 秒内跑了 3 轮
+/// （app-startup-context / HardwareModelCard / DLSSPresetPage 各一次），
+/// 每轮 ~1.2s 且被 HARDWARE_INIT_LOCK 串起来，正好压在启动关键路径上。
+/// 这里用 3 秒 TTL 把并发请求合并成一轮，同时保留"稍后自愈成完整列表"的语义。
+static PROVISIONAL_HARDWARE_CACHE: Mutex<Option<(StaticHardwareInfo, std::time::Instant)>> =
+    Mutex::new(None);
+/// 临时缓存的有效期：足够合并启动瞬间的并发调用，又不至于让不完整的数据多活多久。
+const PROVISIONAL_CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(3);
 static HARDWARE_INIT_LOCK: Mutex<()> = Mutex::new(());
 static CPU_SYSTEM: Mutex<Option<System>> = Mutex::new(None);
 
@@ -1500,6 +1512,21 @@ fn chassis_type_name(codes: &Option<Vec<u16>>) -> String {
     }
 }
 
+/// 读临时静态硬件缓存；超过 PROVISIONAL_CACHE_TTL 就当作没有（并顺手清掉）。
+fn take_provisional_cache() -> Option<StaticHardwareInfo> {
+    let mut cache = PROVISIONAL_HARDWARE_CACHE.lock().unwrap();
+    let fresh = match cache.as_ref() {
+        Some((_, at)) => at.elapsed() < PROVISIONAL_CACHE_TTL,
+        None => false,
+    };
+    if fresh {
+        cache.as_ref().map(|(info, _)| info.clone())
+    } else {
+        *cache = None;
+        None
+    }
+}
+
 fn get_static_hardware_info() -> Result<StaticHardwareInfo, HardwareError> {
     // Fast path: 先检查缓存，不加初始化锁
     {
@@ -1508,6 +1535,10 @@ fn get_static_hardware_info() -> Result<StaticHardwareInfo, HardwareError> {
             log::debug!("从缓存获取静态硬件信息");
             return Ok(info.clone());
         }
+    }
+    if let Some(info) = take_provisional_cache() {
+        log::debug!("从临时缓存获取静态硬件信息（LHM 未就绪，3s 内不重复全量抓取）");
+        return Ok(info);
     }
 
     // 序列化首次初始化，防止并发重复获取
@@ -1520,6 +1551,10 @@ fn get_static_hardware_info() -> Result<StaticHardwareInfo, HardwareError> {
             log::debug!("从缓存获取静态硬件信息");
             return Ok(info.clone());
         }
+    }
+    if let Some(info) = take_provisional_cache() {
+        log::debug!("从临时缓存获取静态硬件信息（等锁期间已被别人抓好）");
+        return Ok(info);
     }
 
     log::info!("开始并行获取静态硬件信息...");
@@ -1942,8 +1977,13 @@ fn get_static_hardware_info() -> Result<StaticHardwareInfo, HardwareError> {
     if crate::sensor::LHM_EVER_SUCCEEDED.load(std::sync::atomic::Ordering::Relaxed) {
         let mut cache = STATIC_HARDWARE_CACHE.lock().unwrap();
         *cache = Some(static_info.clone());
+        // 正式缓存已经有了，临时缓存立刻作废，避免过期数据被后续请求命中。
+        *PROVISIONAL_HARDWARE_CACHE.lock().unwrap() = None;
     } else {
-        log::info!("LunathBoxMonitor 尚未就绪，本次静态硬件信息不写入缓存");
+        // 不写正式缓存，但写一份 3 秒的临时缓存：把启动瞬间的并发全量抓取合并成一轮。
+        *PROVISIONAL_HARDWARE_CACHE.lock().unwrap() =
+            Some((static_info.clone(), std::time::Instant::now()));
+        log::info!("LunathBoxMonitor 尚未就绪，本次静态硬件信息只写临时缓存(3s)");
     }
 
     log::info!("静态硬件信息并行获取完成");
@@ -2777,6 +2817,7 @@ pub async fn get_disk_health_info() -> Result<DiskHealthResponse, String> {
 pub fn cleanup_hardware_cache() {
     let mut cache = STATIC_HARDWARE_CACHE.lock().unwrap();
     *cache = None;
+    *PROVISIONAL_HARDWARE_CACHE.lock().unwrap() = None;
 
     let mut cpu_system = CPU_SYSTEM.lock().unwrap();
     *cpu_system = None;

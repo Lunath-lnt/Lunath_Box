@@ -1,23 +1,25 @@
 "use client";
 
-import { Box, Flex, HStack, IconButton, Image, useColorModeValue } from "@chakra-ui/react";
+import { Box, Flex, HStack, IconButton, Image, useColorMode, useColorModeValue } from "@chakra-ui/react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
-import { LuMinus, LuSquare, LuCopy, LuX } from "react-icons/lu";
+import { LuMinus, LuSquare, LuCopy, LuX, LuMoon, LuSun } from "react-icons/lu";
 import { useCallback, useState, useEffect, useRef } from "react";
 import { GlobalSearch } from "./global-search";
 import { GameModeSwitch } from "./game-mode-switch";
 import { CloseConfirmDialog } from "../CloseConfirmDialog";
 import { store } from "@/lib/store";
+import { useThemeMode } from "@/contexts/theme-mode-context";
 
 export function TitleBar() {
   const iconColor = useColorModeValue("gray.600", "gray.400");
   const hoverColor = useColorModeValue("gray.800", "gray.200");
-  const closeHoverColor = useColorModeValue("red.600", "red.400");
+  const closeHoverColor = useColorModeValue("red.500", "red.500");
   const minimizeHoverBg = useColorModeValue("gray.100", "gray.700");
-  const closeHoverBg = useColorModeValue("red.50", "red.900");
   const bgColor = useColorModeValue("whiteAlpha.800", "blackAlpha.800");
   const logoSrc = useColorModeValue("/logo/LunathBoxB.png", "/logo/LunathBoxW.png");
+  const { colorMode } = useColorMode();
+  const { setThemeMode } = useThemeMode();
 
   const [showCloseDialog, setShowCloseDialog] = useState(false);
   const [searchBarVisible, setSearchBarVisible] = useState(true);
@@ -223,6 +225,7 @@ export function TitleBar() {
         right={0}
         h="48px"
         zIndex={999}
+        className="lunathbox-titlebar"
         onMouseDown={handleMouseDown}
       >
         <Flex justify="space-between" align="center" h="full" pl={4} pr={4}>
@@ -245,7 +248,7 @@ export function TitleBar() {
               </Box>
             )}
           </Flex>
-          <HStack id="window-controls" spacing={1} h="40px" align="center">
+          <HStack id="window-controls" spacing={2} h="40px" align="center">
             {/* 沉浸页面全屏时游戏模式切换淡出，保留最小化/最大化/关闭 */}
             <Box
               transform="translateX(-12px)"
@@ -256,13 +259,34 @@ export function TitleBar() {
             >
               {gameModeVisible && <GameModeSwitch />}
             </Box>
+            {/* 浅/深快捷切换：三态主题下点一下就在浅色与深色之间来回，
+                再点第 3 次不回到"跟随系统"（那是设置页的事），避免用户按半天按不回来 */}
             <IconButton
-              icon={<LuMinus size={18} />}
-              aria-label="最小化"
+              icon={colorMode === "dark" ? <LuSun size={17} /> : <LuMoon size={17} />}
+              aria-label={colorMode === "dark" ? "切换到浅色模式" : "切换到深色模式"}
+              className="lunath-window-btn"
               variant="solid"
               borderRadius="full"
               bg={bgColor}
-              backdropFilter="blur(10px)"
+              backdropFilter="blur(12px) saturate(150%)"
+              color={iconColor}
+              h="36px"
+              minW="36px"
+              w="36px"
+              _hover={{
+                color: hoverColor,
+                bg: minimizeHoverBg,
+              }}
+              onClick={() => setThemeMode(colorMode === "dark" ? "light" : "dark")}
+            />
+            <IconButton
+              icon={<LuMinus size={18} />}
+              aria-label="最小化"
+              className="lunath-window-btn"
+              variant="solid"
+              borderRadius="full"
+              bg={bgColor}
+              backdropFilter="blur(12px) saturate(150%)"
               color={iconColor}
               h="36px"
               minW="36px"
@@ -276,10 +300,11 @@ export function TitleBar() {
             <IconButton
               icon={isMaximized ? <LuCopy size={15} /> : <LuSquare size={15} />}
               aria-label={isMaximized ? "还原" : "最大化"}
+              className="lunath-window-btn"
               variant="solid"
               borderRadius="full"
               bg={bgColor}
-              backdropFilter="blur(10px)"
+              backdropFilter="blur(12px) saturate(150%)"
               color={iconColor}
               h="36px"
               minW="36px"
@@ -293,17 +318,18 @@ export function TitleBar() {
             <IconButton
               icon={<LuX size={18} />}
               aria-label="关闭"
+              className="lunath-window-btn lunath-window-close"
               variant="solid"
               borderRadius="full"
               bg={bgColor}
-              backdropFilter="blur(10px)"
+              backdropFilter="blur(12px) saturate(150%)"
               color={iconColor}
               h="36px"
               minW="36px"
               w="36px"
               _hover={{
-                color: closeHoverColor,
-                bg: closeHoverBg,
+                color: "white",
+                bg: closeHoverColor,
               }}
               onClick={handleClose}
             />

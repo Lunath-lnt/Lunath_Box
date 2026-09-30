@@ -219,6 +219,7 @@ function ResolutionCard({
       p={6}
       minH="220px"
       position="relative"
+      className="lunath-lift"
       transition="all 0.2s"
       _hover={{
         transform: "translateY(-2px)",

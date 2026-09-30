@@ -84,14 +84,15 @@ mod uapi;
 mod utils;
 mod video_bg;
 mod wmi_query;
+mod webview_guard;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::Manager;
 
 /// 主窗口可见性状态（用于最小化/托盘时暂停动态背景视频）
-static MAIN_WINDOW_VISIBLE: AtomicBool = AtomicBool::new(true);
+pub(crate) static MAIN_WINDOW_VISIBLE: AtomicBool = AtomicBool::new(true);
 
 /// 是否以开机自启(--autostart)方式启动（供前端判断加载完成后是否自隐藏到托盘）
-static AUTOSTART_MODE: AtomicBool = AtomicBool::new(false);
+pub(crate) static AUTOSTART_MODE: AtomicBool = AtomicBool::new(false);
 
 /// 开机自启(--autostart)模式下前端(WebView2)是否已成功加载就绪。
 /// 由 tray::minimize_to_tray（前端 App.tsx 挂载后必然调用）置位，
@@ -114,7 +115,7 @@ pub fn ensure_vertical_overlay<R: tauri::Runtime>(
         .title("LunathBox Vertical Overlay")
         // 与其它窗口保持一致的 WebView2 参数：禁用 Chromium 自动媒体会话，
         // 避免与 smtc.rs 注册的「Lunath Box」媒体会话重复（参数必须全窗口一致，否则 WebView2 环境冲突导致窗口创建失败）
-        .additional_browser_args("--disable-features=MediaSessionService,HardwareMediaKeyHandling,msWebOOUI,msPdfOOUI,msSmartScreenProtection,msEdgeAutofill,msEdgeShopping,msEdgeWallet --autoplay-policy=no-user-gesture-required --disable-background-networking --disable-client-side-phishing-detection --disable-component-update --disable-default-apps --disable-extensions --disable-sync")
+        .additional_browser_args("--disable-features=MediaSessionService,HardwareMediaKeyHandling,msWebOOUI,msPdfOOUI,msSmartScreenProtection,msEdgeAutofill,msEdgeShopping,msEdgeWallet --autoplay-policy=no-user-gesture-required --disable-background-networking --disable-client-side-phishing-detection --disable-component-update --disable-default-apps --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-extensions --disable-sync")
         .inner_size(220.0, 400.0)
         .resizable(false)
         .decorations(false)
@@ -150,7 +151,7 @@ pub fn ensure_mood_window<R: tauri::Runtime>(
         .title("心境")
         // 与其它窗口保持一致的 WebView2 参数：禁用 Chromium 自动媒体会话，
         // 避免与 smtc.rs 注册的「Lunath Box」媒体会话重复（参数必须全窗口一致，否则 WebView2 环境冲突导致窗口创建失败）
-        .additional_browser_args("--disable-features=MediaSessionService,HardwareMediaKeyHandling,msWebOOUI,msPdfOOUI,msSmartScreenProtection,msEdgeAutofill,msEdgeShopping,msEdgeWallet --autoplay-policy=no-user-gesture-required --disable-background-networking --disable-client-side-phishing-detection --disable-component-update --disable-default-apps --disable-extensions --disable-sync")
+        .additional_browser_args("--disable-features=MediaSessionService,HardwareMediaKeyHandling,msWebOOUI,msPdfOOUI,msSmartScreenProtection,msEdgeAutofill,msEdgeShopping,msEdgeWallet --autoplay-policy=no-user-gesture-required --disable-background-networking --disable-client-side-phishing-detection --disable-component-update --disable-default-apps --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-extensions --disable-sync")
         .inner_size(1000.0, 700.0)
         .resizable(true)
         .center()
@@ -478,6 +479,7 @@ pub fn run() {
                 main_window.on_window_event(move |event| {
                     match event {
                         tauri::WindowEvent::CloseRequested { api, .. } => {
+                            log::info!("[EXIT] 主窗口 CloseRequested → 隐藏到托盘（不是退出）");
                             api.prevent_close();
                             main_window::save_current_position(&main_clone.app_handle());
                             let _ = main_clone.hide();
@@ -491,6 +493,9 @@ pub fn run() {
                     }
                 });
             }
+
+            // 白屏兜底守护（#35）：OS 真实可见性回灌 + 前端心跳看门狗 + WebView2 进程异常自恢复
+            webview_guard::init(app.handle());
 
             // Tray menu: hide when losing focus (click outside), reset always-on-top.
             // 关闭主路径；菜单未抢到前台或点击区域不移走前台时不会触发，
@@ -614,6 +619,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+        webview_guard::webview_beat,
         announcement::get_announcements,
         announcement::get_important_announcements,
         recommendations::get_recommendations,
@@ -933,6 +939,7 @@ pub fn run() {
         startup_process_optimize::get_startup_optimize_status,
         startup_process_optimize::check_startup_optimize_admin,
         startup_process_optimize::get_startup_ifeo_state,
+        startup_process_optimize::get_startup_gpu_pref_state,
         startup_process_optimize::launch_startup_entry,
         game_process_optimize::get_game_optimize_configs,
         game_process_optimize::save_game_optimize_configs,
@@ -1000,6 +1007,9 @@ pub fn run() {
         community_tools::get_community_download_dir,
         community_tools::set_community_download_dir,
         community_tools::pick_community_download_dir,
+        community_tools::reset_community_download_dir,
+        community_tools::get_community_download_no_folder,
+        community_tools::set_community_download_no_folder,
         community_tools::install_community_tool,
         community_tools::open_community_zip,
         community_tools::run_community_tool,
@@ -1279,7 +1289,9 @@ pub fn run() {
 
     app.run(|app_handle, event| {
         match event {
-            tauri::RunEvent::ExitRequested { .. } => {
+            tauri::RunEvent::ExitRequested { code, .. } => {
+                // 退出原因留痕：调试期出现过两次"没人点却干净退出"，日志里查不到是谁触发的
+                log::warn!("[EXIT] ExitRequested code={:?}（前端 exit_app / 托盘退出 / 全部窗口关闭都会走到这里）", code);
                 // 若存在已下载未安装的更新包，退出前异步启动安装向导（不阻塞退出）
                 // 后端兜底：静默更新已关闭时不启动安装向导
                 if downloader::auto_update_enabled() {

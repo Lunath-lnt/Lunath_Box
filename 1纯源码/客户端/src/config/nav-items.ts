@@ -78,7 +78,7 @@ export function buildNavItems(t: TFunc): NavItem[] {
       icon: null,
       customIcon: steamIconLight,
       customIconDark: steamIconDark,
-      customIconSize: "44px",
+      customIconSize: "26px",
       ariaLabel: t("sidebar.steam"),
       shortLabel: "Steam",
       group: "娱乐",

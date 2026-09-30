@@ -4,6 +4,7 @@ import { Box, BoxProps, useColorModeValue } from "@chakra-ui/react";
 import { useBackground } from "@/contexts/background-context";
 import { getBorderGlowStyle } from "@/hooks/use-glow-effect";
 import { useLiquidGlassRefraction } from "@/components/special/liquid-glass-svg-filter";
+import { useCardFrost } from "@/components/ui/shells/shared";
 import { useMemo } from "react";
 
 interface LiquidGlassCardProps extends BoxProps {
@@ -55,24 +56,34 @@ export function LiquidGlassCard({
   // 边缘折射条用的 filter
   const edgeFilter = svgSupported ? "url(#lunathbox-liquid-glass-filter)" : "none";
 
+  // 「液态玻璃」开关关掉时，原来一律退回不透明白卡 —— 在次元玻璃壳里就成了
+  // /tools 那种"整屏白卡"，和硬件页/应用管理页的半透明卡对不上（#37 看图发现）。
+  // 这里让不透明白底也走 useCardFrost：只有次元玻璃壳会换成半透明 + 毛玻璃，
+  // 其余五种风格拿到的还是原来的 baseBg，行为不变。
+  const frost = useCardFrost(defaultBg);
+
   const cardStyles = useMemo(() => {
     const base: any = {
-      bg: isReal ? "transparent" : (glassOn ? glassBgColor : defaultBg),
+      bg: isReal ? "transparent" : glassOn ? glassBgColor : frost.bg,
       borderRadius: "xl" as const,
       border: isDashed ? "1px dashed" : "1px solid",
       borderColor: isReal ? "rgba(255,255,255,0.06)" : (glassOn ? glassBorderColor : defaultBorder),
-      backdropFilter,
-      WebkitBackdropFilter: backdropFilter,
-      transition: "background 0.45s, border-color 0.45s, backdrop-filter 0.45s",
+      transition: "background 0.45s, border-color 0.45s",
     };
+    // 关键：走毛玻璃这条路时**不能**把 backdropFilter 写成内联 "none"，
+    // 内联样式压过 class，`.lunath-frost` 的 blur(12px) 就废了（硬件页那套是纯 class，没这个问题）。
+    if (glassOn) {
+      base.backdropFilter = backdropFilter;
+      base.WebkitBackdropFilter = backdropFilter;
+    }
     return base;
-  }, [backdropFilter, glassOn, glassBgColor, glassBorderColor, defaultBg, defaultBorder, isDashed, isReal, forceGlass]);
+  }, [backdropFilter, glassOn, glassBgColor, glassBorderColor, frost.bg, defaultBorder, isDashed, isReal, forceGlass]);
 
   const borderGlowStyle = useMemo(() => getBorderGlowStyle(glowColor), [glowColor]);
 
   return (
     <Box
-      className={`jelly-bounce-card${isReal ? " real-liquid-glass" : ""}${className ? ` ${className}` : ""}`}
+      className={`jelly-bounce-card${isReal ? " real-liquid-glass" : ""}${!glassOn && frost.className ? ` ${frost.className}` : ""}${className ? ` ${className}` : ""}`}
       {...cardStyles}
       position="relative"
       overflow="visible"

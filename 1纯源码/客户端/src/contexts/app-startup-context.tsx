@@ -88,6 +88,8 @@ interface ToolWithStatus {
 interface SiteConfig {
   home_background_url: string;
   startup_background_url: string;
+  /** 管理端下发的全站壁纸列表（按顺序轮播），为空时回落到 home_background_url */
+  background_images: string[];
   [key: string]: unknown;
 }
 
@@ -196,7 +198,7 @@ const AppStartupContext = createContext<AppStartupContextType>({
   isStartupComplete: false,
   startupProgress: 0,
   startupMessage: "正在启动...",
-  siteConfig: { home_background_url: "", startup_background_url: "" },
+  siteConfig: { home_background_url: "", startup_background_url: "", background_images: [] },
   hardwareInfo: null,
   tools: [],
   initTools: async () => {},
@@ -244,7 +246,11 @@ export function AppStartupProvider({ children }: { children: ReactNode }) {
   const [isStartupComplete, setIsStartupComplete] = useState(false);
   const [startupProgress, setStartupProgress] = useState(0);
   const [startupMessage, setStartupMessage] = useState("正在启动...");
-  const [siteConfig, setSiteConfig] = useState<SiteConfig>({ home_background_url: "", startup_background_url: "" });
+  const [siteConfig, setSiteConfig] = useState<SiteConfig>({
+    home_background_url: "",
+    startup_background_url: "",
+    background_images: [],
+  });
   const [hardwareInfo, setHardwareInfo] = useState<HardwareInfo | null>(null);
   const [tools, setTools] = useState<ThirdPartyTool[]>([]);
   const [overlaySettings, setOverlaySettings] = useState<OverlaySettings | null>(null);
@@ -295,10 +301,18 @@ export function AppStartupProvider({ children }: { children: ReactNode }) {
       const res = await fetch("https://box.lunath.top/config/site.json", { signal: controller.signal });
       clearTimeout(timer);
       const cfg = await res.json();
+      // background_images 可能是字符串数组，也可能管理端只填了单个 home_background_url，
+      // 这里统一成"去空 + 去重 + 只留 http(s) 链接"的数组，脏数据不会把背景层带崩。
+      const rawList = Array.isArray(cfg?.background_images) ? cfg.background_images : [];
+      const images = rawList
+        .map((u: unknown) => (typeof u === "string" ? u.trim() : ""))
+        .filter((u: string) => /^https?:\/\//i.test(u));
+      const home = cfg?.home_background_url || "";
       setSiteConfig({
-        home_background_url: cfg?.home_background_url || "",
-        startup_background_url: cfg?.startup_background_url || "",
         ...cfg,
+        home_background_url: home,
+        startup_background_url: cfg?.startup_background_url || "",
+        background_images: images.length > 0 ? images : home ? [home] : [],
       });
     } catch (error) {
       console.warn("Failed to load site config:", error);

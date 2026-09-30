@@ -297,9 +297,17 @@ fn apply_registry_impl(group: &AcGroupDef) -> Result<PerfTweakResult, String> {
 fn restore_registry_impl(group: &AcGroupDef) -> Result<PerfTweakResult, String> {
     for proc_name in group.processes {
         let path = ifeo_perf_options_path(proc_name);
-        if let Ok(key) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(&path) {
-            let _ = key.delete_value("CpuPriorityClass");
-            let _ = key.delete_value("IoPriority");
+        // 注意：open_subkey 只申请 KEY_READ，拿这种句柄 delete_value 必然 ACCESS_DENIED，
+        // 表现就是「恢复」按下去什么也没发生、限制一直留着。这里必须用写权限句柄。
+        let Ok(key) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(&path, KEY_SET_VALUE) else {
+            continue; // 键本来就不存在，等同于已经恢复
+        };
+        for value in ["CpuPriorityClass", "IoPriority"] {
+            match key.delete_value(value) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => log::warn!("恢复反作弊限制失败 {}\\{}：{}", path, value, e),
+            }
         }
     }
     Ok(PerfTweakResult {

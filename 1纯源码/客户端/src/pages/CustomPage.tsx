@@ -184,6 +184,7 @@ function AddToolModal({
               return (
                 <VStack
                   key={item.id}
+                  className="lunath-lift"
                   spacing={2}
                   p={3}
                   borderRadius="lg"

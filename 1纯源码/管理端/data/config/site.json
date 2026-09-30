@@ -1,17 +1,37 @@
 {
-  "update_time": "",
+  "author_avatar": "https://box.lunath.top/downloads/media/2.jpg",
+  "author_desc": "基于 NexBox 二次开发并持续维护 Lunath Box，专注游戏性能、系统优化与显示增强，为现代玩家打造一站式游戏工具箱。",
+  "author_links": [],
+  "author_name": "Lunath",
+  "author_role": "Lunath Box 维护者 · 基于 NexBox 二次开发",
   "hero": "",
   "hw": "",
-  "sys": "",
-  "tools": "",
+  "icp": "",
   "music": "",
   "steam": "",
-  "author_avatar": "",
-  "author_name": "Lunath",
-  "author_role": "Lunath Box 作者",
-  "author_desc": "独立开发 Lunath Box，为现代玩家打造的一站式游戏工具箱：硬件监控、系统优化、显示增强、内置工具与音乐播放器。",
-  "author_links": [],
-  "icp": "",
-  "home_background_url": "",
-  "startup_background_url": ""
+  "sys": "",
+  "tools": "",
+  "update_time": "2026-09-28",
+  "home_background_url": "https://box.lunath.top/downloads/media/default-bg.webp",
+  "startup_background_url": "https://box.lunath.top/downloads/media/bg-dimension-01-sky.jpg",
+  "home_sections": {
+    "hero": true,
+    "notice": true,
+    "why": true,
+    "hw": true,
+    "sys": true,
+    "tools": true,
+    "display": true,
+    "music": true,
+    "steam": true,
+    "more": true,
+    "cta": true,
+    "thanks": true
+  },
+  "background_images": [
+    "https://box.lunath.top/downloads/media/bg-dimension-01-sky.jpg",
+    "https://box.lunath.top/downloads/media/bg-dimension-02-aurora.jpg",
+    "https://box.lunath.top/downloads/media/bg-dimension-03-sakura.jpg",
+    "https://box.lunath.top/downloads/media/bg-dimension-04-dusk.jpg"
+  ]
 }

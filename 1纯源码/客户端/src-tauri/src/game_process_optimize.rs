@@ -348,14 +348,23 @@ fn apply_game_ifeo_registry(process_name: &str, level: PriorityLevel) -> Result<
 /// 删除单个进程的 IFEO PerfOptions
 fn remove_game_ifeo_registry(process_name: &str) -> Result<(), String> {
     let path = ifeo_perf_options_path(process_name);
-    match RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(&path) {
-        Ok(key) => {
-            let _ = key.delete_value("CpuPriorityClass");
-            let _ = key.delete_value("IoPriority");
-            Ok(())
+    // 同上：只读句柄删不掉值。用 KEY_SET_VALUE 打开，删除失败要冒出来，不能假装清干净了。
+    let key = match RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(&path, KEY_SET_VALUE) {
+        Ok(key) => key,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()), // 键不存在视为已清除
+        Err(e) => return Err(format!("打开 IFEO 注册表键失败 ({}): {}", process_name, e)),
+    };
+    for value in ["CpuPriorityClass", "IoPriority"] {
+        match key.delete_value(value) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => {
+                log::warn!("清除游戏进程 IFEO 失败 {}\\{}：{}", path, value, e);
+                return Err(format!("删除 {} 失败 ({}): {}", value, process_name, e));
+            }
         }
-        Err(_) => Ok(()), // 键不存在视为已清除
     }
+    Ok(())
 }
 
 /// 查询某个进程的 IFEO PerfOptions 是否已应用（只读，无需管理员）
@@ -958,8 +967,11 @@ fn resolve_shortcut_target(lnk_path: &str) -> Option<String> {
 
 /// 选择游戏可执行文件（.exe/.lnk）。
 /// 若选择的是 .lnk 快捷方式，则解析其指向的目标 exe，使用目标程序名作为进程名。
+// 必须是同步命令：Tauri 只把非 async 命令放在主线程执行，而 rfd 的 Windows 文件对话框
+// 要有消息泵的线程来创建。写成 async 就被丢到 tokio 工作线程，对话框可能根本不弹，
+// 前端 await 永远不返回，用户看到的就是"点选择按钮没反应"。
 #[tauri::command]
-pub async fn select_game_executable() -> Option<GameExecutableInfo> {
+pub fn select_game_executable() -> Option<GameExecutableInfo> {
     let file = rfd::FileDialog::new()
         .set_title("选择游戏可执行文件")
         .add_filter("可执行文件和快捷方式", &["exe", "lnk"])
