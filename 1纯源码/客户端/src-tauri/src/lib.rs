@@ -1186,6 +1186,7 @@ pub fn run() {
             storage_clean::scan_storage_items,
             storage_clean::clean_storage_items,
             storage_clean::empty_recycle_bin_cmd,
+            storage_clean::rebuild_icon_cache,
             // === 垃圾清理 / 大文件扫描(移植自 light-c-main) ===
             storage_scan::scan_junk_categories,
             storage_scan::scan_junk_category,

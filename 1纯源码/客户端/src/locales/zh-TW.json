@@ -4,7 +4,10 @@
     "appFullName": "Lunath Box",
     "description": "跨平台性能監控（Tauri + Next.js + 傳感器服務）",
     "close": "關閉",
-    "success": "操作成功"
+    "success": "操作成功",
+    "back": "返回",
+    "refresh": "重新整理",
+    "confirm": "確定"
   },
   "view": {
     "grid": "網格視圖",
@@ -463,7 +466,8 @@
       "laptopUnlockDone": "已解鎖",
       "laptopUnlockSuccess": "解鎖成功",
       "laptopUnlockFailed": "解鎖失敗",
-      "laptopUnlockRestartHint": "已寫入解鎖配置，請重啟電腦後再重新匯入電源計劃"
+      "laptopUnlockRestartHint": "已寫入解鎖配置，請重啟電腦後再重新匯入電源計劃",
+      "unlocking": "解鎖中"
     },
     "memoryCleanup": {
       "title": "記憶體清理",
@@ -899,7 +903,9 @@
     "multiFilterTitle": "使用多個濾鏡",
     "multiFilterSelected": "已選擇",
     "stackedMode": "疊加模式",
-    "stackedCount": "疊加濾鏡數量"
+    "stackedCount": "疊加濾鏡數量",
+    "filterDisabledDegraded": "濾鏡已移除，但未能恢復原校色",
+    "hotkeySaved": "快捷鍵已儲存"
   },
   "floatingNav": {
     "title": "懸浮導航框",
@@ -1862,7 +1868,9 @@
     "step2": "安裝成功後，點擊「啟動引擎」按鈕啟動 EQ 音訊處理引擎",
     "step3": "選擇預設或拖動頻段滑桿調整 EQ 參數，頻率響應曲線將即時更新",
     "step4": "使用完畢後，點擊「停止引擎」關閉音訊處理，可隨時解除安裝音效卡驅動",
-    "loading": "載入中..."
+    "loading": "載入中...",
+    "saveSuccess": "儲存成功",
+    "saveFailed": "儲存失敗"
   },
   "hiddenFeatures": {
     "title": "Windows 隱藏功能",

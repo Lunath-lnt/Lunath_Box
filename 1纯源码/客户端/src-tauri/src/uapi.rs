@@ -21,6 +21,15 @@ const API_KEY_ENV_VAR: &str = "UAPI_API_KEY";
 const CONNECT_TIMEOUT_SECS: u64 = 5;
 const REQUEST_TIMEOUT_SECS: u64 = 20;
 
+/// 瞬时网络抖动的**额外**重试次数：首次之外最多再试 2 次（合计 3 次请求）。
+/// 用户反馈「随机图片有时会出现网络异常（网络连接失败）」——单次请求只要抖一下
+/// 就直接把 NETWORK_ERROR 透给界面，改成有上限的重试。鉴权 / 限流 / 参数类错误
+/// 不重试（重试只会重复打同一条错误），只重试：连接超时、读超时、连接被重置、5xx。
+const MAX_TRANSIENT_RETRIES: u32 = 2;
+/// 重试退避基数（毫秒）：第 n 次重试前等 n * 该值（400ms、800ms），
+/// 避免在服务端抖动时立刻连打三下把情况变得更糟。
+const RETRY_BACKOFF_MS: u64 = 400;
+
 /// 接口支持的主类别（与官方文档一致，用于参数校验）
 const SUPPORTED_CATEGORIES: &[&str] = &[
     "acg",
@@ -118,27 +127,56 @@ pub async fn get_random_image(
         .build()
         .map_err(|e| format!("CLIENT_ERROR|创建 HTTP 客户端失败: {e}"))?;
 
-    let mut request = client.get(RANDOM_IMAGE_URL);
-    if let Some(c) = category.as_deref().map(str::trim) {
-        if !c.is_empty() {
-            request = request.query(&[("category", c)]);
+    // ---- 发起请求：瞬时网络故障最多再重试 2 次 ----
+    // 每一轮都重新构建 RequestBuilder —— reqwest 的 send() 会消耗 builder，不能复用。
+    let mut response: Option<reqwest::Response> = None;
+    let mut last_transient_error = String::new();
+
+    for attempt in 0..=MAX_TRANSIENT_RETRIES {
+        if attempt > 0 {
+            tokio::time::sleep(Duration::from_millis(
+                RETRY_BACKOFF_MS * u64::from(attempt),
+            ))
+            .await;
         }
-    }
-    if let Some(t) = image_type.as_deref().map(str::trim) {
-        if !t.is_empty() {
-            request = request.query(&[("type", t)]);
+
+        let mut request = client.get(RANDOM_IMAGE_URL);
+        if let Some(c) = category.as_deref().map(str::trim) {
+            if !c.is_empty() {
+                request = request.query(&[("category", c)]);
+            }
         }
-    }
-    if let Some(k) = &key {
-        // 鉴权：密钥放在请求头 Authorization: Bearer <KEY>
-        request = request.header("Authorization", format!("Bearer {k}"));
+        if let Some(t) = image_type.as_deref().map(str::trim) {
+            if !t.is_empty() {
+                request = request.query(&[("type", t)]);
+            }
+        }
+        if let Some(k) = &key {
+            // 鉴权：密钥放在请求头 Authorization: Bearer <KEY>
+            request = request.header("Authorization", format!("Bearer {k}"));
+        }
+
+        match request.send().await {
+            Ok(resp) if resp.status().is_server_error() && attempt < MAX_TRANSIENT_RETRIES => {
+                // 5xx 属于服务端瞬时故障，还有重试机会就再来一次；
+                // 已经用完重试次数时落到下面的 Ok 分支，交给既有的非 2xx 错误码解析。
+                last_transient_error =
+                    format!("NETWORK_ERROR|服务端返回 {}", resp.status());
+            }
+            Ok(resp) => {
+                response = Some(resp);
+                break;
+            }
+            Err(e) => {
+                last_transient_error = format!("NETWORK_ERROR|网络请求失败: {e}");
+                if attempt == MAX_TRANSIENT_RETRIES {
+                    return Err(last_transient_error);
+                }
+            }
+        }
     }
 
-    // ---- 发起请求，捕获网络异常 ----
-    let response = request
-        .send()
-        .await
-        .map_err(|e| format!("NETWORK_ERROR|网络请求失败: {e}"))?;
+    let response = response.ok_or(last_transient_error)?;
 
     let status = response.status();
 

@@ -409,6 +409,142 @@ fn clean_thumbs_db_in_dir(dir: &PathBuf) -> (u64, Vec<String>) {
     (freed, skipped)
 }
 
+/// 「重建图标缓存」修复动作的结果。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RebuildIconCacheResult {
+    /// 本次删除掉的缓存字节数
+    pub freed_bytes: u64,
+    /// 成功删除的缓存文件数
+    pub deleted_count: u32,
+    /// 删除失败的文件（几乎都是被 Explorer 占用）
+    pub skipped_files: Vec<String>,
+    /// 本次是否重启了资源管理器（重启会让任务栏与桌面闪一下）
+    pub explorer_restarted: bool,
+}
+
+/// 判断 Explorer 是否在运行（读 tasklist，不拼接 shell 字符串）。
+fn explorer_running() -> bool {
+    std::process::Command::new("tasklist")
+        .args(["/FI", "IMAGENAME eq explorer.exe"])
+        .output()
+        .map(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .to_ascii_lowercase()
+                .contains("explorer.exe")
+        })
+        .unwrap_or(false)
+}
+
+/// 重建系统图标与缩略图缓存 —— 修复桌面 / 资源管理器里图标、快捷方式发糊。
+///
+/// # 为什么会糊
+/// Windows 按若干固定档位（16/32/48/256…）把图标光栅化进 `iconcache_*.db`。
+/// 缓存被清过一次却没干净重建时，Explorer 只能退回低档位的位图再按当前显示
+/// 缩放放大，桌面图标与快捷方式就整片发虚。本机是自定义 124% 缩放
+/// （LogPixels=119，非 96/120/144 这些标准档），对缓存里那一档的原始分辨率
+/// 更敏感，所以更需要一次干净重画。
+///
+/// # 为什么必须重启 Explorer
+/// 缓存文件常被 Explorer 持有句柄，不先退出就删不掉；就算删掉，Explorer 也不会
+/// 主动重画已经显示出来的图标。流程因此是：退出 Explorer -> 删干净 -> 拉起来，
+/// 让它按当前缩放从零重画一次。
+///
+/// # 副作用与红线
+/// 任务栏与桌面会短暂消失约 1~2 秒（前端必须二次确认后再调用）。
+/// 只删 `%LOCALAPPDATA%` 下的图标/缩略图缓存，**不改注册表、不改系统缩放、
+/// 不新建系统服务、不碰任何端口**；Explorer 只在原本就在运行时才拉回来，
+/// 用户本来就没运行 Explorer 的话不会替他启动。
+#[tauri::command]
+pub async fn rebuild_icon_cache() -> Result<RebuildIconCacheResult, String> {
+    use std::process::Command;
+
+    let local = get_local_app_data().ok_or_else(|| "无法获取本地应用数据目录".to_string())?;
+    let explorer_dir = local.join("Microsoft").join("Windows").join("Explorer");
+
+    // 1) Explorer 还活着时先枚举目标；退出后再读目录会拿不到这些条目。
+    let mut targets: Vec<PathBuf> = Vec::new();
+    {
+        let mut push = |p: PathBuf| {
+            if p.is_file() && !targets.contains(&p) {
+                targets.push(p);
+            }
+        };
+        push(local.join("IconCache.db"));
+        push(local.join("IconCache.db.backup"));
+        if let Ok(entries) = fs::read_dir(&explorer_dir) {
+            for entry in entries.flatten() {
+                let p = entry.path();
+                if !p.is_file() {
+                    continue;
+                }
+                let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+                if (name.starts_with("iconcache") || name.starts_with("thumbcache"))
+                    && name.ends_with(".db")
+                {
+                    push(p);
+                }
+            }
+        }
+    }
+
+    if targets.is_empty() {
+        return Err("没有找到图标或缩略图缓存文件，无需重建".to_string());
+    }
+
+    // 2) 退出 Explorer 释放句柄
+    let explorer_was_running = explorer_running();
+    if explorer_was_running {
+        let _ = Command::new("taskkill")
+            .args(["/F", "/IM", "explorer.exe"])
+            .output();
+        tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+    }
+
+    // 3) 删干净
+    let mut freed = 0u64;
+    let mut deleted_count = 0u32;
+    let mut skipped: Vec<String> = Vec::new();
+    for p in &targets {
+        let size = get_file_size(p);
+        match fs::remove_file(p) {
+            Ok(_) => {
+                freed += size;
+                deleted_count += 1;
+            }
+            Err(e) => skipped.push(format!("{}（{e}）", p.to_string_lossy())),
+        }
+    }
+
+    // 4) 把 Explorer 拉回来 —— 放在返回错误之前，保证任何失败路径都不会把
+    //    用户的桌面丢在那里不启动。
+    let mut explorer_restarted = false;
+    if explorer_was_running {
+        if !explorer_running() {
+            if Command::new("explorer.exe").spawn().is_err() {
+                let _ = Command::new("cmd.exe")
+                    .args(["/c", "start", "", "explorer.exe"])
+                    .spawn();
+            }
+        }
+        explorer_restarted = true;
+        tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+    }
+
+    if deleted_count == 0 {
+        return Err(format!(
+            "{} 个缓存文件全部被占用，未能删除；已保持原状。可稍后重试。",
+            targets.len()
+        ));
+    }
+
+    Ok(RebuildIconCacheResult {
+        freed_bytes: freed,
+        deleted_count,
+        skipped_files: skipped,
+        explorer_restarted,
+    })
+}
+
 #[tauri::command]
 pub async fn clean_storage_items(item_ids: Vec<String>) -> Result<CleanResult, String> {
     let temp_path = get_temp_path();

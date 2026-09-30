@@ -6,7 +6,10 @@
     "close": "Close",
     "cancel": "Cancel",
     "add": "Add",
-    "success": "Success"
+    "success": "Success",
+    "back": "Back",
+    "refresh": "Refresh",
+    "confirm": "Confirm"
   },
   "view": {
     "grid": "Grid View",
@@ -594,7 +597,8 @@
       "laptopUnlockDone": "Unlocked",
       "laptopUnlockSuccess": "Unlocked successfully",
       "laptopUnlockFailed": "Failed to unlock",
-      "laptopUnlockRestartHint": "Unlock configuration has been written. Please restart your PC and try importing power plans again."
+      "laptopUnlockRestartHint": "Unlock configuration has been written. Please restart your PC and try importing power plans again.",
+      "unlocking": "Unlocking..."
     },
     "memoryCleanup": {
       "title": "Memory Cleanup",
@@ -1281,7 +1285,9 @@
     "multiFilterTitle": "Use Multiple Filters",
     "multiFilterSelected": "Selected",
     "stackedMode": "Stack Mode",
-    "stackedCount": "Stacked Filters"
+    "stackedCount": "Stacked Filters",
+    "filterDisabledDegraded": "Filter removed, but the original color profile could not be restored",
+    "hotkeySaved": "Hotkey saved"
   },
   "floatingNav": {
     "title": "Floating Navigation Box",
@@ -3057,7 +3063,9 @@
     "deleteFailed": "Delete failed",
     "deleteConfirm": "Are you sure you want to delete \"{name}\"?",
     "noImported": "No imported presets",
-    "loading": "Loading..."
+    "loading": "Loading...",
+    "saveSuccess": "Saved successfully",
+    "saveFailed": "Save failed"
   },
   "nvidiaDriverDownload": {
     "title": "NVIDIA Driver Download",
@@ -3125,6 +3133,16 @@
     "sortSizeAsc": "Size: Small to Large",
     "junkEmpty": "No junk files found. Click \"Scan\" to start.",
     "junkScanButton": "Scan",
+    "rebuildIconButton": "Rebuild Icon Cache",
+    "rebuildIconConfirmTitle": "Rebuild the icon cache?",
+    "rebuildIconConfirmDesc": "Windows icon and thumbnail caches will be deleted and rebuilt. Use this when icons or shortcuts look blurry on the desktop or in File Explorer.",
+    "rebuildIconConfirmScope": "Only icon and thumbnail cache files under %LOCALAPPDATA% are removed. The registry and your display scaling settings are untouched.",
+    "rebuildIconConfirmWarn": "Explorer will restart, so the taskbar and desktop icons disappear for about 1-2 seconds.",
+    "rebuildIconConfirmButton": "Rebuild",
+    "rebuildIconRunning": "Rebuilding...",
+    "rebuildIconDone": "Icon cache rebuilt",
+    "rebuildIconDoneDesc": "Deleted {{count}} cache files and freed {{size}}. Icons will be redrawn at your current display scaling.",
+    "rebuildIconFailed": "Failed to rebuild the icon cache",
     "junkLoadMore": "Load More ({{count}})",
     "ruleDbTitle": "Junk Clean Rules",
     "ruleDbInfo": "Version {{version}} · {{count}} rules · {{source}}",

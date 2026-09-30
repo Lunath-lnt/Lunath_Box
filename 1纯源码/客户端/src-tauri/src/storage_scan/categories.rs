@@ -309,7 +309,14 @@ impl JunkCategory {
             JunkCategory::WindowsUpdate => vec!["*"],
             JunkCategory::DeliveryOptimization => vec!["*"],
             JunkCategory::WindowsDefenderCache => vec!["*"],
-            JunkCategory::ThumbnailCache => vec!["thumbcache_*.db", "iconcache_*.db"],
+            // 只算缩略图缓存。**故意不含 iconcache_*.db**：
+            // 清理端（storage_clean.rs 的 thumbnail_cache 分支）只删 thumbcache_*，
+            // 扫描端要是把 iconcache 也算进来，界面就会虚报一段删不掉的可释放空间。
+            // 而且常规清理里删图标缓存是危险的——Explorer 持有句柄删不干净、
+            // 或删掉后没按当前缩放重建，桌面图标与快捷方式整片发糊（用户已反馈过）。
+            // 图标缓存交给显式的「重建图标缓存」修复动作处理（storage_clean::rebuild_icon_cache），
+            // 那条路径会先退出 Explorer 再删、删完拉起，保证按当前缩放干净重画。
+            JunkCategory::ThumbnailCache => vec!["thumbcache_*.db"],
             JunkCategory::LogFiles => vec!["*.log", "*.etl", "*.evtx"],
             JunkCategory::MemoryDump => vec!["*.dmp", "MEMORY.DMP"],
             JunkCategory::OldWindowsInstallation => vec!["*"],

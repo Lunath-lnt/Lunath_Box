@@ -4,7 +4,10 @@
     "appFullName": "New Horizon Box",
     "description": "クロスプラットフォームパフォーマンスモニタリング (Tauri + Next.js + センサーサービス)",
     "close": "閉じる",
-    "success": "成功"
+    "success": "成功",
+    "back": "戻る",
+    "refresh": "更新",
+    "confirm": "確定"
   },
   "view": {
     "grid": "グリッド表示",
@@ -464,7 +467,8 @@
       "laptopUnlockDone": "解放済み",
       "laptopUnlockSuccess": "解放に成功しました",
       "laptopUnlockFailed": "解放に失敗しました",
-      "laptopUnlockRestartHint": "解放設定を書き込みました。PCを再起動してから電源プランのインポートをやり直してください。"
+      "laptopUnlockRestartHint": "解放設定を書き込みました。PCを再起動してから電源プランのインポートをやり直してください。",
+      "unlocking": "ロック解除中..."
     },
     "memoryCleanup": {
       "title": "メモリクリーンアップ",
@@ -960,7 +964,9 @@
     "multiFilterTitle": "複数のフィルターを使用",
     "multiFilterSelected": "選択済み",
     "stackedMode": "スタックモード",
-    "stackedCount": "スタックされたフィルター数"
+    "stackedCount": "スタックされたフィルター数",
+    "filterDisabledDegraded": "フィルターを解除しましたが、元のカラープロファイルを復元できませんでした",
+    "hotkeySaved": "ホットキーを保存しました"
   },
   "floatingNav": {
     "title": "フローティングナビゲーションボックス",
@@ -2312,7 +2318,9 @@
     "step2": "インストール後、「エンジン起動」をクリックして EQ オーディオ処理エンジンを起動します",
     "step3": "プリセットを選択するか、バンドスライダーをドラッグして EQ パラメーターを調整します。周波数応答曲線がリアルタイムで更新されます。",
     "step4": "完了したら、「エンジン停止」をクリックしてオーディオ処理を停止します。ドライバーはいつでもアンインストールできます。",
-    "loading": "読み込み中..."
+    "loading": "読み込み中...",
+    "saveSuccess": "保存しました",
+    "saveFailed": "保存に失敗しました"
   },
   "storageClean": {
     "title": "ストレージクリーンアップ",
@@ -2356,6 +2364,16 @@
     "sortSizeAsc": "サイズ順・小→大",
     "junkEmpty": "削除可能な不要ファイルが見つかりません。「スキャン」をクリックして開始してください",
     "junkScanButton": "スキャン",
+    "rebuildIconButton": "アイコンキャッシュを再構築",
+    "rebuildIconConfirmTitle": "アイコンキャッシュを再構築しますか？",
+    "rebuildIconConfirmDesc": "Windows のアイコンキャッシュとサムネイルキャッシュを削除して再構築します。デスクトップやエクスプローラーでアイコンやショートカットがぼやけて見えるときに使用します。",
+    "rebuildIconConfirmScope": "%LOCALAPPDATA% 以下のアイコン・サムネイルキャッシュファイルのみ削除します。レジストリや表示スケーリング設定は変更しません。",
+    "rebuildIconConfirmWarn": "エクスプローラーが再起動するため、タスクバーとデスクトップのアイコンが約 1〜2 秒間消えます。",
+    "rebuildIconConfirmButton": "再構築する",
+    "rebuildIconRunning": "再構築中...",
+    "rebuildIconDone": "アイコンキャッシュを再構築しました",
+    "rebuildIconDoneDesc": "{{count}} 個のキャッシュファイルを削除し {{size}} を解放しました。アイコンは現在の表示スケールで再描画されます。",
+    "rebuildIconFailed": "アイコンキャッシュの再構築に失敗しました",
     "junkLoadMore": "さらに読み込む ({{count}})",
     "ruleDbTitle": "不要ファイルのルール DB",
     "ruleDbInfo": "バージョン {{version}} · {{count}} ルール · {{source}}",

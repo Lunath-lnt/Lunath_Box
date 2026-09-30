@@ -99,7 +99,11 @@ export default function HardwareModelCard() {
       <LiquidGlassCard px={3} py={2} boxShadow="sm" minW="260px" maxW="360px">
         <HStack spacing={3} align="center">
           <Spinner size="sm" />
-          <Text fontSize="sm">{t("home.hardwareModel.loading") || t("home.loading")}</Text>
+          {/* key 路径原本写成 home.hardwareModel.*，但该路径在任何语言包里都不存在；
+              真实路径是 tools.hardwareModel.*（zh 已有 loading/unknown 两个叶子）。
+              缺 key 时 i18next 返回原键，且下方 || 对字符串永远不生效，
+              界面上会直接显示 home.hardwareModel.loading 这行英文原键。 */}
+          <Text fontSize="sm">{t("tools.hardwareModel.loading") || t("home.loading")}</Text>
         </HStack>
       </LiquidGlassCard>
     );
@@ -108,7 +112,7 @@ export default function HardwareModelCard() {
   if (error || !hardware) {
     return (
       <LiquidGlassCard px={3} py={2} boxShadow="sm" minW="260px" maxW="360px">
-        <Text fontSize="sm">{t("home.hardwareModel.unknown") || "未知型号"}</Text>
+        <Text fontSize="sm">{t("tools.hardwareModel.unknown") || "未知型号"}</Text>
       </LiquidGlassCard>
     );
   }

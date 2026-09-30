@@ -4,7 +4,10 @@
     "appFullName": "New Horizon Box",
     "description": "Surveillance des performances multiplateforme (Tauri + Next.js + Service de capteur)",
     "close": "Fermer",
-    "success": "Succès"
+    "success": "Succès",
+    "back": "Retour",
+    "refresh": "Actualiser",
+    "confirm": "Confirmer"
   },
   "view": {
     "grid": "Vue grille",
@@ -463,7 +466,8 @@
       "laptopUnlockDone": "Déverrouillé",
       "laptopUnlockSuccess": "Déverrouillage réussi",
       "laptopUnlockFailed": "Échec du déverrouillage",
-      "laptopUnlockRestartHint": "La configuration de déverrouillage a été écrite. Veuillez redémarrer votre PC puis réessayer l'importation des plans d'alimentation."
+      "laptopUnlockRestartHint": "La configuration de déverrouillage a été écrite. Veuillez redémarrer votre PC puis réessayer l'importation des plans d'alimentation.",
+      "unlocking": "Déverrouillage..."
     },
     "memoryCleanup": {
       "title": "Nettoyage de la mémoire",
@@ -914,7 +918,9 @@
     "multiFilterTitle": "Utiliser plusieurs filtres",
     "multiFilterSelected": "Sélectionné",
     "stackedMode": "Mode pile",
-    "stackedCount": "Filtres empilés"
+    "stackedCount": "Filtres empilés",
+    "filterDisabledDegraded": "Filtre supprimé, mais le profil colorimétrique d'origine n'a pas pu être restauré",
+    "hotkeySaved": "Raccourci enregistré"
   },
   "floatingNav": {
     "title": "Boîte de navigation flottante",
@@ -1868,7 +1874,9 @@
     "step2": "Après l'installation, cliquez sur « Démarrer le moteur » pour lancer le moteur de traitement audio EQ",
     "step3": "Sélectionnez un préréglage ou faites glisser les curseurs de bande pour ajuster les paramètres EQ. La courbe de réponse en fréquence se met à jour en temps réel.",
     "step4": "Lorsque vous avez terminé, cliquez sur « Arrêter le moteur » pour arrêter le traitement audio. Vous pouvez désinstaller le pilote à tout moment.",
-    "loading": "Chargement..."
+    "loading": "Chargement...",
+    "saveSuccess": "Enregistré avec succès",
+    "saveFailed": "Échec de l'enregistrement"
   },
   "hiddenFeatures": {
     "title": "Fonctionnalités masquées de Windows",

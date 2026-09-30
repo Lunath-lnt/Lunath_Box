@@ -4,7 +4,10 @@
     "appFullName": "New Horizon Box",
     "description": "Plattformübergreifende Leistungsüberwachung (Tauri + Next.js + Sensordienst)",
     "close": "Schließen",
-    "success": "Erfolg"
+    "success": "Erfolg",
+    "back": "Zurück",
+    "refresh": "Aktualisieren",
+    "confirm": "Bestätigen"
   },
   "view": {
     "grid": "Rasteransicht",
@@ -463,7 +466,8 @@
       "laptopUnlockDone": "Entsperrt",
       "laptopUnlockSuccess": "Erfolgreich entsperrt",
       "laptopUnlockFailed": "Entsperren fehlgeschlagen",
-      "laptopUnlockRestartHint": "Entsperrungskonfiguration wurde geschrieben. Bitte starten Sie den PC neu und versuchen Sie den Import der Energiepläne erneut."
+      "laptopUnlockRestartHint": "Entsperrungskonfiguration wurde geschrieben. Bitte starten Sie den PC neu und versuchen Sie den Import der Energiepläne erneut.",
+      "unlocking": "Wird entsperrt..."
     },
     "memoryCleanup": {
       "title": "Speicherbereinigung",
@@ -914,7 +918,9 @@
     "multiFilterTitle": "Mehrere Filter verwenden",
     "multiFilterSelected": "Ausgewählt",
     "stackedMode": "Stapelmodus",
-    "stackedCount": "Gestapelte Filter"
+    "stackedCount": "Gestapelte Filter",
+    "filterDisabledDegraded": "Filter entfernt, das ursprüngliche Farbprofil konnte jedoch nicht wiederhergestellt werden",
+    "hotkeySaved": "Hotkey gespeichert"
   },
   "floatingNav": {
     "title": "Schwebendes Navigationsfeld",
@@ -1877,7 +1883,9 @@
     "step2": "Klicken Sie nach der Installation auf „Engine starten“, um die EQ-Audio-Verarbeitungs-Engine zu starten",
     "step3": "Wählen Sie eine Voreinstellung oder ziehen Sie die Band-Schieberegler, um EQ-Parameter anzupassen. Die Frequenzgangkurve wird in Echtzeit aktualisiert.",
     "step4": "Klicken Sie nach Abschluss auf „Engine stoppen“, um die Audioverarbeitung zu beenden. Sie können den Treiber jederzeit deinstallieren.",
-    "loading": "Laden..."
+    "loading": "Laden...",
+    "saveSuccess": "Erfolgreich gespeichert",
+    "saveFailed": "Speichern fehlgeschlagen"
   },
   "hiddenFeatures": {
     "title": "Versteckte Windows-Funktionen",

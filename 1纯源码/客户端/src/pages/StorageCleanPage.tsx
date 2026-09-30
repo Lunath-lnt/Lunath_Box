@@ -173,6 +173,14 @@ interface LargeFileScanProgress {
   elapsed_ms: number;
 }
 
+/** 后端 storage_clean::rebuild_icon_cache 的返回值 */
+interface RebuildIconCacheResult {
+  freed_bytes: number;
+  deleted_count: number;
+  skipped_files: string[];
+  explorer_restarted: boolean;
+}
+
 // ============================================================================
 // Helpers
 // ============================================================================
@@ -758,6 +766,13 @@ export default function StorageCleanPage() {
   const [bigProgress, setBigProgress] = useState<LargeFileScanProgress | null>(null);
   const [bigResults, setBigResults] = useState<LargeFileEntry[]>([]);
 
+  // ---------- 重建图标缓存(修复桌面/资源管理器里图标与快捷方式发糊) ----------
+  // 这一步会退出 Explorer 释放句柄、删干净缓存再拉起来，属于有可见副作用的
+  // 破坏性操作，必须二次确认；进行中一律禁止再次触发。
+  const [rebuildConfirmOpen, setRebuildConfirmOpen] = useState(false);
+  const [rebuildingIcons, setRebuildingIcons] = useState(false);
+  const cancelRebuildRef = useRef<HTMLButtonElement>(null);
+
   // 扫描去重:进行中的请求复用同一 Promise;自动扫描仅在首次挂载时触发一次,
   // 避免 StrictMode 双执行/依赖重建导致对后端重复发起全量扫描
   const scanInFlight = useRef<Promise<void> | null>(null);
@@ -801,6 +816,40 @@ export default function StorageCleanPage() {
     autoScanDone.current = true;
     doScan();
   }, [doScan]);
+
+  // 重建图标/缩略图缓存：后端流程是 退出 Explorer -> 删干净 -> 拉起来按当前
+  // 显示缩放从零重画，用来修桌面与资源管理器里图标、快捷方式发糊的问题。
+  // 后端已保证任何失败路径都会把 Explorer 拉回来，这里只负责结果反馈与刷新扫描。
+  const handleRebuildIconCache = useCallback(async () => {
+    setRebuildingIcons(true);
+    try {
+      const result = await invoke<RebuildIconCacheResult>("rebuild_icon_cache");
+      setRebuildConfirmOpen(false);
+      toast({
+        title: t("storageClean.rebuildIconDone"),
+        description: t("storageClean.rebuildIconDoneDesc", {
+          count: result.deleted_count,
+          size: formatSize(result.freed_bytes),
+        }),
+        status: "success",
+        duration: 4000,
+        isClosable: true,
+      });
+      // 缓存被删掉了，界面上的体积数字必须跟着刷新，否则显示的是旧值
+      void doScan();
+    } catch (error) {
+      console.error("Failed to rebuild icon cache:", error);
+      toast({
+        title: t("storageClean.rebuildIconFailed"),
+        description: String(error),
+        status: "error",
+        duration: 5000,
+        isClosable: true,
+      });
+    } finally {
+      setRebuildingIcons(false);
+    }
+  }, [t, toast, doScan]);
 
   // 垃圾扫描同样做 in-flight 去重 + 自动只跑一次
   const junkScanInFlight = useRef<Promise<void> | null>(null);
@@ -1463,6 +1512,20 @@ export default function StorageCleanPage() {
                 >
                   {t("storageClean.deselectAll")}
                 </Button>
+                {/* 修复入口：常规清理只删缩略图缓存，图标缓存交给这条显式动作，
+                    删干净后由 Explorer 按当前缩放重画，解决图标/快捷方式发糊 */}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  ml="auto"
+                  leftIcon={<RefreshCw size={15} />}
+                  onClick={() => setRebuildConfirmOpen(true)}
+                  disabled={rebuildingIcons || isScanning}
+                  borderColor={themeConfig.primaryColor}
+                  color={themeConfig.primaryColor}
+                >
+                  {t("storageClean.rebuildIconButton")}
+                </Button>
                 <SizeSortMenu
                   desc={sortDesc}
                   onChange={setSortDesc}
@@ -1839,6 +1902,70 @@ export default function StorageCleanPage() {
               _active={{ bg: "red.700" }}
             >
               {t("storageClean.bigDeleteConfirmButton")}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* 重建图标缓存确认弹窗（会重启资源管理器，必须二次确认） */}
+      <AlertDialog
+        isOpen={rebuildConfirmOpen}
+        onClose={() => {
+          if (!rebuildingIcons) setRebuildConfirmOpen(false);
+        }}
+        leastDestructiveRef={cancelRebuildRef}
+        isCentered
+      >
+        <AlertDialogOverlay />
+        <AlertDialogContent bg={selectBg} borderColor={themeColorRgba(0.3)}>
+          <AlertDialogHeader fontSize="md" fontWeight="bold" color={headingColor}>
+            {t("storageClean.rebuildIconConfirmTitle")}
+          </AlertDialogHeader>
+          <AlertDialogBody>
+            <VStack align="start" spacing={2}>
+              <Text fontSize="sm" color={subTextColor}>
+                {t("storageClean.rebuildIconConfirmDesc")}
+              </Text>
+              <Box
+                w="full"
+                p={2}
+                borderRadius="md"
+                bg={themeColorRgba(0.08)}
+                border="1px solid"
+                borderColor={themeColorRgba(0.25)}
+              >
+                <Text fontSize="xs" color={headingColor}>
+                  {t("storageClean.rebuildIconConfirmScope")}
+                </Text>
+              </Box>
+              <Text fontSize="xs" color="orange.300" fontWeight="500">
+                {t("storageClean.rebuildIconConfirmWarn")}
+              </Text>
+            </VStack>
+          </AlertDialogBody>
+          <AlertDialogFooter>
+            <Button
+              ref={cancelRebuildRef}
+              size="sm"
+              onClick={() => setRebuildConfirmOpen(false)}
+              disabled={rebuildingIcons}
+              color={subTextColor}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              size="sm"
+              ml={3}
+              leftIcon={rebuildingIcons ? <Spinner size="sm" /> : <RefreshCw size={14} />}
+              onClick={handleRebuildIconCache}
+              isLoading={rebuildingIcons}
+              loadingText={t("storageClean.rebuildIconRunning")}
+              bg={themeConfig.primaryColor}
+              color={getContrastTextColor()}
+              _hover={{ bg: themeConfig.primaryColor, filter: "brightness(0.9)" }}
+              _active={{ bg: themeConfig.primaryColor, filter: "brightness(0.8)" }}
+            >
+              {t("storageClean.rebuildIconConfirmButton")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

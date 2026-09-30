@@ -6,7 +6,10 @@
     "close": "关闭",
     "cancel": "取消",
     "add": "添加",
-    "success": "操作成功"
+    "success": "操作成功",
+    "back": "返回",
+    "refresh": "刷新",
+    "confirm": "确定"
   },
   "view": {
     "grid": "网格视图",
@@ -397,7 +400,8 @@
       "laptopUnlockDone": "已解锁",
       "laptopUnlockSuccess": "解锁成功",
       "laptopUnlockFailed": "解锁失败",
-      "laptopUnlockRestartHint": "已写入解锁配置，请重启电脑后再重新导入电源计划"
+      "laptopUnlockRestartHint": "已写入解锁配置，请重启电脑后再重新导入电源计划",
+      "unlocking": "解锁中"
     },
     "memoryCleanup": {
       "title": "内存清理",
@@ -1092,7 +1096,9 @@
     "multiFilterTitle": "使用多个滤镜",
     "multiFilterSelected": "已选择",
     "stackedMode": "叠加模式",
-    "stackedCount": "叠加滤镜数量"
+    "stackedCount": "叠加滤镜数量",
+    "filterDisabledDegraded": "滤镜已移除，但未能恢复原校色",
+    "hotkeySaved": "快捷键已保存"
   },
   "floatingNav": {
     "title": "悬浮导航框",
@@ -1943,7 +1949,8 @@
     "presetSpace": "空格",
     "hotkeyHint": "支持键盘键与鼠标键（中键、侧键，左右键不可用）。点击后按下进行录制，按 Esc 取消；按下快捷键即可开始或停止连点",
     "enableToggleHint": "开启上方的「连点器热键开关」后快捷键才会生效",
-    "hotkeySaved": "快捷键已保存"
+    "hotkeySaved": "快捷键已保存",
+    "hotkeySavedFailed": "快捷键保存失败"
   },
   "gpuRename": {
     "title": "显卡改写",
@@ -2902,6 +2909,16 @@
     "sortSizeAsc": "按大小·由小到大",
     "junkEmpty": "未发现可清理的垃圾文件，点击「开始扫描」",
     "junkScanButton": "开始扫描",
+    "rebuildIconButton": "重建图标缓存",
+    "rebuildIconConfirmTitle": "重建图标缓存？",
+    "rebuildIconConfirmDesc": "删除 Windows 图标缓存与缩略图缓存后重建。桌面、资源管理器里的图标或快捷方式显示模糊时可用。",
+    "rebuildIconConfirmScope": "仅删除 %LOCALAPPDATA% 下的图标与缩略图缓存文件，不改注册表、不改系统缩放设置。",
+    "rebuildIconConfirmWarn": "过程中资源管理器会重启，任务栏与桌面图标会短暂消失约 1~2 秒。",
+    "rebuildIconConfirmButton": "开始重建",
+    "rebuildIconRunning": "重建中...",
+    "rebuildIconDone": "图标缓存已重建",
+    "rebuildIconDoneDesc": "已删除 {{count}} 个缓存文件，释放 {{size}}，图标将按当前缩放重新绘制。",
+    "rebuildIconFailed": "重建图标缓存失败",
     "junkLoadMore": "加载更多 ({{count}})",
     "ruleDbTitle": "垃圾清理规则库",
     "ruleDbInfo": "版本 {{version}} · {{count}} 条规则 · {{source}}",
@@ -3194,7 +3211,9 @@
     "deleteFailed": "删除失败",
     "deleteConfirm": "确定要删除预设「{name}」吗？",
     "noImported": "暂无导入的预设",
-    "loading": "加载中..."
+    "loading": "加载中...",
+    "saveSuccess": "保存成功",
+    "saveFailed": "保存失败"
   },
   "nvidiaDriverDownload": {
     "title": "NVIDIA 显卡驱动下载",
