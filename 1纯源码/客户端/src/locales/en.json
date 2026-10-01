@@ -71,7 +71,9 @@
     "appManager": "App Manager",
     "timeSync": "Time Sync",
     "screenTest": "Screen Test",
-    "bsodLog": "BSOD Log"
+    "bsodLog": "BSOD Log",
+    "keyboardTest": "Keyboard & Mouse Test",
+    "eyeRest": "Eye Rest"
   },
   "customPage": {
     "title": "Custom Dashboard",
@@ -1697,7 +1699,9 @@
     "appManagerDesc": "View and uninstall installed applications on this PC",
     "timeSyncDesc": "Calibrate system time, check time server latency and offset",
     "screenTestDesc": "Detect monitor dead pixels, response time, refresh rate and screen uniformity",
-    "bsodLogDesc": "Analyze BSOD crash events and dump files to pinpoint culprit drivers and hardware"
+    "bsodLogDesc": "Analyze BSOD crash events and dump files to pinpoint culprit drivers and hardware",
+    "keyboardTestDesc": "Light up every key, count mouse clicks and double-click intervals to find dead or stuck buttons",
+    "eyeRestDesc": "Scheduled breaks for your eyes following the 20-20-20 rule, with adjustable interval and duration"
   },
   "contextMenu": {
     "title": "Context Menu & This PC",
@@ -3368,5 +3372,45 @@
     "statusIdle": "Default",
     "needsRelogin": "Sign out required",
     "reverted": "reverted"
+  },
+  "keyboardTest": {
+    "title": "Keyboard & Mouse Test",
+    "keyboardTab": "Keyboard",
+    "mouseTab": "Mouse",
+    "reset": "Reset",
+    "lastKey": "Last key",
+    "stuckHint": "Pressed keys light up with a count; if a key stays lit after release it is stuck, and if it never lights up it may be dead",
+    "btn_left": "Left",
+    "btn_middle": "Middle",
+    "btn_right": "Right",
+    "btn_back": "Back",
+    "btn_forward": "Forward",
+    "wheel": "Wheel ↑↓",
+    "dblTitle": "Double-click",
+    "dblFast": "Fast",
+    "dblNormal": "Normal",
+    "dblSlow": "Slow",
+    "mouseHint": "The interval is milliseconds between two consecutive presses of the same button; browsers usually register a double-click within 500ms"
+  },
+  "eyeRest": {
+    "title": "Eye Rest",
+    "enable": "Enable scheduled reminders",
+    "desc": "Shows a full-screen overlay reminding you to look at something far away — a great help during long sessions",
+    "interval": "Interval",
+    "minutes": "{{min}} min",
+    "breakDuration": "Break duration",
+    "seconds": "{{sec}} s",
+    "nextIn": "Break in {{min}} min",
+    "nextAt": "Next reminder {{time}}",
+    "offStatus": "Reminders are off",
+    "quietStatus": "Muted for today, resumes tomorrow",
+    "clearQuiet": "Unmute",
+    "tryNow": "Try now",
+    "tryNowHint": "Shows one break overlay to preview it, without affecting the timer",
+    "breakTitle": "Take a break, look far away",
+    "breakTip": "Follow the 20-20-20 rule: look at something 20 feet (about 6 m) away for at least 20 seconds to relax your eyes",
+    "postpone": "Postpone 10 min",
+    "quietToday": "Mute for today",
+    "finish": "Finish early"
   }
 }

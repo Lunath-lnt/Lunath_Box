@@ -64,7 +64,9 @@
     "nvidiaRecording": "NVIDIA録画管理",
     "appManager": "アプリ管理",
     "timeSync": "時刻校正",
-    "bsodLog": "ブルスクリーンログ"
+    "bsodLog": "ブルスクリーンログ",
+    "keyboardTest": "キーボード・マウステスト",
+    "eyeRest": "目の休憩"
   },
   "customPage": {
     "title": "カスタムページ",
@@ -1323,7 +1325,9 @@
     "nvidiaRecordingDesc": "NVIDIA 録画を自動スキャンし、日付ごとに管理・プレビュー・削除",
     "appManagerDesc": "インストール済みアプリの表示とアンインストール",
     "timeSyncDesc": "システム時刻を校正し、時刻サーバーの遅延と偏差を確認",
-    "bsodLogDesc": "ブルスクリーンのクラッシュイベントとダンプを解析し、問題のドライバとハードウェアを特定"
+    "bsodLogDesc": "ブルスクリーンのクラッシュイベントとダンプを解析し、問題のドライバとハードウェアを特定",
+    "keyboardTestDesc": "全キーを点灯させてテストし、マウスのクリック数とダブルクリック間隔を測定して故障キーを検出",
+    "eyeRestDesc": "20-20-20 ルールに基づく定時休憩リマインダー。間隔と長さは自由に設定できます"
   },
   "timeSync": {
     "title": "時刻校正",
@@ -2553,8 +2557,7 @@
     "scanning": "録画をスキャン中..."
   },
   "filterDisabledDegraded": "フィルター無効化（劣化クリア：元の色調整は復元されない可能性があります）",
-  "gameEnv": 
-{
+  "gameEnv": {
     "pageTitle": "ゲーム環境チューニング",
     "pageDesc": "現在のユーザー設定のみを変更するレジストリスイッチ。アニメーション、背景録画、ポップアップ干渉を無効化します。各项目変更前に元の値を自動バックアップし、個別に復元できます。",
     "appliedCount": "適用済み {{done}}/{{total}}",
@@ -2571,5 +2574,45 @@
     "statusIdle": "未適用",
     "needsRelogin": "再ログインが必要",
     "reverted": "復元しました"
+  },
+  "keyboardTest": {
+    "title": "キーボード・マウステスト",
+    "keyboardTab": "キーボード",
+    "mouseTab": "マウス",
+    "reset": "リセット",
+    "lastKey": "最後のキー",
+    "stuckHint": "押したキーが点灯し回数を表示。離しても点いたままならキーが引っかかり、全く点かなければ故障かも",
+    "btn_left": "左ボタン",
+    "btn_middle": "中央ボタン",
+    "btn_right": "右ボタン",
+    "btn_back": "戻るサイドボタン",
+    "btn_forward": "進むサイドボタン",
+    "wheel": "ホイール ↑↓",
+    "dblTitle": "ダブルクリック",
+    "dblFast": "速い",
+    "dblNormal": "普通",
+    "dblSlow": "遅い",
+    "mouseHint": "間隔は同じボタンを連続して押した間のミリ秒。ブラウザのダブルクリック判定は通常 500ms 以内です"
+  },
+  "eyeRest": {
+    "title": "目の休憩",
+    "enable": "定時リマインダーを有効化",
+    "desc": "時間になると全画面オーバーレイで遠くを見て休むよう促します。長時間作業の味方",
+    "interval": "通知間隔",
+    "minutes": "{{min}} 分",
+    "breakDuration": "休憩の長さ",
+    "seconds": "{{sec}} 秒",
+    "nextIn": "{{min}} 分後に休憩",
+    "nextAt": "次の通知 {{time}}",
+    "offStatus": "リマインダーは無効です",
+    "quietStatus": "本日はミュート中、明日自動的に再開",
+    "clearQuiet": "ミュート解除",
+    "tryNow": "今すぐ試す",
+    "tryNowHint": "休憩オーバーレイを一度表示して確認できます。タイマーには影響しません",
+    "breakTitle": "休憩して遠くを見よう",
+    "breakTip": "20-20-20 ルール：約 6 メートル先を 20 秒以上見て、目をリラックスさせましょう",
+    "postpone": "10 分延期",
+    "quietToday": "本日は通知しない",
+    "finish": "早めに終了"
   }
 }

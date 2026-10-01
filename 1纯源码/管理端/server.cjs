@@ -691,6 +691,35 @@ const server = http.createServer(async (req, res) => {
       return sendText(res, 404, "not found");
     }
 
+    // ===== 已上传文件列表(管理端, 需 key; 图标选择与找回上传的文件) =====
+    if (m === "GET" && p === "/api/uploads/list") {
+      if (!needAdmin(req, res)) return;
+      const raw = url.searchParams.get("subdir");
+      const sub = raw === "media" || raw === "icons" ? raw : raw === "root" ? "" : null;
+      if (sub === null) return sendText(res, 400, "invalid subdir");
+      const dir = sub ? path.join(DOWNLOADS, sub) : DOWNLOADS;
+      let files = [];
+      if (fs.existsSync(dir)) {
+        files = fs.readdirSync(dir)
+          .filter((n) => !n.startsWith(".") && !n.endsWith(".part"))
+          .map((n) => {
+            const full = path.join(dir, n);
+            let st; try { st = fs.statSync(full); } catch { return null; }
+            if (!st.isFile()) return null;
+            const base = sub ? sub + "/" : "";
+            return {
+              name: n,
+              url: "https://box.lunath.top/downloads/" + base + encodeURIComponent(n),
+              size: st.size,
+              mtime: st.mtime.toISOString().slice(0, 10),
+            };
+          })
+          .filter(Boolean)
+          .sort((a, b) => b.mtime.localeCompare(a.mtime) || a.name.localeCompare(b.name));
+      }
+      return sendJSON(req, res, 200, { subdir: sub, files });
+    }
+
     // ===== 管理端数据读(全量, 需 admin key) =====
     if (m === "GET" && p === "/api/admin/loadouts") {
       if (!needAdmin(req, res)) return;

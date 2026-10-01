@@ -497,7 +497,10 @@ export default function HardwarePage() {
         }
 
         // 内存和磁盘的详情（非百分比信息）仍需单独查询
-        const memResult = await invoke<MemoryStatus>("get_memory_status");
+        const [memResult, diskResult] = await Promise.all([
+          invoke<MemoryStatus>("get_memory_status"),
+          invoke<DiskInfo>("get_disk_status"),
+        ]);
         if (!isMounted.current) return;
         if (memResult) {
           setMemoryStatus(memResult);
@@ -508,8 +511,6 @@ export default function HardwarePage() {
           setMemoryStatus({ usage_percent: memPercent, used: 0, total: 0 } as MemoryStatus);
         }
 
-        const diskResult = await invoke<DiskInfo>("get_disk_status");
-        if (!isMounted.current) return;
         if (diskResult) {
           setDiskStatus(diskResult);
           setStorageSparkline((prev) => [...prev.slice(1), Math.round(diskResult.usage_percent)]);
@@ -522,8 +523,23 @@ export default function HardwarePage() {
     fetchSensorData();
     intervalRef.current = setInterval(fetchSensorData, 2000);
 
+    // 窗口最小化/被遮挡时暂停轮询，回到前台立即补一次再恢复，省下后台空转的传感器查询
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (intervalRef.current) {
+          clearInterval(intervalRef.current);
+          intervalRef.current = null;
+        }
+      } else if (!intervalRef.current) {
+        void fetchSensorData();
+        intervalRef.current = setInterval(fetchSensorData, 2000);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
     return () => {
       isMounted.current = false;
+      document.removeEventListener("visibilitychange", onVisibility);
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
         intervalRef.current = null;

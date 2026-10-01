@@ -63,7 +63,9 @@
     "nvidiaRecording": "NVIDIA-Aufnahme-Verwaltung",
     "appManager": "App-Verwaltung",
     "timeSync": "Zeitsynchronisierung",
-    "bsodLog": "BSOD-Protokoll"
+    "bsodLog": "BSOD-Protokoll",
+    "keyboardTest": "Tastatur- und Maustest",
+    "eyeRest": "Augenpause"
   },
   "customPage": {
     "title": "Benutzerdefinierte Seite",
@@ -1274,7 +1276,9 @@
     "nvidiaRecordingDesc": "NVIDIA-Aufnahmen automatisch scannen, nach Zeit sortiert verwalten, Vorschau und Bereinigung",
     "appManagerDesc": "Installierte Apps anzeigen und deinstallieren",
     "timeSyncDesc": "Systemzeit kalibrieren, Zeitverzögerung und Abweichung des Zeitservers prüfen",
-    "bsodLogDesc": "BSOD-Absturzereignisse und Dump-Dateien analysieren, um problematische Treiber und Hardware zu identifizieren"
+    "bsodLogDesc": "BSOD-Absturzereignisse und Dump-Dateien analysieren, um problematische Treiber und Hardware zu identifizieren",
+    "keyboardTestDesc": "Leuchtet jede Taste auf, zählt Mausklicks und Doppelklick-Intervalle und findet defekte oder klemmende Tasten",
+    "eyeRestDesc": "Geplante Pausen für die Augen nach der 20-20-20-Regel, mit einstellbarem Intervall und Dauer"
   },
   "timeSync": {
     "title": "Zeitsynchronisierung",
@@ -2021,8 +2025,7 @@
     "scanning": "Aufnahmen werden gescannt..."
   },
   "filterDisabledDegraded": "Filter deaktiviert (abgestuftes Zurücksetzen: ursprüngliche Kalibrierung ggf. nicht wiederhergestellt)",
-  "gameEnv": 
-{
+  "gameEnv": {
     "pageTitle": "Spielsystem-Feinschliff",
     "pageDesc": "Registry-Schalter, die nur dein Benutzerprofil ändern: Animationen, Hintergrundaufnahme und Pop-ups deaktivieren. Jeder Wert wird vorher gesichert und lässt sich einzeln zurücksetzen.",
     "appliedCount": "Aktiv {{done}}/{{total}}",
@@ -2039,5 +2042,45 @@
     "statusIdle": "Standard",
     "needsRelogin": "Abmelden nötig",
     "reverted": "zurückgesetzt"
+  },
+  "keyboardTest": {
+    "title": "Tastatur- und Maustest",
+    "keyboardTab": "Tastatur",
+    "mouseTab": "Maus",
+    "reset": "Zurücksetzen",
+    "lastKey": "Letzte Taste",
+    "stuckHint": "Gedrückte Tasten leuchten mit Zähler; bleibt eine Taste nach dem Loslassen leuchten, klemmt sie, leuchtet sie nie, ist sie evtl. defekt",
+    "btn_left": "Links",
+    "btn_middle": "Mitte",
+    "btn_right": "Rechts",
+    "btn_back": "Zurück",
+    "btn_forward": "Vor",
+    "wheel": "Rad ↑↓",
+    "dblTitle": "Doppelklick",
+    "dblFast": "Schnell",
+    "dblNormal": "Normal",
+    "dblSlow": "Langsam",
+    "mouseHint": "Das Intervall ist die Zeit in Millisekunden zwischen zwei aufeinanderfolgenden Klicks derselben Taste; Doppelklicks liegen meist unter 500ms"
+  },
+  "eyeRest": {
+    "title": "Augenpause",
+    "enable": "Erinnerungen aktivieren",
+    "desc": "Zeigt pünktlich einen Vollbild-Hinweis, in die Ferne zu schauen — ideal bei langen Sitzungen",
+    "interval": "Intervall",
+    "minutes": "{{min}} Min.",
+    "breakDuration": "Pausendauer",
+    "seconds": "{{sec}} Sek.",
+    "nextIn": "Pause in {{min}} Min.",
+    "nextAt": "Nächste Erinnerung {{time}}",
+    "offStatus": "Erinnerungen sind aus",
+    "quietStatus": "Für heute stummgeschaltet, morgen automatisch wieder an",
+    "clearQuiet": "Stumm aus",
+    "tryNow": "Jetzt testen",
+    "tryNowHint": "Zeigt einmal die Pausen-Ansicht, ohne den Timer zu beeinflussen",
+    "breakTitle": "Mach eine Pause, schau in die Ferne",
+    "breakTip": "Nach der 20-20-20-Regel: etwa 6 Meter weit schauen, mindestens 20 Sekunden, damit sich die Augen entspannen",
+    "postpone": "10 Min. später",
+    "quietToday": "Heute nicht stören",
+    "finish": "Früh beenden"
   }
 }

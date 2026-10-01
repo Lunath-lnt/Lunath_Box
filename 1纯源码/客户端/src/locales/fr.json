@@ -63,7 +63,9 @@
     "nvidiaRecording": "Gestion des enregistrements NVIDIA",
     "appManager": "Gestion des applications",
     "timeSync": "Synchronisation de l'heure",
-    "bsodLog": "Journal BSOD"
+    "bsodLog": "Journal BSOD",
+    "keyboardTest": "Test clavier et souris",
+    "eyeRest": "Pause oculaire"
   },
   "customPage": {
     "title": "Page Personnalisée",
@@ -1265,7 +1267,9 @@
     "nvidiaRecordingDesc": "Analyse automatique des enregistrements NVIDIA, gestion, aperçu et suppression par date",
     "appManagerDesc": "Afficher et désinstaller les applications installées",
     "timeSyncDesc": "Calibrer l'heure système, vérifier la latence et le décalage du serveur de temps",
-    "bsodLogDesc": "Analyser les événements d'arrêt BSOD et les fichiers de vidage pour identifier le pilote ou le matériel en cause"
+    "bsodLogDesc": "Analyser les événements d'arrêt BSOD et les fichiers de vidage pour identifier le pilote ou le matériel en cause",
+    "keyboardTestDesc": "Allume chaque touche, compte les clics de souris et les intervalles de double-clic pour détecter les touches mortes ou bloquées",
+    "eyeRestDesc": "Pauses régulières pour les yeux selon la règle du 20-20-20, intervalle et durée personnalisables"
   },
   "timeSync": {
     "title": "Synchronisation de l'heure",
@@ -2012,8 +2016,7 @@
     "scanning": "Analyse des enregistrements..."
   },
   "filterDisabledDegraded": "Filtre désactivé (nettoyage dégradé : la calibration d'origine peut ne pas être restaurée)",
-  "gameEnv": 
-{
+  "gameEnv": {
     "pageTitle": "Réglage de l'environnement de jeu",
     "pageDesc": "Des clés de registre qui ne touchent que votre session : désactivez animations, capture en arrière-plan et pop-ups. Chaque valeur est sauvegardée avant modification et peut être rétablie individuellement.",
     "appliedCount": "Appliqué {{done}}/{{total}}",
@@ -2030,5 +2033,45 @@
     "statusIdle": "Par défaut",
     "needsRelogin": "Reconnexion requise",
     "reverted": "annulé"
+  },
+  "keyboardTest": {
+    "title": "Test clavier et souris",
+    "keyboardTab": "Clavier",
+    "mouseTab": "Souris",
+    "reset": "Réinitialiser",
+    "lastKey": "Dernière touche",
+    "stuckHint": "Les touches pressées s'allument avec un compteur ; si une touche reste allumée après relâchement elle est bloquée, si elle ne s'allume jamais elle est peut-être morte",
+    "btn_left": "Gauche",
+    "btn_middle": "Milieu",
+    "btn_right": "Droite",
+    "btn_back": "Retour",
+    "btn_forward": "Avant",
+    "wheel": "Molette ↑↓",
+    "dblTitle": "Double-clic",
+    "dblFast": "Rapide",
+    "dblNormal": "Normal",
+    "dblSlow": "Lent",
+    "mouseHint": "L'intervalle est le temps en millisecondes entre deux pressions consécutives du même bouton ; un double-clic est généralement inférieur à 500ms"
+  },
+  "eyeRest": {
+    "title": "Pause oculaire",
+    "enable": "Activer les rappels",
+    "desc": "Affiche un rappel plein écran pour regarder au loin — très utile lors des longues sessions",
+    "interval": "Intervalle",
+    "minutes": "{{min}} min",
+    "breakDuration": "Durée de la pause",
+    "seconds": "{{sec}} s",
+    "nextIn": "Pause dans {{min}} min",
+    "nextAt": "Prochain rappel {{time}}",
+    "offStatus": "Les rappels sont désactivés",
+    "quietStatus": "Silencé pour aujourd'hui, reprise demain",
+    "clearQuiet": "Réactiver",
+    "tryNow": "Essayer",
+    "tryNowHint": "Affiche une fois la pause pour l'apercevoir, sans toucher au minuteur",
+    "breakTitle": "Faites une pause, regardez au loin",
+    "breakTip": "Règle du 20-20-20 : regardez quelque chose à environ 6 mètres pendant au moins 20 secondes pour détendre vos yeux",
+    "postpone": "Reporter de 10 min",
+    "quietToday": "Plus aujourd'hui",
+    "finish": "Terminer"
   }
 }

@@ -74,7 +74,9 @@
     "appManager": "应用管理",
     "timeSync": "时间校准",
     "screenTest": "屏幕检测",
-    "bsodLog": "蓝屏日志"
+    "bsodLog": "蓝屏日志",
+    "keyboardTest": "键鼠测试",
+    "eyeRest": "护眼休息"
   },
   "customPage": {
     "title": "自定义页面",
@@ -1542,7 +1544,9 @@
     "vacRepairDesc": "修复 CS:GO / CS2 的 VAC 屏蔽问题，恢复 Steam 服务与系统设置",
     "timeSyncDesc": "校准系统时间，检测时间服务器延迟与偏差",
     "screenTestDesc": "检测显示器坏点、响应时间、刷新率与画面均匀性",
-    "bsodLogDesc": "分析蓝屏崩溃事件与转储文件，定位问题驱动与硬件"
+    "bsodLogDesc": "分析蓝屏崩溃事件与转储文件，定位问题驱动与硬件",
+    "keyboardTestDesc": "逐键点亮测试键盘、统计鼠标各键点击与双击间隔，检测坏键和连击",
+    "eyeRestDesc": "定时提醒你休息眼睛，遵循 20-20-20 护眼法则，可自定义间隔与时长"
   },
   "contextMenu": {
     "title": "右键菜单 & 此电脑",
@@ -3366,5 +3370,45 @@
     "statusIdle": "未优化",
     "needsRelogin": "需重新登录",
     "reverted": "已还原"
+  },
+  "keyboardTest": {
+    "title": "键鼠测试",
+    "keyboardTab": "键盘",
+    "mouseTab": "鼠标",
+    "reset": "清零",
+    "lastKey": "最近按键",
+    "stuckHint": "按下的键会点亮并显示次数；松开后仍亮着说明该键卡住，怎么按都不亮则可能是坏键",
+    "btn_left": "左键",
+    "btn_middle": "中键",
+    "btn_right": "右键",
+    "btn_back": "侧键(后退)",
+    "btn_forward": "侧键(前进)",
+    "wheel": "滚轮 ↑↓",
+    "dblTitle": "双击间隔",
+    "dblFast": "很快",
+    "dblNormal": "正常",
+    "dblSlow": "偏慢",
+    "mouseHint": "双击间隔为同一按键相邻两次按下之间的毫秒数，浏览器双击判定一般在 500ms 内"
+  },
+  "eyeRest": {
+    "title": "护眼休息",
+    "enable": "开启定时提醒",
+    "desc": "到点弹出全屏遮罩提醒你远眺放松，连续用眼时的好帮手",
+    "interval": "提醒间隔",
+    "minutes": "{{min}} 分钟",
+    "breakDuration": "单次休息时长",
+    "seconds": "{{sec}} 秒",
+    "nextIn": "{{min}} 分钟后休息",
+    "nextAt": "下次提醒 {{time}}",
+    "offStatus": "提醒未开启",
+    "quietStatus": "今日已静音，明天自动恢复",
+    "clearQuiet": "解除静音",
+    "tryNow": "立即体验",
+    "tryNowHint": "弹出一次休息遮罩试试效果，不影响计时",
+    "breakTitle": "休息一下，看看远处",
+    "breakTip": "遵循 20-20-20 法则：看 20 英尺（约 6 米）外的东西，至少 20 秒，让眼睛放松下来",
+    "postpone": "推迟 10 分钟",
+    "quietToday": "今日不再提醒",
+    "finish": "提前结束"
   }
 }

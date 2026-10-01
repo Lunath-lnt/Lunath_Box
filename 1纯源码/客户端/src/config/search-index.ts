@@ -46,6 +46,8 @@ import {
   Clock,
   ScanLine,
   ScrollText,
+  Keyboard,
+  Eye,
 } from "lucide-react";
 import type { ComponentType } from "react";
 import { IS_STORE_BUILD } from "@/lib/build-flags";
@@ -181,6 +183,22 @@ export const searchIndex: SearchItem[] = [
     icon: MousePointerClick,
     category: "builtin-tool",
     keywords: ["连点器", "连点", "自动点击", "鼠标", "点击", "autoclicker", "clicker", "连发", "cps"],
+  },
+  {
+    id: "keyboard-test",
+    nameKey: "sidebar.keyboardTest",
+    path: "/keyboard-test",
+    icon: Keyboard,
+    category: "builtin-tool",
+    keywords: ["键鼠测试", "键盘测试", "鼠标测试", "按键", "坏键", "连击", "双击", "keyboard", "mouse", "test"],
+  },
+  {
+    id: "eye-rest",
+    nameKey: "sidebar.eyeRest",
+    path: "/eye-rest",
+    icon: Eye,
+    category: "builtin-tool",
+    keywords: ["护眼", "休息", "提醒", "20-20-20", "eye", "rest", "疲劳"],
   },
   {
     id: "overlay-panel",

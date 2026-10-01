@@ -181,7 +181,6 @@ details.adv .advbody{padding:16px 0 6px}
     <a data-t="changelog" class="on"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg>更新日志</a>
     <a data-t="notice"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 5V4L8 9z"/><path d="M18 8a4 4 0 0 1 0 8"/></svg>公告</a>
     <a data-t="downloads"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 12 5 5 5-5"/><path d="M5 21h14"/></svg>下载设置</a>
-    <a data-t="ads,qq_groups,sponsors,contributors,thanks"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>社区与推广</a>
     <a data-t="recommendations,peripheral_drivers,community_tools"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>资源推荐</a>
     <a data-t="loadouts"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18M3 12h18M3 17h12"/></svg>三角洲配装</a>
     <a data-t="mood"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.6-9.3-9A5.4 5.4 0 0 1 12 6.6 5.4 5.4 0 0 1 21.3 12C19 16.4 12 21 12 21z"/></svg>心境心声墙</a>
@@ -189,6 +188,7 @@ details.adv .advbody{padding:16px 0 6px}
     <a data-t="site"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>主页与作者</a>
     <a data-t="uploads"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>图片与文件</a>
     <a data-t="feedback"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.5 7.6L4 20l1-4.5A8.5 8.5 0 1 1 21 11.5z"/><path d="M8 10h8M8 14h5"/></svg>用户反馈</a>
+    <a data-t="ads,qq_groups,sponsors,contributors,thanks"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>社区与推广</a>
     <a data-t="health"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-7 3 14 2-7h7"/></svg>全站体检</a>
   </nav>
 
@@ -224,11 +224,11 @@ details.adv .advbody{padding:16px 0 6px}
         <h3>最新版下载<span class=\"badge c\">客户端</span><span class=\"badge w\">官网</span></h3>
         <p class="sub">玩家在官网下载页点「立即下载」拿到的文件。发新版本的流程：先在「更新日志」添加新版本，安装包用「图片与文件」上传，这里的链接留空即可自动跟随最新版。</p>
         <div class="grid2">
-          <div><div class="hint">版本号（显示在下载页顶部）</div><input id="dl-version" placeholder="如 v10.3.6" style="margin-top:4px"></div>
+          <div><div class="hint">版本号（显示在下载页顶部）</div><input id="dl-version" placeholder="如 v10.4.0" style="margin-top:4px"></div>
           <div><div class="hint">日期</div><input id="dl-date" placeholder="如 2026-09-29" style="margin-top:4px"></div>
         </div>
         <div class="hint" style="margin:14px 0 5px">安装包下载链接（留空 = 自动使用「更新日志」里最新版的安装包）</div>
-        <input id="dl-exe" placeholder="https://box.lunath.top/downloads/Lunath_Box_10.3.6.exe">
+        <input id="dl-exe" placeholder="https://box.lunath.top/downloads/Lunath_Box_10.4.0.exe">
         <div id="dl-current" class="hint" style="margin-top:12px">加载中…</div>
         <div class="row" style="margin-top:18px;margin-bottom:0">
           <button class="btn" type="button" onclick="dlSave()">保存下载配置</button>
@@ -269,6 +269,17 @@ details.adv .advbody{padding:16px 0 6px}
           <button class="btn" onclick="uploadFile()">开始上传</button>
           <div class="hint" id="up-result"></div>
         </div>
+      </div>
+      <div class="panel">
+        <h3>已上传的文件 <span class="badge c">客户端</span><span class="badge w">官网</span></h3>
+        <p class="sub">传到服务器的文件都在这里，地址丢了随时找回，不再用的可以删掉。推荐工具图标传到 icons 目录后，去「资源推荐」点条目的图标输入框就能选。</p>
+        <div class="row" id="uplist-tabs" style="margin-bottom:10px">
+          <button class="btn sm on" type="button" data-d="media" onclick="upListPick('media')">插画 / 界面图片</button>
+          <button class="btn sm" type="button" data-d="icons" onclick="upListPick('icons')">推荐工具图标</button>
+          <button class="btn sm" type="button" data-d="root" onclick="upListPick('root')">安装包等根目录文件</button>
+          <button class="btn sm" type="button" onclick="upListLoad()">刷新</button>
+        </div>
+        <div id="uplist-box" class="hint">（未加载）</div>
       </div>
     </div>
 
@@ -668,6 +679,32 @@ function upPick(i){
   fi.setAttribute("accept",c.acc);
   document.getElementById("up-filehint").textContent=`已选「${c.t}」—— 文件将${c.to}，最大 ${c.max}MB`;
 }
+let UPLIST_DIR="media";
+function upListPick(d){UPLIST_DIR=d;document.querySelectorAll("#uplist-tabs button[data-d]").forEach(b=>b.classList.toggle("on",b.dataset.d===d));upListLoad();}
+function upFmtSize(n){return n>=1048576?(n/1048576).toFixed(1)+" MB":n>=1024?(n/1024).toFixed(1)+" KB":n+" B"}
+async function upListLoad(){
+  const box=document.getElementById("uplist-box");if(!box)return;
+  box.textContent="（加载中）";
+  const sub=UPLIST_DIR==="root"?"root":UPLIST_DIR;
+  const r=await fetch("/api/uploads/list?subdir="+sub,{headers:hd()}).then(x=>{if(!guard(x))return null;return x.json()}).catch(()=>null);
+  if(!r||!Array.isArray(r.files)){box.textContent="（加载失败：密钥或网络问题，点右上重新输入密钥后重试）";return;}
+  if(!r.files.length){box.textContent="（这个目录还没有文件）";return;}
+  box.innerHTML="";
+  r.files.forEach(f=>{
+    const row=document.createElement("div");row.className="row";row.style.marginBottom="6px";row.style.flexWrap="wrap";
+    row.innerHTML='<span style="flex:2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+f.name.replace(/"/g,"&quot;")+'">'+f.name.replace(/</g,"&lt;")+'</span>'+
+      '<span class="tag ghost" style="flex:0 0 auto">'+upFmtSize(f.size)+' · '+f.mtime+'</span>'+
+      '<button class="btn sm" type="button">复制地址</button>'+
+      '<button class="btn d sm" type="button">删除</button>';
+    row.querySelectorAll("button")[0].addEventListener("click",async()=>{await copyText(f.url);toast("地址已复制");});
+    row.querySelectorAll("button")[1].addEventListener("click",async()=>{
+      if(!confirm("删除 "+f.name+" ？正在使用它的位置会失效。"))return;
+      const d=await fetch("/api/upload?subdir="+(UPLIST_DIR==="root"?"":UPLIST_DIR)+"&file="+encodeURIComponent(f.name),{method:"DELETE",headers:hd()}).then(x=>x.ok).catch(()=>false);
+      if(d){toast("已删除");upListLoad();}else toast("删除失败",1);
+    });
+    box.appendChild(row);
+  });
+}
 function uploadFile(){
   const c=UP_CATS.find(x=>(x.id==="root"?"":(x.id==="icons"?"icons":"media"))===UP_SUB&&(x.id!=="media"||UP_SUB==="media"));
   const f=$("#up-file").files[0];if(!f)return toast("先选择文件",1);
@@ -913,7 +950,7 @@ function rcRow(it){
   const row=document.createElement("div");row.className="row";row.style.marginBottom="6px";
   row.innerHTML='<input class="rc-n" placeholder="名称" style="max-width:150px" value="">'+
     '<input class="rc-d" placeholder="简介" style="flex:2" value="">'+
-    '<input class="rc-i" placeholder="图标(内置id或图片URL)" style="max-width:180px" value="">'+
+    '<input class="rc-i" list="rc-icon-opts" placeholder="图标：点右侧选，或填图片URL" style="max-width:180px" value="">'+
     '<input class="rc-u" placeholder="跳转链接 https://" style="flex:2" value="">'+
     '<button class="btn d sm" type="button">删</button>';
   row.querySelector(".rc-n").value=(it&&it.name)||"";
@@ -923,16 +960,30 @@ function rcRow(it){
   row.querySelector("button").addEventListener("click",()=>row.remove());
   return row;
 }
+const RC_BUILTIN_ICONS=["watt-toolkit","pyisland","tuba","mctier","sjmcl","axolotl","ddegame","huorong","steam","epic-games","nvidia-app","pcl2","obs","wallpaper","tiez","mr","deepseek","lingtab","lx","gamepp","sdx","mouse-idle"];
+async function rcIconOpts(){
+  let uploaded=[];
+  try{
+    const r=await fetch("/api/uploads/list?subdir=icons",{headers:hd()}).then(x=>{if(!guard(x))return null;return x.json()}).catch(()=>null);
+    if(r&&Array.isArray(r.files))uploaded=r.files.map(f=>({v:f.url,l:f.name}));
+  }catch(e){}
+  const dat=document.createElement("datalist");dat.id="rc-icon-opts";
+  dat.innerHTML=RC_BUILTIN_ICONS.map(id=>'<option value="'+id+'">内置图标</option>').join("")+
+    uploaded.map(f=>'<option value="'+f.v+'">'+f.l.replace(/<[^>]*>/g,"")+'</option>').join("");
+  const old=document.getElementById("rc-icon-opts");if(old)old.remove();
+  document.body.appendChild(dat);
+}
 async function rcLoad(){
   const sec=$("#sec-recommendations");
   if(!sec.querySelector("#rc-list")){
     sec.innerHTML=`<div class="panel"><h3>官方推荐<span class=\"badge c\">客户端</span></h3>
-      <p class="sub">客户端工具页「官方推荐」板块。图标填内置图标名或图片地址，留空显示默认图标；保存后 App 下次打开生效。</p>
+      <p class="sub">客户端工具页「官方推荐」板块。图标一栏点击输入框即可从列表选：内置图标名或「图片与文件」传到 icons 目录的图片，也可以直接填图片 URL；留空显示默认图标。保存后 App 下次打开生效。</p>
       <div id="rc-list"></div>
       <div class="row" style="margin-top:10px"><button class="btn g sm" type="button" onclick="rcAdd()">添加推荐</button>
         <button class="btn" type="button" onclick="rcSave()">保存官方推荐</button></div></div>`;
   }
   const j=await fetch("/api/config/recommendations",{headers:hd()}).then(r=>{if(!guard(r))return null;return r.json()}).catch(()=>null);
+  rcIconOpts();
   const list=(j&&j.items)||[];
   const box=document.getElementById("rc-list");box.innerHTML="";
   list.forEach(it=>box.appendChild(rcRow(it)));
@@ -1163,7 +1214,7 @@ function switchTab(t){
     const el=$("#sec-"+name); if(el)el.classList.add("on");
   });
   if(t.includes("health")&&!$("#sec-health").innerHTML.trim())healthCheck();
-  if(t.includes("loadouts"))loLoad();if(t.includes("changelog"))cgLoad();if(t.includes("sponsors"))spLoad();if(t.includes("notice"))ntLoad();if(t.includes("recommendations"))rcLoad();if(t.includes("feedback"))fbLoad();if(t.includes("mood"))mdLoad();
+  if(t.includes("loadouts"))loLoad();if(t.includes("changelog"))cgLoad();if(t.includes("sponsors"))spLoad();if(t.includes("notice"))ntLoad();if(t.includes("recommendations"))rcLoad();if(t.includes("uploads"))upListLoad();if(t.includes("feedback"))fbLoad();if(t.includes("mood"))mdLoad();
 }
 document.querySelectorAll(".side a").forEach(a=>a.addEventListener("click",()=>switchTab(a.dataset.t)));
 upRenderCats();upPick(0);

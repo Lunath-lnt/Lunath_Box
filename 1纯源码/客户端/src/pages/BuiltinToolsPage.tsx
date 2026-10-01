@@ -27,6 +27,8 @@ import {
   Clock,
   ScanLine,
   ScrollText,
+  Keyboard,
+  Eye,
 } from "lucide-react";
 import nvidiaLogoImg from "@/assets/nvidia.png";
 import csLogoImg from "@/assets/cs-logo.png";
@@ -141,6 +143,22 @@ const defaultTools: ViewItem[] = [
     titleKey: "sidebar.autoclicker",
     descriptionKey: "builtinTools.autoclickerDesc",
     color: "#FF8C00",
+  },
+  {
+    id: "keyboard-test",
+    path: "/keyboard-test",
+    icon: Keyboard,
+    titleKey: "sidebar.keyboardTest",
+    descriptionKey: "builtinTools.keyboardTestDesc",
+    color: "#0EA5E9",
+  },
+  {
+    id: "eye-rest",
+    path: "/eye-rest",
+    icon: Eye,
+    titleKey: "sidebar.eyeRest",
+    descriptionKey: "builtinTools.eyeRestDesc",
+    color: "#10B981",
   },
   {
     id: "speedtest",

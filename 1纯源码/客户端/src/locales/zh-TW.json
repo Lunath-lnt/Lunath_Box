@@ -63,7 +63,9 @@
     "nvidiaRecording": "N卡錄製管理",
     "appManager": "應用程式管理",
     "timeSync": "時間校正",
-    "bsodLog": "藍螢幕日誌"
+    "bsodLog": "藍螢幕日誌",
+    "keyboardTest": "鍵鼠測試",
+    "eyeRest": "護眼休息"
   },
   "customPage": {
     "title": "自訂頁面",
@@ -1259,7 +1261,9 @@
     "nvidiaRecordingDesc": "自動掃描 N卡錄製影片，按時間管理、預覽與清理",
     "appManagerDesc": "檢視並移除本機已安裝的應用程式",
     "timeSyncDesc": "校正系統時間，偵測時間伺服器延遲與偏差",
-    "bsodLogDesc": "分析藍螢幕當機事件與轉儲檔案，定位問題驅動程式與硬體"
+    "bsodLogDesc": "分析藍螢幕當機事件與轉儲檔案，定位問題驅動程式與硬體",
+    "keyboardTestDesc": "逐鍵點亮測試鍵盤、統計滑鼠各鍵點擊與雙擊間隔，檢測壞鍵和連擊",
+    "eyeRestDesc": "定時提醒你休息眼睛，遵循 20-20-20 護眼法則，可自訂間隔與時長"
   },
   "timeSync": {
     "title": "時間校正",
@@ -2006,8 +2010,7 @@
     "scanning": "正在掃描錄製影片..."
   },
   "filterDisabledDegraded": "濾鏡已關閉（降級清除：未能恢復原有色彩校正）",
-  "gameEnv": 
-{
+  "gameEnv": {
     "pageTitle": "遊戲環境精修",
     "pageDesc": "一組只改目前使用者設定的登錄檔開關：關閉動畫、背景錄製與彈窗干擾。每項變更前自動備份原值，可隨時單獨還原。",
     "appliedCount": "已套用 {{done}}/{{total}}",
@@ -2024,5 +2027,45 @@
     "statusIdle": "未最佳化",
     "needsRelogin": "需重新登入",
     "reverted": "已還原"
+  },
+  "keyboardTest": {
+    "title": "鍵鼠測試",
+    "keyboardTab": "鍵盤",
+    "mouseTab": "滑鼠",
+    "reset": "歸零",
+    "lastKey": "最近按鍵",
+    "stuckHint": "按下的鍵會點亮並顯示次數；鬆開後仍亮著表示該鍵卡住，怎麼按都不亮則可能是壞鍵",
+    "btn_left": "左鍵",
+    "btn_middle": "中鍵",
+    "btn_right": "右鍵",
+    "btn_back": "側鍵(後退)",
+    "btn_forward": "側鍵(前進)",
+    "wheel": "滾輪 ↑↓",
+    "dblTitle": "雙擊間隔",
+    "dblFast": "很快",
+    "dblNormal": "正常",
+    "dblSlow": "偏慢",
+    "mouseHint": "雙擊間隔為同一按鍵相鄰兩次按下之間的毫秒數，瀏覽器雙擊判定一般在 500ms 內"
+  },
+  "eyeRest": {
+    "title": "護眼休息",
+    "enable": "開啟定時提醒",
+    "desc": "到點彈出全螢幕遮罩提醒你遠眺放鬆，連續用眼時的好幫手",
+    "interval": "提醒間隔",
+    "minutes": "{{min}} 分鐘",
+    "breakDuration": "單次休息時長",
+    "seconds": "{{sec}} 秒",
+    "nextIn": "{{min}} 分鐘後休息",
+    "nextAt": "下次提醒 {{time}}",
+    "offStatus": "提醒未開啟",
+    "quietStatus": "今日已靜音，明天自動恢復",
+    "clearQuiet": "解除靜音",
+    "tryNow": "立即體驗",
+    "tryNowHint": "彈出一次休息遮罩試試效果，不影響計時",
+    "breakTitle": "休息一下，看看遠處",
+    "breakTip": "遵循 20-20-20 法則：看 20 英尺（約 6 公尺）外的東西，至少 20 秒，讓眼睛放鬆下來",
+    "postpone": "延後 10 分鐘",
+    "quietToday": "今日不再提醒",
+    "finish": "提前結束"
   }
 }
