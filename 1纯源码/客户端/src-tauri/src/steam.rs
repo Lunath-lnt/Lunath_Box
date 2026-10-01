@@ -2186,3 +2186,36 @@ pub async fn get_steam_inventory() -> SteamInventoryData {
         error: None,
     }
 }
+
+// ======================== 封面本地缓存 ========================
+
+/// 获取游戏封面：本地缓存命中立即返回路径，未命中拉取后落盘（8 秒超时）。
+/// 返回 None 时前端回退 CDN 直链。首次在线拉取，之后离线秒开。
+#[tauri::command]
+pub async fn get_steam_cover(app: tauri::AppHandle, app_id: u32) -> Option<String> {
+    use std::hash::{Hash, Hasher};
+    let url = format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{app_id}/header.jpg");
+    let dir = app.path().app_cache_dir().ok()?.join("steam_covers");
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    url.hash(&mut hasher);
+    let file = dir.join(format!("{app_id}_{:x}.img", hasher.finish()));
+    if file.exists() {
+        return Some(file.to_string_lossy().to_string());
+    }
+    let client = Client::builder()
+        .connect_timeout(std::time::Duration::from_secs(3))
+        .timeout(std::time::Duration::from_secs(8))
+        .build()
+        .ok()?;
+    let resp = client.get(&url).send().await.ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let bytes = resp.bytes().await.ok()?;
+    if bytes.len() < 1024 {
+        return None;
+    }
+    std::fs::create_dir_all(&dir).ok()?;
+    std::fs::write(&file, &bytes).ok()?;
+    Some(file.to_string_lossy().to_string())
+}

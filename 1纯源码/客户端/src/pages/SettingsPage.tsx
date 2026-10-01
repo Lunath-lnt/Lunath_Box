@@ -3496,7 +3496,7 @@ function AboutSettings() {
               "&::-webkit-scrollbar-thumb:hover": { background: changelogScrollColor },
             }}
           >
-            <Text color={labelColor} fontSize="sm" whiteSpace="pre-wrap">
+            <Text color={labelColor} fontSize="sm" lineHeight="1.8" wordBreak="break-word">
               {currentRelease.body}
             </Text>
           </Box>

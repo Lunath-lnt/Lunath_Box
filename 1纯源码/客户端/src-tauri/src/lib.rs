@@ -1258,6 +1258,7 @@ pub fn run() {
         steam::steam_debug,
         steam::get_steam_user_avatars,
         steam::get_steam_inventory,
+            steam::get_steam_cover,
 
         // === 网络测速 ===
         speedtest::start_speedtest,
