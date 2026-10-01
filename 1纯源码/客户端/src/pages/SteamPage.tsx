@@ -454,6 +454,20 @@ export default function SteamPage() {
   // 延迟值：搜索输入即时响应，列表过滤/渲染延后执行，输入上千条库存时避免每次按键都重算
   const deferredSearch = useDeferredValue(searchText);
 
+  const [renderLimit, setRenderLimit] = useState(60);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  // 滚动触发更多
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel) return;
+    const obs = new IntersectionObserver(([e]) => { if (e.isIntersecting) setRenderLimit(c => c + 60); }, { rootMargin: "200px" });
+    obs.observe(sentinel);
+    return () => obs.disconnect();
+  }, [renderLimit]);
+
+  const visibleGames = useMemo(() => filteredGames.slice(0, renderLimit), [filteredGames, renderLimit]);
+
   const [uninstallTarget, setUninstallTarget] = useState<{ appId: number; name: string } | null>(null);
   const { isOpen: isUninstallOpen, onOpen: onUninstallOpen, onClose: onUninstallClose } = useDisclosure();
   const [deleteTarget, setDeleteTarget] = useState<SteamUser | null>(null);
@@ -551,7 +565,7 @@ export default function SteamPage() {
 
   // 按库（硬盘）分组后的游戏列表
   const groupedGames = useMemo(() => {
-    if (!data || filteredGames.length === 0) return [];
+    if (!data || visibleGames.length === 0) return [];
     const groups: { key: string; driveLabel: string; path: string; label: string; games: SteamGame[]; totalSize: number }[] = [];
     const matched = new Set<number>();
     for (const lib of data.libraries) {
@@ -1121,6 +1135,8 @@ export default function SteamPage() {
               </SimpleGrid>
             </Box>
           ))}
+          {/* 加载更多触发线 */}
+          <div ref={sentinelRef} style={{ height: 1 }} />
         </VStack>
       )}
 

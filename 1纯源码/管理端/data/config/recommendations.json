@@ -1,5 +1,5 @@
 {
-  "update_time": "2026-09-28",
+  "update_time": "2026-10-02",
   "items": [
     {
       "name": "Watt Toolkit",
@@ -132,6 +132,36 @@
       "desc": "一款鼠鼠主题、可离线使用的 Windows 文件格式转换工具。",
       "icon": "mouse-idle",
       "url": "https://github.com/LaoFeng-mouse/flyingmouse-format"
+    },
+    {
+      "name": "Everything",
+      "desc": "秒搜文件——比 Windows 自带搜索快百倍的极速文件搜索工具",
+      "icon": "everything",
+      "url": "https://www.voidtools.com/"
+    },
+    {
+      "name": "Dism++",
+      "desc": "开源 Windows 系统精简优化利器，基于 CBS 而非微软 DISM",
+      "icon": "dismpp",
+      "url": "https://github.com/Chuyu-Team/Dism-Multi-language"
+    },
+    {
+      "name": "7-Zip",
+      "desc": "免费开源的高压缩率解压工具，秒杀 WinRAR",
+      "icon": "7zip",
+      "url": "https://7-zip.org/"
+    },
+    {
+      "name": "Lively Wallpaper",
+      "desc": "开源免费 Windows 动态壁纸，支持视频、网页、GIF 等多种格式做桌面壁纸",
+      "icon": "wallpaper",
+      "url": "https://www.rocksdanister.com/lively/"
+    },
+    {
+      "name": "PowerToys",
+      "desc": "微软官方开源的 Windows 高级工具集，含 FancyZones 窗口管理、颜色选择器等十余项实用功能",
+      "icon": "powertoys",
+      "url": "https://github.com/microsoft/PowerToys"
     }
   ]
 }

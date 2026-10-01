@@ -243,7 +243,8 @@ fn kill_running_app() {
 }
 
 #[tauri::command]
-pub fn install(
+pub async fn install(
+    app: tauri::AppHandle,
     target_dir: String,
     create_desktop_shortcut: bool,
 ) -> Result<(), String> {
@@ -262,7 +263,7 @@ pub fn install(
         .map_err(|e| format!("无法创建目标目录: {}", e))?;
 
     // Extract payload ZIP to target directory
-    extract_payload(&target)?;
+    extract_payload(&app, &target)?;
 
     // Register uninstaller first (before shortcuts, so registry is always written)
     register_uninstall(&target_dir, env!("NEXBOX_APP_VERSION"))
@@ -313,13 +314,13 @@ pub fn launch_installed_app(target_dir: String) -> Result<(), String> {
 
 // === Payload extraction ===
 
-fn extract_payload(target_dir: &Path) -> Result<(), String> {
+fn extract_payload(app: &tauri::AppHandle, target_dir: &Path) -> Result<(), String> {
     let cursor = std::io::Cursor::new(PAYLOAD_ZIP);
     let mut archive =
         zip::ZipArchive::new(cursor).map_err(|e| format!("无法读取安装包: {}", e))?;
 
-    for i in 0..archive.len() {
-        let mut file = archive
+    let total = archive.len();
+    for i in 0..total {
             .by_index(i)
             .map_err(|e| format!("读取文件失败: {}", e))?;
 
@@ -339,7 +340,11 @@ fn extract_payload(target_dir: &Path) -> Result<(), String> {
             std::io::copy(&mut file, &mut outfile)
                 .map_err(|e| format!("无法写入文件 {}: {}", outpath.display(), e))?;
         }
-    }
+        }
+        if i % 5 == 0 || i + 1 == total {
+            let pct = ((i + 1) as f64 / total as f64 * 100.0) as u32;
+            let _ = app.emit("install:progress", pct);
+        }
 
     Ok(())
 }
