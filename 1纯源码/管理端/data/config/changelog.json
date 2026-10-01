@@ -1,9 +1,27 @@
 [
   {
-    "version": "v10.3.5",
+    "version": "v10.3.6",
     "date": "2026-10-01",
     "badge": "最新版",
     "latest": true,
+    "groups": [
+      {
+        "label": "修复",
+        "items": [
+          "修复随安装包附带的开源与版权说明文档过期：首行版本号与修改清单还停留在 10.2.0，已更新到当前版本，并补齐界面风格切换、全站壁纸下发、重建图标缓存等本版本的修改记录"
+        ]
+      }
+    ],
+    "asset": {
+      "name": "Lunath_Box_10.3.6.exe",
+      "url": "https://box.lunath.top/downloads/Lunath_Box_10.3.6.exe"
+    }
+  },
+  {
+    "version": "v10.3.5",
+    "date": "2026-10-01",
+    "badge": "",
+    "latest": false,
     "groups": [
       {
         "label": "新增",
