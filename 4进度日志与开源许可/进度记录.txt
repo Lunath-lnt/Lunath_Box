@@ -846,3 +846,52 @@ Lunath_Box_10.0.5.exe    64,493,056 字节  SHA256 8094bb1b371244abe99dacc1814fb
        changelog.json 78 条、首条 v10.7.2、分组修复3 整理4 开源1、乱码计数 0;
        index/download/changelog 三页均只出现 10.7.2, docs.html 本身不含版本号无需跟版;
        GitCode 发行版列表与仓库简介接口匿名 curl 取不到 (返回前端壳子), 这两项仍以登录态浏览器实测为准, 未重复验证。
+
+2026-10-02 10.7.3 旧下载目录整理与启动未响应轮
+     1 需求: 用户指出「下载」里会多出一个 nxbox 文件夹, 要求找出来修掉并改名, 同时在设置里加说明;
+       中途追加一条: 启动未响应, 赶紧修。
+     2 根因: nxbox 是原版 NexBox 的下载落地目录名 (有的版本写成 NexBox), 二改版早期沿用过同名目录;
+       本版本的落地目录早已改成 下载\LunathBox\社区工具, 老名字只是历史残留, 当前版本不会再往里写。
+       定位过程: 在安装目录与 Rust 源码里搜 nxbox 字符串锁定 community_tools.rs 的旧常量,
+       再核对「下载」里 nxbox 与 LunathBox 两份文件的时间戳, 确认写入方是旧版而不是当前版。
+     3 整理实现 (community_tools.rs): LEGACY_DOWNLOAD_DIRS 认 nxbox 与 nexbox 两个旧名;
+       整目录改名优先 (目标不存在时直接 rename 成当前目录), 目标已存在则逐个搬移, 重名自动落到 xxx (旧);
+       全程只搬不删, 只有旧目录被搬空之后才 remove_dir; 目录被其它程序占用时留到下次;
+       路径比较 same_path_text 退化为纯字符串比较, 不再 canonicalize;
+       命令 get_legacy_download_dirs 与 merge_legacy_download_dirs 都是 async, 进设置页不占主线程。
+     4 启动未响应修复: 整理从 setup 主线程挪到 async_runtime::spawn, 延后 4 秒再丢进 spawn_blocking, 窗口先画出来;
+       日志初始化提到 UAC 提权检测之前, 未提权时重启自身那条路径从此有痕迹, 并记录 UAC 等待时长;
+       新增四段启动打点 (Builder 装配 / 托盘前 / 主窗口显示 / setup 收尾)。
+       已装 10.7.3 实测: Builder 装配 9ms, 托盘前 8ms, 主窗口显示 34ms, setup 合计 39ms,
+       启动到稳定 202 次 Process.Responding 采样 0 次未响应, 窗口标题由 LunathBox-siw 变 Lunath Box。
+       顺带纠正自己一处错误注释: 原先以为 build() 里会跑完 setup, 两轮打点落盘顺序证明 Tauri 2 的 setup 由事件循环接手,
+       打点文案与注释改成实测口径后重新出包再上线, 标签与产物是同一份代码。
+     5 真机验证 (跑的是已装的 10.7.3, 不是 dist): 本机造的旧目录脚本两条分支都过。
+       整目录改名: 目标为空时 nxbox 整体改名成当前目录, 里面的文件与子目录原样保留;
+       逐条合并: 目标已存在时按条目搬, 同名文件落到 xxx (旧), 原有文件内容未被覆盖,
+       搬完空目录消失, 只搬不删成立。
+     6 设置页: SettingsPage.tsx 在「常规」里新增「社区工具下载」区块, 说明当前下载位置与 更改 恢复默认,
+       「不创建 LunathBox 文件夹」开关, 以及「旧版遗留文件夹」的识别结果与「立即整理」按钮;
+       按钮纯文字无图标 (规则十四); 六种语言包各补 settings.generalSettings 下 18 个键。
+     7 版本与产物: sync-version 全链一致 10.7.3; 2发布版/Lunath_Box_10.7.3.exe 64,895,488 字节,
+       SHA256 26977e58a75b2b58b7de244d20c6d47db336fd397094181402c29c4daf7c1c51; 静默安装后注册表 DisplayVersion 为 10.7.3。
+     8 上线: 被替换的旧配置与三个公开页备份在 /root/backups/pre-10.7.3-20261002/; 安装包 scp 落 /opt/box-backend/downloads/,
+       服务器 SHA256 与本地逐字节一致; changelog.json 79 条, 首条 v10.7.3 且 latest 唯一 (修复4 新增3 整理2),
+       downloads.json exe_url 指向本包, index download changelog 三页版本号 bump, docs.html 本身不含版本号无需跟版;
+       公网校验 18 项通过 0 项失败, 另 2 项 GitCode 检查匿名取不到, 改由登录态浏览器复核。
+     9 开源: main 推送 9f51d41..223dd9f, 标签 v10.7.3 (标签对象 bf1b3572 指向提交 223dd9fd) 两轮 Git Hooks Checking PASSED;
+       发行版页面 https://gitcode.com/Lunath/Lunath_Box/releases/v10.7.3 标题 v10.7.3 正文 1,945 字符,
+       附件 Lunath_Box_10.7.3.exe 页面显示 61.9MB (接口 size 字段单位是 KiB 不是字节, 63375 换算即本地字节数);
+       release_status=2 全站唯一, 其余 8 个发行版均为 0; 仓库简介「当前版本」10.7.2 改为 10.7.3 并回读确认;
+       源码快照 2发布版/源码快照_v10.7.3.zip 51,511,529 字节, 与标签提交一致。
+     10 遗留与需用户决定: community_tools.rs 里 GitCode 的 CLIENT_ID 与 CLIENT_SECRET 是明文常量,
+       自 10.7.2 起就在公开仓库里; 按规则 AI 不碰任何登录凭据, 需用户本人在 GitCode 应用后台轮换。
+       繁体 日语 德语 法语四个语言包各有 12 条 settings.generalSettings 旧键没翻, 回退简体中文, 不影响功能;
+       Rust 侧 13 条既有 dead_code 与 unused_import 警告本轮未动 (最小改动原则);
+       UAC 提权那一段耗时无法从当前提权会话实测, 日志已打点, 留给用户双击图标时自查。
+     11 本轮未验证项: 已装程序窗口内用鼠标点「设置」的交互路径 (本机游标被钉死在屏幕中心, 合成点击无效),
+       所以新区块的视觉核对用同一份构建产物 dist 在 headless Edge 渲染 /settings?section=general 完成,
+       截图存 4进度日志与开源许可/发布版运行截图_10.7.3.png; 另附真机 PrintWindow 抓的已装窗口
+       发布版真机窗口_10.7.3.png, 证明装机版 10.7.3 能正常起界面。
+       已装版的 WebView2 远程调试端口实测打不开 (代码里 additional_browser_args 写死, 环境变量不生效),
+       这不是缺陷, 发布版不该带可调试内核, 记录在此以免下次又白试。

@@ -1,47 +1,55 @@
 Lunath Box 发布上线检查清单
 每次出包完成后，按以下顺序逐项打勾。全部通过才算本次发布完成。
-最后更新：2026-10-02 19:05 适用于 v10.7.2（含发布后复核）
+最后更新：2026-10-02 21:20 适用于 v10.7.3
 
 一 代码开源（GitCode）
-  [x] git push origin main        d746785..1dc7f20  Git Hooks Checking [PASSED]  推送最新代码
-  [x] git tag v10.7.2             标签对象 f2538e1e，指向提交 1dc7f2024a4a11d7d3f963a8de6421104ab8e16f
-  [x] git push origin v10.7.2     Git Hooks Checking [PASSED]，远端 tag 列表含 v10.7.2
-  [x] 发行版页面已创建            https://gitcode.com/Lunath/Lunath_Box/releases/v10.7.2
-  [x] 安装包 exe 已作为附件上传   匿名直链 GET 200 / 64,870,912 字节 / MZ /
-                                  SHA256 51e64b16…18f6f20 与本地逐字节一致（实测 8.9 MB/s）
-  [x] release_status = latest     v10.7.2 为 2(最新)，其余 7 个发行版均为 0，全站唯一
-  [x] 仓库简介版本号已更新        当前版本 10.7.2（项目接口 PUT 200 后回读确认）
+  [x] git push origin main        9f51d41..223dd9f  Git Hooks Checking [PASSED]  推送最新代码
+  [x] git tag v10.7.3             标签对象 bf1b3572，指向提交 223dd9fd030a7c5d24f3bfca9fefb9271c6fe476
+  [x] git push origin v10.7.3     Git Hooks Checking [PASSED]，远端 tag 列表含 v10.7.3
+  [x] 发行版页面已创建            https://gitcode.com/Lunath/Lunath_Box/releases/v10.7.3（标题 v10.7.3，正文 1,945 字符）
+  [x] 安装包 exe 已作为附件上传   发行版页面显示 Lunath_Box_10.7.3.exe 61.9MB；接口 size 字段单位是 KiB 不是字节，
+                                  63375 KiB 换算即本地 64,895,488 字节。附件直链匿名返回 401，需登录态才能取
+  [x] release_status = latest     v10.7.3 为 2(最新)，其余 8 个发行版均为 0，全站唯一（登录态接口回读）
+  [x] 仓库简介版本号已更新        当前版本 10.7.3（项目接口 PUT 200 后回读确认）
 
 二 服务器优化
   [x] nginx /downloads/ 直发块    沿用 10.7.0 起的配置，本轮未改 nginx
-  [x] 下载速度实测                 64,870,912 字节安装包公网 GET 正常，走 nginx sendfile 静态直发
-  [x] 管理端 /api/uploads/list    subdir=root 含本包；subdir=media 正常回图
-  [x] server.cjs 语法无错         本轮未改后端，线上文件 node --check 通过
-  [x] 被替换文件已备份            /root/backups/1072-config/ 存旧 changelog/downloads/sponsors 与三个公开页
+  [x] 下载速度实测                 64,895,488 字节安装包公网 GET 正常，走 nginx sendfile 静态直发，Range 探针回 206
+  [x] 管理端 /api/uploads/list    本轮未改上传目录；media 与 logo 正常回图
+  [x] server.cjs 语法无错         本轮未改后端；/api/releases/latest 已返回 v10.7.3
+  [x] 被替换文件已备份            /root/backups/pre-10.7.3-20261002/ 存旧 changelog 与 downloads 及三个公开页
 
 三 更新日志
-  [x] 本地 changelog.json          78 条，首条 v10.7.2，latest 唯一，v10.7.1 已降级
-  [x] 本地下载页/日志页/首页文案   三页 v10.7.2 版本号已 bump
-  [x] 公开 更新日志.txt            顶部已插 v10.7.2 条目（BOM+CRLF，纯文本无 Markdown 标记）
-  [x] 以上全部上传到服务器          线上 /config/changelog.json 首条即 v10.7.2，公网 200
-  [x] 公网十八项校验               1 安装包 GET 200/64870912/MZ/SHA256  2 /api/releases/latest=v10.7.2
-                                   3 /config/downloads 指向本包  4 changelog.json latest 唯一且首条三分组
-                                   5 三个公开页版本号命中  6 首页无 v10.7.1 残留 chip
-                                   7 两张收款码 200 且哈希等于本地裁剪图  8 sponsors 链接带 ?v=2 破缓存
+  [x] 本地 changelog.json          79 条，首条 v10.7.3，latest 唯一，v10.7.2 已降级
+  [x] 本地下载页/日志页/首页文案   三页 v10.7.3 版本号已 bump（共 5 处）
+  [x] 公开 更新日志.txt            顶部已插 v10.7.3 条目（BOM+CRLF，纯文本无 Markdown 标记）
+  [x] 以上全部上传到服务器          线上 /config/changelog.json 首条即 v10.7.3，公网 200
+  [x] 公网十八项校验               1 安装包 Range 总长 64895488  2 MZ 头  3 整包重下逐字节 SHA256 一致
+                                   4 changelog 首条 v10.7.3 且 latest 唯一  5 三分组以修复开头 修复4/新增3/整理2
+                                   6 首条 asset 指向本包  7 downloads.json 指向本包  8 /api/releases/latest=v10.7.3
+                                   9 无 U+FFFD 乱码  10-15 三页出现 10.7.3 且三页无 10.7.2 残留  16 docs 无旧版残留
+                                   17 sponsors.json 双码齐  18 服务器整包哈希与本地一致
 
 四 文档
-  [x] 进度记录.txt 已更新（本轮 11 条，含未验证项、遗留风险与发布后复核）
-  [x] 实时进度日志.md 已更新（不入库）
-  [x] 发布版运行截图_10.7.2.png 已存（三分组排版 + 两张收款码渲染结果）
-  [x] 发行版正文_v10.7.2.md 已写
-  [x] 2发布版 目录只放安装包，不放任何说明文档（当前最新版.txt 已按用户要求移除，不再恢复）
-  [x] 源码打包快照                  git archive 出 2发布版/源码快照_v10.7.2.zip 51,499,592 字节，
+  [x] 进度记录.txt 已更新（本轮 11 条，含真机验证口径、遗留风险与未验证项）
+  [x] 实时进度日志.md 已更新
+  [x] 发布版运行截图_10.7.3.png 已存（设置-常规「社区工具下载」新区块渲染结果）
+  [x] 发布版真机窗口_10.7.3.png 已存（已装 10.7.3 的 PrintWindow 真机抓图，1543x965）
+  [x] 发行版正文_v10.7.3.md 已写
+  [x] 2发布版 目录只放安装包与源码快照，不放任何说明文档
+  [x] 源码打包快照                  git archive 出 2发布版/源码快照_v10.7.3.zip 51,511,529 字节，
                                   与标签提交一致；*.zip 被 .gitignore 拦住，不进公开仓库
+  [x] 不留旧发布版                  10.7.2 安装包与 源码快照_v10.7.2.zip 已移出 2发布版
 
 五 发布后复核（不 +0.0.1，不动标签）
-  [x] 重跑发布前检查脚本            曾抓到进度记录.txt 第 820 行一条本机绝对路径（含第三方工具目录名）且已推送，
-                                  改为中性表述后复扫：阻断级 0 命中，仅剩 2 类已知误报（清理规则库软件名、User-Agent）
-  [x] 站外整包重下回验              64,870,912 字节，SHA256 51e64b16…18f6f20 与本地发布物逐字节一致
-  [x] 线上 changelog 复核            78 条、首条 v10.7.2、分组 修复3/整理4/开源1、U+FFFD 计数 0
-  [x] 官网页面版本号巡查             index/download/changelog 三页只出现 10.7.2；docs.html 本身不含版本号，无跟版遗漏
-  [ ] GitCode 发行版与仓库简介复扫    未重复验证：该两个接口匿名 curl 只回前端壳子，需登录态浏览器；沿用上线时实测结论
+  [x] 重跑发布前检查脚本            阻断级 0 命中（凭据形态 / AI 协作痕迹 / 第三方专有二进制），
+                                  仅剩 2 类已知误报（winapp2.ini 清理规则库软件名、各家接口 User-Agent）
+  [x] 站外整包重下回验              64,895,488 字节，SHA256 26977e58…f7c1c51 与本地发布物逐字节一致
+  [x] 线上 changelog 复核            79 条、首条 v10.7.3、分组 修复4/新增3/整理2、U+FFFD 计数 0
+  [x] 官网页面版本号巡查             index/download/changelog 三页只出现 10.7.3；docs.html 本身不含版本号，无跟版遗漏
+  [x] GitCode 发行版与仓库简介复扫    本轮已用登录态浏览器复核：v10.7.3 release_status=2 唯一、附件在列、
+                                  发行版正文与仓库简介均为 10.7.3；匿名 curl 到这两个接口返回 418/401，属平台反爬
+
+六 需用户本人处理（AI 不碰凭据）
+  [ ] GitCode OAuth 明文常量轮换     community_tools.rs 里 CLIENT_ID 与 CLIENT_SECRET 为明文，自 10.7.2 起已在公开仓库，
+                                  需到 GitCode 应用后台重建或轮换；按规则 AI 不修改任何登录与连接凭据
