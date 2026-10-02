@@ -772,3 +772,30 @@ Lunath_Box_10.0.5.exe    64,493,056 字节  SHA256 8094bb1b371244abe99dacc1814fb
        公开四页 HTML(changelog/download/index/admin) 版本号 bump 到 v10.7.1;
        更新日志.txt 顶部加 v10.7.1 条目(BOM+CRLF 保持)。
      5 待办: 打包 10.7.1 安装包 -> 静默安装实测 -> 上传服务器 -> GitCode 发行版 -> 六项公网校验。
+
+2026-10-02 10.7.1 出包与上线轮
+     1 构建: 主程序 lunathbox.exe release 16:40 (81,554,432 字节) -> 卸载器 uninstlunathbox.exe 16:50
+       (11,513,856 字节) -> payload.zip 16:53 (339 条目 57.1 MB) -> 安装器 16:56, 产物
+       2发布版/Lunath_Box_10.7.1.exe 64,556,032 字节,
+       SHA256 941d79e5857ffdd8b7b04d1e7fdc7958a1e710dc742ba0e5c9eb06d1c8e64fea; 10.7.0 移入 _历史档。
+     2 装机核对: 静默安装 /S 退出码 0, 注册表 HKLM ...Uninstall\LunathBox 的 DisplayVersion=10.7.1,
+       装机 lunathbox.exe 与构建产物 SHA256 逐字节一致 (19bf9c02e7929a7a584db938c2e8ad23aeea416284a89d643be1563526c11003),
+       装机 339 个文件 117 MB, 桌面与开始菜单快捷方式正常; PrintWindow 抓拍主窗口 1543x965,
+       截图存 4进度日志与开源许可/发布版运行截图_10.7.1.png, 首页硬件信息 / 公告联网 / 壁纸背景 / 侧栏齐全。
+     3 服务器: 安装包与 changelog.json / downloads.json / 四个公开 HTML 已上传,
+       线上 /opt/box-backend/downloads/Lunath_Box_10.7.1.exe SHA256 与本地逐字节一致 (17:02 落盘);
+       服务器与本机 server.cjs 均 node --check 通过;
+       管理端 /api/uploads/list?subdir=root 返回 5 个文件含本包, subdir=media 正常回图;
+       线上 changelog.json 共 77 条, 首条 v10.7.1 且 latest 唯一, v10.7.0 降级为 false。
+     4 GitCode: main 推送 705ca73..7814d9b, 标签 v10.7.1 (28f5b63d -> 提交 7814d9bc, 树 8b5e47be)
+       两轮 Git Hooks Checking 均 PASSED; 发行版页面 https://gitcode.com/Lunath/Lunath_Box/releases/v10.7.1
+       标题 Lunath Box v10.7.1, 正文 46 行 1,673 字符, 附件 Lunath_Box_10.7.1.exe;
+       release_status=2 (最新版本) 全站唯一, 其余 6 个发行版均为 0;
+       匿名直链实测 GET 200 / 64,556,032 字节 / 首两字节 4D5A, 落地 SHA256 与本地一致;
+       仓库简介「当前版本」10.7.0 改为 10.7.1 并回读确认。
+     5 六项公网校验全部通过, 发布检查清单 v10.7.1 全项打勾; 源码快照 git archive 出
+       2发布版/源码快照_v10.7.1.zip (53,288,734 字节 1,388 个文件, SHA256 292459d04ccb647d93557d74ce9657a5133d87360a41b0357240430e35b8c26c),
+       该快照与 *.zip 一样被 .gitignore 拦住, 不进公开仓库。
+     6 遗留风险 (需用户决定): 提交 342fdef 曾把第三方专有二进制 metasecml.dll (8,836,368 字节) 与
+       bdms.node (164,216 字节) 推进公开仓库, 工作树已清空但历史仍可检出。
+       彻底清除需删库重建 (与 2026-09-29 凭据泄露同处置), 属破坏性且对外可见的操作, 未擅自执行。

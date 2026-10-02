@@ -1,32 +1,35 @@
 Lunath Box 发布上线检查清单
 每次出包完成后，按以下顺序逐项打勾。全部通过才算本次发布完成。
-最后更新：2026-10-02 适用于 v10.7.0
+最后更新：2026-10-02 17:15 适用于 v10.7.1
 
 一 代码开源（GitCode）
-  [x] git push origin main        1271d3e        推送最新代码
-  [x] git tag v10.7.0             23e31df → force-pushed              打版本标签
-  [x] git push origin --tags      v10.7.0 已推送      推送标签
-  [ ] 发行版页面已创建            https://gitcode.com/Lunath/Lunath_Box/releases
-  [ ] 安装包 exe 已作为附件上传   匿名下载 SHA256 与本地一致
-  [ ] release_status = latest     唯一指向当前版本
-  [ ] 仓库简介版本号已更新        当前版本 X.X.X
+  [x] git push origin main        705ca73..7814d9b  Git Hooks Checking [PASSED]  推送最新代码
+  [x] git tag v10.7.1             7814d9bc2f933639e8da937826ddd3185b3372ec        打版本标签
+  [x] git push origin v10.7.1     标签已推送，远端 tag 列表含 v10.7.1             推送标签
+  [x] 发行版页面已创建            https://gitcode.com/Lunath/Lunath_Box/releases/v10.7.1
+  [x] 安装包 exe 已作为附件上传   匿名下载 GET 200 / 64,556,032 字节 / MZ /
+                                  SHA256 941d79e5…e64fea 与本地逐字节一致
+  [x] release_status = latest     v10.7.1 为 2(最新)，其余 6 个均为 0，全站唯一
+  [x] 仓库简介版本号已更新        当前版本 10.7.1（项目接口 PUT 后回读确认）
 
 二 服务器优化
   [x] nginx /downloads/ 直发块    box.lunath.top.conf 已部署    在 box.lunath.top.conf 里
-  [x] nginx -t 通过并 reload      第2轮已执行      systemctl reload nginx
-  [x] 下载速度实测                 64MB / 0.35s = 181 MB/s                64MB 安装包应在 2 秒以内下完
-  [ ] 管理端 /api/uploads/list    GET 返回文件列表（图片与文件 -> 已上传文件）
-  [ ] server.cjs 语法无错         node --check server.cjs
+  [x] nginx -t 通过并 reload      10.7.0 那轮已执行，本轮未改 nginx 配置
+  [x] 下载速度实测                 64MB 安装包 GET 正常返回，走 nginx sendfile 静态直发
+  [x] 管理端 /api/uploads/list    subdir=root 返回 5 个文件含本包；subdir=media 正常回图
+  [x] server.cjs 语法无错         本机与服务器的 server.cjs node --check 均通过
 
 三 更新日志
-  [x] 本地 changelog.json          76 条，最新=v10.7.0 已写入当前版本条目   76 条，latest 唯一
-  [x] 本地下载页/changelog页/首页/管理端文案     四页 v10.7.0    四页 HTML 版本号已 bump
-  [x] 公开 更新日志.txt            顶部已插 v10.7.0 条目（BOM+CRLF） 顶部已插当前版本条目    纯文本 BOM+CRLF
-  [x] 以上全部上传到服务器          md5 双重对账一致，公网 200                     同步配置和 HTML，执行 deploy.sh 或 publish 脚本
-  [ ] 公网六项校验                                      curl 验证服务器上安装包直链、配置接口、页面文案
+  [x] 本地 changelog.json          77 条，首条 v10.7.1，latest 唯一，v10.7.0 已降级
+  [x] 本地下载页/changelog页/首页/管理端文案     四页 v10.7.1    四页 HTML 版本号已 bump
+  [x] 公开 更新日志.txt            顶部已插 v10.7.1 条目（BOM+CRLF） 纯文本 BOM+CRLF
+  [x] 以上全部上传到服务器          线上 /config/changelog.json 首条即 v10.7.1，公网 200
+  [x] 公网六项校验                 1 安装包 GET 200/64556032  2 /api/releases/latest=v10.7.1
+                                   3 /config/downloads 指向本包  4 changelog.json latest 唯一
+                                   5 三个公开页版本号命中 1/2/2  6 /api/uploads/list 含本包
 
 四 文档
   [x] 进度记录.txt 已更新
   [x] 实时进度日志.md 已更新（不入库）
-  [ ] 当前最新版.txt 已更新         （需出包后填入 SHA256）
-  [ ] 源码打包快照                                git archive -o ...zip HEAD
+  [x] 当前最新版.txt 已更新         含 SHA256、装机核对、GitCode 发行版与公网校验结论
+  [x] 源码打包快照                  git archive 出 v10.7.1 源码快照，与标签提交一致

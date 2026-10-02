@@ -1,5 +1,5 @@
 Lunath Box 发行文件说明
-更新日期 2026-10-02 17:00
+更新日期 2026-10-02 17:14
 
 一 当前最新版安装包
 
@@ -26,12 +26,30 @@ Lunath_Box_10.7.1.exe   64556032 字节   2026-10-02 16:56
   构建记录: 主程序 release 16:40 -> 卸载器 16:50 -> payload.zip(339 条目 57.1 MB) 16:53
           -> 安装器 release 16:56。
   直链: https://box.lunath.top/downloads/Lunath_Box_10.7.1.exe
-        待上传后 GET 200, 64556032 字节, 首两字节 4D5A(MZ), 服务器 SHA256 与本地一致。
-  GitCode 发行版: 待创建 https://gitcode.com/Lunath/Lunath_Box/releases/v10.7.1
+        实测 GET 200, 64556032 字节, 首两字节 4D5A(MZ), 服务器 SHA256 与本地逐字节一致
+        (941d79e5857ffdd8b7b04d1e7fdc7958a1e710dc742ba0e5c9eb06d1c8e64fea)。
+  GitCode 发行版: https://gitcode.com/Lunath/Lunath_Box/releases/v10.7.1
+        标题 Lunath Box v10.7.1, 基于提交 7814d9bc2f933639e8da937826ddd3185b3372ec,
+        release_status=2(最新版本) 且全站唯一, 其余 6 个发行版均为 0;
+        附件 Lunath_Box_10.7.1.exe(另有标签自动生成的 4 个源码存档, 共 5 项资产)。
+        匿名直链实测 https://gitcode.com/Lunath/Lunath_Box/releases/download/v10.7.1/Lunath_Box_10.7.1.exe
+        -> 302 到 file-cdn.gitcode.com, GET 200, 64556032 字节, 首两字节 4D5A,
+        落地后 SHA256 与本地构建产物逐字节一致。
+        仓库简介「当前版本」已从 10.7.0 改为 10.7.1(项目接口 PUT description 生效并回读确认)。
   服务端配置(不步进版本号, 与 10.7.1 同车):
-        changelog.json 首条 v10.7.1 且 latest 唯一; downloads.json 指向本包;
+        changelog.json 共 77 条, 首条 v10.7.1 latest=true badge=最新版, 全表 latest 唯一;
+        v10.7.0 已降级 latest=false; downloads.json 的 exe_url 指向本包;
         公开四页 HTML(changelog/download/index/admin) 版本号 bump 到 v10.7.1。
-  上线状态: 待上传。
+  公网校验(2026-10-02 17:12 全部通过):
+        1 安装包直链 GET 200 / 64556032 字节;
+        2 /api/releases/latest 返回 tag_name=v10.7.1;
+        3 /config/downloads 的 exe_url 指向 10.7.1;
+        4 /config/changelog.json 首条 v10.7.1 且 latest 唯一;
+        5 changelog.html / download.html / index.html 版本号命中 1 / 2 / 2 处;
+        6 管理端 /api/uploads/list?subdir=root 返回 5 个文件含 Lunath_Box_10.7.1.exe,
+          ?subdir=media 正常回图; 服务器 server.cjs node --check 通过,
+          本机 server.cjs node --check 通过。
+  上线状态: 已上线(服务器 17:02 落盘, GitCode 发行版 17:11 创建, 仓库简介 17:12 同步)。
 
   (上一版 10.7.0 的完整记录见 4进度日志与开源许可/进度记录.txt 与 _历史档)
 
