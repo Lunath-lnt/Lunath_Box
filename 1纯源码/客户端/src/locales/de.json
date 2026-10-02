@@ -1635,6 +1635,7 @@
       }
     },
     "aboutSettings": {
+      "sponsorHint": "Wenn Lunath Box dir hilft, kannst du dem Autor einen Kaffee ausgeben",
       "title": "Über",
       "repo": "Open-Source-Repository",
       "repoSubtitle": "Quellcode",

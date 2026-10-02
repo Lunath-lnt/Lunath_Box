@@ -16,19 +16,16 @@ import {
   HStack,
   Box,
 } from "@chakra-ui/react";
-import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { LiquidGlassButton } from "@/components/special/liquid-glass-button";
+import { ChangelogGroups } from "@/components/changelog-groups";
 import { useUpdate } from "@/contexts/update-context";
 import { useThemeColor } from "@/contexts/theme-color-context";
+import { fetchChangelogForVersion, normalizeGroups, fallbackBody, type ChangelogEntry } from "@/lib/changelog";
+import { fetchSponsorQr, type SponsorQr } from "@/lib/sponsors";
 import { LuDownload, LuRefreshCw } from "react-icons/lu";
 
-interface SponsorInfo {
-  wechat_qr?: string;
-  alipay_qr?: string;
-}
-
-/** 统一更新弹窗：版本号 / 更新日志 / 主题色进度条 / 收款码 / 可关闭（关闭后继续下载） */
+/** 统一更新弹窗：版本号 / 分组更新日志 / 主题色进度条 / 收款码 / 可关闭（关闭后继续下载） */
 export function UpdateModal() {
   const { t } = useTranslation();
   const {
@@ -56,28 +53,36 @@ export function UpdateModal() {
   const qrCardBg = useColorModeValue("white", "#1a1a1a");
   const qrCardBorder = useColorModeValue("gray.200", "#333333");
 
-  // 收款码：与设置页走同一份 sponsors.json；服务器未配置或加载失败时整块隐藏，
-  // 不占位、不出现破图（本地 public/sponsor/* 打包资源已移除）。
-  const [sponsors, setSponsors] = useState<SponsorInfo | null>(null);
+  // 更新日志：与关于页、官网读同一份 changelog.json，按分组展示；拿不到时退回接口 body
+  const [releaseEntry, setReleaseEntry] = useState<ChangelogEntry | null>(null);
+  useEffect(() => {
+    const tag = latestRelease?.tag_name;
+    if (!isModalOpen || !tag) return;
+    let cancelled = false;
+    fetchChangelogForVersion(tag).then((entry) => {
+      if (!cancelled) setReleaseEntry(entry);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isModalOpen, latestRelease?.tag_name]);
+
+  // 收款码：与赞助页同源；服务器缺配时由 fetchSponsorQr 回退到内置裁剪图
+  const [sponsors, setSponsors] = useState<SponsorQr | null>(null);
   useEffect(() => {
     if (!isModalOpen || sponsors) return;
     let cancelled = false;
-    invoke<SponsorInfo>("get_sponsors")
-      .then((data) => {
-        if (cancelled) return;
-        setSponsors({ wechat_qr: data.wechat_qr, alipay_qr: data.alipay_qr });
-      })
-      .catch(() => {
-        if (!cancelled) setSponsors({});
-      });
+    fetchSponsorQr().then((qr) => {
+      if (!cancelled) setSponsors(qr);
+    });
     return () => {
       cancelled = true;
     };
   }, [isModalOpen, sponsors]);
 
-  const wechatQr = sponsors?.wechat_qr;
-  const alipayQr = sponsors?.alipay_qr;
-  const showSponsorRow = Boolean(wechatQr && alipayQr);
+  const groups = normalizeGroups(releaseEntry);
+  const bodyText = fallbackBody(releaseEntry) || latestRelease?.body || "";
+  const showSponsorRow = Boolean(sponsors);
 
   return (
     <Modal isOpen={isModalOpen} onClose={closeModal} isCentered closeOnOverlayClick size={showSponsorRow ? "lg" : "md"}>
@@ -101,26 +106,14 @@ export function UpdateModal() {
               <Text color={subLabelColor} fontSize="sm" mb={2}>
                 {t("settings.aboutSettings.updateModal.releaseNotes")}:
               </Text>
-              <Box
-                p={3}
-                borderRadius="lg"
-                bg={notesBg}
-                maxH="200px"
-                overflowY="auto"
-                sx={{
-                  scrollbarGutter: "stable",
-                  "&::-webkit-scrollbar": { width: "4px" },
-                  "&::-webkit-scrollbar-track": { background: "transparent" },
-                  "&::-webkit-scrollbar-thumb": {
-                    background: `${activeColor}88`,
-                    borderRadius: "2px",
-                  },
-                  "&::-webkit-scrollbar-thumb:hover": { background: activeColor },
-                }}
-              >
-                <Text color={labelColor} fontSize="sm" whiteSpace="pre-wrap">
-                  {latestRelease?.body || "无更新说明"}
-                </Text>
+              <Box p={3} borderRadius="lg" bg={notesBg}>
+                {bodyText || groups.length ? (
+                  <ChangelogGroups groups={groups} body={bodyText} maxH="240px" columns={1} accentColor={activeColor} />
+                ) : (
+                  <Text color={subLabelColor} fontSize="sm">
+                    无更新说明
+                  </Text>
+                )}
               </Box>
             </Box>
             {isDownloading && !isDownloadComplete && (
@@ -161,7 +154,7 @@ export function UpdateModal() {
             {showSponsorRow && (
               <Box w="full">
                 <Text color={subLabelColor} fontSize="sm" mb={2}>
-                  如果 Lunath Box 帮到了你，欢迎请作者杯咖啡
+                  {t("settings.aboutSettings.sponsorHint")}
                 </Text>
                 <HStack spacing={4} justify="center" w="full">
                   <VStack spacing={2}>
@@ -178,7 +171,7 @@ export function UpdateModal() {
                       justifyContent="center"
                     >
                       <img
-                        src={wechatQr}
+                        src={sponsors.wechat}
                         alt="微信收款码"
                         style={{ width: "100%", height: "100%", objectFit: "contain" }}
                         onError={(e) => {
@@ -204,7 +197,7 @@ export function UpdateModal() {
                       justifyContent="center"
                     >
                       <img
-                        src={alipayQr}
+                        src={sponsors.alipay}
                         alt="支付宝收款码"
                         style={{ width: "100%", height: "100%", objectFit: "contain" }}
                         onError={(e) => {

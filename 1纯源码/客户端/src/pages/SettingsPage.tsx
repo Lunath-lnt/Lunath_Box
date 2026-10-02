@@ -64,7 +64,9 @@ import { IS_STORE_BUILD } from "@/lib/build-flags";
 import { APP_VERSION } from "@/lib/app-version";
 import { PRESET_COLORS, hexToRgba } from "@/lib/color-utils";
 import { CustomColorPicker } from "@/components/special/custom-color-picker";
-import { fetchReleaseByTag, type ReleaseInfo } from "@/lib/update-checker";
+import { fetchChangelogForVersion, normalizeGroups, fallbackBody, type ChangelogEntry } from "@/lib/changelog";
+import { ChangelogGroups } from "@/components/changelog-groups";
+import { fetchSponsorQr, type SponsorQr } from "@/lib/sponsors";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
 import { LiquidGlassButton } from "@/components/special/liquid-glass-button";
 import { LiquidGlassMenuItem } from "@/components/special/liquid-glass-menu-item";
@@ -2801,8 +2803,9 @@ function SponsorSettings() {
   const [sponsorsLoading, setSponsorsLoading] = useState(true);
   const [sponsorsError, setSponsorsError] = useState(false);
   // 收款码由服务器同步（sponsors.json 的 wechat_qr / alipay_qr）；未配置时回退内置资源
+  // 内置文件名必须和 public/sponsor 里实际打包的那两张一致，否则断网时是破图
   const [wechatQr, setWechatQr] = useState("/sponsor/wechat.png");
-  const [alipayQr, setAlipayQr] = useState("/sponsor/alipay.webp");
+  const [alipayQr, setAlipayQr] = useState("/sponsor/alipay.png");
 
   // 赞助者列表可能很长（远程 sponsors.json），一次性渲染上百张卡片会阻塞主线程并导致滚动卡顿。
   // 这里先渲染前一批，再按帧分批追加剩余条目。
@@ -2993,10 +2996,15 @@ function AboutSettings() {
   const changelogScrollColor = getActiveColor();
   // 卡片图标底色（浅色/深色适配）
   const iconBg = useColorModeValue("#f1f2f4", "#262626");
+  const hairlineColor = useColorModeValue("gray.100", "#262626");
+  const qrBorderColor = useColorModeValue("gray.200", "#333333");
 
   const currentVersion = APP_VERSION;
-  const [currentRelease, setCurrentRelease] = useState<ReleaseInfo | null>(null);
+  const [currentRelease, setCurrentRelease] = useState<ChangelogEntry | null>(null);
   const [isLoadingChangelog, setIsLoadingChangelog] = useState(true);
+  // 收款码：与赞助页/更新弹窗同一份 sponsors.json，服务器缺配时回退内置 public/sponsor
+  const [sponsors, setSponsors] = useState<SponsorQr | null>(null);
+  const changelogGroups = normalizeGroups(currentRelease);
 
   // QQ 群弹窗：卡片点击弹出完整群列表（与主页一致）
   const { isOpen: isQqModalOpen, onOpen: onQqModalOpen, onClose: onQqModalClose } = useDisclosure();
@@ -3045,26 +3053,28 @@ function AboutSettings() {
   } = useUpdate();
 
   useEffect(() => {
+    let cancelled = false;
     const fetchCurrentRelease = async () => {
       try {
         setIsLoadingChangelog(true);
-        const release = await fetchReleaseByTag(`v${currentVersion}`);
-        if (release) {
-          setCurrentRelease(release);
-        } else {
-          // 尝试不带 v 前缀
-          const releaseWithoutV = await fetchReleaseByTag(currentVersion);
-          setCurrentRelease(releaseWithoutV);
-        }
+        // 与官网更新日志页同源：/config/changelog.json 的 groups 结构
+        const entry = await fetchChangelogForVersion(currentVersion);
+        if (!cancelled) setCurrentRelease(entry);
       } catch (error) {
         console.error("Failed to fetch current release:", error);
       } finally {
-        setIsLoadingChangelog(false);
+        if (!cancelled) setIsLoadingChangelog(false);
       }
     };
 
     fetchCurrentRelease();
-  }, []);
+    fetchSponsorQr().then((qr) => {
+      if (!cancelled) setSponsors(qr);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentVersion]);
 
   const handleOpenLink = async (url: string) => {
     console.log("[AboutSettings] handleOpenLink:", url);
@@ -3481,28 +3491,68 @@ function AboutSettings() {
           <Box p={4} textAlign="center">
             <Text color={subLabelColor}>{t("settings.aboutSettings.loadingChangelog")}</Text>
           </Box>
-        ) : currentRelease && currentRelease.body ? (
-          <Box
-            maxH="300px"
-            overflowY="auto"
-            sx={{
-              scrollbarGutter: "stable",
-              "&::-webkit-scrollbar": { width: "4px" },
-              "&::-webkit-scrollbar-track": { background: "transparent" },
-              "&::-webkit-scrollbar-thumb": {
-                background: `${changelogScrollColor}88`,
-                borderRadius: "2px",
-              },
-              "&::-webkit-scrollbar-thumb:hover": { background: changelogScrollColor },
-            }}
-          >
-            <Text color={labelColor} fontSize="sm" lineHeight="1.8" wordBreak="break-word">
-              {currentRelease.body}
-            </Text>
-          </Box>
+        ) : changelogGroups.length || fallbackBody(currentRelease) ? (
+          <ChangelogGroups
+            groups={changelogGroups}
+            body={fallbackBody(currentRelease)}
+            maxH="360px"
+            accentColor={changelogScrollColor}
+          />
         ) : (
           <Box p={4} textAlign="center">
             <Text color={subLabelColor}>{t("settings.aboutSettings.noChangelog")}</Text>
+          </Box>
+        )}
+
+        {/* 收款码：与赞助页、更新弹窗读同一份 sponsors.json，服务器缺配时用内置裁剪图兜底 */}
+        {sponsors && (
+          <Box mt={6} pt={5} borderTop="1px solid" borderColor={hairlineColor}>
+            <Text fontSize="sm" color={subLabelColor} mb={3}>
+              {t("settings.aboutSettings.sponsorHint")}
+            </Text>
+            <HStack spacing={4} align="start">
+              <VStack spacing={2}>
+                <Box
+                  w="132px"
+                  h="132px"
+                  borderRadius="lg"
+                  overflow="hidden"
+                  border="1px solid"
+                  borderColor={qrBorderColor}
+                  bg="white"
+                >
+                  <img
+                    src={sponsors.wechat}
+                    alt={t("settings.sponsorSettings.wechat")}
+                    style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
+                  />
+                </Box>
+                <Text fontSize="xs" color={labelColor}>
+                  {t("settings.sponsorSettings.wechat")}
+                </Text>
+              </VStack>
+              <VStack spacing={2}>
+                <Box
+                  w="132px"
+                  h="132px"
+                  borderRadius="lg"
+                  overflow="hidden"
+                  border="1px solid"
+                  borderColor={qrBorderColor}
+                  bg="white"
+                >
+                  <img
+                    src={sponsors.alipay}
+                    alt={t("settings.sponsorSettings.alipay")}
+                    style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
+                  />
+                </Box>
+                <Text fontSize="xs" color={labelColor}>
+                  {t("settings.sponsorSettings.alipay")}
+                </Text>
+              </VStack>
+              <Box flex={1} />
+            </HStack>
           </Box>
         )}
       </LiquidGlassCard>

@@ -2268,6 +2268,7 @@
       }
     },
     "aboutSettings": {
+      "sponsorHint": "如果 Lunath Box 帮到了你，欢迎请作者杯咖啡",
       "title": "关于",
       "repo": "开源仓库",
       "repoSubtitle": "查看源码",

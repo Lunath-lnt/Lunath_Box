@@ -799,3 +799,37 @@ Lunath_Box_10.0.5.exe    64,493,056 字节  SHA256 8094bb1b371244abe99dacc1814fb
      6 遗留风险 (需用户决定): 提交 342fdef 曾把第三方专有二进制 metasecml.dll (8,836,368 字节) 与
        bdms.node (164,216 字节) 推进公开仓库, 工作树已清空但历史仍可检出。
        彻底清除需删库重建 (与 2026-09-29 凭据泄露同处置), 属破坏性且对外可见的操作, 未擅自执行。
+
+2026-10-02 10.7.2 更新日志排版与收款码轮
+     1 需求: 用户截图指出关于页「当前版本更新内容」把整段日志糊成一片, 要求改成官网那种三分组排版并同步读取网页数据;
+       同时要求把微信/支付宝收款码放进客户端, 并把 C:\Users\Lunath\Pictures 里的两张海报裁成只留二维码。
+     2 收款码裁剪: 按二维码定位几何裁边, 微信 504x504 (177,178 字节) / 支付宝 703x703 (135,817 字节),
+       两张都在浏览器里用 jsQR 实测可解码; 线上 media/ 同名替换, 原海报备份在服务器 /root/backups/qr-poster-20261002/;
+       sponsors.json 的两个链接加 ?v=2, 破掉 nginx 对 /downloads 的 30 天强缓存。
+     3 客户端改动: 新增 src/lib/changelog.ts (直读 https://box.lunath.top/config/changelog.json, 与官网 changelog.html 同一份数据,
+       5 分钟内存缓存加并发去重, 版本号大小写与 v 前缀不敏感, 取不到时回退最新一条)、
+       src/lib/sponsors.ts (invoke get_sponsors, 服务器缺配置时回退内置 public/sponsor)、
+       src/components/changelog-groups.tsx (分组卡片, 绿 琥珀 蓝三色跟随主题, 没有分组结构时退化为纯文本);
+       关于页 AboutSettings 与更新弹窗 UpdateModal 全部改走这三个模块;
+       不再走 /api/releases 的 body —— 服务端 toRelease 把 groups 拼成一整段是糊成一片的根因, 后端一行未改。
+     4 附带修复: 赞助页支付宝回退路径写的是不存在的 /sponsor/alipay.webp, 改为 public/sponsor 里真实打包的 alipay.png;
+       六种语言包各加 settings.aboutSettings.sponsorHint 一条; AboutSettings 里在 JSX 中调用 useColorModeValue 的 hooks 用法上提到组件顶部。
+     5 版本与产物: sync-version 11 处一致 10.7.2; 构建链 17:54:28 起跑 18:10:21 收工,
+       主程序 18:05:54, 卸载器 18:07:30, payload.zip 339 条目 57.4 MB, 安装器 18:10:21;
+       2发布版/Lunath_Box_10.7.2.exe 64,870,912 字节, SHA256 51e64b16e969b068cbe0db96d441f439480272ec9663684488865795718f6f20;
+       10.7.1 安装包移出发布版目录归档到 D:/Lunath_AI/ZCode/stage, 发布版目录只留当前包。
+     6 装机核对: 静默安装 /S 退出码 0, 注册表 DisplayVersion 由 10.7.1 变 10.7.2, 装机 339 文件 116.2 MB,
+       装机 lunathbox.exe 81,862,144 字节 SHA256 3d8182bb27e92b4dc207eaf53319ed3a3c5546b20188cf0b3ea828af6979b8f7;
+       PrintWindow 抓拍主窗口 1543x965, 首页壁纸 公告 硬件 侧栏齐全。
+       关于页视觉核对: 本机鼠标游标被第三方工具钉死在屏幕中心 (SetCursorPos 设了立刻弹回), 合成点击无法驱动已装窗口,
+       改用同一份构建产物 dist 在 headless Edge (Chromium, 与 WebView2 同族内核) 渲染 /settings?section=about,
+       截图存 4进度日志与开源许可/发布版运行截图_10.7.2.png: 三分组卡片排版正常, 两张收款码 naturalWidth 504 与 703 加载成功非破图。
+       未验证项: Tauri 窗口内用鼠标点「设置」的交互路径 (受上述游标限制), 以及更新弹窗的实机弹出。
+     7 上线: 安装包 scp 12.7 秒落 /opt/box-backend/downloads/, 服务器 SHA256 与本地逐字节一致;
+       被替换的旧配置与三个公开页备份在 /root/backups/1072-config/; changelog.json 78 条, 首条 v10.7.2 且 latest 唯一 (修复3 整理4 开源1),
+       downloads.json exe_url、sponsors.json 两个 ?v=2 链接、index/download/changelog 三页版本号 bump 全部就位;
+       公网 18 项校验全通过 (安装包 200 与 64870912 与 MZ 与 SHA256、changelog 首条与分组数、两张收款码哈希、三页版本 chip、/api/releases/latest)。
+     8 数据脏点修复: 上线载荷脚本原先逐块拼字符串解码 HTTPS 响应, 中文多字节字符正好落在分块边界上会被写成乱码,
+       7 条历史日志条目受影响; 改为 Buffer 收齐再一次解码, 重新生成的 changelog.json 乱码计数 0, 与线上逐条比对一致。
+     9 遗留风险 (需用户决定): 提交 342fdef 曾把第三方专有二进制 metasecml.dll (8,836,368 字节) 与 bdms.node (164,216 字节)
+       推进公开仓库, 工作树已清空但历史仍可检出; 彻底清除需删库重建, 属破坏性且对外可见的操作, 未擅自执行。

@@ -2398,6 +2398,7 @@
       }
     },
     "aboutSettings": {
+      "sponsorHint": "If Lunath Box has been useful, consider buying the author a coffee",
       "title": "About",
       "repo": "Open Source Repo",
       "repoSubtitle": "Source code",

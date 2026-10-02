@@ -2070,6 +2070,7 @@
       }
     },
     "aboutSettings": {
+      "sponsorHint": "Lunath Box が役に立ったら、作者にコーヒーを一杯いかがですか",
       "title": "について",
       "repo": "オープンソースリポジトリ",
       "repoSubtitle": "ソースコード",
