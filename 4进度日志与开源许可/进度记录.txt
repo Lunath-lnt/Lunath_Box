@@ -732,3 +732,25 @@ Lunath_Box_10.0.5.exe    64,493,056 字节  SHA256 8094bb1b371244abe99dacc1814fb
     未完成(本轮编辑过程中被局部 JSX/类型错误打回, 已回滚到 clean, 留待下轮):
       服务器预设背景模式(background-context 需加字段与数据源, 已摸底过逻辑路径),
       新 UI 样式与任务控制台排版, 新内置工具, 手机版计划。
+
+  2026-10-02 记录: 10.7.0 收尾发布(已提交)
+     1 安装器编译修复: extract_payload 缺 tauri::Emitter 导入导致 E0599, 补 use tauri::Emitter
+       后重新编成 lunathbox-installer.exe(55,920,640 字节)。本轮安装器改动: 进度事件由
+       假进度兜圈改为 extract_payload 逐文件上报 install:progress(每 5 个文件发射一次),
+       覆盖更新查杀循环上限 20 次(每 300ms 判定, 结束后多等 500ms 放句柄)。
+     2 本地发布: 安装包复制为 2发布版/Lunath_Box_10.7.0.exe, 旧 10.4.0 移入 _历史档;
+       当前最新版.txt 重写(10.7.0 置于「一 当前最新版安装包」, 10.4.0 转入历史段)。
+     3 静默安装实测: /S 退出码 0(约 2.1 秒), 注册表 DisplayVersion=10.7.0,
+       装机 lunathbox.exe 与构建产物逐字节一致(SHA256 29BEC786AF8946615732E47FB7F2FC9056B1A18A19B6BEBCEEE4273F6B5E7D5D),
+       装机 339 文件 115.9 MB, 桌面/开始菜单快捷方式正常; PrintWindow 抓拍主窗口
+       1543x965 存 发布版运行截图_10.7.0.png, 首页硬件/公告/壁纸/侧栏齐全。
+     4 服务端上线: 安装包经 ssh 管道写入 /opt/box-backend/downloads/Lunath_Box_10.7.0.exe,
+       服务器 SHA256 与本地一致; 公网 GET 200 且 MZ 头/55920640 字节正确。
+       服务端配置(不步进版本号): downloads.json/changelog.json 指向 10.7.0,
+       官网推荐五项与赞助收款码此前已上线(见上轮记录)。
+     5 GitCode 发行: v10.7.0 发行版(release_status=latest, 附件 Lunath_Box_10.7.0.exe
+       id=226114, 下载直链 https://gitcode.com/Lunath/Lunath_Box/releases/download/v10.7.0/Lunath_Box_10.7.0.exe),
+       仓库简介当前版本已改 10.7.0。
+     6 遗留: 客户端缺陷 6 项(更新弹窗缺日志正文与收款码 / 更新下载失败待复测 /
+       磁贴墙·任务控制台·次元玻璃排版 / 次元玻璃选中项直角阴影 / 灵动岛点击立即缩回 /
+       整体巡查), 逐项 +0.0.1, 下轮从 10.7.1 起排。
