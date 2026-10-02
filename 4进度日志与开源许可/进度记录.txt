@@ -833,3 +833,8 @@ Lunath_Box_10.0.5.exe    64,493,056 字节  SHA256 8094bb1b371244abe99dacc1814fb
        7 条历史日志条目受影响; 改为 Buffer 收齐再一次解码, 重新生成的 changelog.json 乱码计数 0, 与线上逐条比对一致。
      9 遗留风险 (需用户决定): 提交 342fdef 曾把第三方专有二进制 metasecml.dll (8,836,368 字节) 与 bdms.node (164,216 字节)
        推进公开仓库, 工作树已清空但历史仍可检出; 彻底清除需删库重建, 属破坏性且对外可见的操作, 未擅自执行。
+     10 开源: main 推送 d746785..1dc7f20, 标签 v10.7.2 (标签对象 f2538e1e 指向提交 1dc7f202) 两轮 Git Hooks Checking 均 PASSED;
+       发行版页面 https://gitcode.com/Lunath/Lunath_Box/releases/v10.7.2 标题 Lunath Box v10.7.2, 正文 1,691 字符 49 行,
+       附件 Lunath_Box_10.7.2.exe; release_status=2 (最新版本) 全站唯一, 其余 7 个发行版均为 0;
+       匿名直链实测 GET 200 / 64,870,912 字节 / 首两字节 4D5A / SHA256 与本地逐字节一致;
+       仓库简介「当前版本」10.7.1 改为 10.7.2 并回读确认; 源码快照 2发布版/源码快照_v10.7.2.zip 51,499,592 字节。

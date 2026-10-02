@@ -3,14 +3,14 @@ Lunath Box 发布上线检查清单
 最后更新：2026-10-02 18:35 适用于 v10.7.2
 
 一 代码开源（GitCode）
-  [ ] git push origin main                          推送最新代码
-  [ ] git tag v10.7.2                               打版本标签
-  [ ] git push origin v10.7.2                       推送标签
-  [ ] 发行版页面已创建            https://gitcode.com/Lunath/Lunath_Box/releases/v10.7.2
-  [ ] 安装包 exe 已作为附件上传   匿名下载 GET 200 / 64,870,912 字节 / MZ /
-                                  SHA256 51e64b16…18f6f20 与本地逐字节一致
-  [ ] release_status = latest     v10.7.2 为 2(最新)，其余发行版均为 0，全站唯一
-  [ ] 仓库简介版本号已更新        当前版本 10.7.2（项目接口 PUT 后回读确认）
+  [x] git push origin main        d746785..1dc7f20  Git Hooks Checking [PASSED]  推送最新代码
+  [x] git tag v10.7.2             标签对象 f2538e1e，指向提交 1dc7f2024a4a11d7d3f963a8de6421104ab8e16f
+  [x] git push origin v10.7.2     Git Hooks Checking [PASSED]，远端 tag 列表含 v10.7.2
+  [x] 发行版页面已创建            https://gitcode.com/Lunath/Lunath_Box/releases/v10.7.2
+  [x] 安装包 exe 已作为附件上传   匿名直链 GET 200 / 64,870,912 字节 / MZ /
+                                  SHA256 51e64b16…18f6f20 与本地逐字节一致（实测 8.9 MB/s）
+  [x] release_status = latest     v10.7.2 为 2(最新)，其余 7 个发行版均为 0，全站唯一
+  [x] 仓库简介版本号已更新        当前版本 10.7.2（项目接口 PUT 200 后回读确认）
 
 二 服务器优化
   [x] nginx /downloads/ 直发块    沿用 10.7.0 起的配置，本轮未改 nginx
@@ -35,4 +35,5 @@ Lunath Box 发布上线检查清单
   [x] 发布版运行截图_10.7.2.png 已存（三分组排版 + 两张收款码渲染结果）
   [x] 发行版正文_v10.7.2.md 已写
   [x] 2发布版 目录只放安装包，不放任何说明文档（当前最新版.txt 已按用户要求移除，不再恢复）
-  [ ] 源码打包快照                  git archive 出 v10.7.2 源码快照，与标签提交一致
+  [x] 源码打包快照                  git archive 出 2发布版/源码快照_v10.7.2.zip 51,499,592 字节，
+                                  与标签提交一致；*.zip 被 .gitignore 拦住，不进公开仓库
