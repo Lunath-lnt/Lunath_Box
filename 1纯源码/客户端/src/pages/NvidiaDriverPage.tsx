@@ -575,7 +575,7 @@ export default function NvidiaDriverPage() {
                   )}
                   {diagnostic.export_count === 0 && diagnostic.nvapi64_exists && (
                     <Text fontSize="xs" color="red.500" mt={2}>
-                      ⚠ 该 DLL 没有导出任何函数，可能不是有效的动态链接库
+                      该 DLL 没有导出任何函数，可能不是有效的动态链接库
                     </Text>
                   )}
 

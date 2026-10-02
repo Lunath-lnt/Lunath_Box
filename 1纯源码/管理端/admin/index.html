@@ -225,11 +225,11 @@ details.adv .advbody{padding:16px 0 6px}
         <h3>最新版下载<span class=\"badge c\">客户端</span><span class=\"badge w\">官网</span></h3>
         <p class="sub">玩家在官网下载页点「立即下载」拿到的文件。发新版本的流程：先在「更新日志」添加新版本，安装包用「图片与文件」上传，这里的链接留空即可自动跟随最新版。</p>
         <div class="grid2">
-          <div><div class="hint">版本号（显示在下载页顶部）</div><input id="dl-version" placeholder="如 v10.7.0" style="margin-top:4px"></div>
+          <div><div class="hint">版本号（显示在下载页顶部）</div><input id="dl-version" placeholder="如 v10.7.1" style="margin-top:4px"></div>
           <div><div class="hint">日期</div><input id="dl-date" placeholder="如 2026-09-29" style="margin-top:4px"></div>
         </div>
         <div class="hint" style="margin:14px 0 5px">安装包下载链接（留空 = 自动使用「更新日志」里最新版的安装包）</div>
-        <input id="dl-exe" placeholder="https://box.lunath.top/downloads/Lunath_Box_10.7.0.exe">
+        <input id="dl-exe" placeholder="https://box.lunath.top/downloads/Lunath_Box_10.7.1.exe">
         <div id="dl-current" class="hint" style="margin-top:12px">加载中…</div>
         <div class="row" style="margin-top:18px;margin-bottom:0">
           <button class="btn" type="button" onclick="dlSave()">保存下载配置</button>
@@ -564,7 +564,7 @@ function cgRender(){
   tb.innerHTML=window.__cg.map((e,i)=>{
     const sum=(e.groups||[]).map(g=>g.label+" "+(g.items||[]).length).join(" · ");
     const asset=e.asset?`<span class="nolink">${e.asset.name||"下载"}</span>`:"—";
-    return `<tr><td><b>${e.latest?'★ ':''}${e.version}</b></td><td>${e.date}</td><td>${sum||'—'}</td><td>${asset}</td>
+    return `<tr><td><b>${e.latest?'[最新] ':''}${e.version}</b></td><td>${e.date}</td><td>${sum||'—'}</td><td>${asset}</td>
       <td><button class="btn d sm" onclick="cgDel(${i})">删除</button></td></tr>`;
   }).join("");
 }

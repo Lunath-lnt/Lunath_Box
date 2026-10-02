@@ -1213,6 +1213,13 @@ export function DynamicIslandHost() {
   const itemRef = useRef<IslandItem | null>(item);
   const visibleRef = useRef(false);
   const expandedRef = useRef(false);
+  // 悬停展开时间戳，用于抑制「悬停展开尚未完成时快速点击 → 立刻缩回」的竞态。
+  // 场景：用户鼠标从折叠胶囊上按下 —— mouseenter 触发 playExpand（同步把
+  // expandedRef 置 true），随后 click 事件在同一个手势里到达 handleClick，
+  // 因为 expandedRef 已为 true，直接走了 playCollapse 分支，视觉上就是
+  // "点一下却缩回去，展开动画一闪而过"。修复：hover 展开后 300ms 内的
+  // click 视为同一手势的余波，忽略之，让悬停展开正常播完。
+  const hoverExpandAtRef = useRef(0);
   const lastRevisionRef = useRef(revision);
   const chainRef = useRef<Promise<void>>(Promise.resolve());
   const islandRef = useRef<HTMLDivElement | null>(null);
@@ -1403,6 +1410,7 @@ export function DynamicIslandHost() {
   const handleMouseEnter = useCallback(() => {
     const id = itemRef.current?.id;
     if (!visibleRef.current || !id || expandedRef.current) return;
+    hoverExpandAtRef.current = Date.now();
     run(playExpand);
     hold(id); // 悬停期间不自动关闭
   }, [run, playExpand]);
@@ -1448,6 +1456,10 @@ export function DynamicIslandHost() {
     const it = itemRef.current;
     const id = it?.id;
     if (!it || !id) return;
+    // 悬停展开后 300ms 内的点击视为同一手势的余波：mouseDown 已经触发了
+    // playExpand（expandedRef 同步置 true），如果这里再走 playCollapse 就是
+    // 「点一下立刻缩回去」的错觉。让展开动画播完，本次 click 忽略。
+    if (expandedRef.current && Date.now() - hoverExpandAtRef.current < 300) return;
     if (it.onClick) {
       it.onClick();
       return;

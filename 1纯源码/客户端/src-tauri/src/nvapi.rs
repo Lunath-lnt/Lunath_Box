@@ -1243,7 +1243,7 @@ pub fn diagnose_nvapi() -> NvapiDiagnostic {
             diag.exports.len(),
         );
         if diag.nvapi64_size < 1_000_000 {
-            diag.suggestion = "⚠ 所有 nvapi64.dll 均小于 1 MB，不是 NVIDIA 官方版本！请从 nvidia.com 下载最新驱动，安装时选择「自定义安装 → 清洁安装」。".into();
+            diag.suggestion = "所有 nvapi64.dll 均小于 1 MB，不是 NVIDIA 官方版本！请从 nvidia.com 下载最新驱动，安装时选择「自定义安装 → 清洁安装」。".into();
         } else {
             diag.suggestion = "文件存在但无 NVAPI 导出。尝试 DDU 完全卸载后重装 NVIDIA 驱动。".into();
         }

@@ -754,3 +754,21 @@ Lunath_Box_10.0.5.exe    64,493,056 字节  SHA256 8094bb1b371244abe99dacc1814fb
      6 遗留: 客户端缺陷 6 项(更新弹窗缺日志正文与收款码 / 更新下载失败待复测 /
        磁贴墙·任务控制台·次元玻璃排版 / 次元玻璃选中项直角阴影 / 灵动岛点击立即缩回 /
        整体巡查), 逐项 +0.0.1, 下轮从 10.7.1 起排。
+
+2026-10-02 10.7.1 bug 修复轮
+     1 客户端源码: UpdateModal.tsx 拉 get_sponsors 增加收款码行(未配置时整块隐藏, 不出现破图);
+       mosaic-shell.tsx 快捷磁贴副标题改走 TILE_SUBTITLE 中文映射, 不再渲染 item!.path;
+       glass-shell.tsx 侧栏选中态主题色 2px 描边替换掉 8px 直角阴影;
+       console-shell.tsx 分组小标题加中文注解(GROUP_TAG), 底栏改用当前页面 shortLabel;
+       dynamic-island.tsx 增加 hoverExpandAtRef 与 300ms 抑制窗, 悬停展开动画窗口期内点击不缩回。
+     2 界面文案: 6 份语言包(zh/zh-TW/en/ja/fr/de) 与 DeltaForcePage/NvidiaDriverPage/admin 首页
+       统一去掉装饰性 emoji (灯泡 / 三角感叹 / 咖啡杯 / 五角星), 遵循「严禁 Emoji 图标」红线。
+     3 仓库整理: 客户端顶层 resources/ 里的 qishui-auth 与 binaries/fxvad 已迁到 gitignored
+       的 src-tauri/resources 副本; 管理端 _tmp-check.js/_tmp-patch.cjs 开发临时脚本删除;
+       客户端 .gitignore 加 /resources/ 防呆; 发布前检查.sh 增加 PAT_BIN 阻断规则,
+       命中 bdms.node/metasecml.dll/fxvad.sys 等第三方专有二进制即拒绝打包。
+     4 版本同步: sync-version 11 处客户端/installer/uninstaller package.json + tauri.conf + Cargo.toml/lock 一致 10.7.1;
+       changelog.json 首条 v10.7.1 且 latest 唯一, downloads.json exe_url 指向新包;
+       公开四页 HTML(changelog/download/index/admin) 版本号 bump 到 v10.7.1;
+       更新日志.txt 顶部加 v10.7.1 条目(BOM+CRLF 保持)。
+     5 待办: 打包 10.7.1 安装包 -> 静默安装实测 -> 上传服务器 -> GitCode 发行版 -> 六项公网校验。

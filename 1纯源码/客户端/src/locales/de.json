@@ -258,7 +258,7 @@
       "enableServiceSuccess": "Dienst aktiviert: {{name}}",
       "serviceActionError": "Ändern des Autostart-Typs fehlgeschlagen",
       "serviceAdminRequired": "Zum Ändern des Dienststarttyps sind Administratorrechte erforderlich",
-      "tipTitle": "💡 Tipp",
+      "tipTitle": "Tipp",
       "tipDescription": "Der Startup-Manager hilft Ihnen, alle Autostart-Elemente Ihres Systems anzuzeigen und zu verwalten. Das Deaktivieren unnötiger Elemente kann die Systemstartzeit verkürzen. Gehen Sie vorsichtig vor, da einige Elemente für den normalen Systembetrieb erforderlich sein können."
     },
     "systemOptimize": {
@@ -874,8 +874,8 @@
     "resetSuccess": "Einstellungen auf Standard zurückgesetzt",
     "filterEnabled": "Filter aktiviert",
     "filterDisabled": "Filter deaktiviert",
-    "presetAppliedPrefix": "Voreinstellung ",
-    "presetAppliedSuffix": " angewendet",
+    "presetAppliedPrefix": "Voreinstellung",
+    "presetAppliedSuffix": "angewendet",
     "error": "Vorgang fehlgeschlagen",
     "custom": "Benutzerdefiniert",
     "customDescription": "Benutzerdefinierte Filterparameter",
@@ -1389,7 +1389,7 @@
     "success": "Erfolgreich",
     "restored": "Wiederhergestellt",
     "error": "Fehler",
-    "note": "⚠️ Wichtige Hinweise：\n1. Administratorrechte erforderlich, um die Registrierung zu bearbeiten\n2. Neustart von Spiel oder Computer nach Änderung erforderlich\n3. Diese Funktion unterstützt nur Windows-Systeme und NVIDIA-Grafikkarten\n4. Wenn Änderungen nicht angewendet werden können, versuchen Sie, die Anwendung als Administrator auszuführen",
+    "note": "Wichtige Hinweise：\n1. Administratorrechte erforderlich, um die Registrierung zu bearbeiten\n2. Neustart von Spiel oder Computer nach Änderung erforderlich\n3. Diese Funktion unterstützt nur Windows-Systeme und NVIDIA-Grafikkarten\n4. Wenn Änderungen nicht angewendet werden können, versuchen Sie, die Anwendung als Administrator auszuführen",
     "loading": "Laden..."
   },
   "resolutionConverter": {
@@ -1622,7 +1622,7 @@
     },
     "sponsorSettings": {
       "title": "Entwickler unterstützen",
-      "description": "Wenn Sie Lunath Box nützlich finden, laden Sie den Autor auf einen Kaffee ein ☕",
+      "description": "Wenn Sie Lunath Box nützlich finden, laden Sie den Autor auf einen Kaffee ein",
       "wechat": "WeChat Pay",
       "alipay": "Alipay",
       "thankYou": "Vielen Dank für Ihre Unterstützung!",
@@ -1908,7 +1908,7 @@
     "searchPlaceholder": "Feature-ID oder Name suchen...",
     "searchButton": "Suchen",
     "tipTitle": "Willkommen bei den versteckten Windows-Funktionen",
-    "tipBody": "Sehen Sie versteckte Windows-Funktionen ein und schalten Sie sie um — ausgerollt über den A/B-Experiment-Mechanismus (Velocity-Konfigurationen).\n\nTipps:\n① Suche nach Name oder ID (über 17.000 bekannte Funktionen). Enter drücken oder „Suchen“ klicken;\n② Aktivieren/Deaktivieren schreibt sofort in den Runtime-Speicher und standardmäßig auch in den Boot-Speicher (bleibt nach Neustart);\n③ Bei Problemen verwenden Sie „Zurücksetzen“ am Zeilenende;\n④ Als reine Zahlen angezeigte Einträge sind interne Konfigurationen ohne öffentliche Bedeutung — Änderung nicht empfohlen.\n\n⚠ Experimentelle Funktionen können das System destabilisieren. Ändern Sie nur, was Sie verstehen.",
+    "tipBody": "Sehen Sie versteckte Windows-Funktionen ein und schalten Sie sie um — ausgerollt über den A/B-Experiment-Mechanismus (Velocity-Konfigurationen).\n\nTipps:\n① Suche nach Name oder ID (über 17.000 bekannte Funktionen). Enter drücken oder „Suchen“ klicken;\n② Aktivieren/Deaktivieren schreibt sofort in den Runtime-Speicher und standardmäßig auch in den Boot-Speicher (bleibt nach Neustart);\n③ Bei Problemen verwenden Sie „Zurücksetzen“ am Zeilenende;\n④ Als reine Zahlen angezeigte Einträge sind interne Konfigurationen ohne öffentliche Bedeutung — Änderung nicht empfohlen.\n\nExperimentelle Funktionen können das System destabilisieren. Ändern Sie nur, was Sie verstehen.",
     "tipAck": "Verstanden, losgehen",
     "persistBoot": "Nach Neustart beibehalten",
     "persistBootHint": "Schreibt zusätzlich in den Boot-Speicher, damit die Änderung einen Neustart überdauert",

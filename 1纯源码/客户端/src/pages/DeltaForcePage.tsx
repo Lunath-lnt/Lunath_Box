@@ -569,7 +569,7 @@ const LoadoutCard = memo(function LoadoutCard({
           </Badge>
         </HStack>
         <Text fontSize="sm" color={subTextColor} flexShrink={0} whiteSpace="nowrap">
-          💰 {Number(item.cost).toLocaleString()}
+          {Number(item.cost).toLocaleString()}
         </Text>
       </HStack>
 

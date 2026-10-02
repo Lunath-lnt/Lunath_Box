@@ -258,7 +258,7 @@
       "enableServiceSuccess": "已還原服務: {{name}}",
       "serviceActionError": "修改服務自啟動失敗",
       "serviceAdminRequired": "修改服務啟動類型需要系統管理員權限",
-      "tipTitle": "💡 提示",
+      "tipTitle": "提示",
       "tipDescription": "啟動項管理可以幫助您檢視和管理系統中所有開機自啟的專案。禁用不必要的啟動項可以加快系統開機速度。請謹慎操作，某些系統啟動項可能為系統正常執行所必需。"
     },
     "systemOptimize": {
@@ -859,8 +859,8 @@
     "resetSuccess": "已恢復預設設定",
     "filterEnabled": "濾鏡已啟用",
     "filterDisabled": "濾鏡已停用",
-    "presetAppliedPrefix": "已套用 ",
-    "presetAppliedSuffix": " 預設",
+    "presetAppliedPrefix": "已套用",
+    "presetAppliedSuffix": "預設",
     "error": "操作失敗",
     "custom": "自訂",
     "customDescription": "自訂濾鏡參數",
@@ -1374,7 +1374,7 @@
     "success": "操作成功",
     "restored": "已還原",
     "error": "操作失敗",
-    "note": "⚠️ 重要提示：\n1. 需要管理員權限才能修改登錄檔\n2. 修改後需要重新啟動遊戲或電腦才能生效\n3. 此功能僅支援 Windows 系統和 NVIDIA 顯卡\n4. 如果無法套用，請嘗試以管理員身分執行應用",
+    "note": "重要提示：\n1. 需要管理員權限才能修改登錄檔\n2. 修改後需要重新啟動遊戲或電腦才能生效\n3. 此功能僅支援 Windows 系統和 NVIDIA 顯卡\n4. 如果無法套用，請嘗試以管理員身分執行應用",
     "loading": "載入中..."
   },
   "resolutionConverter": {
@@ -1607,7 +1607,7 @@
     },
     "sponsorSettings": {
       "title": "支持開發者",
-      "description": "如果您覺得 Lunath Box 對您有幫助，歡迎請作者喝杯咖啡 ☕",
+      "description": "如果您覺得 Lunath Box 對您有幫助，歡迎請作者喝杯咖啡",
       "wechat": "微信支付",
       "alipay": "支付寶",
       "thankYou": "感謝您的支持！",
@@ -1893,7 +1893,7 @@
     "searchPlaceholder": "搜尋功能 ID 或名稱...",
     "searchButton": "搜尋",
     "tipTitle": "歡迎使用「Windows 隱藏功能」",
-    "tipBody": "這裡可以查看和切換 Windows 透過 A/B 實驗機制灰度放量的隱藏功能開關（Velocity 功能設定）。\n\n使用建議：\n① 用名稱或 ID 搜尋功能（支援 17000+ 已知功能），輸入後按 Enter 或點擊「搜尋」；\n② 啟用/停用立即寫入 Runtime 生效，預設同時寫入 Boot 儲存（重開後保持生效）；\n③ 出問題可用行尾的「重設」按鈕恢復預設；\n④ 顯示為純數字的條目是系統內部設定，Microsoft 未公開含義，不建議修改。\n\n⚠ 實驗功能可能導致系統不穩定，請只修改你了解的功能。",
+    "tipBody": "這裡可以查看和切換 Windows 透過 A/B 實驗機制灰度放量的隱藏功能開關（Velocity 功能設定）。\n\n使用建議：\n① 用名稱或 ID 搜尋功能（支援 17000+ 已知功能），輸入後按 Enter 或點擊「搜尋」；\n② 啟用/停用立即寫入 Runtime 生效，預設同時寫入 Boot 儲存（重開後保持生效）；\n③ 出問題可用行尾的「重設」按鈕恢復預設；\n④ 顯示為純數字的條目是系統內部設定，Microsoft 未公開含義，不建議修改。\n\n實驗功能可能導致系統不穩定，請只修改你了解的功能。",
     "tipAck": "我已了解，開始使用",
     "persistBoot": "重開後保持生效",
     "persistBootHint": "同時寫入 Boot 儲存，重新開機後仍然生效",

@@ -6,6 +6,14 @@ import { ContentFrame, NavGlyph, useSurface, StyleWash } from "./shared";
 
 const TILE_PATHS = ["/optimization", "/music", "/hardware", "/settings"];
 
+/** 主页面快捷磁贴的中文副标题：按路由固定文案，不随语言切换（磁贴风格化布局按字面渲染）。 */
+const TILE_SUBTITLE: Record<string, string> = {
+  "/optimization": "一键提速与清理",
+  "/music": "无损在线播放",
+  "/hardware": "实时硬件与温度",
+  "/settings": "外观与偏好设置",
+};
+
 /** 磁贴墙：顶部分段导航 + 主页快捷大磁贴，搜索留在标题栏 */
 export function MosaicShell({ children }: { children: ReactNode }) {
   const items = useNavItems();
@@ -101,7 +109,7 @@ export function MosaicShell({ children }: { children: ReactNode }) {
                       {item!.shortLabel}
                     </Text>
                     <Text fontSize="11.5px" color={s.muted}>
-                      {item!.path}
+                      {TILE_SUBTITLE[item!.path] ?? item!.ariaLabel}
                     </Text>
                   </Box>
                 </Flex>

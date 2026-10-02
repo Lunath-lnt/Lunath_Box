@@ -329,7 +329,7 @@
       "enableServiceSuccess": "已恢复服务: {{name}}",
       "serviceActionError": "修改服务自启动失败",
       "serviceAdminRequired": "修改服务启动类型需要管理员权限",
-      "tipTitle": "💡 提示",
+      "tipTitle": "提示",
       "tipDescription": "启动项管理可以帮助您查看和管理系统中所有开机自启的项目。禁用不必要的启动项可以加快系统开机速度。请谨慎操作，某些系统启动项可能为系统正常运行所必需。"
     },
     "memoryLimit": {
@@ -1048,8 +1048,8 @@
     "resetSuccess": "已恢复默认设置",
     "filterEnabled": "滤镜已启用",
     "filterDisabled": "滤镜已禁用",
-    "presetAppliedPrefix": "已应用 ",
-    "presetAppliedSuffix": " 预设",
+    "presetAppliedPrefix": "已应用",
+    "presetAppliedSuffix": "预设",
     "error": "操作失败",
     "custom": "自定义",
     "customDescription": "自定义滤镜参数",
@@ -1574,7 +1574,7 @@
     "restoreError": "恢复失败",
     "scanError": "扫描失败",
     "errorDenied": "权限不足：此条目位于系统注册表（HKLM/HKCR），需要管理员权限。请以管理员身份运行本程序后再试。",
-    "tipTitle": "💡 提示",
+    "tipTitle": "提示",
     "tipDescription": "隐藏操作会将条目移入备份位置（可随时恢复），不会删除注册表数据。勾选多余网盘、OneDrive 等可让「此电脑」更清爽。系统级项在非管理员权限下操作可能弹出 UAC，失败时请以管理员身份运行。",
     "scanning": "正在扫描..."
   },
@@ -1659,7 +1659,7 @@
     "searchPlaceholder": "搜索功能 ID 或名称...",
     "searchButton": "搜索",
     "tipTitle": "欢迎使用「Windows 隐藏功能」",
-    "tipBody": "这里可以查看和切换 Windows 通过 A/B 实验机制灰度放量的隐藏功能开关（Velocity 功能配置）。\n\n使用建议：\n① 用名称或 ID 搜索功能（支持 17000+ 已知功能），输入后按回车或点击「搜索」；\n② 启用/禁用立即写入 Runtime 生效，默认同时写入 Boot 存储（重启后保持生效）；\n③ 出问题可用行尾的「重置」按钮恢复默认；\n④ 显示为纯数字的条目是系统内部配置，Microsoft 未公开含义，不建议修改。\n\n⚠ 实验功能可能导致系统不稳定，请只修改你了解的功能。",
+    "tipBody": "这里可以查看和切换 Windows 通过 A/B 实验机制灰度放量的隐藏功能开关（Velocity 功能配置）。\n\n使用建议：\n① 用名称或 ID 搜索功能（支持 17000+ 已知功能），输入后按回车或点击「搜索」；\n② 启用/禁用立即写入 Runtime 生效，默认同时写入 Boot 存储（重启后保持生效）；\n③ 出问题可用行尾的「重置」按钮恢复默认；\n④ 显示为纯数字的条目是系统内部配置，Microsoft 未公开含义，不建议修改。\n\n实验功能可能导致系统不稳定，请只修改你了解的功能。",
     "tipAck": "我已了解，开始使用",
     "persistBoot": "重启后保持生效",
     "persistBootHint": "同时写入 Boot 存储，重启后仍然生效",
@@ -1981,7 +1981,7 @@
     "success": "操作成功",
     "restored": "已恢复",
     "error": "操作失败",
-    "note": "⚠️ 重要提示：\n1. 需要管理员权限才能修改注册表\n2. 修改后需要重启游戏或电脑才能生效\n3. 此功能仅支持 Windows 系统和 NVIDIA 显卡\n4. 如果无法应用，请尝试以管理员身份运行应用",
+    "note": "重要提示：\n1. 需要管理员权限才能修改注册表\n2. 修改后需要重启游戏或电脑才能生效\n3. 此功能仅支持 Windows 系统和 NVIDIA 显卡\n4. 如果无法应用，请尝试以管理员身份运行应用",
     "loading": "加载中..."
   },
   "settings": {
@@ -2255,7 +2255,7 @@
     },
     "sponsorSettings": {
       "title": "支持开发者",
-      "description": "如果您觉得 Lunath Box 对您有帮助，欢迎请作者喝杯咖啡 ☕",
+      "description": "如果您觉得 Lunath Box 对您有帮助，欢迎请作者喝杯咖啡",
       "wechat": "微信支付",
       "alipay": "支付宝",
       "thankYou": "感谢您的支持！",
@@ -2670,7 +2670,7 @@
     "enableSuccess": "Windows 更新已成功恢复",
     "disableError": "关闭失败",
     "enableError": "恢复失败",
-    "warningTitle": "⚠️ 请注意",
+    "warningTitle": "请注意",
     "warningDesc": "关闭 Windows 更新后将不再接收安全补丁和功能更新。建议定期手动检查更新，或在需要时再开启。",
     "pauseCard": {
       "title": "暂停 Windows 更新（1000 周）",
@@ -2684,7 +2684,7 @@
       "restoreSuccess": "已成功恢复更新注册表",
       "applyError": "写入暂停更新失败",
       "restoreError": "恢复更新失败",
-      "manualHintTitle": "💡 重要提示",
+      "manualHintTitle": "重要提示",
       "manualHint": "写入成功后，请打开「设置 → Windows 更新 → 暂停更新」手动调整暂停周数为最大值，否则注册表时间无法生效。"
     },
     "defenderCard": {
@@ -2699,7 +2699,7 @@
       "restoreSuccess": "已成功恢复 Windows Defender",
       "applyError": "关闭 Windows Defender 失败",
       "restoreError": "恢复 Windows Defender 失败",
-      "manualHintTitle": "⚠️ 请注意",
+      "manualHintTitle": "请注意",
       "manualHint": "关闭后系统将不再提供病毒与威胁防护。若「篡改防护」处于开启状态，Windows 可能会自动重置这些策略，需先在 Defender 设置中关闭「篡改防护」才能生效。"
     },
     "checking": "正在检查状态..."

@@ -326,7 +326,7 @@
       "enableServiceSuccess": "Service enabled: {{name}}",
       "serviceActionError": "Failed to change service start type",
       "serviceAdminRequired": "Administrator rights required to change service start type",
-      "tipTitle": "💡 Tip",
+      "tipTitle": "Tip",
       "tipDescription": "Startup Manager helps you view and manage all auto-start items on your system. Disabling unnecessary startup items can speed up system boot time. Please proceed with caution, as some system startup items may be required for normal operation."
     },
     "systemOptimize": {
@@ -1241,8 +1241,8 @@
     "resetSuccess": "Settings reset to default",
     "filterEnabled": "Filter enabled",
     "filterDisabled": "Filter disabled",
-    "presetAppliedPrefix": "Applied ",
-    "presetAppliedSuffix": " preset",
+    "presetAppliedPrefix": "Applied",
+    "presetAppliedSuffix": "preset",
     "error": "Operation failed",
     "custom": "Custom",
     "customDescription": "Custom filter parameters",
@@ -1729,7 +1729,7 @@
     "restoreError": "Failed to restore",
     "scanError": "Failed to scan",
     "errorDenied": "Access denied: this entry lives under a system registry hive (HKLM/HKCR) and needs administrator rights. Please run this program as administrator and retry.",
-    "tipTitle": "💡 Tip",
+    "tipTitle": "Tip",
     "tipDescription": "Hiding moves an entry to a backup location (restorable anytime) and never deletes registry data. Clean up extra drives, OneDrive etc. to keep This PC tidy. System-level items may trigger a UAC prompt under non-admin; if that fails, run as administrator.",
     "scanning": "Scanning..."
   },
@@ -1814,7 +1814,7 @@
     "searchPlaceholder": "Search feature ID or name...",
     "searchButton": "Search",
     "tipTitle": "Welcome to Windows Hidden Features",
-    "tipBody": "View and toggle hidden Windows features rolled out through the A/B experiment mechanism (Velocity feature configurations).\n\nTips:\n① Search by name or ID (17,000+ known features). Press Enter or click 'Search';\n② Enable/disable writes to the Runtime store immediately and, by default, also to the Boot store (persists across reboots);\n③ If something breaks, use the 'Reset' button on the row to restore defaults;\n④ Entries shown as plain numbers are internal system configs with no public meaning — not recommended to modify.\n\n⚠ Experimental features may destabilize the system. Only change features you understand.",
+    "tipBody": "View and toggle hidden Windows features rolled out through the A/B experiment mechanism (Velocity feature configurations).\n\nTips:\n① Search by name or ID (17,000+ known features). Press Enter or click 'Search';\n② Enable/disable writes to the Runtime store immediately and, by default, also to the Boot store (persists across reboots);\n③ If something breaks, use the 'Reset' button on the row to restore defaults;\n④ Entries shown as plain numbers are internal system configs with no public meaning — not recommended to modify.\n\nExperimental features may destabilize the system. Only change features you understand.",
     "tipAck": "Got it, start",
     "persistBoot": "Persist after reboot",
     "persistBootHint": "Also writes to the Boot store so the change survives a reboot",
@@ -2111,7 +2111,7 @@
     "success": "Success",
     "restored": "Restored",
     "error": "Error",
-    "note": "⚠️ Important Notes:\n1. Administrator privileges required to modify the registry\n2. Requires restarting the game or computer to take effect\n3. Only supports Windows systems and NVIDIA GPUs\n4. If you can't apply changes, try running as Administrator",
+    "note": "Important Notes:\n1. Administrator privileges required to modify the registry\n2. Requires restarting the game or computer to take effect\n3. Only supports Windows systems and NVIDIA GPUs\n4. If you can't apply changes, try running as Administrator",
     "loading": "Loading..."
   },
   "settings": {
@@ -2385,7 +2385,7 @@
     },
     "sponsorSettings": {
       "title": "Support the Developer",
-      "description": "If you find Lunath Box helpful, consider buying the author a coffee ☕",
+      "description": "If you find Lunath Box helpful, consider buying the author a coffee",
       "wechat": "WeChat Pay",
       "alipay": "Alipay",
       "thankYou": "Thank you for your support!",
@@ -2793,7 +2793,7 @@
     "enableSuccess": "Windows Update has been successfully restored",
     "disableError": "Disable failed",
     "enableError": "Restore failed",
-    "warningTitle": "⚠️ Warning",
+    "warningTitle": "Warning",
     "warningDesc": "After disabling Windows Update, you will no longer receive security patches and feature updates. It is recommended to manually check for updates periodically or re-enable when needed.",
     "pauseCard": {
       "title": "Pause Windows Update (1000 Weeks)",
@@ -2807,7 +2807,7 @@
       "restoreSuccess": "Successfully restored update registry",
       "applyError": "Failed to write pause update",
       "restoreError": "Failed to restore update",
-      "manualHintTitle": "💡 Important Note",
+      "manualHintTitle": "Important Note",
       "manualHint": "After writing successfully, open Settings → Windows Update → Pause Updates and manually adjust the pause duration to the maximum value, otherwise the registry time will not take effect."
     },
     "defenderCard": {
@@ -2822,7 +2822,7 @@
       "restoreSuccess": "Windows Defender has been successfully restored",
       "applyError": "Failed to disable Windows Defender",
       "restoreError": "Failed to restore Windows Defender",
-      "manualHintTitle": "⚠️ Warning",
+      "manualHintTitle": "Warning",
       "manualHint": "After disabling, the system will no longer provide virus and threat protection. If 'Tamper Protection' is on, Windows may reset these policies automatically. Turn off 'Tamper Protection' in Defender settings first for this to take effect."
     },
     "checking": "Checking status..."

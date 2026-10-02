@@ -8,6 +8,13 @@ import { ContentFrame, NavGlyph, useSurface, StyleWash } from "./shared";
 
 const MONO = "ui-monospace, Consolas, 'Cascadia Mono', Menlo, monospace";
 const GROUP_ORDER: Array<"系统" | "优化" | "娱乐" | "其他"> = ["系统", "优化", "娱乐", "其他"];
+/** 分组小标题用等宽大写拉丁标签，比直接把中文 .toUpperCase()（无变化、还占更窄字号）易读 */
+const GROUP_TAG: Record<(typeof GROUP_ORDER)[number], string> = {
+  系统: "SYSTEM",
+  优化: "OPTIMIZE",
+  娱乐: "FUN",
+  其他: "TOOLS",
+};
 
 /** 任务控制台：左侧分组导航 + 等宽排版 + 底部状态栏 */
 export function ConsoleShell({ children }: { children: ReactNode }) {
@@ -48,7 +55,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
           return (
             <Box key={group} mb={5}>
               <Text fontFamily={MONO} fontSize="10px" letterSpacing="0.14em" color={s.muted} mb={1.5}>
-                {group.toUpperCase()}
+                {GROUP_TAG[group]} · {group}
               </Text>
               {rows.map((item) => {
                 const isActive = item.path === location.pathname;
@@ -104,7 +111,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
         zIndex={997}
       >
         <Text as="span" color={s.accent}>
-          {location.pathname}
+          {items.find((i) => i.path === location.pathname)?.shortLabel ?? location.pathname}
         </Text>
         <Text as="span">Lunath Box {APP_VERSION_TAG}</Text>
         <Text as="span" ml="auto">

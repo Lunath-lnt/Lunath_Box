@@ -258,7 +258,7 @@
       "enableServiceSuccess": "Service activé : {{name}}",
       "serviceActionError": "Échec de la modification du type d'autostart",
       "serviceAdminRequired": "Des droits d'administrateur sont requis pour modifier le type de démarrage",
-      "tipTitle": "💡 Astuce",
+      "tipTitle": "Astuce",
       "tipDescription": "Le gestionnaire de démarrage vous aide à voir et gérer tous les éléments de démarrage automatique de votre système. La désactivation des éléments inutiles peut accélérer le démarrage. Soyez prudent, certains éléments peuvent être nécessaires au fonctionnement normal du système."
     },
     "systemOptimize": {
@@ -874,8 +874,8 @@
     "resetSuccess": "Paramètres réinitialisés par défaut",
     "filterEnabled": "Filtre activé",
     "filterDisabled": "Filtre désactivé",
-    "presetAppliedPrefix": "Préréglage ",
-    "presetAppliedSuffix": " appliqué",
+    "presetAppliedPrefix": "Préréglage",
+    "presetAppliedSuffix": "appliqué",
     "error": "L'opération a échoué",
     "custom": "Personnalisé",
     "customDescription": "Paramètres de filtre personnalisés",
@@ -1380,7 +1380,7 @@
     "success": "Succès",
     "restored": "Restauré",
     "error": "Erreur",
-    "note": "⚠️ Remarques importantes :\n1. Privilèges d'administrateur nécessaires pour modifier le registre\n2. Redémarrage du jeu ou de l'ordinateur nécessaire après modification\n3. Cette fonction ne prend en charge que Windows et les cartes graphiques NVIDIA\n4. Si vous ne pouvez pas appliquer les modifications, essayez d'exécuter l'application en administrateur",
+    "note": "Remarques importantes :\n1. Privilèges d'administrateur nécessaires pour modifier le registre\n2. Redémarrage du jeu ou de l'ordinateur nécessaire après modification\n3. Cette fonction ne prend en charge que Windows et les cartes graphiques NVIDIA\n4. Si vous ne pouvez pas appliquer les modifications, essayez d'exécuter l'application en administrateur",
     "loading": "Chargement..."
   },
   "resolutionConverter": {
@@ -1613,7 +1613,7 @@
     },
     "sponsorSettings": {
       "title": "Soutenir le développeur",
-      "description": "Si vous trouvez Lunath Box utile, offrez un café à l'auteur ☕",
+      "description": "Si vous trouvez Lunath Box utile, offrez un café à l'auteur",
       "wechat": "WeChat Pay",
       "alipay": "Alipay",
       "thankYou": "Merci pour votre soutien !",
@@ -1899,7 +1899,7 @@
     "searchPlaceholder": "Rechercher par ID ou nom...",
     "searchButton": "Rechercher",
     "tipTitle": "Bienvenue dans les fonctionnalités masquées",
-    "tipBody": "Consultez et basculez les fonctions masquées de Windows déployées via le mécanisme d'expérimentation A/B (configurations Velocity).\n\nConseils :\n① Recherchez par nom ou ID (plus de 17 000 fonctions connues). Appuyez sur Entrée ou cliquez sur « Rechercher » ;\n② Activer/désactiver écrit immédiatement dans le magasin Runtime et, par défaut, aussi dans le magasin Boot (persiste après redémarrage) ;\n③ En cas de problème, utilisez le bouton « Réinitialiser » en fin de ligne ;\n④ Les entrées affichées en chiffres sont des configurations internes sans signification publique — modification déconseillée.\n\n⚠ Les fonctions expérimentales peuvent déstabiliser le système. Ne modifiez que ce que vous comprenez.",
+    "tipBody": "Consultez et basculez les fonctions masquées de Windows déployées via le mécanisme d'expérimentation A/B (configurations Velocity).\n\nConseils :\n① Recherchez par nom ou ID (plus de 17 000 fonctions connues). Appuyez sur Entrée ou cliquez sur « Rechercher » ;\n② Activer/désactiver écrit immédiatement dans le magasin Runtime et, par défaut, aussi dans le magasin Boot (persiste après redémarrage) ;\n③ En cas de problème, utilisez le bouton « Réinitialiser » en fin de ligne ;\n④ Les entrées affichées en chiffres sont des configurations internes sans signification publique — modification déconseillée.\n\nLes fonctions expérimentales peuvent déstabiliser le système. Ne modifiez que ce que vous comprenez.",
     "tipAck": "Compris, commencer",
     "persistBoot": "Conserver après redémarrage",
     "persistBootHint": "Écrit également dans le magasin Boot pour que le changement survive au redémarrage",

@@ -1,6 +1,6 @@
 [package]
 name = "uninstlunathbox"
-version = "10.7.0"
+version = "10.7.1"
 description = "LunathBox Uninstaller"
 authors = ["Lunath"]
 edition = "2021"

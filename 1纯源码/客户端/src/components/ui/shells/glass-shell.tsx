@@ -86,9 +86,7 @@ export function GlassShell({ children }: { children: ReactNode }) {
                 color={isActive ? activeText : s.text}
                 boxShadow={
                   isActive
-                    ? s.dark
-                      ? "0 8px 22px rgba(0,0,0,0.45)"
-                      : "0 8px 20px rgba(15,23,42,0.2)"
+                    ? `0 0 0 2px ${s.accent}, 0 2px 10px rgba(0,0,0,0.08)`
                     : "0 2px 10px rgba(15,23,42,0.06)"
                 }
                 backdropFilter={isActive ? "none" : "blur(14px) saturate(160%)"}
