@@ -1562,6 +1562,17 @@
       "uiStyleHint": "Appliqué immédiatement. L'ordre et l'affichage de la navigation sont communs à tous les styles.",
       "uiStyleChanged": "Style d'interface modifié",
       "uiStyleCurrent": "Actuel",
+      "quality": "Rendu de l'interface",
+      "motionLabel": "Animations de l'interface",
+      "motionDesc": "Transitions au changement de page, au survol et à la pression. Désactivées par défaut si le système demande une réduction des animations.",
+      "motionOff": "Désactivées",
+      "motionStandard": "Standard",
+      "motionRich": "Raffinées",
+      "shadowLabel": "Ombre des cartes",
+      "shadowDesc": "Intensité de l'ombre portée des cartes et de la barre latérale sur le fond d'écran. Purement visuelle, sans impact sur les performances.",
+      "shadowSoft": "Discrète",
+      "shadowStandard": "Standard",
+      "shadowBold": "Marquée",
       "themeStyles": {
         "light": "Clair",
         "dark": "Sombre"

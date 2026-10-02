@@ -2295,6 +2295,17 @@
       "uiStyleHint": "Applies instantly. Nav order and visibility are shared across styles; switch back to Classic anytime.",
       "uiStyleChanged": "Interface style changed",
       "uiStyleCurrent": "Current",
+      "quality": "Interface Feel",
+      "motionLabel": "Interface Motion",
+      "motionDesc": "Transitions for page changes, hover and press. Defaults to Off when the system asks for reduced motion.",
+      "motionOff": "Off",
+      "motionStandard": "Standard",
+      "motionRich": "Refined",
+      "shadowLabel": "Card Shadow",
+      "shadowDesc": "How strongly cards and the sidebar cast a shadow on the wallpaper. Purely visual, no performance impact.",
+      "shadowSoft": "Subtle",
+      "shadowStandard": "Standard",
+      "shadowBold": "Pronounced",
       "themeStyles": {
         "light": "Light",
         "dark": "Dark"

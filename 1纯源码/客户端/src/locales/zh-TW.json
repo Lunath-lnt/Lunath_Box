@@ -1556,6 +1556,17 @@
       "uiStyleHint": "切換立即生效；導覽排序與顯示設定各風格共用，不滿意可隨時切回經典側欄。",
       "uiStyleChanged": "介面風格已切換",
       "uiStyleCurrent": "目前使用",
+      "quality": "介面質感",
+      "motionLabel": "介面動態",
+      "motionDesc": "頁面切換、游標懸停與按壓的過渡。系統開啟「減少動態效果」時預設為「關閉」。",
+      "motionOff": "關閉",
+      "motionStandard": "標準",
+      "motionRich": "細膩",
+      "shadowLabel": "卡片陰影",
+      "shadowDesc": "卡片與側欄投影在桌布上的濃淡，只影響觀感，不影響效能。",
+      "shadowSoft": "輕柔",
+      "shadowStandard": "標準",
+      "shadowBold": "明顯",
       "themeStyles": {
         "light": "淺色",
         "dark": "深色"

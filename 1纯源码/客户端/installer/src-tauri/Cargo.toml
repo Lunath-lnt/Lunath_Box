@@ -1,6 +1,6 @@
 [package]
 name = "lunathbox-installer"
-version = "10.7.3"
+version = "11.0.0"
 description = "LunathBox Installer"
 authors = ["Lunath"]
 edition = "2021"

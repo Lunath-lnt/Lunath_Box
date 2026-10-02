@@ -570,6 +570,7 @@ export default function GameLauncher() {
       overflow="hidden"
       display="flex"
       flexDirection="column"
+      className="lunath-resize-card"
     >
       {/* 左边缘拖拽手柄 */}
       <Box
@@ -611,6 +612,7 @@ export default function GameLauncher() {
         onMouseDown={onResizeStart("corner")}
       >
         <Box
+          className="lunath-resize-grip"
           position="absolute"
           left="2px"
           top="2px"

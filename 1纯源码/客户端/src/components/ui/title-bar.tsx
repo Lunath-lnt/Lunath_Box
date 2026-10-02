@@ -39,6 +39,27 @@ export function TitleBar() {
     };
   }, []);
 
+  /**
+   * 顶栏遮挡：主滚动区从 y=0 起，顶栏是浮在上面的 48px 透明条。
+   * 页面一下滚，卡片和标题就会滑进这条带子里，和搜索框、窗口按钮叠在一起
+   * （用户圈的"板块重叠"就是这个场景）。
+   * 这里只负责打一个 data-scrolled 标记，遮罩长什么样交给 index.css，
+   * 六种壳和深浅色各自决定观感，组件不掺和样式。
+   * scroll 不冒泡，但会在捕获阶段经过 window，所以监听 window 就不用管
+   * 滚动容器换壳重挂的问题。
+   */
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = (e: Event) => {
+      const t = e.target as HTMLElement | null;
+      if (!t || t.id !== "app-main-scroll") return;
+      const on = t.scrollTop > 6;
+      setScrolled((prev) => (prev === on ? prev : on));
+    };
+    window.addEventListener("scroll", onScroll, true);
+    return () => window.removeEventListener("scroll", onScroll, true);
+  }, []);
+
   useEffect(() => {
     (async () => {
       // lunathbox_search_bar_enabled
@@ -226,8 +247,13 @@ export function TitleBar() {
         h="48px"
         zIndex={999}
         className="lunathbox-titlebar"
+        data-scrolled={scrolled ? "1" : "0"}
         onMouseDown={handleMouseDown}
       >
+        {/* 遮罩层：只在有壁纸且页面已下滚时由 CSS 点亮，向下多铺 20px 做渐隐。
+            z-index 用 -1：它落在顶栏这个层叠上下文内部，压得住底下的页面内容，
+            又不会盖住搜索框和窗口按钮。 */}
+        <Box className="lunathbox-titlebar-scrim" aria-hidden />
         <Flex justify="space-between" align="center" h="full" pl={4} pr={4}>
           <Flex
             align="center"

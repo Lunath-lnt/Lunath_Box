@@ -17,7 +17,11 @@ import { ThemeModeProvider } from "./contexts/theme-mode-context";
 import { UiStyleProvider } from "./contexts/ui-style-context";
 import { LiquidGlassSvgFilter } from "./components/special/liquid-glass-svg-filter";
 import theme from "./lib/theme";
+import { initAppearanceQuality } from "./lib/appearance-quality";
 import { mockIPC, mockWindows, mockConvertFileSrc } from "@tauri-apps/api/mocks";
+
+// 动效/阴影档位在第一帧之前写到 <html> 上，避免"先按默认档画一帧再切档"的跳变
+initAppearanceQuality();
 
 // Mock Tauri APIs when running in browser dev mode (no top-level await needed)
 if (typeof window !== "undefined" && !("__TAURI_INTERNALS__" in window)) {

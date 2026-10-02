@@ -64,7 +64,21 @@ import { IS_STORE_BUILD } from "@/lib/build-flags";
 import { APP_VERSION } from "@/lib/app-version";
 import { PRESET_COLORS, hexToRgba } from "@/lib/color-utils";
 import { CustomColorPicker } from "@/components/special/custom-color-picker";
-import { fetchChangelogForVersion, normalizeGroups, fallbackBody, type ChangelogEntry } from "@/lib/changelog";
+import { fetchChangelogForVersion, resolveGroups, fallbackBody, type ChangelogEntry } from "@/lib/changelog";
+import {
+  MOTION_KEY,
+  MOTION_LEVELS,
+  SHADOW_KEY,
+  SHADOW_LEVELS,
+  applyMotionLevel,
+  applyShadowLevel,
+  defaultMotionLevel,
+  pickSaved,
+  readMotionLevel,
+  readShadowLevel,
+  type MotionLevel,
+  type ShadowLevel,
+} from "@/lib/appearance-quality";
 import { ChangelogGroups } from "@/components/changelog-groups";
 import { fetchSponsorQr, type SponsorQr } from "@/lib/sponsors";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
@@ -1693,6 +1707,57 @@ function AppearanceSettings() {
     setMrCustomColor,
   } = useBackground();
   const videoPreviewSrc = useMemo(() => dynamicBgVideo ? convertFileSrc(dynamicBgVideo) : null, [dynamicBgVideo]);
+  /**
+   * 界面质感：动效等级 + 阴影强度。
+   * 档位真正生效靠写在 <html> 的两个 data 属性上（样式全在 index.css），
+   * 这里只负责"读出来给下拉框、改出去立刻生效并存档"。
+   * 读档顺序与其它设置项一致：settings.json 优先，读不到再退 localStorage，
+   * 都没有就用默认档（动效默认还会看系统的"减少动态效果"）。
+   */
+  const [motionLevel, setMotionLevel] = useState<MotionLevel>(readMotionLevel);
+  const [shadowLevel, setShadowLevel] = useState<ShadowLevel>(readShadowLevel);
+  useEffect(() => {
+    (async () => {
+      const m = pickSaved<MotionLevel>(await store.get<string>(MOTION_KEY), MOTION_KEY, MOTION_LEVELS, defaultMotionLevel());
+      const s = pickSaved<ShadowLevel>(await store.get<string>(SHADOW_KEY), SHADOW_KEY, SHADOW_LEVELS, "standard");
+      setMotionLevel(m);
+      setShadowLevel(s);
+      applyMotionLevel(m);
+      applyShadowLevel(s);
+    })();
+  }, []);
+  const changeMotionLevel = (next: string) => {
+    if (!MOTION_LEVELS.includes(next as MotionLevel)) return;
+    const v = next as MotionLevel;
+    setMotionLevel(v);
+    applyMotionLevel(v);
+    localStorage.setItem(MOTION_KEY, v);
+    store.set(MOTION_KEY, v).then(() => store.save());
+  };
+  const changeShadowLevel = (next: string) => {
+    if (!SHADOW_LEVELS.includes(next as ShadowLevel)) return;
+    const v = next as ShadowLevel;
+    setShadowLevel(v);
+    applyShadowLevel(v);
+    localStorage.setItem(SHADOW_KEY, v);
+    store.set(SHADOW_KEY, v).then(() => store.save());
+  };
+  const motionOptions = useMemo(
+    () => [
+      { value: "off", label: t("settings.appearanceSettings.motionOff") },
+      { value: "standard", label: t("settings.appearanceSettings.motionStandard") },
+      { value: "rich", label: t("settings.appearanceSettings.motionRich") },
+    ],
+    [t]
+  );
+  const shadowOptions = useMemo(
+    () => [
+      { value: "soft", label: t("settings.appearanceSettings.shadowSoft") },
+      { value: "standard", label: t("settings.appearanceSettings.shadowStandard") },
+      { value: "bold", label: t("settings.appearanceSettings.shadowBold") },
+    ],
+    [t]
+  );
   const titleColor = useColorModeValue("gray.800", "#ffffff");
   const cardBorder = useColorModeValue("gray.200", "#333333");
   const labelColor = useColorModeValue("gray.700", "#ffffff");
@@ -1870,6 +1935,46 @@ function AppearanceSettings() {
         <Text fontSize="xs" color={subLabelColor} mt={2}>
           {t("settings.appearanceSettings.uiStyleHint")}
         </Text>
+      </Box>
+
+      <Box mb={6}>
+        <Text
+          fontSize="xs"
+          fontWeight="semibold"
+          color={subLabelColor}
+          mb={3}
+          textTransform="uppercase"
+          letterSpacing="0.05em"
+        >
+          {t("settings.appearanceSettings.quality")}
+        </Text>
+        <LiquidGlassCard px={4} py={3} boxShadow="sm">
+          <VStack spacing={0} align="stretch">
+            <HStack justify="space-between">
+              <Box flex={1}>
+                <Text fontSize="sm" color={labelColor} fontWeight="medium">
+                  {t("settings.appearanceSettings.motionLabel")}
+                </Text>
+                <Text fontSize="xs" color={subLabelColor} mt={0.5}>
+                  {t("settings.appearanceSettings.motionDesc")}
+                </Text>
+              </Box>
+              <CustomSelect value={motionLevel} onChange={changeMotionLevel} options={motionOptions} width="140px" />
+            </HStack>
+            <Divider />
+            <HStack justify="space-between" py={2}>
+              <Box flex={1}>
+                <Text fontSize="sm" color={labelColor} fontWeight="medium">
+                  {t("settings.appearanceSettings.shadowLabel")}
+                </Text>
+                <Text fontSize="xs" color={subLabelColor} mt={0.5}>
+                  {t("settings.appearanceSettings.shadowDesc")}
+                </Text>
+              </Box>
+              <CustomSelect value={shadowLevel} onChange={changeShadowLevel} options={shadowOptions} width="140px" />
+            </HStack>
+          </VStack>
+        </LiquidGlassCard>
       </Box>
 
       <Box mb={6}>
@@ -3094,7 +3199,8 @@ function AboutSettings() {
   const [isLoadingChangelog, setIsLoadingChangelog] = useState(true);
   // 收款码：与赞助页/更新弹窗同一份 sponsors.json，服务器缺配时回退内置 public/sponsor
   const [sponsors, setSponsors] = useState<SponsorQr | null>(null);
-  const changelogGroups = normalizeGroups(currentRelease);
+  // 结构化分组优先；条目只有正文时按网页那套三段式拆开，避免整篇糊在卡片里
+  const changelogGroups = resolveGroups(currentRelease);
 
   // QQ 群弹窗：卡片点击弹出完整群列表（与主页一致）
   const { isOpen: isQqModalOpen, onOpen: onQqModalOpen, onClose: onQqModalClose } = useDisclosure();

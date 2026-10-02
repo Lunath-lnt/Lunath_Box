@@ -1571,6 +1571,17 @@
       "uiStyleHint": "Wirkt sofort. Reihenfolge und Sichtbarkeit der Navigation gelten stilübergreifend; jederzeit zurück zu Klassisch.",
       "uiStyleChanged": "Oberflächenstil geändert",
       "uiStyleCurrent": "Aktiv",
+      "quality": "Darstellung",
+      "motionLabel": "Oberflächenanimationen",
+      "motionDesc": "Übergänge bei Seitenwechsel, Hover und Drücken. Standardmäßig Aus, wenn das System reduzierte Bewegung anfordert.",
+      "motionOff": "Aus",
+      "motionStandard": "Standard",
+      "motionRich": "Fein",
+      "shadowLabel": "Kartenschatten",
+      "shadowDesc": "Wie kräftig Karten und Seitenleiste auf die Hintergrundfläche schauen. Rein optisch, ohne Leistungseinfluss.",
+      "shadowSoft": "Dezent",
+      "shadowStandard": "Standard",
+      "shadowBold": "Kräftig",
       "themeStyles": {
         "light": "Hell",
         "dark": "Dunkel"

@@ -21,7 +21,7 @@ import { LiquidGlassButton } from "@/components/special/liquid-glass-button";
 import { ChangelogGroups } from "@/components/changelog-groups";
 import { useUpdate } from "@/contexts/update-context";
 import { useThemeColor } from "@/contexts/theme-color-context";
-import { fetchChangelogForVersion, normalizeGroups, fallbackBody, type ChangelogEntry } from "@/lib/changelog";
+import { fetchChangelogForVersion, resolveGroups, fallbackBody, type ChangelogEntry } from "@/lib/changelog";
 import { fetchSponsorQr, type SponsorQr } from "@/lib/sponsors";
 import { LuDownload, LuRefreshCw } from "react-icons/lu";
 
@@ -80,7 +80,9 @@ export function UpdateModal() {
     };
   }, [isModalOpen, sponsors]);
 
-  const groups = normalizeGroups(releaseEntry);
+  // 服务器结构化分组优先；拉不到时把发行版正文那篇 Markdown 拆成同样的三段式，
+  // 不再整篇铺进弹窗（这就是"更新说明不换行、糊成一片"的根因）。
+  const groups = resolveGroups(releaseEntry, latestRelease?.body);
   const bodyText = fallbackBody(releaseEntry) || latestRelease?.body || "";
   const showSponsorRow = Boolean(sponsors);
 
@@ -108,7 +110,7 @@ export function UpdateModal() {
               </Text>
               <Box p={3} borderRadius="lg" bg={notesBg}>
                 {bodyText || groups.length ? (
-                  <ChangelogGroups groups={groups} body={bodyText} maxH="240px" columns={1} accentColor={activeColor} />
+                  <ChangelogGroups groups={groups} body={bodyText} maxH="300px" columns={1} accentColor={activeColor} />
                 ) : (
                   <Text color={subLabelColor} fontSize="sm">
                     无更新说明

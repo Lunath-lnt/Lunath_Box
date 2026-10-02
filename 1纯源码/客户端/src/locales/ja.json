@@ -2006,6 +2006,17 @@
       "uiStyleHint": "切り替えは即時反映されます。ナビの並び順と表示設定は全スタイル共通で、いつでもクラシックに戻せます。",
       "uiStyleChanged": "インターフェーススタイルを変更しました",
       "uiStyleCurrent": "使用中",
+      "quality": "表示の質感",
+      "motionLabel": "インターフェースの動き",
+      "motionDesc": "ページ切替・ホバー・押下の遷移。システムの「視覚効果を減らす」が有効な場合は既定で「オフ」になります。",
+      "motionOff": "オフ",
+      "motionStandard": "標準",
+      "motionRich": "なめらか",
+      "shadowLabel": "カードの影",
+      "shadowDesc": "カードとサイドバーが壁紙に落とす影の濃さ。見た目のみで性能には影響しません。",
+      "shadowSoft": "控えめ",
+      "shadowStandard": "標準",
+      "shadowBold": "はっきり",
       "themeStyles": {
         "light": "ライト",
         "dark": "ダーク"

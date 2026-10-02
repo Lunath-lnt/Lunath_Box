@@ -2165,6 +2165,17 @@
       "uiStyleHint": "切换立即生效；导航排序与显隐设置各风格共用，不满意可随时切回经典侧栏。",
       "uiStyleChanged": "界面风格已切换",
       "uiStyleCurrent": "当前使用",
+      "quality": "界面质感",
+      "motionLabel": "界面动效",
+      "motionDesc": "页面切换、悬停与按压的过渡。系统开了「减少动态效果」时默认走「关闭」。",
+      "motionOff": "关闭",
+      "motionStandard": "标准",
+      "motionRich": "细腻",
+      "shadowLabel": "卡片阴影",
+      "shadowDesc": "卡片与侧栏投在壁纸上的影子浓度，只影响观感，不影响性能。",
+      "shadowSoft": "轻柔",
+      "shadowStandard": "标准",
+      "shadowBold": "明显",
       "themeStyles": {
         "light": "浅色",
         "dark": "深色"
