@@ -713,3 +713,22 @@ Lunath_Box_10.0.5.exe    64,493,056 字节  SHA256 8094bb1b371244abe99dacc1814fb
     5 目录按源码整理规则落位: 主文件夹为本 Agent 工作目录下的 Lunath_Box 文件夹,
       四板块齐备, 纯源码无缓存无发布产物混入, 发布版只留当前版安装包。
 
+  2026-10-02 记录: 第2轮迭代收尾(已提交 cb17f31)
+    客户端改动 6 项(全部在安装包内): ①Steam封面本地缓存(新增 Rust 命令 get_steam_cover,
+      主程序 app_cache_dir 下存 game_cover 目录, 先前端 convertFileSrc 优先读取离线秒开),
+      ②Steam分页渲染(首批60款, IntersectionObserver 触底加载更多), ③Steam头像请求与
+      主体数据并行(Promise.all 替代串行 await), ④安装器真实进度(extract_payload 逐文件
+      发射 install:progress 百分比事件, 前端 InstallingPage 用 listen 替换假进度兜圈),
+      ⑤安装器覆盖更新增强(kill_running_app 改为最多 20 次 tasklist 查杀循环, 每 300ms 判
+      定不再运行后多等 500ms 让句柄释放), ⑥关于页面更新日志换行(whiteSpace 改为
+      lineHeight 加 wordBreak)。
+    版本按步进口径 10.4.0 累加 6 次客户端安装包补丁位=10.4.6, 用户指示跳过连续进位
+    直取 10.7.0(以本记录覆盖默认口径)。
+    管理端与官网(不带动版本步进): nginx 下载直发(单独 location /downloads/ 块,
+      sendfile 加 AIO threads, 下载锁速度由 Node 代理限5MB/s 升至 181MB/s),
+      QQ 群清空(原作者群号已从服务端移除), 赞助收款码(微信/支付宝二维码截取并上传,
+      sponsors.json 上线), 官方推荐追加 5 项(Everything/Dism++/7-Zip/Lively Wallpaper/
+      PowerToys, recommendations.json 上线)。
+    未完成(本轮编辑过程中被局部 JSX/类型错误打回, 已回滚到 clean, 留待下轮):
+      服务器预设背景模式(background-context 需加字段与数据源, 已摸底过逻辑路径),
+      新 UI 样式与任务控制台排版, 新内置工具, 手机版计划。
