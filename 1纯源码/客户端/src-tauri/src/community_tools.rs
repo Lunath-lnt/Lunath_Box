@@ -1725,12 +1725,11 @@ fn migrate_and_log() -> LegacyDirReport {
 /// 启动时安排一次老目录整理。**绝不在主线程做文件操作**：
 /// 「下载」被重定向到网盘 / OneDrive / 网络位置时，read_dir 和 canonicalize 能卡好几秒，
 /// 卡在 setup 里就是「启动未响应」。这里延后 4 秒丢到阻塞线程池，窗口先画出来。
-pub fn schedule_legacy_download_migration(app: &tauri::AppHandle) {
+pub fn schedule_legacy_download_migration() {
     if LEGACY_MIGRATION_SCHEDULED.swap(true, Ordering::SeqCst) {
         return;
     }
-    let handle = app.clone();
-    tauri::async_runtime::spawn(async move {
+    tauri::async_runtime::spawn(async {
         tokio::time::sleep(Duration::from_secs(4)).await;
         match tokio::task::spawn_blocking(migrate_and_log).await {
             Ok(rep) => {

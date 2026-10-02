@@ -361,7 +361,7 @@ pub fn run() {
             community_tools::init_community_download_dir(app.handle());
             // 把原版遗留的「下载\\nxbox」「下载\\NexBox」并进现在的落地目录（只搬不删）。
             // 后台延后执行，启动主线程一次文件操作都不做，避免"启动未响应"。
-            community_tools::schedule_legacy_download_migration(app.handle());
+            community_tools::schedule_legacy_download_migration();
             // 初始化音乐 API 和音频代理
             let app_handle_for_music = app.handle().clone();
             music_api::audio_proxy::set_app_handle(app_handle_for_music.clone());
@@ -1315,10 +1315,11 @@ pub fn run() {
     ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
-    // build() 里包含插件初始化、WebView2 环境和全部窗口的创建（setup 钩子也在其中跑完）。
-    // 这段是"双击图标到看见窗口"之间的全部空白时间。
+    // 实测（10.7.3 本机两轮回验）：本行早于 setup 里的所有打点落盘 —— Tauri 2 的 setup 钩子
+    // 不在 build() 里执行，而是等 .run() 把事件循环拉起来才跑。所以这一段量的只是
+    // "插件与命令注册 + 上下文装配"，窗口显示前的真正主线程开销看 setup 内那三段打点。
     log::info!(
-        "[启动] build 阶段（插件 + 窗口 + setup）完成，耗时 {}ms",
+        "[启动] Builder 装配（插件与命令注册）完成，耗时 {}ms，setup 由事件循环接手",
         t_boot.elapsed().as_millis()
     );
 
