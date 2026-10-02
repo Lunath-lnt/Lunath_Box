@@ -16,6 +16,7 @@ import { DockShell } from "./shells/dock-shell";
 import { ConsoleShell } from "./shells/console-shell";
 import { MosaicShell } from "./shells/mosaic-shell";
 import { PaperShell } from "./shells/paper-shell";
+import { SplitShell } from "./shells/split-shell";
 import { GlassShell } from "./shells/glass-shell";
 import { usePageReplay } from "./shells/shared";
 import { convertFileSrc } from "@tauri-apps/api/core";
@@ -461,6 +462,8 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
         <MosaicShell>{children}</MosaicShell>
       ) : style === "paper" ? (
         <PaperShell>{children}</PaperShell>
+      ) : style === "split" ? (
+        <SplitShell>{children}</SplitShell>
       ) : (
         <GlassShell>{children}</GlassShell>
         ))}

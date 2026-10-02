@@ -387,30 +387,22 @@ function UserCard({
 
 // 分离的游戏封面组件
 const GameCover = memo(function GameCover({ appId, name }: { appId: number; name: string }) {
-  const [src, setSrc] = useState<string | null>(null);
   const [imgError, setImgError] = useState(false);
+  const [src, setSrc] = useState<string>(() => getGameCoverUrl(appId));
   const subTextColor = useColorModeValue("gray.500", "#ffffff");
   const placeholderBg = useColorModeValue("gray.100", "#0a0a0a");
 
   useEffect(() => {
     let alive = true;
-    // 本地封面缓存优先（离线秒开），未命中回退 CDN 直链
-    invoke<string | null>("get_steam_cover", { appId })
-      .then((p) => {
-        if (!alive) return;
-        setSrc(p ? convertFileSrc(p) : getGameCoverUrl(appId));
-      })
-      .catch(() => {
-        if (alive) setSrc(getGameCoverUrl(appId));
-      });
-    return () => {
-      alive = false;
-    };
+    invoke<string | null>("get_steam_cover", { appId }).then((p) => {
+      if (alive && p) setSrc(convertFileSrc(p));
+    }).catch(() => {});
+    return () => { alive = false; };
   }, [appId]);
 
   return (
     <Box position="relative" h="90px" bg={placeholderBg} overflow="hidden" borderRadius="lg">
-      {!imgError && src ? (
+      {!imgError ? (
         <Image
           src={src}
           alt={name}
@@ -431,6 +423,389 @@ const GameCover = memo(function GameCover({ appId, name }: { appId: number; name
         top={0}
         left={0}
         right={0}
+        bottom={0}
+        bg="linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.7) 100%)"
+        pointerEvents="none"
+      />
+      <Text
+        position="absolute"
+        bottom={2}
+        left={3}
+        right={3}
+        fontSize="sm"
+        fontWeight="bold"
+        color="white"
+        noOfLines={1}
+        textShadow="0 1px 4px rgba(0,0,0,0.8)"
+      >
+        {name}
+      </Text>
+    </Box>
+  );
+});
+
+// 分离的操作菜单组件 - 用 Portal 渲染避免 clipping
+const GameActionMenu = memo(function GameActionMenu({
+  game,
+  onOpenFolder,
+  onStorePage,
+  onUninstall,
+}: {
+  game: SteamGame;
+  onOpenFolder: (libPath: string, installDir: string) => void;
+  onStorePage: (appId: number) => void;
+  onUninstall: (appId: number, name: string) => void;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <Menu>
+      <MenuButton
+        as={IconButton}
+        aria-label="more"
+        icon={<LuEllipsisVertical size={14} />}
+        size="xs"
+        variant="outline"
+        borderRadius="lg"
+      />
+      <Portal>
+        <MenuList fontSize="sm" zIndex={9999}>
+          <MenuItem icon={<LuFolder size={14} />} onClick={() => onOpenFolder(game.library_path, game.install_dir)}>
+            {t("steam.openFolder")}
+          </MenuItem>
+          <MenuItem icon={<LuExternalLink size={14} />} onClick={() => onStorePage(game.app_id)}>
+            {t("steam.storePage")}
+          </MenuItem>
+          <MenuDivider />
+          <MenuItem
+            icon={<LuTrash2 size={14} />}
+            color="red.500"
+            onClick={() => onUninstall(game.app_id, game.name)}
+          >
+            {t("steam.uninstall")}
+          </MenuItem>
+        </MenuList>
+      </Portal>
+    </Menu>
+  );
+});
+
+const GameCard = memo(function GameCard({
+  game,
+  isLaunching,
+  onLaunch,
+  onOpenFolder,
+  onStorePage,
+  onUninstall,
+}: {
+  game: SteamGame;
+  isLaunching: boolean;
+  onLaunch: (appId: number) => void;
+  onOpenFolder: (libPath: string, installDir: string) => void;
+  onStorePage: (appId: number) => void;
+  onUninstall: (appId: number, name: string) => void;
+}) {
+  const { t } = useTranslation();
+  const { liquidGlassEnabled } = useBackground();
+  const { getActiveColor } = useThemeColor();
+  const { colorMode } = useColorMode();
+  const headerColor = colorMode === "light" ? "#000000" : "#ffffff";
+  const subTextColor = useColorModeValue("gray.500", "#ffffff");
+  const cardBg = useColorModeValue("white", "#1a1a1a");
+  const borderColor = useColorModeValue("gray.200", "#333333");
+  const activeColor = getActiveColor();
+
+  const isDownloading = game.bytes_downloaded > 0 && game.bytes_downloaded < game.bytes_to_download;
+  const downloadProgress = game.bytes_to_download > 0
+    ? Math.round((game.bytes_downloaded / game.bytes_to_download) * 100)
+    : 0;
+
+  const cardContent = (
+    <>
+      <Box position="relative">
+        <GameCover appId={game.app_id} name={game.name} />
+        {isDownloading && (
+          <Badge
+            position="absolute"
+            top={2}
+            right={2}
+            colorScheme="blue"
+            variant="solid"
+            fontSize="2xs"
+            zIndex={1}
+          >
+            {downloadProgress}%
+          </Badge>
+        )}
+      </Box>
+
+      <Box p={3}>
+        <VStack spacing={1.5} align="stretch">
+          <HStack justify="space-between" fontSize="2xs" color={subTextColor}>
+            <Text noOfLines={1}>AppID: {game.app_id}</Text>
+            <Text>{formatSize(game.size_on_disk)}</Text>
+          </HStack>
+          {/* 游玩时长/最近游玩行：固定行高，无数据时也占据空间，保证卡片高度一致 */}
+          <Text
+            fontSize="2xs"
+            color={subTextColor}
+            noOfLines={1}
+            h="16px"
+            lineHeight="16px"
+            overflow="hidden"
+          >
+            {game.playtime_minutes > 0 ? formatPlaytime(game.playtime_minutes) : ""}
+            {game.playtime_minutes > 0 && game.last_played > 0 ? " · " : ""}
+            {game.last_played > 0
+              ? `${t("steam.lastPlayed")} ${formatLastPlayed(game.last_played)}`
+              : ""}
+          </Text>
+          <Text fontSize="2xs" color={subTextColor} noOfLines={1}>
+            {formatDate(game.last_updated)}
+          </Text>
+
+          <HStack spacing={1.5} mt={1}>
+            <Button
+              size="xs"
+              style={{ backgroundColor: activeColor, borderColor: activeColor }}
+              color="white"
+              leftIcon={<LuPlay size={12} />}
+              borderRadius="lg"
+              flex={1}
+              isLoading={isLaunching}
+              loadingText={t("steam.launching")}
+              spinnerPlacement="start"
+              _hover={{ opacity: 0.85 }}
+              onClick={() => onLaunch(game.app_id)}
+            >
+              {t("steam.launch")}
+            </Button>
+            <GameActionMenu
+              game={game}
+              onOpenFolder={onOpenFolder}
+              onStorePage={onStorePage}
+              onUninstall={onUninstall}
+            />
+          </HStack>
+        </VStack>
+      </Box>
+    </>
+  );
+
+  if (liquidGlassEnabled) {
+    return (
+      <LiquidGlassCard
+        overflow="visible"
+        transition="all 0.2s"
+      >
+        {cardContent}
+      </LiquidGlassCard>
+    );
+  }
+
+  return (
+    <Box
+      bg={cardBg}
+      border="1px solid"
+      borderColor={borderColor}
+      borderRadius="xl"
+      overflow="visible"
+      transition="all 0.2s"
+      _hover={{ borderColor: activeColor, boxShadow: "lg" }}
+    >
+      {cardContent}
+    </Box>
+  );
+});
+
+const InventoryGameCard = memo(function InventoryGameCard({
+  game,
+  isLaunching,
+  onLaunch,
+  onInstall,
+  onStorePage,
+}: {
+  game: SteamInventoryGame;
+  isLaunching: boolean;
+  onLaunch: (appId: number) => void;
+  onInstall: (appId: number) => void;
+  onStorePage: (appId: number) => void;
+}) {
+  const { t } = useTranslation();
+  const { liquidGlassEnabled } = useBackground();
+  const { getActiveColor } = useThemeColor();
+  const { colorMode } = useColorMode();
+  const headerColor = colorMode === "light" ? "#000000" : "#ffffff";
+  const subTextColor = useColorModeValue("gray.500", "#ffffff");
+  const cardBg = useColorModeValue("white", "#1a1a1a");
+  const borderColor = useColorModeValue("gray.200", "#333333");
+  const activeColor = getActiveColor();
+
+  const cardContent = (
+    <>
+      <Box position="relative">
+        <GameCover appId={game.app_id} name={game.name} />
+        <Badge
+          position="absolute"
+          top={2}
+          right={2}
+          colorScheme={game.installed ? "green" : "gray"}
+          variant="solid"
+          fontSize="2xs"
+          zIndex={1}
+        >
+          {game.installed ? t("steam.installedBadge") : t("steam.notInstalledBadge")}
+        </Badge>
+      </Box>
+
+      <Box p={3}>
+        <VStack spacing={1.5} align="stretch">
+          <HStack justify="space-between" fontSize="2xs" color={subTextColor}>
+            <Text noOfLines={1}>AppID: {game.app_id}</Text>
+            {game.size_on_disk > 0 && <Text>{formatSize(game.size_on_disk)}</Text>}
+          </HStack>
+          {/* 游玩时长/最近游玩行：固定行高，无数据时也占据空间，保证卡片高度一致 */}
+          <Text
+            fontSize="2xs"
+            color={subTextColor}
+            noOfLines={1}
+            h="16px"
+            lineHeight="16px"
+            overflow="hidden"
+          >
+            {game.playtime_minutes > 0 ? formatPlaytime(game.playtime_minutes) : ""}
+            {game.playtime_minutes > 0 && game.last_played > 0 ? " · " : ""}
+            {game.last_played > 0
+              ? `${t("steam.lastPlayed")} ${formatLastPlayed(game.last_played)}`
+              : ""}
+          </Text>
+
+          <HStack spacing={1.5} mt={1}>
+            <Button
+              size="xs"
+              style={{ backgroundColor: activeColor, borderColor: activeColor }}
+              color="white"
+              leftIcon={game.installed ? <LuPlay size={12} /> : <LuDownload size={12} />}
+              borderRadius="lg"
+              flex={1}
+              isLoading={isLaunching}
+              loadingText={t("steam.launching")}
+              spinnerPlacement="start"
+              _hover={{ opacity: 0.85 }}
+              onClick={() => (game.installed ? onLaunch(game.app_id) : onInstall(game.app_id))}
+            >
+              {game.installed ? t("steam.launch") : t("steam.install")}
+            </Button>
+            <IconButton
+              aria-label={t("steam.storePage")}
+              icon={<LuExternalLink size={14} />}
+              size="xs"
+              variant="outline"
+              borderRadius="lg"
+              onClick={() => onStorePage(game.app_id)}
+            />
+          </HStack>
+        </VStack>
+      </Box>
+    </>
+  );
+
+  if (liquidGlassEnabled) {
+    return (
+      <LiquidGlassCard overflow="visible" transition="all 0.2s">
+        {cardContent}
+      </LiquidGlassCard>
+    );
+  }
+
+  return (
+    <Box
+      bg={cardBg}
+      border="1px solid"
+      borderColor={borderColor}
+      borderRadius="xl"
+      overflow="visible"
+      transition="all 0.2s"
+      _hover={{ borderColor: activeColor, boxShadow: "lg" }}
+    >
+      {cardContent}
+    </Box>
+  );
+});
+
+function LibraryCard({ lib, gameCount, gameSize }: { lib: SteamLibrary; gameCount: number; gameSize: number }) {
+  const { t } = useTranslation();
+  const { liquidGlassEnabled } = useBackground();
+  const { getActiveColor } = useThemeColor();
+  const { colorMode } = useColorMode();
+  const headerColor = colorMode === "light" ? "#000000" : "#ffffff";
+  const subTextColor = useColorModeValue("gray.500", "#ffffff");
+  const cardBg = useColorModeValue("white", "#1a1a1a");
+  const borderColor = useColorModeValue("gray.200", "#333333");
+  const progressBg = useColorModeValue("gray.100", "#333");
+  const activeColor = getActiveColor();
+
+  // 使用实际磁盘容量计算占用百分比
+  const totalDisk = lib.total_size > 0 ? lib.total_size : gameSize;
+  const usedByGames = gameSize;
+  const usedPercent = totalDisk > 0 ? (usedByGames / totalDisk) * 100 : 0;
+  const usedPercentStr = totalDisk > 0 ? usedPercent.toFixed(1) : "0.0";
+
+  // 显示：游戏大小 / 磁盘总容量
+  const sizeText = lib.total_size > 0
+    ? `${formatSize(gameSize)} / ${formatSize(totalDisk)}`
+    : formatSize(gameSize);
+
+  const inner = (
+    <HStack spacing={3} align="start">
+      <Box color={activeColor} mt={1}>
+        <LuHardDrive size={20} />
+      </Box>
+      <Box flex={1} minW={0}>
+        <Tooltip label={lib.path}>
+          <Text fontSize="sm" fontWeight="medium" color={headerColor} noOfLines={1}>
+            {lib.path}
+          </Text>
+        </Tooltip>
+        {lib.label && (
+          <Text fontSize="xs" color={subTextColor}>
+            {lib.label}
+          </Text>
+        )}
+        <HStack spacing={3} mt={1} fontSize="2xs" color={subTextColor}>
+          <Text>{gameCount} {t("steam.games")}</Text>
+          <Text>{sizeText}</Text>
+        </HStack>
+        {/* 磁盘占用进度条 - 始终显示，最小宽度 2px */}
+        <Box mt={2} w="100%" h={1.5} bg={progressBg} borderRadius="full" overflow="hidden">
+          <Box
+            h="100%"
+            bg={activeColor}
+            borderRadius="full"
+            minW="2px"
+            w={`${Math.min(usedPercent, 100).toFixed(1)}%`}
+          />
+        </Box>
+        <Text fontSize="2xs" color={subTextColor} mt={1}>
+          {t("steam.diskUsage")}: {usedPercentStr}% {lib.free_size > 0 ? `· ${t("steam.free")}: ${formatSize(lib.free_size)}` : ""}
+        </Text>
+      </Box>
+    </HStack>
+  );
+
+  if (liquidGlassEnabled) {
+    return <LiquidGlassCard p={4}>{inner}</LiquidGlassCard>;
+  }
+
+  return (
+    <Box bg={cardBg} border="1px solid" borderColor={borderColor} borderRadius="xl" p={4}>
+      {inner}
+    </Box>
+  );
+}
+
+// ======================== 主页面 ========================
+
 export default function SteamPage() {
   const { t } = useTranslation();
   const toast = useDynamicIsland("gamepad");
@@ -454,20 +829,6 @@ export default function SteamPage() {
   // 延迟值：搜索输入即时响应，列表过滤/渲染延后执行，输入上千条库存时避免每次按键都重算
   const deferredSearch = useDeferredValue(searchText);
 
-  const [renderLimit, setRenderLimit] = useState(60);
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
-
-  // 滚动触发更多
-  useEffect(() => {
-    const sentinel = sentinelRef.current;
-    if (!sentinel) return;
-    const obs = new IntersectionObserver(([e]) => { if (e.isIntersecting) setRenderLimit(c => c + 60); }, { rootMargin: "200px" });
-    obs.observe(sentinel);
-    return () => obs.disconnect();
-  }, [renderLimit]);
-
-  const visibleGames = useMemo(() => filteredGames.slice(0, renderLimit), [filteredGames, renderLimit]);
-
   const [uninstallTarget, setUninstallTarget] = useState<{ appId: number; name: string } | null>(null);
   const { isOpen: isUninstallOpen, onOpen: onUninstallOpen, onClose: onUninstallClose } = useDisclosure();
   const [deleteTarget, setDeleteTarget] = useState<SteamUser | null>(null);
@@ -488,15 +849,13 @@ export default function SteamPage() {
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      // 头像请求与主体数据并行发出，缩短首屏等待
-      const avatarPromise = invoke<SteamAvatarInfo[]>("get_steam_user_avatars").catch(() => [] as SteamAvatarInfo[]);
       const result = await invoke<SteamAllData>("get_steam_all_data");
       setData(result);
       // 异步获取用户头像
       if (result.users.length > 0) {
         const userIds = new Set(result.users.map(u => u.steam_id64));
         setLoadingAvatars(userIds);
-        avatarPromise.then((avatars) => {
+        invoke<SteamAvatarInfo[]>("get_steam_user_avatars").then((avatars) => {
           if (avatars.length > 0) {
             const avatarMap = new Map<string, SteamAvatarInfo>();
             for (const a of avatars) {
@@ -565,7 +924,7 @@ export default function SteamPage() {
 
   // 按库（硬盘）分组后的游戏列表
   const groupedGames = useMemo(() => {
-    if (!data || visibleGames.length === 0) return [];
+    if (!data || filteredGames.length === 0) return [];
     const groups: { key: string; driveLabel: string; path: string; label: string; games: SteamGame[]; totalSize: number }[] = [];
     const matched = new Set<number>();
     for (const lib of data.libraries) {
@@ -1135,8 +1494,6 @@ export default function SteamPage() {
               </SimpleGrid>
             </Box>
           ))}
-          {/* 加载更多触发线 */}
-          <div ref={sentinelRef} style={{ height: 1 }} />
         </VStack>
       )}
 
