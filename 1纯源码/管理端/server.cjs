@@ -175,7 +175,13 @@ function loadChangelog() {
 // changelog 条目 -> App 更新检查 ReleaseInfo
 function toRelease(entry) {
   const groups = entry.groups || [];
-  const body = groups.map((g) => (g.label ? "【" + g.label + "】" : "") + (g.items || []).join(" ")).join("  ");
+  // 更新检查接口的兜底正文：一条一行、分组用 ## 小标题，和官网更新日志页同一个排版口径。
+  // 以前是 "【新增】a b c  【修复】d e" 一整行铺出来，客户端拉不到结构化分组时只能整段显示，
+  // 就是用户反复圈的"更新说明不换行、糊成一片"。现在客户端的 groupsFromPlainText 能原样拆回三段。
+  const body = groups
+    .map((g) => (g.label ? "## " + g.label + "\n" : "") + (g.items || []).filter(Boolean).map((it) => "- " + it).join("\n"))
+    .filter((s) => s.trim())
+    .join("\n\n");
   return {
     tag_name: entry.version || "",
     name: entry.version || "",
