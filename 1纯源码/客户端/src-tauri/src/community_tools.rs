@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::os::windows::process::CommandExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex as StdMutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -1489,6 +1489,286 @@ fn ensure_download_tools_dir() -> Option<PathBuf> {
     let root = download_tools_dir()?;
     let _ = std::fs::create_dir_all(&root);
     Some(root)
+}
+
+// ============================== 旧版落地目录改名迁移 ==============================
+
+/// 原版（木流的 NexBox）会把下载文件放进「下载\\nxbox」（不同版本写成 nxbox / NexBox / NXBOX），
+/// 二改版早期也沿用同名目录。现在统一落到「下载\\LunathBox\\社区工具」，老名字继续留在下载目录里
+/// 只会让人以为装了别的软件。启动时把这些老目录并进新目录：整块改名优先，逐个搬其次，
+/// **只搬不删**，一个字节都不丢；空掉的老目录才删除。
+const LEGACY_DOWNLOAD_DIRS: [&str; 2] = ["nxbox", "nexbox"];
+
+fn is_legacy_download_name(name: &str) -> bool {
+    let low = name.to_ascii_lowercase();
+    LEGACY_DOWNLOAD_DIRS.contains(&low.as_str())
+}
+
+/// 两个路径是否指向同一个目录（canonicalize 拿不到时退化成字面比较）
+/// 只在后台线程用：canonicalize 会真去问文件系统，下载目录被重定向到网盘/网络位置时能卡几秒。
+fn same_path(a: &Path, b: &Path) -> bool {
+    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        (Ok(x), Ok(y)) => x == y,
+        _ => a == b,
+    }
+}
+
+/// 纯字符串比较，不碰文件系统——启动热路径专用（Windows 路径大小写不敏感）
+fn same_path_text(a: &Path, b: &Path) -> bool {
+    let norm = |p: &Path| {
+        p.to_string_lossy()
+            .trim_end_matches(['\\', '/'])
+            .to_ascii_lowercase()
+    };
+    norm(a) == norm(b)
+}
+
+fn dir_is_empty(p: &Path) -> bool {
+    match std::fs::read_dir(p) {
+        Ok(mut it) => it.next().is_none(),
+        Err(_) => false,
+    }
+}
+
+/// 目标目录里避开重名：先按原名，已被占用就加 "(旧)"、"(旧2)"…
+fn free_dest_path(dir: &Path, name: &str) -> PathBuf {
+    let first = dir.join(name);
+    if !first.exists() {
+        return first;
+    }
+    let (stem, ext) = match name.rsplit_once('.') {
+        Some((s, e)) if !s.is_empty() => (s.to_string(), Some(e.to_string())),
+        _ => (name.to_string(), None),
+    };
+    for i in 0..999usize {
+        let tag = if i == 0 { "(旧)".to_string() } else { format!("(旧{i})") };
+        let candidate = match &ext {
+            Some(e) => dir.join(format!("{stem} {tag}.{e}")),
+            None => dir.join(format!("{stem} {tag}")),
+        };
+        if !candidate.exists() {
+            return candidate;
+        }
+    }
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    dir.join(format!("{stem}-{secs}"))
+}
+
+/// 单个老目录的处理结果，用于给用户看的话术
+enum MergeOutcome {
+    /// 本来就是空的，直接删掉
+    RemovedEmpty,
+    /// 新位置还不存在，整个目录一次性改名
+    RenamedTo(PathBuf),
+    /// 新位置已存在，逐个搬过去的条目数
+    Merged(usize),
+}
+
+/// 把一个老目录并进目标目录。目标是「下载\\LunathBox\\社区工具」，
+/// 或用户开了"不建文件夹"时的「下载」根目录本身。
+fn merge_legacy_dir(from: &Path, to: &Path) -> Result<MergeOutcome, String> {
+    if dir_is_empty(from) {
+        std::fs::remove_dir(from).map_err(|e| format!("空目录删不掉：{e}"))?;
+        return Ok(MergeOutcome::RemovedEmpty);
+    }
+    if !to.exists() {
+        if let Some(parent) = to.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("创建上级目录失败：{e}"))?;
+        }
+        // 同盘改名，不复制数据，用户放到老目录里的东西原样还在
+        std::fs::rename(from, to).map_err(|e| format!("改名失败：{e}"))?;
+        return Ok(MergeOutcome::RenamedTo(to.to_path_buf()));
+    }
+    std::fs::create_dir_all(to).map_err(|e| format!("创建目标目录失败：{e}"))?;
+    let entries: Vec<PathBuf> = std::fs::read_dir(from)
+        .map_err(|e| format!("读不了老目录：{e}"))?
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    let mut moved = 0usize;
+    for child in entries {
+        let Some(name) = child.file_name().and_then(|s| s.to_str()).map(|s| s.to_string()) else {
+            continue;
+        };
+        let dest = free_dest_path(to, &name);
+        std::fs::rename(&child, &dest).map_err(|e| format!("移动 {name} 失败：{e}"))?;
+        moved += 1;
+    }
+    // 搬空了才删；还被别的程序占着就留着，下次启动接着处理
+    if dir_is_empty(from) {
+        let _ = std::fs::remove_dir(from);
+    }
+    Ok(MergeOutcome::Merged(moved))
+}
+
+/// 「下载」里现存的老目录。只看直接子项里的文件夹，
+/// 用户主动把某个老名字设成了自己的下载位置时不算遗留（那就是现用目录）。
+/// 注意：这里一次文件系统查询都不多做（连 canonicalize 都不用），因为它可能被主线程调用。
+pub fn scan_legacy_download_dirs() -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = Vec::new();
+    let Some(root) = dirs::download_dir() else { return out };
+    let Ok(read) = std::fs::read_dir(&root) else { return out };
+    let custom = download_dir_lock().lock().ok().and_then(|g| g.clone());
+    for entry in read.flatten() {
+        let path = entry.path();
+        if !entry.file_type().map(|t| t.is_dir()).unwrap_or(false) {
+            continue;
+        }
+        let Some(name) = path.file_name().and_then(|s| s.to_str()) else { continue };
+        if !is_legacy_download_name(name) {
+            continue;
+        }
+        if let Some(c) = &custom {
+            if same_path_text(c.as_path(), path.as_path()) {
+                continue;
+            }
+        }
+        out.push(path);
+    }
+    out
+}
+
+/// 迁移结果：前端按这几个计数写提示，全部可空
+#[derive(Serialize)]
+pub struct LegacyDirReport {
+    /// 本次发现的老目录
+    pub found: Vec<String>,
+    /// 已改名或已合并过去的项目，含目标路径
+    pub merged: Vec<String>,
+    /// 空目录被删掉的
+    pub removed_empty: Vec<String>,
+    /// 没处理成的，带原因
+    pub failed: Vec<String>,
+    /// 现在实际用的落地目录
+    pub target: String,
+    /// 逐个搬过去的条目数
+    pub moved_items: usize,
+}
+
+/// 执行一次整理：每个老目录单独处理，一个失败不影响其它
+pub fn migrate_legacy_download_dirs() -> LegacyDirReport {
+    let found_paths = scan_legacy_download_dirs();
+    let target = download_tools_dir().unwrap_or_default();
+    let mut rep = LegacyDirReport {
+        found: found_paths.iter().map(|p| p.to_string_lossy().into_owned()).collect(),
+        merged: Vec::new(),
+        removed_empty: Vec::new(),
+        failed: Vec::new(),
+        target: target.to_string_lossy().into_owned(),
+        moved_items: 0,
+    };
+    if found_paths.is_empty() {
+        return rep;
+    }
+    let label_prefix = dirs::download_dir()
+        .map(|d| d.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    for from in found_paths {
+        let label = from
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("老目录")
+            .to_string();
+        if target.as_os_str().is_empty() {
+            rep.failed.push(format!("{label}：拿不到落地目录"));
+            continue;
+        }
+        if same_path(from.as_path(), target.as_path()) {
+            // 老目录就是现用目录（大小写不同那种），改个名而已，别自搬自用
+            rep.merged.push(format!("{label_prefix}\\{label} → 与当前落地目录同一个，已跳过"));
+            continue;
+        }
+        match merge_legacy_dir(from.as_path(), target.as_path()) {
+            Ok(MergeOutcome::RemovedEmpty) => rep.removed_empty.push(label),
+            Ok(MergeOutcome::RenamedTo(to)) => {
+                rep.merged.push(format!(
+                    "{label} → {}",
+                    to.to_string_lossy().into_owned()
+                ));
+            }
+            Ok(MergeOutcome::Merged(n)) => {
+                rep.moved_items += n;
+                rep.merged.push(format!("{label}（{n} 项已并入）"));
+            }
+            Err(e) => rep.failed.push(format!("{label}：{e}")),
+        }
+    }
+    rep
+}
+
+/// 本次进程是否已经安排过自动整理（只在启动时来一次，别反复扫盘）
+static LEGACY_MIGRATION_SCHEDULED: AtomicBool = AtomicBool::new(false);
+
+/// 后台整理一次，并把结果写日志。跑在 spawn_blocking 线程上，跟主线程无关。
+fn migrate_and_log() -> LegacyDirReport {
+    let rep = migrate_legacy_download_dirs();
+    if rep.found.is_empty() {
+        return rep;
+    }
+    log::info!(
+        "[社区工具] 老下载目录整理：改名合并 {} 个，清空目录删掉 {} 个，移动 {} 项，失败 {} 个，目标 {}",
+        rep.merged.len(),
+        rep.removed_empty.len(),
+        rep.moved_items,
+        rep.failed.len(),
+        rep.target
+    );
+    for f in &rep.failed {
+        log::warn!("[社区工具] 老目录没处理干净：{f}");
+    }
+    rep
+}
+
+/// 启动时安排一次老目录整理。**绝不在主线程做文件操作**：
+/// 「下载」被重定向到网盘 / OneDrive / 网络位置时，read_dir 和 canonicalize 能卡好几秒，
+/// 卡在 setup 里就是「启动未响应」。这里延后 4 秒丢到阻塞线程池，窗口先画出来。
+pub fn schedule_legacy_download_migration(app: &tauri::AppHandle) {
+    if LEGACY_MIGRATION_SCHEDULED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(4)).await;
+        match tokio::task::spawn_blocking(migrate_and_log).await {
+            Ok(rep) => {
+                // 落地目录可能被这次整理改名了，让设置页下次进来重新取一次
+                if !rep.found.is_empty() {
+                    log::info!("[社区工具] 老目录整理完毕，发现 {} 个", rep.found.len());
+                }
+            }
+            Err(e) => log::warn!("[社区工具] 老目录整理任务没跑成：{e}"),
+        }
+    });
+}
+
+#[tauri::command]
+pub async fn get_legacy_download_dirs() -> Vec<String> {
+    // 走阻塞线程池：这个命令在设置页挂载时就会调用，不能占住 IPC 线程
+    tokio::task::spawn_blocking(scan_legacy_download_dirs)
+        .await
+        .unwrap_or_default()
+        .iter()
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect()
+}
+
+/// 设置页上的"立即整理"按钮：返回处理明细，前端直接照着提示
+#[tauri::command]
+pub async fn merge_legacy_download_dirs() -> LegacyDirReport {
+    match tokio::task::spawn_blocking(migrate_legacy_download_dirs).await {
+        Ok(rep) => rep,
+        Err(e) => LegacyDirReport {
+            found: Vec::new(),
+            merged: Vec::new(),
+            removed_empty: Vec::new(),
+            failed: vec![format!("整理任务没跑成：{e}")],
+            target: String::new(),
+            moved_items: 0,
+        },
+    }
 }
 
 #[tauri::command]

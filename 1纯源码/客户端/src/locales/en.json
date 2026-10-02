@@ -2269,7 +2269,7 @@
       "navButtonVisibility": "Nav Button Visibility",
       "navButtonVisibilityDesc": "Show or hide individual navigation buttons. Settings is always visible.",
       "communityDownload": "Community tool downloads",
-      "communityDownloadDesc": "This controls where files downloaded from the Community Tools page are saved. The original NexBox always used Downloads\\NexBox; this build uses Downloads\\LunathBox and never reads or writes the old folder. It is only a landing folder - deleting it is harmless and it is recreated on the next download. Turn on the switch below to stop creating it entirely.",
+      "communityDownloadDesc": "This controls where files downloaded from the Community Tools page are saved. The original NexBox created an nxbox folder (some versions spell it NexBox) inside Downloads; this build always lands in Downloads\\LunathBox\\社区工具 instead, and the two never read each other. The folder is only a landing spot - deleting it is harmless and it is recreated when needed. Turn on the switch below to stop creating subfolders entirely.",
       "communityDirLabel": "Current download location",
       "communityDirPick": "Change...",
       "communityDirResetBtn": "Reset to default",
@@ -2277,7 +2277,15 @@
       "communityNoFolderDesc": "Downloads go straight into the Downloads folder instead of a subfolder",
       "communityDirChanged": "Community tool download location updated",
       "communityDirReset": "Download location reset",
-      "communityDirFailed": "Failed to change download location"
+      "communityDirFailed": "Failed to change download location",
+      "legacyDirLabel": "Legacy folder from older versions",
+      "legacyDirFound": "{count} legacy folder(s) are still in Downloads: {names}. Use the button on the right to move their files into the current download location - nothing is deleted, and an emptied legacy folder is removed.",
+      "legacyDirNone": "No nxbox / NexBox legacy folder found - nothing to tidy.",
+      "legacyDirDesc": "The same tidy-up runs automatically at startup; a legacy folder still held open by another program is left for next time. Update installers and files you download yourself always go straight into the Downloads folder, unaffected by this setting.",
+      "legacyDirMerge": "Tidy now",
+      "legacyDirResult": "Folders renamed/merged {merged}, empty folders removed {empty}, items moved {items}, unresolved {failed}",
+      "legacyDirDone": "Legacy download folders tidied",
+      "legacyDirFailed": "Failed to tidy legacy folders"
     },
     "appearanceSettings": {
       "title": "Appearance Settings",

@@ -2139,7 +2139,7 @@
       "navButtonVisibility": "导航栏按钮显示",
       "navButtonVisibilityDesc": "控制导航栏中每个按钮的显示和隐藏，设置项始终可见",
       "communityDownload": "社区工具下载",
-      "communityDownloadDesc": "这里管的是「社区工具」页下载的文件放在哪儿。原版 NexBox 固定放在「下载\\NexBox」，本版本放在「下载\\LunathBox」，两者互不读写；那个文件夹只是落地位置，删掉不影响软件运行，下次下载会自动重建。不想让它建文件夹就打开下面的开关。",
+      "communityDownloadDesc": "这里管的是「社区工具」页下载的文件放在哪儿。原版 NexBox 会往「下载」里建 nxbox（有的版本写成 NexBox）文件夹，本版本统一放在「下载\\LunathBox\\社区工具」，两者互不读写；那个文件夹只是落地位置，删掉不影响软件运行，下次下载会自动重建。不想让它建文件夹就打开下面的开关。",
       "communityDirLabel": "当前下载位置",
       "communityDirPick": "更改…",
       "communityDirResetBtn": "恢复默认",
@@ -2147,7 +2147,15 @@
       "communityNoFolderDesc": "打开后下载文件直接放进「下载」根目录，不再新建子文件夹",
       "communityDirChanged": "社区工具下载位置已更改",
       "communityDirReset": "已恢复默认下载位置",
-      "communityDirFailed": "更改下载位置失败"
+      "communityDirFailed": "更改下载位置失败",
+      "legacyDirLabel": "旧版遗留文件夹",
+      "legacyDirFound": "「下载」里还有 {count} 个旧文件夹：{names}。点右侧按钮把里面的文件搬到当前下载位置，只搬不删，搬空后旧文件夹自动去掉。",
+      "legacyDirNone": "没有发现 nxbox / NexBox 这类旧文件夹，无需整理。",
+      "legacyDirDesc": "启动时会自动做一次同样的整理；旧文件夹正被其它程序占用时会留到下次。更新安装包与你手动下载的文件一律直接放在「下载」根目录，不受这里影响。",
+      "legacyDirMerge": "立即整理",
+      "legacyDirResult": "改名合并 {merged} 个，删掉空目录 {empty} 个，搬移 {items} 项，未处理 {failed} 个",
+      "legacyDirDone": "旧下载目录已整理",
+      "legacyDirFailed": "整理旧目录失败"
     },
     "appearanceSettings": {
       "title": "外观设置",

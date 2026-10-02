@@ -3,7 +3,15 @@
 
 fn main() {
     // ═══════════════════════════════════════════════════════════════════
-    // 第零优先：权限保障。
+    // 第零优先：初始化日志（必须排在提权重启之前）。
+    // 原来 ensure_elevation() 在 init_early_logging() 前面，未提权时那句
+    // "当前未提权，尝试通过 UAC 以管理员重启自身"被 env_logger 直接丢掉，
+    // 于是"双击图标没反应"在日志里查不到任何痕迹。
+    // ═══════════════════════════════════════════════════════════════════
+    init_early_logging();
+
+    // ═══════════════════════════════════════════════════════════════════
+    // 权限保障。
     // manifest 已从 requireAdministrator 改为 asInvoker（MSIX 包内禁止入口提权），
     // 因此在运行时检测：未提权则通过 UAC（runas）重启自身。
     // 对普通 exe：效果与原来双击弹 UAC 一致；
@@ -11,14 +19,6 @@ fn main() {
     // ═══════════════════════════════════════════════════════════════════
     #[cfg(windows)]
     ensure_elevation();
-
-    // ═══════════════════════════════════════════════════════════════════
-    // 第一优先：初始化日志（在任何 Tauri 代码之前）
-    // 这样即使 .build() 崩溃或 single-instance 插件退出，
-    // 也能在日志文件中留下记录，便于排查。
-    // 日志路径：%LOCALAPPDATA%/LunathBox/lunathbox.log
-    // ═══════════════════════════════════════════════════════════════════
-    init_early_logging();
 
     log::info!(
         "═══════════════════════════════════════════════════════════════"
@@ -93,6 +93,10 @@ fn ensure_elevation() {
 
         // 未提权：以管理员身份重启自身
         log::info!("[BOOT] 当前未提权，尝试通过 UAC 以管理员重启自身");
+        // 注意：ShellExecuteW("runas") 会一直等到用户在 UAC 弹窗上点完为止，
+        // 这期间进程一个窗口都没有，用户看到的就是"双击没反应/启动未响应"，
+        // 所以进入和返回都要留时间戳。
+        let t_uac = std::time::Instant::now();
         let exe: Vec<u16> = std::env::current_exe()
             .unwrap_or_default()
             .as_os_str()
@@ -107,6 +111,11 @@ fn ensure_elevation() {
             std::ptr::null(),
             std::ptr::null(),
             SW_SHOWNORMAL as i32,
+        );
+        log::info!(
+            "[BOOT] UAC 提权返回 code={}，等待 {}ms",
+            result as usize,
+            t_uac.elapsed().as_millis()
         );
         if result as usize > 32 {
             // 提权实例已拉起，当前实例退出

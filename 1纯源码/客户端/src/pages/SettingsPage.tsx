@@ -230,24 +230,71 @@ function GeneralSettings() {
   const [autoStartLoading, setAutoStartLoading] = useState(true);
   const [minimizedStart, setMinimizedStart] = useState(false);
 
-  // 社区工具下载位置：原版（NexBox）会往「下载」里建 NexBox 文件夹，
-  // 二改版放到 LunathBox，并且这里提供"改路径 / 恢复默认 / 干脆不建子文件夹"三条出口。
+  // 社区工具下载位置：原版（NexBox）会往「下载」里建 nxbox / NexBox 文件夹，
+  // 二改版统一放到 LunathBox\社区工具，并且这里提供"改路径 / 恢复默认 / 干脆不建子文件夹"三条出口。
   const [communityDir, setCommunityDir] = useState<string>("");
   const [communityNoFolder, setCommunityNoFolder] = useState(false);
+  // 老版本遗留在「下载」里的 nxbox / NexBox 目录：启动会自动整理，这里再给一个手动按钮与说明
+  const [legacyDirs, setLegacyDirs] = useState<string[]>([]);
+  const [legacyBusy, setLegacyBusy] = useState(false);
+  const legacyWarnColor = useColorModeValue("orange.600", "#f59e0b");
   useEffect(() => {
     (async () => {
       try {
-        const [dir, noFolder] = await Promise.all([
+        const [dir, noFolder, legacy] = await Promise.all([
           invoke<string>("get_community_download_dir"),
           invoke<boolean>("get_community_download_no_folder"),
+          invoke<string[]>("get_legacy_download_dirs").catch(() => [] as string[]),
         ]);
         setCommunityDir(dir || "");
         setCommunityNoFolder(!!noFolder);
+        setLegacyDirs(Array.isArray(legacy) ? legacy : []);
       } catch {
         /* 拿不到就不显示路径，不影响其它设置项 */
       }
     })();
   }, []);
+  const handleMergeLegacyDirs = async () => {
+    setLegacyBusy(true);
+    try {
+      const rep = await invoke<{
+        merged: string[];
+        removed_empty: string[];
+        failed: string[];
+        moved_items: number;
+        target: string;
+      }>("merge_legacy_download_dirs");
+      const stillThere = await invoke<string[]>("get_legacy_download_dirs").catch(() => [] as string[]);
+      setLegacyDirs(Array.isArray(stillThere) ? stillThere : []);
+      const dir = await invoke<string>("get_community_download_dir");
+      setCommunityDir(dir || "");
+      const desc = t(
+        "settings.generalSettings.legacyDirResult",
+        "改名合并 {merged} 个，删掉空目录 {empty} 个，搬移 {items} 项，未处理 {failed} 个"
+      )
+        .replace("{merged}", String(rep.merged?.length || 0))
+        .replace("{empty}", String(rep.removed_empty?.length || 0))
+        .replace("{items}", String(rep.moved_items || 0))
+        .replace("{failed}", String(rep.failed?.length || 0));
+      toast({
+        title: t("settings.generalSettings.legacyDirDone", "旧下载目录已整理"),
+        description: (rep.failed?.length ? rep.failed.join("；") : desc) + (rep.target ? `\n${rep.target}` : ""),
+        status: rep.failed?.length ? "warning" : "success",
+        duration: 3500,
+        isClosable: true,
+      });
+    } catch (e) {
+      toast({
+        title: t("settings.generalSettings.legacyDirFailed", "整理旧目录失败"),
+        description: String(e),
+        status: "error",
+        duration: 3000,
+        isClosable: true,
+      });
+    } finally {
+      setLegacyBusy(false);
+    }
+  };
   const handlePickCommunityDir = async () => {
     try {
       const dir = await invoke<string | null>("pick_community_download_dir");
@@ -1443,7 +1490,7 @@ function GeneralSettings() {
             <Text fontSize="xs" color={subLabelColor} lineHeight="1.7">
               {t(
                 "settings.generalSettings.communityDownloadDesc",
-                "这里管的是「社区工具」页下载的文件放在哪儿。原版 NexBox 固定放在「下载\\NexBox」，本版本放在「下载\\LunathBox」，两者互不读写；那个文件夹只是落地位置，删掉不影响软件运行，下次下载会自动重建。不想让它建文件夹就打开下面的开关。"
+                "这里管的是「社区工具」页下载的文件放在哪儿。原版 NexBox 会往「下载」里建 nxbox（有的版本写成 NexBox）文件夹，本版本统一放在「下载\\LunathBox\\社区工具」，两者互不读写；那个文件夹只是落地位置，删掉不影响软件运行，下次下载会自动重建。不想让它建文件夹就打开下面的开关。"
               )}
             </Text>
             <HStack spacing={2} align="flex-end">
@@ -1475,6 +1522,49 @@ function GeneralSettings() {
               </Box>
               <ThemeSwitch size="md" isChecked={communityNoFolder} onChange={(e) => handleCommunityNoFolderToggle(e.target.checked)} />
             </HStack>
+            <Box
+              borderWidth="1px"
+              borderColor={cardBorder}
+              borderRadius="10px"
+              px={3}
+              py={2}
+              borderLeftWidth="3px"
+              borderLeftColor={legacyDirs.length ? legacyWarnColor : cardBorder}
+            >
+              <HStack justify="space-between" align="flex-start" spacing={3}>
+                <Box minW={0}>
+                  <Text fontSize="sm" color={labelColor} fontWeight="medium">
+                    {t("settings.generalSettings.legacyDirLabel", "旧版遗留文件夹")}
+                  </Text>
+                  <Text fontSize="xs" color={legacyDirs.length ? legacyWarnColor : subLabelColor} wordBreak="break-all" lineHeight="1.7">
+                    {legacyDirs.length
+                      ? t(
+                          "settings.generalSettings.legacyDirFound",
+                          "「下载」里还有 {count} 个旧文件夹：{names}。点右侧按钮把里面的文件搬到当前下载位置，只搬不删，搬空后旧文件夹自动去掉。"
+                        )
+                          .replace("{count}", String(legacyDirs.length))
+                          .replace("{names}", legacyDirs.map((p) => p.replace(/^.*[\\/]/, "")).join("、"))
+                      : t("settings.generalSettings.legacyDirNone", "没有发现 nxbox / NexBox 这类旧文件夹，无需整理。")}
+                  </Text>
+                </Box>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  isDisabled={legacyDirs.length === 0}
+                  isLoading={legacyBusy}
+                  onClick={handleMergeLegacyDirs}
+                  flexShrink={0}
+                >
+                  {t("settings.generalSettings.legacyDirMerge", "立即整理")}
+                </Button>
+              </HStack>
+              <Text fontSize="xs" color={subLabelColor} mt={1} lineHeight="1.7">
+                {t(
+                  "settings.generalSettings.legacyDirDesc",
+                  "启动时会自动做一次同样的整理；旧文件夹正被其它程序占用时会留到下次。更新安装包与你手动下载的文件一律直接放在「下载」根目录，不受这里影响。"
+                )}
+              </Text>
+            </Box>
           </VStack>
         </LiquidGlassCard>
       </Box>

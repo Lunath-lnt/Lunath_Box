@@ -305,6 +305,10 @@ fn is_autostart_mode() -> bool {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // 启动耗时打点：用户报"启动未响应"时，日志里要能直接看出时间花在哪一段。
+    // 主窗口在 tauri.conf.json 里是 visible:false，从双击到窗口出现之间屏幕上是没有任何反馈的，
+    // 这段"空白期"有多长只有这里量得出来。
+    let t_boot = std::time::Instant::now();
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             // 重复启动时：统一走托盘打开主窗口入口（恢复任务栏、若处于离屏预热则归位到屏幕内）
@@ -349,10 +353,15 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            // setup 全都在主线程上跑，窗口显示之后的每一步都会影响"点了没反应"的时长
+            let t_setup = std::time::Instant::now();
             // 初始化显示滤镜的会话监控窗口（捕获系统关机/注销广播，避免退出时 xcalib 报错）
             display_filter::init_session_watch();
             // 载入用户配置的社区工具下载位置
             community_tools::init_community_download_dir(app.handle());
+            // 把原版遗留的「下载\\nxbox」「下载\\NexBox」并进现在的落地目录（只搬不删）。
+            // 后台延后执行，启动主线程一次文件操作都不做，避免"启动未响应"。
+            community_tools::schedule_legacy_download_migration(app.handle());
             // 初始化音乐 API 和音频代理
             let app_handle_for_music = app.handle().clone();
             music_api::audio_proxy::set_app_handle(app_handle_for_music.clone());
@@ -513,6 +522,10 @@ pub fn run() {
             // 显示器信息改为前端按需加载 (get_displays 内部已有缓存逻辑)，
             // 不在启动阶段预填，避免阻塞 WebView 加载导致白屏。
 
+            log::info!(
+                "[启动] 托盘前 setup 已耗时 {}ms",
+                t_setup.elapsed().as_millis()
+            );
             match tray::init_tray(app.handle()) {
                 Ok(_) => log::info!("Tray initialized successfully"),
                 Err(e) => log::error!("Failed to initialize tray: {}", e),
@@ -553,6 +566,11 @@ pub fn run() {
                     log::info!("正常启动：主窗口已显示");
                 }
             }
+            log::info!(
+                "[启动] 主窗口显示动作完成，setup 已耗时 {}ms",
+                t_setup.elapsed().as_millis()
+            );
+            let t_after_show = std::time::Instant::now();
 
             // 提前从持久化存储加载悬浮框设置，确保快捷键触发时使用已保存的配置而非默认值
             overlay_panel::try_load_persisted_settings(app.handle());
@@ -615,6 +633,13 @@ pub fn run() {
 
             // 键盘物理媒体键统一捕获（前台聚焦时 WebView2 会抢键，必须用低层钩子在 WebView2 之前接管）
             media_keys::start(app.handle().clone());
+
+            // 窗口显示之后主线程还在干活，这段时间窗口是"看得见点不动"的，单独记一笔
+            log::info!(
+                "[启动] setup 收尾（窗口显示后的热键/媒体键等）{}ms，合计 {}ms",
+                t_after_show.elapsed().as_millis(),
+                t_setup.elapsed().as_millis()
+            );
 
             Ok(())
         })
@@ -1010,6 +1035,8 @@ pub fn run() {
         community_tools::reset_community_download_dir,
         community_tools::get_community_download_no_folder,
         community_tools::set_community_download_no_folder,
+        community_tools::get_legacy_download_dirs,
+        community_tools::merge_legacy_download_dirs,
         community_tools::install_community_tool,
         community_tools::open_community_zip,
         community_tools::run_community_tool,
@@ -1288,6 +1315,12 @@ pub fn run() {
     ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
+    // build() 里包含插件初始化、WebView2 环境和全部窗口的创建（setup 钩子也在其中跑完）。
+    // 这段是"双击图标到看见窗口"之间的全部空白时间。
+    log::info!(
+        "[启动] build 阶段（插件 + 窗口 + setup）完成，耗时 {}ms",
+        t_boot.elapsed().as_millis()
+    );
 
     app.run(|app_handle, event| {
         match event {
