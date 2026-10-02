@@ -8,6 +8,7 @@ use winreg::enums::*;
 use winreg::RegKey;
 
 use reqwest::Client;
+use tauri::Manager;
 
 // ======================== VDF 解析器 ========================
 
