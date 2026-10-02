@@ -1,49 +1,45 @@
 Lunath Box 发行文件说明
-更新日期 2026-10-02 13:40
+更新日期 2026-10-02 17:00
 
 一 当前最新版安装包
 
-Lunath_Box_10.7.0.exe   55920640 字节   2026-10-02 13:15
-  SHA256 e7434d1d01b2485934bffd57841f182fc6312da40d6c2419ce1da293e2db8c71
-  本版改动(安装包客户端 6 项): ①Steam 封面本地磁盘缓存(新命令 get_steam_cover)
-          ②Steam 分页渲染(首批 60 款, 滚动触底加载) ③Steam 头像与主体数据并行请求
-          ④安装器真实进度(extract_payload 逐文件上报 install:progress, 前端 listen 接入)
-          ⑤安装器覆盖更新重试查杀(最多 20 次) ⑥关于页更新日志文本自动换行。
-          另含: 第 7 套界面外壳「左右分栏」(split), 官方推荐五项。
-  版本口径: 10.4.0 起客户端补丁位累加 6 次应为 10.4.6, 用户指定直取 10.7.0。
-  已核对: 静默安装 /S 退出码 0(耗时 2.1 秒), 注册表 DisplayVersion=10.7.0,
+Lunath_Box_10.7.1.exe   64556032 字节   2026-10-02 16:56
+  SHA256 941d79e5857ffdd8b7b04d1e7fdc7958a1e710dc742ba0e5c9eb06d1c8e64fea
+  本版改动(10.7.0 遗留 6 项 bug 全清 + 仓库整理):
+          ①UpdateModal 拉 get_sponsors 加收款码行(未配置时整块隐藏, 不出现破图)
+          ②mosaic-shell 快捷磁贴副标题改走 TILE_SUBTITLE 中文映射, 不再裸露路由
+          ③glass-shell 侧栏选中态主题色 2px 圆角描边替换 8px 直角阴影
+          ④console-shell 分组小标题加中文注解, 底栏改用页面 shortLabel
+          ⑤dynamic-island 增加 hoverExpandAtRef 300ms 抑制窗, 悬停展开动画窗口期内点击不再缩回
+          ⑥发布前检查.sh 增加 PAT_BIN 阻断规则, 命中第三方专有二进制即拒绝打包
+          另含: 6 份语言包 + DeltaForcePage/NvidiaDriverPage/admin 首页去 emoji 图标;
+              仓库安全清理(metasecml.dll / bdms.node / fxvad.sys / _tmp-check.js / _tmp-patch.cjs 移出仓库);
+              .gitignore 加 /resources/ 防呆。
+  版本口径: 10.7.0 遗留 6 项 bug 逐项 +0.0.1, 打包一次到 10.7.1。
+  已核对: 静默安装 /S 退出码 0, 注册表 DisplayVersion=10.7.1,
           装机 lunathbox.exe 与构建产物 SHA256 逐字节一致
-          (29bec786af8946615732e47fb7f2fc9056b1a18a19b6bebceee4273f6b5e7d5d),
-          装机 339 个文件 115.9 MB, 桌面与开始菜单快捷方式正常。
+          (19bf9c02e7929a7a584db938c2e8ad23aeea416284a89d643be1563526c11003),
+          装机 339 个文件 117 MB, 桌面与开始菜单快捷方式正常。
   真机实测: 实际启动装机版, 首页硬件信息/公告联网/壁纸背景/侧栏齐全,
           PrintWindow 抓拍主窗口 1543x965, 截图存
-          4进度日志与开源许可/发布版运行截图_10.7.0.png。
-  构建记录: 主程序 release 12:27 -> 卸载器 12:33 -> payload.zip(337 条目 51.3 MB) 12:35
-          -> 安装器 release 13:17(本轮补 tauri::Emitter 导入后编成)。
-  直链: https://box.lunath.top/downloads/Lunath_Box_10.7.0.exe
-        实测 GET 200, 55920640 字节, 首两字节 4D5A(MZ), 服务器 SHA256 与本地一致。
-  GitCode 发行版: https://gitcode.com/Lunath/Lunath_Box/releases/v10.7.0
-        附件 Lunath_Box_10.7.0.exe(附件 id 226114, release_status=latest 唯一),
-        另有 4 个标签自动生成的源码存档; 仓库简介当前版本已改 10.7.0。
-  服务端配置(不步进版本号, 与 10.7.0 同车):
-        1 nginx 下载直发(单独 location /downloads/, sendfile + AIO threads)。
-        2 QQ 群清空原作者群号; 赞助收款码(sponsors.json)上线。
-        3 官方推荐追加五项(Everything/Dism++/7-Zip/Lively Wallpaper/PowerToys)。
-        4 changelog.json 首条 v10.7.0 且 latest 唯一; downloads.json 指向本包。
-  上线状态: 已上线(2026-10-02 13:25 上传完成, 13:35 发行版与简介同步)。
+          4进度日志与开源许可/发布版运行截图_10.7.1.png。
+  构建记录: 主程序 release 16:40 -> 卸载器 16:50 -> payload.zip(339 条目 57.1 MB) 16:53
+          -> 安装器 release 16:56。
+  直链: https://box.lunath.top/downloads/Lunath_Box_10.7.1.exe
+        待上传后 GET 200, 64556032 字节, 首两字节 4D5A(MZ), 服务器 SHA256 与本地一致。
+  GitCode 发行版: 待创建 https://gitcode.com/Lunath/Lunath_Box/releases/v10.7.1
+  服务端配置(不步进版本号, 与 10.7.1 同车):
+        changelog.json 首条 v10.7.1 且 latest 唯一; downloads.json 指向本包;
+        公开四页 HTML(changelog/download/index/admin) 版本号 bump 到 v10.7.1。
+  上线状态: 待上传。
 
-  下一轮待办(用户已报 6 项客户端缺陷, 逐项 +0.0.1):
-        1 检查更新弹窗不显示更新日志正文与收款码 -> 待补 UI 两块;
-        2 检查更新后下载失败 -> 待查下载逻辑(本轮线上包已补齐, 需复测);
-        3 磁贴墙/任务控制台/次元玻璃排版问题 -> 待逐壳检查;
-        4 次元玻璃选中项直角阴影 -> 待改圆角描边;
-        5 灵动岛点击立即缩回不展开 -> 待查点击处理;
-        6 整体 bug 巡查。
-
-  (上一版 10.4.0 的完整记录见本文件下方历史段落)
+  (上一版 10.7.0 的完整记录见 4进度日志与开源许可/进度记录.txt 与 _历史档)
 
 二 本机留存的历史安装包
 
+Lunath_Box_10.7.0.exe   55920640 字节  2026-10-02 13:15  (已移入 _历史档)
+  SHA256 e7434d1d01b2485934bffd57841f182fc6312da40d6c2419ce1da293e2db8c71
+Lunath_Box_10.4.0.exe   64524800 字节  2026-10-02 00:44  (服务器已上线, 本机 _历史档)
 Lunath_Box_10.0.10.exe  64507904 字节  2026-09-29 16:00
   SHA256 6d351f5968dfbd2a082e7bfde546c3c1bb3926dead650dd2553b844f6ce0d0bc
   说明: 版本号写法有误(10.0.10 不符合语义化版本)，且 payload 里没有传感器桥接程序，
