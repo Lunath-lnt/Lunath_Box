@@ -118,7 +118,7 @@ pub async fn get_random_image(
         }
     }
 
-    let key = resolve_api_key(api_key);
+    let mut key = resolve_api_key(api_key);
 
     // ---- 构建 HTTP 客户端（连接/总超时） ----
     let client = reqwest::Client::builder()
@@ -157,6 +157,17 @@ pub async fn get_random_image(
         }
 
         match request.send().await {
+            // 密钥被判为无效或过期时，接口自己的建议就是「删除 Authorization 请求头使用访客
+            // 额度」。访客额度同样出图（实测 200 + image/jpeg），所以这里丢掉密钥再走一次，
+            // 而不是把 INVALID_API_KEY 直接抛给界面——否则用户没换密钥之前整个功能都是死的。
+            Ok(resp)
+                if matches!(resp.status().as_u16(), 401 | 402 | 403)
+                    && key.is_some()
+                    && attempt < MAX_TRANSIENT_RETRIES =>
+            {
+                key = None;
+                continue;
+            }
             Ok(resp) if resp.status().is_server_error() && attempt < MAX_TRANSIENT_RETRIES => {
                 // 5xx 属于服务端瞬时故障，还有重试机会就再来一次；
                 // 已经用完重试次数时落到下面的 Ok 分支，交给既有的非 2xx 错误码解析。

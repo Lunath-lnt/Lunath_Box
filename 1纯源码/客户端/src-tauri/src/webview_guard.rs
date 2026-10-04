@@ -19,7 +19,7 @@
 //! 重载带节流：两次重载至少间隔 15 秒，连续 5 次都没救回来就只记日志不再重试，
 //! 避免和崩溃循环互相喂养。
 
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// 心跳停摆多久判定页面卡死（前端 5 秒一跳，这里留 6 跳余量）
@@ -38,6 +38,15 @@ const MAIN_LABEL: &str = "main";
 /// 一次 tick 实际间隔超过这个数就认定系统休眠过（线程 Sleep 在休眠期间不计时，
 /// 醒来后"安静时长"会算出好几个小时，不误判就会在每次唤醒时白白重载一次页面）
 const SUSPECT_SUSPEND: Duration = Duration::from_millis(60_000);
+/// 主线程探针节奏
+const STALL_TICK: Duration = Duration::from_millis(2_000);
+/// 主线程多久没回话就记一笔：Windows 大约 5 秒才给窗口挂"未响应"，
+/// 但 1 秒已经足够让用户觉得卡，所以从 1.2 秒开始留痕。
+const STALL_WARN: Duration = Duration::from_millis(1_200);
+/// 单次要等多久就认定主线程彻底不动了
+const STALL_DEAD: Duration = Duration::from_millis(10_000);
+/// 探针两轮之间超过这个间隔同样按"休眠唤醒"处理，不把睡眠时长算成卡顿时长
+const STALL_SUSPECT_SUSPEND: Duration = Duration::from_millis(60_000);
 
 /// 前端最近一次心跳时刻（Unix 毫秒），只有 webview_beat 会写
 static LAST_BEAT_MS: AtomicU64 = AtomicU64::new(0);
@@ -53,6 +62,10 @@ static RELOAD_STREAK: AtomicU32 = AtomicU32::new(0);
 static RELOAD_REQUESTED: AtomicU32 = AtomicU32::new(0);
 /// 「放弃自愈」只说一次，别刷日志
 static GAVE_UP_LOGGED: AtomicU32 = AtomicU32::new(0);
+/// 主线程探针：主线程实际执行到第几轮（由投进消息循环的空任务写）
+static STALL_PONG: AtomicU64 = AtomicU64::new(0);
+/// 只报"第一次"发现的彻底卡死，恢复前不重复刷屏
+static STALL_REPORTED: AtomicBool = AtomicBool::new(false);
 
 fn now_ms() -> u64 {
     SystemTime::now()
@@ -92,7 +105,77 @@ pub fn init(app: &tauri::AppHandle) {
     let handle = app.clone();
     std::thread::spawn(move || watchdog(handle));
 
+    let handle = app.clone();
+    std::thread::spawn(move || stall_watch(handle));
+
     watch_process_failures(app);
+}
+
+/// 主线程卡死探针。
+///
+/// 为什么要单独量这个：Tauri 只把 `async fn` 命令放到运行时线程，非 async 命令是
+/// 在**主线程**上内联执行的（tauri-macros 的 body_blocking 直接调用函数本体）。
+/// 本项目还有一批命令必须是同步的（rfd 文件对话框要求在拥有消息循环的线程上弹），
+/// 于是一条慢命令 —— WMI、NVAPI、子进程 `.output()`、大文件读写 —— 都会让消息循环
+/// 停摆，窗口在用户眼里就是"未响应"，而日志里什么都看不到，只能靠"重启一次就好了"
+/// 猜。这条探针每 2 秒往主线程投一个空任务并等它执行：等到的时间就是主线程
+/// 当时被占住的时长，概率性卡死从此变成一个可以查的数字。
+fn stall_watch(app: tauri::AppHandle) {
+    use std::time::Instant;
+
+    let mut round: u64 = 0;
+    let mut last_issue = Instant::now();
+    loop {
+        std::thread::sleep(STALL_TICK);
+
+        // 和看门狗同一套休眠判据：整机睡过一觉不能算成主线程卡死
+        let since_last = last_issue.elapsed();
+        last_issue = Instant::now();
+        if since_last > STALL_SUSPECT_SUSPEND {
+            continue;
+        }
+
+        round += 1;
+        let issued = round;
+        if app
+            .run_on_main_thread(move || {
+                STALL_PONG.store(issued, Ordering::SeqCst);
+            })
+            .is_err()
+        {
+            return; // 应用正在退出，消息循环已经不收了
+        }
+
+        let t0 = Instant::now();
+        while STALL_PONG.load(Ordering::SeqCst) != issued && t0.elapsed() < STALL_DEAD {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let waited = t0.elapsed();
+        if waited < STALL_WARN {
+            STALL_REPORTED.store(false, Ordering::SeqCst);
+            continue;
+        }
+
+        // 窗口可见时卡住才是用户能看见的"未响应"，把可见性一起记下来便于分诊
+        let visible = crate::MAIN_WINDOW_VISIBLE.load(Ordering::SeqCst);
+        if waited >= STALL_DEAD {
+            if !STALL_REPORTED.swap(true, Ordering::SeqCst) {
+                log::error!(
+                    "[stall] 主线程超过 {} 秒没处理消息（窗口可见={}）：\
+                     多半是一条同步命令占住了消息循环，请对照这个时间点看用户在开哪个页面",
+                    STALL_DEAD.as_secs(),
+                    visible
+                );
+            }
+        } else {
+            STALL_REPORTED.store(false, Ordering::SeqCst);
+            log::warn!(
+                "[stall] 主线程被占住 {}ms 未处理消息（窗口可见={}）",
+                waited.as_millis(),
+                visible
+            );
+        }
+    }
 }
 
 fn watchdog(app: tauri::AppHandle) {
@@ -125,12 +208,25 @@ fn watchdog(app: tauri::AppHandle) {
         //    必须两个都看；这是任务栏/Alt+Tab/退全屏唤回窗口的唯一可靠信号。
         let visible =
             win.is_visible().unwrap_or(true) && !win.is_minimized().unwrap_or(false);
+        // 每拍都做一次档位对齐：apply_power_state 是幂等的（档位一致时一个系统调用都不发），
+        // 而可见性边沿一旦丢了，EcoQoS 小绿叶会一直挂在"开启"上 —— 整个界面被系统压到
+        // 最低能效档，用户看到的就是"点什么都没反应，重启才好"。这里就是那个自愈点。
+        crate::apply_power_state(&app, visible);
         // 判据不是"这拍和上拍不一样"，而是"OS 真相和进程自记的状态不一样"：
         // hide()/show() 那些路径会把 MAIN_WINDOW_VISIBLE 写成与真实窗口状态相反的值，
         // 而窗口本身可能长时间不产生变化沿 —— 那样 EcoQoS 小绿叶和 WebView 内存 LOW 就永久
         // 挂在"隐藏"档上（实测可见窗口被卡在"开启"后再没有"关闭"），用户侧就是操作卡顿；
         // 前端拿不到那句"你回来了"，也正是白屏卡死的另一半原因。
-        if visible != prev_visible || crate::MAIN_WINDOW_VISIBLE.load(Ordering::SeqCst) != visible {
+        let stale = crate::MAIN_WINDOW_VISIBLE.load(Ordering::SeqCst) != visible;
+        if stale {
+            // 这条就是"概率性未响应"的现场证据：只要出现过，说明边沿真的丢过。
+            log::warn!(
+                "[webview-guard] 自记可见性({})与窗口真实状态({})不一致，按真实状态纠正档位",
+                !visible,
+                visible
+            );
+        }
+        if visible != prev_visible || stale {
             prev_visible = visible;
             crate::emit_main_visibility(&app, visible);
             if visible {
