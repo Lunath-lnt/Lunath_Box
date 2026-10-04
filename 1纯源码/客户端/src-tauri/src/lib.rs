@@ -15,6 +15,7 @@ mod crosshair_hold;
 mod dattorro;
 mod delta_force;
 mod df_stats;
+mod disk_benchmark;
 mod disk_optimize;
 mod external_player;
 mod spectrum;
@@ -42,6 +43,7 @@ mod feature_flags;
 mod hotkey;
 mod main_window;
 mod media_keys;
+mod mouse_probe;
 mod music;
 mod network_optimize;
 #[allow(dead_code, unused_imports)]
@@ -60,9 +62,11 @@ mod vtx_virtualization;
 
 mod sensor;
 mod sensor_monitor;
+mod screen_pick;
 mod shader_cache;
 mod pawnio_driver;
 mod peripheral_drivers;
+mod ping_monitor;
 mod smart;
 mod sponsor;
 mod time_sync;
@@ -912,6 +916,18 @@ pub fn run() {
         context_menu::scan_drives,
         context_menu::hide_drive,
         context_menu::restore_drive,
+        screen_pick::capture_screen,
+        mouse_probe::start_mouse_probe,
+        mouse_probe::stop_mouse_probe,
+        mouse_probe::get_mouse_probe_stats,
+        disk_benchmark::list_disk_bench_partitions,
+        disk_benchmark::start_disk_benchmark,
+        disk_benchmark::cancel_disk_benchmark,
+        disk_benchmark::get_disk_benchmark_state,
+        ping_monitor::start_ping_monitor,
+        ping_monitor::stop_ping_monitor,
+        ping_monitor::get_ping_monitor_snapshot,
+        ping_monitor::ping_monitor_probe,
         display_filter::get_displays,
         display_filter::get_screen_modes,
         display_filter::set_active_display,
@@ -1348,6 +1364,9 @@ pub fn run() {
             }
             tauri::RunEvent::Exit => {
                 // 退出前兜底保存主窗口位置（与竖排悬浮窗 cleanup 对齐）
+                mouse_probe::cleanup(); // 卸载鼠标回报率采样钩子
+                ping_monitor::shutdown(); // 停止延迟监测采样线程
+                disk_benchmark::cleanup(); // 让测速线程收尾并删除临时文件
                 utils::lyrics_btn::cleanup(); // 卸载歌词解锁鼠标钩子，结束钩子线程
                 main_window::save_current_position(app_handle);
                 sensor::stop_sensor_process(app_handle);

@@ -29,6 +29,9 @@ import {
   ScrollText,
   Keyboard,
   Eye,
+  Pipette,
+  Mouse,
+  Activity,
 } from "lucide-react";
 import nvidiaLogoImg from "@/assets/nvidia.png";
 import csLogoImg from "@/assets/cs-logo.png";
@@ -257,6 +260,30 @@ const defaultTools: ViewItem[] = [
     descriptionKey: "builtinTools.bsodLogDesc",
     color: "#EF4444",
     beta: true,
+  },
+  {
+    id: "color-picker",
+    path: "/color-picker",
+    icon: Pipette,
+    titleKey: "sidebar.colorPicker",
+    descriptionKey: "builtinTools.colorPickerDesc",
+    color: "#EC4899",
+  },
+  {
+    id: "mouse-polling",
+    path: "/mouse-polling",
+    icon: Mouse,
+    titleKey: "sidebar.mousePolling",
+    descriptionKey: "builtinTools.mousePollingDesc",
+    color: "#9F7AEA",
+  },
+  {
+    id: "disk-benchmark",
+    path: "/disk-benchmark",
+    icon: Activity,
+    titleKey: "sidebar.diskBenchmark",
+    descriptionKey: "builtinTools.diskBenchmarkDesc",
+    color: "#3182CE",
   },
 ];
 

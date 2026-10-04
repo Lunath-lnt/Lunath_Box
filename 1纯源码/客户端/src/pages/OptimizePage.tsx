@@ -20,6 +20,9 @@ import {
   Download,
   Rocket,
   Sparkles,
+  Stethoscope,
+  Radio,
+  Undo2,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ViewGrid } from "@/components/special/view-grid";
@@ -146,6 +149,30 @@ const defaultTools: ViewItem[] = [
     titleKey: "optimization.startupProcessOptimize.title",
     descriptionKey: "optimization.startupProcessOptimize.description",
     color: "#F59E0B",
+  },
+  {
+    id: "checkup",
+    path: "/optimize/checkup",
+    icon: Stethoscope,
+    titleKey: "checkup.title",
+    descriptionKey: "checkup.description",
+    color: "#38B2AC",
+  },
+  {
+    id: "ping-monitor",
+    path: "/optimize/ping-monitor",
+    icon: Radio,
+    titleKey: "pingMonitor.title",
+    descriptionKey: "pingMonitor.description",
+    color: "#00B4D8",
+  },
+  {
+    id: "rollback",
+    path: "/optimize/rollback",
+    icon: Undo2,
+    titleKey: "rollbackCenter.title",
+    descriptionKey: "rollbackCenter.description",
+    color: "#E53E3E",
   },
 ];
 

@@ -48,6 +48,11 @@ import {
   ScrollText,
   Keyboard,
   Eye,
+  Pipette,
+  Mouse,
+  Radio,
+  Stethoscope,
+  Undo2,
 } from "lucide-react";
 import type { ComponentType } from "react";
 import { IS_STORE_BUILD } from "@/lib/build-flags";
@@ -455,6 +460,54 @@ export const searchIndex: SearchItem[] = [
     icon: ScrollText,
     category: "builtin-tool",
     keywords: ["蓝屏", "蓝屏日志", "蓝屏代码", "bsod", "崩溃", "死机", "宕机", "bugcheck", "minidump", "转储", "dmp", "whea", "kernel power", "意外关机", "系统错误", "crash"],
+  },
+  {
+    id: "color-picker",
+    nameKey: "sidebar.colorPicker",
+    path: "/color-picker",
+    icon: Pipette,
+    category: "builtin-tool",
+    keywords: ["取色器", "屏幕取色", "颜色", "拾色", "色值", "hex", "rgb", "hsl", "色号", "配色", "color picker", "eyedropper", "pixel"],
+  },
+  {
+    id: "mouse-polling",
+    nameKey: "sidebar.mousePolling",
+    path: "/mouse-polling",
+    icon: Mouse,
+    category: "builtin-tool",
+    keywords: ["鼠标回报率", "回报率", "轮询率", "polling rate", "hz", "1000hz", "采样率", "鼠标延迟", "mouse", "polling", "响应速度"],
+  },
+  {
+    id: "disk-benchmark",
+    nameKey: "sidebar.diskBenchmark",
+    path: "/disk-benchmark",
+    icon: Activity,
+    category: "builtin-tool",
+    keywords: ["磁盘测速", "硬盘测速", "固态速度", "顺序读写", "随机读写", "iops", "mb/s", "跑分", "disk benchmark", "ssd", "读写速度"],
+  },
+  {
+    id: "checkup",
+    nameKey: "checkup.title",
+    path: "/optimize/checkup",
+    icon: Stethoscope,
+    category: "optimization",
+    keywords: ["系统体检", "体检", "健康检查", "检测", "诊断", "扫描", "checkup", "diagnose", "系统状态", "巡检"],
+  },
+  {
+    id: "ping-monitor",
+    nameKey: "pingMonitor.title",
+    path: "/optimize/ping-monitor",
+    icon: Radio,
+    category: "optimization",
+    keywords: ["延迟监测", "ping", "网络延迟", "丢包", "抖动", "jitter", "游戏延迟", "监控", "latency", "packet loss", "曲线"],
+  },
+  {
+    id: "rollback",
+    nameKey: "rollbackCenter.title",
+    path: "/optimize/rollback",
+    icon: Undo2,
+    category: "optimization",
+    keywords: ["还原", "撤销", "恢复默认", "回退", "还原中心", "撤销优化", "rollback", "restore", "还原设置", "恢复原状"],
   },
 ];
 

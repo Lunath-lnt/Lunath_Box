@@ -10,7 +10,7 @@ static PING_THREAD_HANDLE: Mutex<Option<thread::JoinHandle<()>>> = Mutex::new(No
 const DEFAULT_SERVER: &str = "game.qq.com";
 
 #[cfg(target_os = "windows")]
-mod win32_ping {
+pub(crate) mod win32_ping {
     use windows_sys::Win32::NetworkManagement::IpHelper::*;
     use windows_sys::Win32::Foundation::*;
     use std::mem;
@@ -80,7 +80,7 @@ mod win32_ping {
 }
 
 #[cfg(not(target_os = "windows"))]
-mod win32_ping {
+pub(crate) mod win32_ping {
     pub fn ping_host(_host: &str) -> Option<u32> {
         None
     }

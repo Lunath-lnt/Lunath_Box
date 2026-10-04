@@ -58,6 +58,12 @@ const VacRepairPage = lazy(() => import("./pages/VacRepairPage"));
 const TimeSyncPage = lazy(() => import("./pages/TimeSyncPage"));
 const ScreenTestPage = lazy(() => import("./pages/ScreenTestPage"));
 const BsodLogPage = lazy(() => import("./pages/BsodLogPage"));
+const ColorPickerPage = lazy(() => import("./pages/ColorPickerPage"));
+const MousePollingPage = lazy(() => import("./pages/MousePollingPage"));
+const DiskBenchmarkPage = lazy(() => import("./pages/DiskBenchmarkPage"));
+const PingMonitorPage = lazy(() => import("./pages/PingMonitorPage"));
+const SystemCheckupPage = lazy(() => import("./pages/SystemCheckupPage"));
+const RollbackCenterPage = lazy(() => import("./pages/RollbackCenterPage"));
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
@@ -491,6 +497,42 @@ function App() {
                     path="/bsod-log"
                     element={
                       <BsodLogPage />
+                    }
+                  />
+                  <Route
+                    path="/color-picker"
+                    element={
+                      <ColorPickerPage />
+                    }
+                  />
+                  <Route
+                    path="/mouse-polling"
+                    element={
+                      <MousePollingPage />
+                    }
+                  />
+                  <Route
+                    path="/disk-benchmark"
+                    element={
+                      <DiskBenchmarkPage />
+                    }
+                  />
+                  <Route
+                    path="/optimize/ping-monitor"
+                    element={
+                      <PingMonitorPage />
+                    }
+                  />
+                  <Route
+                    path="/optimize/checkup"
+                    element={
+                      <SystemCheckupPage />
+                    }
+                  />
+                  <Route
+                    path="/optimize/rollback"
+                    element={
+                      <RollbackCenterPage />
                     }
                   />
                   {/* 兜底：任何没登记的路径都回老家。之前没有这条，地址栏一旦落到不存在的
