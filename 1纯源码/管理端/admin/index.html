@@ -48,6 +48,11 @@ main{min-width:0}
 .panel .sub{color:var(--sub);font-size:13px;line-height:1.7;margin-bottom:16px}
 .row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .row input{flex:1;min-width:120px}
+/* 文件选择框按内容定宽，被挤的是同排文本框而不是它自己 */
+input[type=file]{width:auto;font-size:12.5px;padding:7px 9px;background:var(--soft)}
+input[type=file]::file-selector-button{font:inherit;font-size:12px;color:var(--tx);background:var(--card);border:1px solid var(--line);border-radius:7px;padding:4px 11px;margin-right:9px;cursor:pointer}
+input[type=file]::file-selector-button:hover{border-color:var(--acc);color:var(--acc)}
+.row input[type=file]{flex:0 0 auto;min-width:0}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 table{width:100%;border-collapse:collapse;font-size:14px;background:var(--card)}
 th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -66,12 +71,9 @@ ul.lst li{margin:2px 0}
 .site-slot{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--card)}
 .slot-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 .slot-body{display:flex;gap:12px;align-items:flex-start}
-.slot-file{max-width:200px;font-size:12px}
+.slot-file{flex:0 0 auto;font-size:12px}
 @media(max-width:900px){.site-slots{grid-template-columns:1fr}}
 /* 分组导航 */
-.side .grp{font-size:12px;color:var(--tx);font-weight:700;letter-spacing:.04em;padding:16px 14px 7px;opacity:.9}
-@media(min-width:861px){.side .grp:not(:first-child){border-top:1px solid var(--line);margin-top:12px;padding-top:16px}}
-.side .grp:first-child{padding-top:6px}
 .side a{position:relative}
 .side a.on:before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--acc)}
 /* 卡片式条目编辑器 */
@@ -180,16 +182,23 @@ details.adv .advbody{padding:16px 0 6px}
     <div class="grp">客户端内容</div>
     <a data-t="changelog" class="on"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg>更新日志</a>
     <a data-t="notice"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 5V4L8 9z"/><path d="M18 8a4 4 0 0 1 0 8"/></svg>公告</a>
-    <a data-t="downloads"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 12 5 5 5-5"/><path d="M5 21h14"/></svg>下载设置</a>
     <a data-t="wallpaper"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m3 15 5-4 4 3 4-4 5 5"/><circle cx="15" cy="8" r="1.5"/></svg>客户端壁纸</a>
-    <a data-t="recommendations,peripheral_drivers,community_tools"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/></svg>资源推荐</a>
+    <a data-t="ads"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 12.5l2.5 2.5L16 9.5"/></svg>广告位</a>
+    <a data-t="peripheral_drivers"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v3"/></svg>外设驱动</a>
+    <a data-t="community_tools"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>社区工具</a>
+    <a data-t="recommendations"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l2.3 4.9 5.2.7-3.8 3.6.9 5.2-4.6-2.6-4.6 2.6.9-5.2L4.5 9.6l5.2-.7z"/></svg>官方推荐</a>
+    <a data-t="contributors"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0"/><path d="M18 8.5v5M15.5 11h5"/></svg>贡献者</a>
     <a data-t="loadouts"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18M3 12h18M3 17h12"/></svg>三角洲配装</a>
     <a data-t="mood"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.6-9.3-9A5.4 5.4 0 0 1 12 6.6 5.4 5.4 0 0 1 21.3 12C19 16.4 12 21 12 21z"/></svg>心境心声墙</a>
     <div class="grp">官网内容</div>
     <a data-t="site"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>主页与作者</a>
+    <a data-t="downloads"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 12 5 5 5-5"/><path d="M5 21h14"/></svg>下载设置</a>
     <a data-t="uploads"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>图片与文件</a>
     <a data-t="feedback"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.5 7.6L4 20l1-4.5A8.5 8.5 0 1 1 21 11.5z"/><path d="M8 10h8M8 14h5"/></svg>用户反馈</a>
-    <a data-t="ads,qq_groups,sponsors,contributors,thanks"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>社区与推广</a>
+    <a data-t="qq_groups"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16.5 5.6a3 3 0 0 1 0 5.6"/><path d="M18 20a5.6 5.6 0 0 0-2.6-4.7"/></svg>QQ 群</a>
+    <a data-t="thanks"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5"/><path d="M9 13.4 8 21l4-2.1L16 21l-1-7.6"/></svg>鸣谢</a>
+    <a data-t="sponsors"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10.5h18"/><circle cx="17" cy="15" r="1.2"/></svg>赞助与收款</a>
+    <div class="grp">站点运维</div>
     <a data-t="health"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-7 3 14 2-7h7"/></svg>全站体检</a>
   </nav>
 
@@ -202,7 +211,7 @@ details.adv .advbody{padding:16px 0 6px}
     <!-- 更新日志 -->
     <div class="section on" id="sec-changelog">
       <div class="panel">
-        <h3>新增版本<span class=\"badge c\">客户端</span></h3>
+        <h3>新增版本<span class="badge c">客户端</span></h3>
         <p class="sub">只记录客户端版本的变化。安装包文件在「图片与文件」上传，下载链接在「下载设置」里配，这里不用重复填。</p>
         <div class="row"><input id="cg-ver" placeholder="版本号，如 v9.9.4" /><input id="cg-date" placeholder="日期，如 2026-09-28" /></div>
         <div class="grid2">
@@ -222,7 +231,7 @@ details.adv .advbody{padding:16px 0 6px}
     <!-- 下载管理 -->
     <div class="section" id="sec-downloads">
       <div class="panel">
-        <h3>最新版下载<span class=\"badge c\">客户端</span><span class=\"badge w\">官网</span></h3>
+        <h3>最新版下载<span class="badge c">客户端</span><span class="badge w">官网</span></h3>
         <p class="sub">玩家在官网下载页点「立即下载」拿到的文件。发新版本的流程：先在「更新日志」添加新版本，安装包用「图片与文件」上传，这里的链接留空即可自动跟随最新版。</p>
         <div class="grid2">
           <div><div class="hint">版本号（显示在下载页顶部）</div><input id="dl-version" placeholder="如 v10.7.1" style="margin-top:4px"></div>
@@ -448,7 +457,7 @@ function cfgFieldHtml(cfgName,listKey,idx,f,val){
     // 图片字段: 文本框可手填地址, 也可点"选择文件"直接上传后自动回填
     inner=`<div style="display:flex;gap:8px;align-items:center" data-imgwrap="1">
       <input data-k="${k}" value="${esc(val||"")}" placeholder="图片地址，可上传后自动填入" />
-      <input type="file" accept="image/*" style="width:auto;max-width:120px;font-size:12px"
+      <input type="file" accept="image/*" style="flex:0 0 auto;font-size:12px"
         data-upcfg="${cfgName}" data-uplist="${listKey}" data-upkey="${k}" onchange="cfgUpload(this)" />
       <img data-imgprev="1" src="${esc(val||"")}" style="width:38px;height:38px;object-fit:cover;border-radius:6px;border:1px solid var(--line);flex:0 0 auto;${val?"":"display:none"}" />
     </div>`;
@@ -961,13 +970,18 @@ function ntSave(){
 /* ---- 官方推荐 (recommendations.json: App 工具页「官方推荐」板块) ---- */
 function rcRow(it){
   const row=document.createElement("div");row.className="row";row.style.marginBottom="6px";
+  const desc=(it&&it.desc)||"";
+  // 简介允许写成 @i18n:tools.xxx 键（客户端按用户语言翻译），管理端直接显示键名会被当成乱码，
+  // 所以原样填回输入框的同时，在下面补一行说明。
+  const isKey=/^@i18n:/.test(desc);
   row.innerHTML='<input class="rc-n" placeholder="名称" style="max-width:150px" value="">'+
-    '<input class="rc-d" placeholder="简介" style="flex:2" value="">'+
+    '<input class="rc-d" placeholder="简介，或 @i18n:tools.xxx 翻译键" style="flex:2" value="">'+
     '<input class="rc-i" list="rc-icon-opts" placeholder="图标：点右侧选，或填图片URL" style="max-width:180px" value="">'+
     '<input class="rc-u" placeholder="跳转链接 https://" style="flex:2" value="">'+
-    '<button class="btn d sm" type="button">删</button>';
+    '<button class="btn d sm" type="button">删</button>'+
+    (isKey?'<div class="hint" style="flex:1 0 100%;margin:-2px 0 2px 2px">这条简介存的是翻译键 <b>'+esc(desc)+'</b>，客户端会按玩家界面语言显示对应中文，这里不用改。</div>':'');
   row.querySelector(".rc-n").value=(it&&it.name)||"";
-  row.querySelector(".rc-d").value=(it&&it.desc)||"";
+  row.querySelector(".rc-d").value=desc;
   row.querySelector(".rc-i").value=(it&&it.icon)||"";
   row.querySelector(".rc-u").value=(it&&it.url)||"";
   row.querySelector("button").addEventListener("click",()=>row.remove());
