@@ -1112,3 +1112,30 @@ Lunath_Box_10.0.5.exe    64,493,056 字节  SHA256 8094bb1b371244abe99dacc1814fb
 4 出于两条红线没有继续试口令：不能替用户猜或改密码，失败次数多了还可能被 fail2ban 把当前出口 IP 拉黑。需要用户在服务商控制台 VNC 里确认 root 口令并更新桌面运维文件，或由用户自己执行上传。
 5 待用户上传的四类文件已在仓库工作树里备齐：安装包、changelog.json 与 downloads.json、public 下 index.html、download.html、changelog.html。顺序必须是先传安装包再覆盖更新数据，否则会把旧版本号的坏链平移过来。
 
+
+2026-10-04 19:20 官网发布轮（管理端 API，不经 SSH）
+
+一 起因
+用户提示：桌面运维文件的 SSH 连不上就换一条路，用管理端与管理员密钥直接发布。经核对，管理端后端本身就有两个写接口，发布根本不需要 SSH。密钥由用户当次给出，只从环境变量运行时读取，不写进任何文件、日志与本文档。
+
+二 用的接口（来自 1纯源码/管理端/server.cjs）
+1 POST /api/upload，请求头 x-admin-key，JSON 里 subdir 必须显式传空串才会落到 downloads 根目录（不传默认落 media），字段 filename 与 dataBase64；单文件上限 95 MB、请求体上限 130 MB。扩展名白名单有 exe、zip、json、txt、md，没有 html 与 js，且落点只能在 downloads 内，所以 public 下三个页面的硬编码版本号无法用这条通道改。
+2 POST /api/config/名字，整份覆写 data/config 下同名 json，白名单十二项含 changelog 与 downloads，请求体上限 4 MB；配置是请求时读取，服务不需要重启。
+3 防护核对过：密钥先做 SHA-256 摘要再 timingSafeEqual 比对，失败按 IP 每十分钟二十次限频后返 429，计数只在内存，不牵动 fail2ban。GET /api/uploads/list 必须带 subdir。
+
+三 执行顺序与实测数据
+1 只读备份：GET 两份配置存到 _scratch 下 _site_backup_2026-10-04T11-05-30，取回时线上首条仍是 v11.0.0、changelog 54384 字节、downloads 376 字节；服务器 downloads 目录清单里也确认没有 11.1.0 与 11.1.1，而有 11.0.0 且体积 64898560 与本地一致，顺带证明连的是那台机器。
+2 传安装包：Lunath_Box_11.1.1.exe 64808448 字节，base64 后 86411264 字节，接口 200 用时 20 秒；Lunath_Box_11.1.0.exe 64733696 字节，14 秒。补传 11.1.0 是因为它的发行版正文早已公开写了官网直链，不传就是留一个 404。
+3 整包重下核验（带 ?v= 绕开 nginx 三十天强缓存）：两个文件线上取回字节数与本地相同，SHA256 分别是 f8a42dbea6d521fb 开头与 64b6fa18ff812fd4 开头，与本地逐字节一致；分段请求返回 206 且头四字节是 4d5a9000（MZ）。
+4 覆盖更新数据：POST /api/config/changelog 81737 字节 200，POST /api/config/downloads 455 字节 200。
+5 读回复验：/api/config/changelog 首条 v11.1.1、条数 82、asset.size 64808448；/api/config/downloads 的 exe_url 指向 11.1.1；/api/releases/latest 返回 v11.1.1 与 Lunath_Box_11.1.1.exe。
+6 浏览器实际渲染核验：下载页"最新版本"字段显示 v11.1.1、日期 2026-10-04、系统要求 Windows 10/11 x86_64；首页两枚徽章由脚本重写为"v11.1.1 已发布"与"v11.1.1 最新版本"；更新日志页首条是 v11.1.1 的两条修复全文，下面依次是 v11.1.0 与 v11.0.0。
+
+四 仍未上线的一处
+public 下 index.html、download.html、changelog.html 里硬编码的版本字符串与 meta 描述仍是 v11.0.0。可见的版本号全靠脚本从配置重写，访客看到的界面已经是 11.1.1，滞后的只是源码里的静态文案与 SEO 描述。要改必须 SSH，而运维文件记录的 root 口令此刻被服务器拒绝（两次都是 Permission denied (password)），现场三把主机密钥也与文件里 09:43 记的"新指纹"不一致；没有继续试口令，一是怕把出口 IP 喂给 fail2ban，二是凭据不能猜。等用户在控制台核对后回写运维文件再补这一步。
+
+五 结论分级
+已验证：两个安装包线上逐字节一致、两份配置写入并读回一致、三个页面渲染值正确、备份留在本机可回滚。
+未验证：public 三个页面的静态版本字符串（受 SSH 凭据阻塞）。
+未做：无。本轮用户点名的"官网日志"已经上线。
+
