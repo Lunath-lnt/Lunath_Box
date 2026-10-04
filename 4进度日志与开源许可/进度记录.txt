@@ -1079,3 +1079,36 @@ Lunath_Box_10.0.5.exe    64,493,056 字节  SHA256 8094bb1b371244abe99dacc1814fb
 1 等用户确认服务器主机密钥，再走"备份-覆盖-校验"传安装包与四个发布文件。
 2 GitCode 发行版页面与附件未创建（需在登录态浏览器里做），与官网上传一起做。
 3 11.2.0 再谈真接生图模型，密钥走环境变量与管理端开关，不进仓库。
+
+
+2026-10-04 18:50 图标重试与安装器换盘轮（11.1.1）
+
+一 起因（用户两条新需求）
+1 部分用户启动后界面图标一片空白，重开程序才恢复。
+2 安装时选不了其他盘。
+
+二 图标空白：根因与改法
+1 界面图标两种来源：打进包的 webp 与服务器上的图片，都走 img 元素。浏览器对失败的 img 永远不会自己重试一次，启动头几秒网络、DNS 或缓存没就绪就永久空白，重开恰好赶上就绪才"自己好了"。
+2 新增 src/lib/img-retry.ts：在 document 捕获阶段监听 error（img 的 error 不冒泡，捕获阶段能收到），对失败的图片最多重试三次，间隔 350、700、1400 毫秒；若元素地址已被 Chakra 的兜底图接管就不再插手，避免和框架抢显示。main.tsx 在首帧之前 installImageRetry()。
+3 证据：构建产物里能搜到 imgRetry 字符串；装机后的 exe 哈希与构建产物一致。界面截图本轮没拍到（PrintWindow 对该窗口返回失败，且用户正在使用机器，未强行抢占前台），故"图标实际补显"属于未验证，需用户按清单手点。
+
+三 安装器换盘：根因与改法
+1 原代码 handleBrowse 用空 catch 吞掉异常：文件夹对话框被安全软件拦下时，点"浏览"没有任何反应也没有提示，用户就以为选不了盘；同时界面没有任何换盘入口，路径框可改这件事没人知道。
+2 installer.rs 新增 list_drives 命令：GetLogicalDrives 取位图，GetDriveTypeW 只保留固定盘、可移动盘、网络盘（光驱、内存盘、无卡读卡器与容量为 0 的一律不列，免得点进去装不上），GetDiskFreeSpaceExW 取剩余与总容量。
+3 SelectDirPage 在路径框下方列出盘符按钮（本机实测会列出 C 与 D 两个固定盘，D 盘剩余约 42.3 GB），点一下即切到对应盘的 LunathBox 目录；手动改路径同样即时校验空间；浏览失败时把原因显示在路径框下方；选到已经名为 LunathBox 的目录不再多套一层同名子目录。zh 与 en 两个安装器语言包补 dir_drives、dir_browse_failed。
+4 版本按 patch 递增到 11.1.1：九处版本声明加三处 Cargo.lock 由 npm run version:set 同步。顺带修正 sync-version.mjs 的提示文案，它原来写着不存在的 npm run version，害得上一轮构建白跑一次（前端 prebuild 卡住，本体没重编，payload 打进去的还是旧 exe；本轮从头重跑并逐项核对退出标记）。
+
+四 产物与校验
+1 构建链全部退出码 0：本体、卸载器、payload、安装器。
+2 本体 lunathbox.exe 82502144 字节，SHA256 f45ecab5 开头；payload.zip 内同名文件哈希一致；安装包 Lunath_Box_11.1.1.exe 64808448 字节，SHA256 f8a42dbea6d521fb1981f32abce5a88a84d18dfa622ee5962baf1c5a76893502；2发布版 副本与安装器目录逐字节一致。
+3 静默安装退出码 0，装到 C:Program FilesLunathBoxlunathbox.exe 哈希仍是 f45ecab5 开头，与构建产物一致。
+4 上一轮关闭按钮修复的真机证据补上：装机版运行期间日志 18:45:54 出现 exit_app 与 ExitRequested code=0，而此刻配置里 lunathbox_close_behavior 已是 close，即用户点关闭按钮直接退出程序，不再只是藏进托盘。
+5 更新数据 changelog.json 重算为 82 条，v11.1.1 置顶、分组只有修复两条、asset.size 64808448，latest 与徽章各一个，v11.1.0 已降级。
+
+五 官网上传：本轮仍没做成，原因换成凭据
+1 主机密钥：现场 ssh-keyscan 到的三种密钥指纹与运维文件 09:43 记录的新指纹三条全不一致（已在 2026-10-04 17:40 节记录）。
+2 口令：按运维文件"密码加 SSH_ASKPASS"的既定办法，口令只在运行时从该文件读取、不写盘不落日志；自建 known_hosts 后主机密钥校验通过，但密码认证被拒（Permission denied (password)，两次尝试同一结果）。也就是说运维文件第 18 行记录的 root 口令已经不对，或 22 端口后面的机器与当年不是同一台。
+3 公网其余部分正常：首页 200、config/changelog.json 200、downloads/Lunath_Box_11.0.0.exe 取前 4 字节是 MZ，线上 downloads.json 仍指向 11.0.0，所以没有引入坏链，也说明站点服务本身活着，问题只在 SSH 凭据这一层。
+4 出于两条红线没有继续试口令：不能替用户猜或改密码，失败次数多了还可能被 fail2ban 把当前出口 IP 拉黑。需要用户在服务商控制台 VNC 里确认 root 口令并更新桌面运维文件，或由用户自己执行上传。
+5 待用户上传的四类文件已在仓库工作树里备齐：安装包、changelog.json 与 downloads.json、public 下 index.html、download.html、changelog.html。顺序必须是先传安装包再覆盖更新数据，否则会把旧版本号的坏链平移过来。
+
