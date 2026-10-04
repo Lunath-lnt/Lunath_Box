@@ -93,8 +93,17 @@ import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { useSearchParams } from "react-router-dom";
 import { useUpdate } from "@/contexts/update-context";
 import { HotkeyRecorder } from "@/components/hotkey-recorder";
+import {
+  DEFAULT_OVERLAY_HOTKEY,
+  DEFAULT_CROSSHAIR_HOTKEY,
+  DEFAULT_FILTER_HOTKEY,
+  DEFAULT_AUTOCLICKER_HOTKEY,
+  DEFAULT_MUSIC_PREV_HOTKEY,
+  DEFAULT_MUSIC_NEXT_HOTKEY,
+  DEFAULT_MUSIC_PLAYPAUSE_HOTKEY,
+  useAppStartup,
+} from "@/contexts/app-startup-context";
 import { MouseHotkeyRecorder } from "@/components/mouse-hotkey-recorder";
-import { useAppStartup } from "@/contexts/app-startup-context";
 import {
   DndContext,
   closestCenter,
@@ -3834,6 +3843,7 @@ function HotkeySettings() {
               />
               <HotkeyRecorder
                 value={overlayHotkey}
+                defaultValue={DEFAULT_OVERLAY_HOTKEY}
                 onChange={async (val) => {
                   const err = await saveOverlayHotkey(val);
                   toast({
@@ -3880,6 +3890,7 @@ function HotkeySettings() {
               />
               <HotkeyRecorder
                 value={crosshairHotkey}
+                defaultValue={DEFAULT_CROSSHAIR_HOTKEY}
                 onChange={async (val) => {
                   const err = await saveCrosshairHotkey(val);
                   toast({
@@ -3926,6 +3937,7 @@ function HotkeySettings() {
               />
               <HotkeyRecorder
                 value={filterHotkey}
+                defaultValue={DEFAULT_FILTER_HOTKEY}
                 onChange={async (val) => {
                   const err = await saveFilterHotkey(val);
                   toast({
@@ -4018,6 +4030,7 @@ function HotkeySettings() {
               />
               <HotkeyRecorder
                 value={musicPrevHotkey}
+                defaultValue={DEFAULT_MUSIC_PREV_HOTKEY}
                 onChange={async (val) => {
                   const err = await saveMusicPrevHotkey(val);
                   toast({
@@ -4049,6 +4062,7 @@ function HotkeySettings() {
               />
               <HotkeyRecorder
                 value={musicNextHotkey}
+                defaultValue={DEFAULT_MUSIC_NEXT_HOTKEY}
                 onChange={async (val) => {
                   const err = await saveMusicNextHotkey(val);
                   toast({
@@ -4080,6 +4094,7 @@ function HotkeySettings() {
               />
               <HotkeyRecorder
                 value={musicPlayPauseHotkey}
+                defaultValue={DEFAULT_MUSIC_PLAYPAUSE_HOTKEY}
                 onChange={async (val) => {
                   const err = await saveMusicPlayPauseHotkey(val);
                   toast({

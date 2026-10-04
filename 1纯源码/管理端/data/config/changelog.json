@@ -1,9 +1,30 @@
 [
   {
-    "version": "v11.3.0",
+    "version": "v11.3.1",
     "date": "2026-10-05",
     "badge": "最新版",
     "latest": true,
+    "groups": [
+      {
+        "label": "修复",
+        "items": [
+          "修复热键输入框右侧 × 只管一次的问题：点下去这次确实解绑了，重启后出厂默认值又把它顶回来，看着像自己恢复了。",
+          "现在 × 一律写回该热键的出厂默认值（悬浮框 Shift+F10、准心 Shift+F9、滤镜 Shift+F8、连点器 F8、上一曲 Alt+[、下一曲 Alt+]、播放暂停 Alt+Space）。",
+          "截图与长截图本就没有默认值，点 × 才是真解绑、重启后也保持不绑定。"
+        ]
+      }
+    ],
+    "asset": {
+      "name": "Lunath_Box_11.3.1.exe",
+      "url": "https://box.lunath.top/downloads/Lunath_Box_11.3.1.exe",
+      "size": 64848896
+    }
+  },
+  {
+    "version": "v11.3.0",
+    "date": "2026-10-05",
+    "badge": "",
+    "latest": false,
     "groups": [
       {
         "label": "新增",

@@ -14,13 +14,13 @@ function extractError(error: unknown, fallback = "快捷键保存失败"): strin
   return msg && msg.trim() && msg !== "[object Object]" ? msg : fallback;
 }
 
-const DEFAULT_OVERLAY_HOTKEY = "Shift+F10";
-const DEFAULT_CROSSHAIR_HOTKEY = "Shift+F9";
-const DEFAULT_FILTER_HOTKEY = "Shift+F8";
-const DEFAULT_AUTOCLICKER_HOTKEY = "F8";
-const DEFAULT_MUSIC_PREV_HOTKEY = "Alt+[";
-const DEFAULT_MUSIC_NEXT_HOTKEY = "Alt+]";
-const DEFAULT_MUSIC_PLAYPAUSE_HOTKEY = "Alt+Space";
+export const DEFAULT_OVERLAY_HOTKEY = "Shift+F10";
+export const DEFAULT_CROSSHAIR_HOTKEY = "Shift+F9";
+export const DEFAULT_FILTER_HOTKEY = "Shift+F8";
+export const DEFAULT_AUTOCLICKER_HOTKEY = "F8";
+export const DEFAULT_MUSIC_PREV_HOTKEY = "Alt+[";
+export const DEFAULT_MUSIC_NEXT_HOTKEY = "Alt+]";
+export const DEFAULT_MUSIC_PLAYPAUSE_HOTKEY = "Alt+Space";
 
 interface DisplayItem {
   id: string;

@@ -146,11 +146,15 @@ export function HotkeyRecorder({
   value,
   onChange,
   maxKeys,
+  defaultValue = "",
 }: {
   value: string;
   onChange: (val: string) => void;
   /// 组合键最多按键数（含修饰键）。不传则不限长度，保持既有调用方行为不变。
   maxKeys?: number;
+  /// 该热键出厂默认值。右侧按钮写回的就是它：有默认值的写回默认（重启后仍是这个），
+  /// 默认本就为空的才是真解绑。不传按"空 = 解绑"处理。
+  defaultValue?: string;
 }) {
   const [isRecording, setIsRecording] = useState(false);
   const [displayText, setDisplayText] = useState("");
@@ -284,8 +288,8 @@ export function HotkeyRecorder({
         <Box
           as="button"
           type="button"
-          aria-label="解绑热键"
-          title="解绑热键"
+          aria-label={defaultValue ? `恢复默认 ${defaultValue}` : "解绑热键"}
+          title={defaultValue ? `恢复默认 ${defaultValue}` : "解绑（不绑定任何键）"}
           position="absolute"
           right="7px"
           top="50%"
@@ -304,7 +308,7 @@ export function HotkeyRecorder({
           lineHeight="1"
           onClick={(e: React.MouseEvent) => {
             e.stopPropagation();
-            onChange("");
+            onChange(defaultValue);
           }}
           _hover={{ color: "#E53E3E", borderColor: "#E53E3E" }}
         >
