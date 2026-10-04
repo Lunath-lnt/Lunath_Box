@@ -71,7 +71,7 @@
     "aiImage": "AI 生圖",
     "mousePolling": "滑鼠回報率",
     "diskBenchmark": "磁碟測速",
-    "screenshot": "快捷鍵截圖",
+    "screenshot": "截圖",
     "keyRollover": "鍵盤無沖偵測",
     "pinWindow": "視窗置頂",
     "clipboardHistory": "剪貼簿歷史"
@@ -1284,12 +1284,11 @@
     "bsodLogDesc": "分析藍螢幕當機事件與轉儲檔案，定位問題驅動程式與硬體",
     "keyboardTestDesc": "逐鍵點亮測試鍵盤、統計滑鼠各鍵點擊與雙擊間隔，檢測壞鍵和連擊",
     "eyeRestDesc": "定時提醒你休息眼睛，遵循 20-20-20 護眼法則，可自訂間隔與時長",
-    "colorPickerDesc": "截取當前螢幕，拾取任意畫素的 HEX / RGB / HSL 色值",
-    "longShotDesc": "逐螢幕滾動目前視窗並自動接合成一張長圖，適合網頁、聊天紀錄與長檔案",
+    "colorPickerDesc": "截取當前螢幕，拾取任意畫素的 HEX / RGB / HSL 色值",
     "aiImageDesc": "內建提示詞庫直接選，或自己寫，呼叫 Agnes 出圖",
     "mousePollingDesc": "取樣滑鼠移動事件，估算滑鼠真實回報率",
     "diskBenchmarkDesc": "測出分區的順序讀寫與 4K 隨機讀寫效能",
-    "screenshotDesc": "全域熱鍵截屏，可選清晰度與儲存目錄",
+    "screenshotDesc": "全域熱鍵截圖，也能逐螢幕滾動接成長圖，格式與儲存目錄共用",
     "keyRolloverDesc": "統計同時按下的鍵數，驗證鍵盤無沖",
     "pinWindowDesc": "把任意視窗釘在最前面或取消置頂",
     "clipboardHistoryDesc": "回看本次複製過的文字並一鍵取回"
@@ -2191,6 +2190,8 @@
   },
   "longShot": {
     "title": "長截圖",
+    "hotkeyLabel": "長截圖熱鍵",
+    "hotkeyHint": "最多 {{max}} 個鍵（含修飾鍵）。可以和快捷鍵截圖設成同一個組合鍵；沒設熱鍵時用下方按鈕手動開始。",
     "desc": "把目前前景視窗逐螢幕滾動並自動接合成一張長圖，適合網頁、聊天紀錄和長檔案。",
     "badgeRunning": "進行中",
     "badgeIdle": "待命",
@@ -2361,7 +2362,9 @@
     }
   },
   "screenshot": {
-    "title": "快捷鍵截圖",
+    "title": "截圖",
+    "tabShot": "普通截圖",
+    "tabLong": "長截圖",
     "hotkeyLabel": "截圖熱鍵",
     "hotkeyHint": "最多 {{max}} 個鍵（含修飾鍵），例如 Ctrl+Shift+Alt+A。短按 Esc 不綁定，長按 Esc 綁定為 Esc 鍵。未設定熱鍵時用上方按鈕手動截圖。",
     "enabled": "已啟用",

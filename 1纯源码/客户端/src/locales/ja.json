@@ -72,7 +72,7 @@
     "aiImage": "AI 画像生成",
     "mousePolling": "マウスポーリングレート",
     "diskBenchmark": "ディスクベンチマーク",
-    "screenshot": "ホットキー画面キャプチャ",
+    "screenshot": "画面キャプチャ",
     "keyRollover": "Nキーロールオーバー確認",
     "pinWindow": "ウィンドウ最前面固定",
     "clipboardHistory": "クリップボード履歴"
@@ -1348,12 +1348,11 @@
     "bsodLogDesc": "ブルスクリーンのクラッシュイベントとダンプを解析し、問題のドライバとハードウェアを特定",
     "keyboardTestDesc": "全キーを点灯させてテストし、マウスのクリック数とダブルクリック間隔を測定して故障キーを検出",
     "eyeRestDesc": "20-20-20 ルールに基づく定時休憩リマインダー。間隔と長さは自由に設定できます",
-    "colorPickerDesc": "画面を撮影し、任意のピクセルの HEX / RGB / HSL 値を取得",
-    "longShotDesc": "前面のウィンドウをスクロールしながら自動でつなぎ合わせ、1 枚の長い画像にします",
+    "colorPickerDesc": "画面を撮影し、任意のピクセルの HEX / RGB / HSL 値を取得",
     "aiImageDesc": "内蔵プロンプト集から選ぶか自前で記述、Agnes で生成",
     "mousePollingDesc": "マウス移動イベントを採取して実レートを推定",
     "diskBenchmarkDesc": "パーティションの順次・4K ランダム読み書き速度を測定",
-    "screenshotDesc": "グローバルホットキーで画面 capture、画質と保存先を設定",
+    "screenshotDesc": "グローバルホットキーで画面撮り、またはスクロール合成で長い画像。形式と保存先は共通",
     "keyRolloverDesc": "同時に押したキー数を数えてロールオーバーを確認",
     "pinWindowDesc": "任意のウィンドウを最前面に固定／解除",
     "clipboardHistoryDesc": "今回コピーしたテキストを見直して戻す"
@@ -2738,6 +2737,8 @@
   },
   "longShot": {
     "title": "長尺スクリーンショット",
+    "hotkeyLabel": "長尺キャプチャのホットキー",
+    "hotkeyHint": "修飾キーを含めて最大 {{max}} 個。画面キャプチャと同じ組み合わせにできます。未設定なら下のボタンで手動で開始します。",
     "desc": "前面ウィンドウを画面単位でスクロールし、自動でつないで 1 枚の長い画像にします。Web ページ・チャットログ・長い文書向け。",
     "badgeRunning": "実行中",
     "badgeIdle": "待機中",
@@ -2908,7 +2909,9 @@
     }
   },
   "screenshot": {
-    "title": "ホットキー画面キャプチャ",
+    "title": "画面キャプチャ",
+    "tabShot": "通常キャプチャ",
+    "tabLong": "長尺キャプチャ",
     "hotkeyLabel": "キャプチャ用ホットキー",
     "hotkeyHint": "修飾キーを含め最大 {{max}} 键まで。例 Ctrl+Shift+Alt+A。Esc 短押しは未設定、Esc 長押しで Esc を割り当てます。未設定の場合は上のボタンで手動 capture。",
     "enabled": "有効",

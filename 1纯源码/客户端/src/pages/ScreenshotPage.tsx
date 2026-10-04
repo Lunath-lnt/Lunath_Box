@@ -1,6 +1,9 @@
 /**
+ * 截图板块：普通截图与长截图合并在同一页，用顶部标签切换。
+ *
  * 快捷键截图：全局热键抓光标所在显示器的整屏像素，按所选清晰度落盘。
  * 截图与写盘都在 Rust 工作线程完成，主窗口隐藏时按热键同样出图。
+ * 长截图见 LongScreenshotPanel，两种截图共用同一个保存目录。
  */
 import {
   Box,
@@ -19,15 +22,16 @@ import {
   useColorModeValue,
   useToast,
 } from "@chakra-ui/react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Camera, FolderOpen, Image as ImageIcon, Settings2 } from "lucide-react";
+import { ArrowLeft, Camera, FolderOpen, Image as ImageIcon, MoveVertical, Settings2 } from "lucide-react";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
 import { HotkeyRecorder } from "@/components/hotkey-recorder";
+import LongScreenshotPanel from "@/components/long-screenshot-panel";
 import { useThemeColor } from "@/contexts/theme-color-context";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAdaptiveTextColor } from "@/hooks/use-adaptive-text-color";
 import { useNavPosition } from "@/components/ui/main-layout";
 import { store } from "@/lib/store";
@@ -71,6 +75,17 @@ export default function ScreenshotPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const { getActiveColor } = useThemeColor();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // 长截图是本页的第二个标签，用查询串记住，切风格重挂载后不会弹回普通截图
+  const tab = searchParams.get("tab") === "long" ? "long" : "shot";
+  const tabs = useMemo(
+    () => [
+      { id: "shot", label: t("screenshot.tabShot"), icon: <Camera size={14} /> },
+      { id: "long", label: t("screenshot.tabLong"), icon: <MoveVertical size={14} /> },
+    ],
+    [t]
+  );
 
   const activeColor = getActiveColor();
   const subColor = useColorModeValue("gray.500", "#888888");
@@ -238,9 +253,26 @@ export default function ScreenshotPage() {
               </Heading>
             </HStack>
           </HStack>
-          <Button size="sm" leftIcon={<ImageIcon size={13} />} colorScheme="blue" isLoading={capturing} loadingText={t("screenshot.capturing")} onClick={captureNow}>
-            {t("screenshot.captureNow")}
-          </Button>
+          {tab === "shot" && (
+            <Button size="sm" leftIcon={<ImageIcon size={13} />} colorScheme="blue" isLoading={capturing} loadingText={t("screenshot.capturing")} onClick={captureNow}>
+              {t("screenshot.captureNow")}
+            </Button>
+          )}
+        </HStack>
+
+        <HStack spacing={2}>
+          {tabs.map((item) => (
+            <Button
+              key={item.id}
+              size="sm"
+              variant={tab === item.id ? "solid" : "outline"}
+              colorScheme="blue"
+              leftIcon={item.icon}
+              onClick={() => setSearchParams(item.id === "long" ? { tab: "long" } : {}, { replace: true })}
+            >
+              {item.label}
+            </Button>
+          ))}
         </HStack>
 
         {error && (
@@ -249,6 +281,10 @@ export default function ScreenshotPage() {
           </Text>
         )}
 
+        {tab === "long" && <LongScreenshotPanel />}
+
+        {tab === "shot" && (
+          <VStack align="stretch" spacing={4}>
         <LiquidGlassCard p={5}>
           <VStack align="stretch" spacing={3}>
             <HStack justify="space-between" flexWrap="wrap">
@@ -332,6 +368,9 @@ export default function ScreenshotPage() {
           </VStack>
         </LiquidGlassCard>
 
+        </VStack>
+        )}
+
         <LiquidGlassCard p={5}>
           <VStack align="stretch" spacing={3}>
             <Text fontSize="sm" fontWeight="bold" color={mainTextColor}>
@@ -369,6 +408,8 @@ export default function ScreenshotPage() {
           </VStack>
         </LiquidGlassCard>
 
+        {tab === "shot" && (
+          <VStack align="stretch" spacing={4}>
         <LiquidGlassCard p={5}>
           <VStack align="stretch" spacing={2}>
             <HStack justify="space-between">
@@ -402,6 +443,8 @@ export default function ScreenshotPage() {
         <Text fontSize="xs" color={subColor}>
           {t("screenshot.note")}
         </Text>
+          </VStack>
+        )}
       </VStack>
     </Box>
   );

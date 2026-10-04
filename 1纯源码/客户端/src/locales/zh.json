@@ -82,7 +82,7 @@
     "aiImage": "AI 生图",
     "mousePolling": "鼠标回报率",
     "diskBenchmark": "磁盘测速",
-    "screenshot": "快捷键截图",
+    "screenshot": "截图",
     "keyRollover": "键盘无冲检测",
     "pinWindow": "窗口置顶",
     "clipboardHistory": "剪贴板历史"
@@ -1567,12 +1567,11 @@
     "bsodLogDesc": "分析蓝屏崩溃事件与转储文件，定位问题驱动与硬件",
     "keyboardTestDesc": "逐键点亮测试键盘、统计鼠标各键点击与双击间隔，检测坏键和连击",
     "eyeRestDesc": "定时提醒你休息眼睛，遵循 20-20-20 护眼法则，可自定义间隔与时长",
-    "colorPickerDesc": "截取当前屏幕，拾取任意像素的 HEX / RGB / HSL 色值",
-    "longShotDesc": "逐屏滚动当前窗口并自动拼接成一张长图，适合网页、聊天记录与长文档",
+    "colorPickerDesc": "截取当前屏幕，拾取任意像素的 HEX / RGB / HSL 色值",
     "aiImageDesc": "内置提示词库直接选，或自己写，调 Agnes 出图",
     "mousePollingDesc": "采样鼠标移动事件，估算鼠标真实回报率",
     "diskBenchmarkDesc": "测出分区的顺序读写与 4K 随机读写性能",
-    "screenshotDesc": "全局热键截屏，可选清晰度与保存目录",
+    "screenshotDesc": "全局热键截屏，也能逐屏滚动拼长图，格式与保存目录共用",
     "keyRolloverDesc": "统计同时按下的键数，验证键盘无冲",
     "pinWindowDesc": "把任意窗口钉在最前面或取消置顶",
     "clipboardHistoryDesc": "回看本次复制过的文本并一键取回"
@@ -3524,6 +3523,8 @@
   },
   "longShot": {
     "title": "长截图",
+    "hotkeyLabel": "长截图热键",
+    "hotkeyHint": "最多 {{max}} 个键（含修饰键）。可以和快捷键截图设成同一个组合键；没设热键时用下方按钮手动开始。",
     "desc": "把当前前台窗口逐屏滚动并自动拼成一张长图，适合网页、聊天记录和长文档。",
     "badgeRunning": "进行中",
     "badgeIdle": "空闲",
@@ -3694,7 +3695,9 @@
     }
   },
   "screenshot": {
-    "title": "快捷键截图",
+    "title": "截图",
+    "tabShot": "普通截图",
+    "tabLong": "长截图",
     "hotkeyLabel": "截图热键",
     "hotkeyHint": "最多 {{max}} 个键（含修饰键），例如 Ctrl+Shift+Alt+A。短按 Esc 不绑定，长按 Esc 绑定为 Esc 键。未设置热键时用上方按钮手动截图。",
     "enabled": "已启用",

@@ -71,7 +71,7 @@
     "aiImage": "Image IA",
     "mousePolling": "taux de sondage souris",
     "diskBenchmark": "test de disque",
-    "screenshot": "Capture par raccourci",
+    "screenshot": "Capture d'écran",
     "keyRollover": "Test N-Key Rollover",
     "pinWindow": "Épingler une fenêtre",
     "clipboardHistory": "Historique du presse-papiers"
@@ -1290,12 +1290,11 @@
     "bsodLogDesc": "Analyser les événements d'arrêt BSOD et les fichiers de vidage pour identifier le pilote ou le matériel en cause",
     "keyboardTestDesc": "Allume chaque touche, compte les clics de souris et les intervalles de double-clic pour détecter les touches mortes ou bloquées",
     "eyeRestDesc": "Pauses régulières pour les yeux selon la règle du 20-20-20, intervalle et durée personnalisables",
-    "colorPickerDesc": "Capturer l'écran et lire le HEX / RGB / HSL de n'importe quel pixel",
-    "longShotDesc": "Fait défiler la fenêtre active écran par écran et assemble le tout en une seule image longue",
+    "colorPickerDesc": "Capturer l'écran et lire le HEX / RGB / HSL de n'importe quel pixel",
     "aiImageDesc": "Choisir dans la bibliothèque de prompts intégrée ou écrire le sien, rendu par Agnes",
     "mousePollingDesc": "Échantillonner les mouvements souris pour estimer le taux réel",
     "diskBenchmarkDesc": "Mesurer les débits séquentiels et aléatoires 4K d'une partition",
-    "screenshotDesc": "Capture globale avec réglage de la qualité et du dossier",
+    "screenshotDesc": "Capture par raccourci global ou capture longue défilante ; format et dossier communs",
     "keyRolloverDesc": "Compter les touches simultanées pour vérifier le rollover",
     "pinWindowDesc": "Garder n'importe quelle fenêtre au premier plan",
     "clipboardHistoryDesc": "Revoir les textes copiés et les restaurer"
@@ -2197,6 +2196,8 @@
   },
   "longShot": {
     "title": "Capture longue",
+    "hotkeyLabel": "Raccourci de capture longue",
+    "hotkeyHint": "Jusqu'à {{max}} touches, modificateurs compris. Peut reprendre la même combinaison que la capture par raccourci ; sinon, lancez-la avec le bouton ci-dessous.",
     "desc": "Fait défiler la fenêtre au premier plan écran par écran et assemble les captures en une seule image longue — pages web, historiques de chat, documents.",
     "badgeRunning": "En cours",
     "badgeIdle": "Inactif",
@@ -2367,7 +2368,9 @@
     }
   },
   "screenshot": {
-    "title": "Capture par raccourci",
+    "title": "Capture d'écran",
+    "tabShot": "Capture",
+    "tabLong": "Capture longue",
     "hotkeyLabel": "Raccourci de capture",
     "hotkeyHint": "Jusqu'à {{max}} touches, modificateurs compris, par ex. Ctrl+Maj+Alt+A. Une pression courte sur Échap laisse vide ; maintenir Échap l'attribue. Sans raccourci, utilisez le bouton ci-dessus.",
     "enabled": "Activé",

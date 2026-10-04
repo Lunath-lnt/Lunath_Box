@@ -71,7 +71,7 @@
     "aiImage": "KI-Bild",
     "mousePolling": "Maus-Abfragerate",
     "diskBenchmark": "Festplatten-Benchmark",
-    "screenshot": "Hotkey-Screenshot",
+    "screenshot": "Screenshot",
     "keyRollover": "N-Tasten-Rollover-Test",
     "pinWindow": "Fenster fixieren",
     "clipboardHistory": "Zwischenablage-Verlauf"
@@ -1299,12 +1299,11 @@
     "bsodLogDesc": "BSOD-Absturzereignisse und Dump-Dateien analysieren, um problematische Treiber und Hardware zu identifizieren",
     "keyboardTestDesc": "Leuchtet jede Taste auf, zählt Mausklicks und Doppelklick-Intervalle und findet defekte oder klemmende Tasten",
     "eyeRestDesc": "Geplante Pausen für die Augen nach der 20-20-20-Regel, mit einstellbarem Intervall und Dauer",
-    "colorPickerDesc": "Bildschirm aufnehmen und HEX / RGB / HSL eines beliebigen Pixels lesen",
-    "longShotDesc": "Scrollt das aktive Fenster Bildschirm für Bildschirm und fügt alles zu einem langen Bild zusammen",
+    "colorPickerDesc": "Bildschirm aufnehmen und HEX / RGB / HSL eines beliebigen Pixels lesen",
     "aiImageDesc": "Aus der integrierten Prompt-Bibliothek wählen oder selbst formulieren, gerendert von Agnes",
     "mousePollingDesc": "Mausbewegungen messen und die echte Abfragerate bestimmen",
     "diskBenchmarkDesc": "Sequentielle und 4K-Zufallsgeschwindigkeit eines Laufwerks messen",
-    "screenshotDesc": "Bildschirm per globaler Tastenkombierung aufnehmen, Qualität und Zielordner",
+    "screenshotDesc": "Screenshot per globalem Hotkey oder als Lang-Screenshot mit Scrollen; Format und Ordner gemeinsam",
     "keyRolloverDesc": "Gleichzeitig gedrückte Tasten zählen und Rollover prüfen",
     "pinWindowDesc": "Beliebiges Fenster im Vordergrund halten oder lösen",
     "clipboardHistoryDesc": "Diese Sitzung kopierte Texte ansehen und zurückholen"
@@ -2206,6 +2205,8 @@
   },
   "longShot": {
     "title": "Lang-Screenshot",
+    "hotkeyLabel": "Lang-Screenshot-Hotkey",
+    "hotkeyHint": "Bis zu {{max}} Tasten inklusive Modifikatoren. Kann dieselbe Kombination wie der Screenshot-Hotkey sein; ohne Zuordnung unten manuell starten.",
     "desc": "Scrollt das Vordergrundfenster Bildschirm für Bildschirm und fügt die Aufnahmen zu einem langen Bild zusammen — für Webseiten, Chatverläufe und lange Dokumente.",
     "badgeRunning": "Läuft",
     "badgeIdle": "Bereit",
@@ -2376,7 +2377,9 @@
     }
   },
   "screenshot": {
-    "title": "Hotkey-Screenshot",
+    "title": "Screenshot",
+    "tabShot": "Screenshot",
+    "tabLong": "Lang-Screenshot",
     "hotkeyLabel": "Screenshot-Tastenkombierung",
     "hotkeyHint": "Maximal {{max}} Tasten inklusive Modifikatoren, z. B. Strg+Umschalt+Alt+A. Esc kurz drücken lässt sie leer, Esc halten bindet die Esc-Taste. Ohne Zuordnung oben manuell aufnehmen.",
     "enabled": "Aktiv",

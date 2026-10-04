@@ -60,7 +60,6 @@ const ScreenTestPage = lazy(() => import("./pages/ScreenTestPage"));
 const BsodLogPage = lazy(() => import("./pages/BsodLogPage"));
 const ColorPickerPage = lazy(() => import("./pages/ColorPickerPage"));
 const MousePollingPage = lazy(() => import("./pages/MousePollingPage"));
-const LongScreenshotPage = lazy(() => import("./pages/LongScreenshotPage"));
 const AiImagePage = lazy(() => import("./pages/AiImagePage"));
 const DiskBenchmarkPage = lazy(() => import("./pages/DiskBenchmarkPage"));
 const PingMonitorPage = lazy(() => import("./pages/PingMonitorPage"));
@@ -521,9 +520,7 @@ function App() {
                   />
                   <Route
                     path="/long-screenshot"
-                    element={
-                      <LongScreenshotPage />
-                    }
+                    element={<Navigate to="/screenshot?tab=long" replace />}
                   />
                   <Route
                     path="/mouse-polling"

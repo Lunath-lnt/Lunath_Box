@@ -79,7 +79,7 @@
     "aiImage": "AI Image",
     "mousePolling": "Mouse Polling Rate",
     "diskBenchmark": "Disk Benchmark",
-    "screenshot": "Hotkey Screenshot",
+    "screenshot": "Screenshot",
     "keyRollover": "Key Rollover Test",
     "pinWindow": "Pin Window",
     "clipboardHistory": "Clipboard History"
@@ -1722,12 +1722,11 @@
     "bsodLogDesc": "Analyze BSOD crash events and dump files to pinpoint culprit drivers and hardware",
     "keyboardTestDesc": "Light up every key, count mouse clicks and double-click intervals to find dead or stuck buttons",
     "eyeRestDesc": "Scheduled breaks for your eyes following the 20-20-20 rule, with adjustable interval and duration",
-    "colorPickerDesc": "Grab the screen and read HEX / RGB / HSL of any pixel",
-    "longShotDesc": "Scrolls the active window screen by screen and stitches it into one long image",
+    "colorPickerDesc": "Grab the screen and read HEX / RGB / HSL of any pixel",
     "aiImageDesc": "Pick from the built-in prompt library or write your own, rendered by Agnes",
     "mousePollingDesc": "Sample mouse move events to estimate the real polling rate",
     "diskBenchmarkDesc": "Measure sequential and 4K random read/write performance",
-    "screenshotDesc": "Capture the screen with a global hotkey, pick quality and folder",
+    "screenshotDesc": "Global hotkey capture, or scroll-stitch a long image; shared format and save folder",
     "keyRolloverDesc": "Count keys held at once to verify N-key rollover",
     "pinWindowDesc": "Pin any window on top, or release it",
     "clipboardHistoryDesc": "Review this session's copied text and restore it"
@@ -3526,6 +3525,8 @@
   },
   "longShot": {
     "title": "Long Screenshot",
+    "hotkeyLabel": "Long screenshot hotkey",
+    "hotkeyHint": "Up to {{max}} keys including modifiers. Can use the same combination as the screenshot hotkey; without one, start it with the button below.",
     "desc": "Scrolls the foreground window screen by screen and stitches the frames into one long image — for web pages, chat logs and long documents.",
     "badgeRunning": "Running",
     "badgeIdle": "Idle",
@@ -3696,7 +3697,9 @@
     }
   },
   "screenshot": {
-    "title": "Hotkey Screenshot",
+    "title": "Screenshot",
+    "tabShot": "Screenshot",
+    "tabLong": "Long screenshot",
     "hotkeyLabel": "Screenshot hotkey",
     "hotkeyHint": "Up to {{max}} keys including modifiers, e.g. Ctrl+Shift+Alt+A. A short Esc press leaves it unset; hold Esc to bind the Esc key. Without a hotkey, use the button above.",
     "enabled": "On",
