@@ -71,7 +71,8 @@ pub fn list_drives() -> Vec<DriveEntry> {
                 &mut total as *mut u64,
                 &mut avail as *mut u64,
             );
-            if ok == 0 {
+            if ok == 0 || total == 0 {
+                // 没插卡的读卡器也会占一个盘符，容量为 0 的这种列出来只会误导用户
                 continue;
             }
             out.push(DriveEntry {
