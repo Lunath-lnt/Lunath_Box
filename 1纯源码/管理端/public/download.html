@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="下载Lunath Box v11.1.1 — 为现代玩家打造的游戏工具箱。集成硬件信息、辅助准星、显示滤镜、悬浮面板、显卡改写、音乐播放器、N 卡设置、三角洲 DLSS、屏幕取色器、鼠标回报率检测、磁盘测速等工具，以及内存清理、着色器缓存清理、内存限制、ACE 优化、关闭 Windows 更新、外设/网络/电源管理、启动项管理、系统体检、网络延迟监测、优化还原中心等系统优化。提供官网极速源与 GitCode 开源仓库，全部代码开源。">
+  <meta name="description" content="下载Lunath Box v11.2.0 — 为现代玩家打造的游戏工具箱。集成硬件信息、辅助准星、显示滤镜、悬浮面板、显卡改写、音乐播放器、N 卡设置、三角洲 DLSS、屏幕取色器、鼠标回报率检测、磁盘测速等工具，以及内存清理、着色器缓存清理、内存限制、ACE 优化、关闭 Windows 更新、外设/网络/电源管理、启动项管理、系统体检、网络延迟监测、优化还原中心等系统优化。官网极速下载，纯本地运行，不上传任何隐私数据。">
   <link rel="icon" href="logo/LunathBoxB.png" type="image/png">
   <link rel="alternate icon" href="favicon.ico" type="image/x-icon">
   <link rel="shortcut icon" href="logo/LunathBoxB.png" type="image/png">
@@ -77,11 +77,11 @@
     <div class="sec-head reveal">
       <div class="sec-eyebrow">Download</div>
       <h1 class="sec-title">下载Lunath Box</h1>
-      <p class="sec-desc">为现代玩家打造的游戏工具箱 · 免费开源 · 纯本地运行</p>
+      <p class="sec-desc">为现代玩家打造的游戏工具箱 · 免费使用 · 纯本地运行</p>
     </div>
 
     <div class="dl-bar reveal">
-      <div class="dl-bar-item"><span class="k">最新版本</span><span class="v" id="dlbVer">v11.1.1</span></div>
+      <div class="dl-bar-item"><span class="k">最新版本</span><span class="v" id="dlbVer">v11.2.0</span></div>
       <span class="dl-bar-sep"></span>
       <div class="dl-bar-item"><span class="k">系统要求</span><span class="v" id="dlbReq">Windows 10 / 11 · x86_64</span></div>
       <span class="dl-bar-sep"></span>
@@ -107,31 +107,6 @@
           </button>
           <div class="hint" id="dlExeNote" style="display:none;margin-top:8px">官方安装包尚未发布，敬请期待。</div>
         </div>
-      </div>
-
-      <!-- 开源仓库 -->
-      <div class="dl-card reveal">
-        <div class="dl-card-head">
-          <div class="cell-icon ic-violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></div>
-          <div class="dl-card-title">开源仓库</div>
-        </div>
-        <p class="dl-card-desc">Lunath Box所有代码全部开源（GPL-3.0），可自由审计、构建与贡献。</p>
-
-        <div class="dl-group">代码仓库</div>
-        <div class="dl-list" id="dlRepos"><div class="hint">暂未配置仓库链接。</div></div>
-
-        <div class="dl-group">从源码构建</div>
-        <pre class="dl-code"><code><span class="cm"># 1. 克隆仓库</span>
-<span id="dlCloneLine">git clone https://box.lunath.top.git</span>
-
-<span class="cm"># 2. 安装前端依赖</span>
-npm install
-
-<span class="cm"># 3. 启动开发模式（带热重载）</span>
-npm run tauri:dev
-
-<span class="cm"># 4. 构建生产版本</span>
-npm run tauri:build</code></pre>
       </div>
 
     </div>
@@ -211,22 +186,6 @@ npm run tauri:build</code></pre>
     var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
     var SELF=/^https:\/\/box\.lunath\.top\//;
     function openUrl(u){ if(!u)return; if(SELF.test(u)){window.location.href=u;}else{window.open(u,'_blank','noopener');} }
-    function dynList(container,items,kind,emptyHint){
-      var withUrl=(items||[]).filter(function(x){return x&&x.url;});
-      if(!withUrl.length){container.innerHTML='<div class="hint">'+emptyHint+'</div>';return;}
-      container.innerHTML='';
-      withUrl.forEach(function(it){
-        var b=document.createElement('button');
-        b.type='button';
-        b.className='btn btn-ghost';
-        b.innerHTML=(kind==='mirror'
-          ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>'
-          : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>')
-          + '<span>'+esc(it.name)+'</span>'+(it.tag?'<span class="dl-meta">'+esc(it.tag)+'</span>':'');
-        (function(url){b.addEventListener('click',function(){openUrl(url);});})(it.url);
-        container.appendChild(b);
-      });
-    }
     fetch('/config/downloads.json').then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})
     .then(function(dl){
       dl=dl||{};
@@ -244,8 +203,6 @@ npm run tauri:build</code></pre>
         if(exe){ exeBtn.style.display=''; document.getElementById('dlExeNote').style.display='none';
           exeBtn.addEventListener('click',function(){openUrl(exe);});
         } else { exeBtn.style.display='none'; document.getElementById('dlExeNote').style.display=''; }
-        dynList(document.getElementById('dlRepos'),dl.repos||[],'repo','暂未配置仓库链接。');
-        if(dl.clone_cmd)document.getElementById('dlCloneLine').textContent=dl.clone_cmd;
       });
     });
   })();
