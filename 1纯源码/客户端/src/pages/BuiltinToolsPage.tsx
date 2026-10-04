@@ -36,6 +36,7 @@ import {
   ListChecks,
   Pin,
   ClipboardList,
+  MoveVertical,
 } from "lucide-react";
 import nvidiaLogoImg from "@/assets/nvidia.png";
 import csLogoImg from "@/assets/cs-logo.png";
@@ -265,7 +266,15 @@ const defaultTools: ViewItem[] = [
     color: "#EF4444",
     beta: true,
   },
-  {
+    {
+    id: "long-screenshot",
+    path: "/long-screenshot",
+    icon: MoveVertical,
+    titleKey: "sidebar.longShot",
+    descriptionKey: "builtinTools.longShotDesc",
+    color: "#14B8A6",
+  },
+{
     id: "color-picker",
     path: "/color-picker",
     icon: Pipette,

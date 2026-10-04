@@ -59,6 +59,7 @@ import {
   ClipboardList,
   MonitorOff,
   BarChart3,
+  MoveVertical,
 } from "lucide-react";
 import type { ComponentType } from "react";
 import { IS_STORE_BUILD } from "@/lib/build-flags";
@@ -467,7 +468,15 @@ export const searchIndex: SearchItem[] = [
     category: "builtin-tool",
     keywords: ["蓝屏", "蓝屏日志", "蓝屏代码", "bsod", "崩溃", "死机", "宕机", "bugcheck", "minidump", "转储", "dmp", "whea", "kernel power", "意外关机", "系统错误", "crash"],
   },
-  {
+    {
+    id: "long-screenshot",
+    nameKey: "sidebar.longShot",
+    path: "/long-screenshot",
+    icon: MoveVertical,
+    category: "builtin-tool",
+    keywords: ["长截图", "滚动截图", "拼接截图", "网页长图", "整页截图", "截屏", "long screenshot", "scrolling capture", "stitch"],
+  },
+{
     id: "color-picker",
     nameKey: "sidebar.colorPicker",
     path: "/color-picker",

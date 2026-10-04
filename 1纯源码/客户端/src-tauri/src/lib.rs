@@ -66,6 +66,7 @@ mod sensor_monitor;
 mod screen_pick;
 mod screen_off;
 mod screenshot;
+mod long_screenshot;
 mod window_topmost;
 mod shader_cache;
 mod pawnio_driver;
@@ -982,6 +983,9 @@ pub fn run() {
         screenshot::set_screenshot_options,
         screenshot::take_screenshot,
         screenshot::open_screenshot_dir,
+        long_screenshot::take_long_screenshot,
+        long_screenshot::cancel_long_screenshot,
+        long_screenshot::long_screenshot_running,
         keyboard_probe::start_keyboard_probe,
         keyboard_probe::stop_keyboard_probe,
         keyboard_probe::get_keyboard_probe_stats,

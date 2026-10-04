@@ -72,7 +72,7 @@ fn current_format() -> String {
     format_cell().lock().map(|g| g.clone()).unwrap_or_else(|_| PNG.to_string())
 }
 
-fn current_dir() -> String {
+pub(crate) fn current_dir() -> String {
     let saved = dir_cell().lock().map(|g| g.clone()).unwrap_or_default();
     if saved.trim().is_empty() {
         default_dir()
@@ -157,7 +157,7 @@ pub fn local_stamp() -> String {
 }
 
 /// 同一秒内连拍时加序号，避免后一张静默覆盖前一张
-fn unique_path(dir: &Path, stem: &str, ext: &str) -> PathBuf {
+pub(crate) fn unique_path(dir: &Path, stem: &str, ext: &str) -> PathBuf {
     let mut candidate = dir.join(format!("{}.{}", stem, ext));
     let mut n = 2;
     while candidate.exists() {
