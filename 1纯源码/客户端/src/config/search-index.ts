@@ -53,6 +53,12 @@ import {
   Radio,
   Stethoscope,
   Undo2,
+  Camera,
+  ListChecks,
+  Pin,
+  ClipboardList,
+  MonitorOff,
+  BarChart3,
 } from "lucide-react";
 import type { ComponentType } from "react";
 import { IS_STORE_BUILD } from "@/lib/build-flags";
@@ -508,6 +514,54 @@ export const searchIndex: SearchItem[] = [
     icon: Undo2,
     category: "optimization",
     keywords: ["还原", "撤销", "恢复默认", "回退", "还原中心", "撤销优化", "rollback", "restore", "还原设置", "恢复原状"],
+  },
+  {
+    id: "screenshot",
+    nameKey: "sidebar.screenshot",
+    path: "/screenshot",
+    icon: Camera,
+    category: "builtin-tool",
+    keywords: ["截图", "快捷键截图", "屏幕截图", "截屏", "自动保存截图", "截图目录", "截图清晰度", "screenshot", "capture", "snip", "print screen"],
+  },
+  {
+    id: "key-rollover",
+    nameKey: "sidebar.keyRollover",
+    path: "/key-rollover",
+    icon: ListChecks,
+    category: "builtin-tool",
+    keywords: ["无冲", "键无冲", "全键无冲", "nkro", "键盘冲突", "按键冲突", "按键检测", "按键统计", "同时按下", "rollover", "n-key", "anti-ghosting"],
+  },
+  {
+    id: "pin-window",
+    nameKey: "sidebar.pinWindow",
+    path: "/pin-window",
+    icon: Pin,
+    category: "builtin-tool",
+    keywords: ["置顶", "窗口置顶", "总在最前", "最前面显示", "取消置顶", "always on top", "pin window", "窗口层级"],
+  },
+  {
+    id: "clipboard-history",
+    nameKey: "sidebar.clipboardHistory",
+    path: "/clipboard-history",
+    icon: ClipboardList,
+    category: "builtin-tool",
+    keywords: ["剪贴板", "剪切板", "复制历史", "粘贴板", "剪贴板历史", "复制记录", "clipboard", "pasteboard", "history"],
+  },
+  {
+    id: "screen-off",
+    nameKey: "screenOff.title",
+    path: "/optimize/screen-off",
+    icon: MonitorOff,
+    category: "optimization",
+    keywords: ["息屏", "关闭显示器", "灭屏", "定时息屏", "关屏", "屏幕关闭", "screen off", "monitor off", "display off"],
+  },
+  {
+    id: "memory-rank",
+    nameKey: "memoryRank.title",
+    path: "/optimize/memory-rank",
+    icon: BarChart3,
+    category: "optimization",
+    keywords: ["内存排行", "内存占用", "内存排名", "哪个程序吃内存", "占用内存最高", "内存占用排行", "memory rank", "ram usage", "working set"],
   },
 ];
 

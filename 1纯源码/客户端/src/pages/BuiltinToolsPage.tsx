@@ -32,6 +32,10 @@ import {
   Pipette,
   Mouse,
   Activity,
+  Camera,
+  ListChecks,
+  Pin,
+  ClipboardList,
 } from "lucide-react";
 import nvidiaLogoImg from "@/assets/nvidia.png";
 import csLogoImg from "@/assets/cs-logo.png";
@@ -284,6 +288,38 @@ const defaultTools: ViewItem[] = [
     titleKey: "sidebar.diskBenchmark",
     descriptionKey: "builtinTools.diskBenchmarkDesc",
     color: "#3182CE",
+  },
+  {
+    id: "screenshot",
+    path: "/screenshot",
+    icon: Camera,
+    titleKey: "sidebar.screenshot",
+    descriptionKey: "builtinTools.screenshotDesc",
+    color: "#F59E0B",
+  },
+  {
+    id: "key-rollover",
+    path: "/key-rollover",
+    icon: ListChecks,
+    titleKey: "sidebar.keyRollover",
+    descriptionKey: "builtinTools.keyRolloverDesc",
+    color: "#319795",
+  },
+  {
+    id: "pin-window",
+    path: "/pin-window",
+    icon: Pin,
+    titleKey: "sidebar.pinWindow",
+    descriptionKey: "builtinTools.pinWindowDesc",
+    color: "#805AD5",
+  },
+  {
+    id: "clipboard-history",
+    path: "/clipboard-history",
+    icon: ClipboardList,
+    titleKey: "sidebar.clipboardHistory",
+    descriptionKey: "builtinTools.clipboardHistoryDesc",
+    color: "#2F855A",
   },
 ];
 

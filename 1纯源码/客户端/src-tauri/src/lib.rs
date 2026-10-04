@@ -43,6 +43,7 @@ mod feature_flags;
 mod hotkey;
 mod main_window;
 mod media_keys;
+mod keyboard_probe;
 mod mouse_probe;
 mod music;
 mod network_optimize;
@@ -63,6 +64,9 @@ mod vtx_virtualization;
 mod sensor;
 mod sensor_monitor;
 mod screen_pick;
+mod screen_off;
+mod screenshot;
+mod window_topmost;
 mod shader_cache;
 mod pawnio_driver;
 mod peripheral_drivers;
@@ -94,6 +98,17 @@ use tauri::Manager;
 
 /// 主窗口可见性状态（用于最小化/托盘时暂停动态背景视频）
 pub(crate) static MAIN_WINDOW_VISIBLE: AtomicBool = AtomicBool::new(true);
+
+/// 本进程当前是否真的被下调到 EcoQoS 效能模式（记录"上一次成功下发的值"）。
+#[cfg(windows)]
+pub(crate) static EFFICIENCY_ON: AtomicBool = AtomicBool::new(false);
+
+/// 已排队的"隐藏 3 秒后再降能效"任务，避免反复隐藏/恢复时堆定时器。
+#[cfg(windows)]
+pub(crate) static POWER_THROTTLE_PENDING: AtomicBool = AtomicBool::new(false);
+
+/// 主窗口 WebView 内存目标是否处于 Low（同样只记录"上一次成功下发的值"）。
+pub(crate) static WEBVIEW_MEM_LOW: AtomicBool = AtomicBool::new(false);
 
 /// 是否以开机自启(--autostart)方式启动（供前端判断加载完成后是否自隐藏到托盘）
 pub(crate) static AUTOSTART_MODE: AtomicBool = AtomicBool::new(false);
@@ -216,11 +231,14 @@ fn set_efficiency_mode(enable: bool) {
                     &state as *const _ as *const std::ffi::c_void,
                     std::mem::size_of::<PROCESS_POWER_THROTTLING_STATE>() as u32,
                 ) {
-                    Ok(_) => log::info!(
-                        "[EcoQoS] 效能模式 {} 成功 (pid={})",
-                        if enable { "开启 (小绿叶)" } else { "关闭" },
-                        pid,
-                    ),
+                    Ok(_) => {
+                        EFFICIENCY_ON.store(enable, Ordering::SeqCst);
+                        log::info!(
+                            "[EcoQoS] 效能模式 {} 成功 (pid={})",
+                            if enable { "开启 (小绿叶)" } else { "关闭" },
+                            pid,
+                        );
+                    }
                     Err(e) => log::error!(
                         "[EcoQoS] SetProcessInformation 失败: {e} (last_error={})",
                         GetLastError().0,
@@ -236,30 +254,50 @@ fn set_efficiency_mode(enable: bool) {
     }
 }
 
-/// 通知前端主窗口可见性变化。仅在状态切换时发送，避免重复事件刷屏。
-/// 同时自动切换系统效能模式：隐藏时开启 EcoQoS 降功耗，恢复时关闭。
+/// 通知前端主窗口可见性变化（只在状态真的翻转时发事件），并把功耗/内存档位拉回应有状态。
 pub fn emit_main_visibility<R: tauri::Runtime>(app: &tauri::AppHandle<R>, visible: bool) {
     use tauri::Emitter;
     if MAIN_WINDOW_VISIBLE.swap(visible, Ordering::SeqCst) != visible {
         let _ = app.emit("window-visibility-changed", visible);
+    }
+    apply_power_state(app, visible);
+}
 
-        // 隐藏/最小化时让主窗口 WebView 内存目标切到 Low（允许丢弃缓存、换页到磁盘），
-        // 恢复可见时切回 Normal。仅主窗口（占用最大），切换频率低，无感知。
-        set_main_webview_memory_level(app, !visible);
+/// 按窗口真实可见性对齐「进程 EcoQoS + WebView 内存目标」两个档位。
+///
+/// 幂等：档位与目标一致时一个系统调用都不发，所以看门狗每 2 秒调一次也不花钱。
+/// 之所以不能只在"可见性翻转那一刀"上做：`MAIN_WINDOW_VISIBLE` 是本进程自记的边沿，
+/// 只要有一条让窗口重新可见的路径没经过这里（任务栏直接点回来、托盘菜单失焦竞态、
+/// 前端 hide/show 与 OS 状态相反），边沿就丢了 —— 小绿叶会一直挂在"开启"上，
+/// 系统把整个界面压到最低能效档，用户看到的就是"点什么都没反应/未响应，重启才好"。
+/// 每次比对的是"实际下发的档位"而不是"上次通知过什么"，所以这种卡死会在 2 秒内自愈。
+pub fn apply_power_state<R: tauri::Runtime>(app: &tauri::AppHandle<R>, visible: bool) {
+    // 隐藏/最小化时让主窗口 WebView 内存目标切到 Low（允许丢弃缓存、换页到磁盘），
+    // 恢复可见时切回 Normal。仅主窗口（占用最大），切换频率低，无感知。
+    let want_low = !visible;
+    if WEBVIEW_MEM_LOW.load(Ordering::SeqCst) != want_low {
+        set_main_webview_memory_level(app, want_low);
+    }
 
-        #[cfg(windows)]
-        {
-            if visible {
+    #[cfg(windows)]
+    {
+        if visible {
+            if EFFICIENCY_ON.load(Ordering::SeqCst) {
                 set_efficiency_mode(false);
-            } else {
-                // 延时 3 秒，避免刚最小化又恢复时反复切换
-                tauri::async_runtime::spawn(async move {
-                    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
-                    if !MAIN_WINDOW_VISIBLE.load(Ordering::SeqCst) {
-                        set_efficiency_mode(true);
-                    }
-                });
             }
+        } else if !EFFICIENCY_ON.load(Ordering::SeqCst)
+            && !POWER_THROTTLE_PENDING.swap(true, Ordering::SeqCst)
+        {
+            // 延时 3 秒，避免刚最小化又恢复时反复切换
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+                POWER_THROTTLE_PENDING.store(false, Ordering::SeqCst);
+                if !MAIN_WINDOW_VISIBLE.load(Ordering::SeqCst)
+                    && !EFFICIENCY_ON.load(Ordering::SeqCst)
+                {
+                    set_efficiency_mode(true);
+                }
+            });
         }
     }
 }
@@ -279,7 +317,7 @@ fn set_main_webview_memory_level<R: tauri::Runtime>(app: &tauri::AppHandle<R>, l
         use windows_core::Interface;
 
         if let Some(win) = app.get_webview_window("main") {
-            let _ = win.with_webview(move |webview| unsafe {
+            let sent = win.with_webview(move |webview| unsafe {
                 let controller = webview.controller();
                 if let Some(core) = controller.CoreWebView2().ok() {
                     if let Ok(c19) = core.cast::<ICoreWebView2_19>() {
@@ -292,6 +330,9 @@ fn set_main_webview_memory_level<R: tauri::Runtime>(app: &tauri::AppHandle<R>, l
                     }
                 }
             });
+            if sent.is_ok() {
+                WEBVIEW_MEM_LOW.store(low, Ordering::SeqCst);
+            }
         }
     }
     #[cfg(not(windows))]
@@ -348,6 +389,8 @@ pub fn run() {
                         } else if shortcut.id() == hotkey::get_lyrics_btn_toggle_shortcut_id() {
                             use tauri::Emitter;
                             let _ = app.emit("lyrics:toggle-hide-unlock-btn", ());
+                        } else if shortcut.id() == hotkey::get_screenshot_shortcut_id() {
+                            screenshot::capture_by_hotkey(app);
                         }
                     }
                 })
@@ -589,6 +632,8 @@ pub fn run() {
             let music_next_hotkey = hotkey::load_saved_hotkey(app.handle(), "music-next-hotkey", "Alt+]");
             let music_playpause_hotkey = hotkey::load_saved_hotkey(app.handle(), "music-playpause-hotkey", "Alt+Space");
             let lyrics_btn_hotkey = hotkey::load_saved_hotkey(app.handle(), "lyrics-btn-hotkey", "");
+            // 截图热键默认不绑定，避免升级后静默抢占用户可能在用的按键
+            let screenshot_hotkey = hotkey::load_saved_hotkey(app.handle(), "screenshot-hotkey", "");
             hotkey::set_hotkeys_enabled(hotkey::load_saved_hotkeys_enabled(app.handle()));
 
             // 恢复每个热键的独立开关（在注册热键前设置，使 apply_hotkeys_enabled 能正确判断）
@@ -601,6 +646,7 @@ pub fn run() {
             hotkey::set_music_next_enabled(hotkey::load_saved_hotkey_enabled(app.handle(), "music-next-hotkey-enabled", true));
             hotkey::set_music_playpause_enabled(hotkey::load_saved_hotkey_enabled(app.handle(), "music-playpause-hotkey-enabled", true));
             hotkey::set_lyric_btn_enabled(hotkey::load_saved_hotkey_enabled(app.handle(), "lyrics-btn-hotkey-enabled", true));
+            hotkey::set_screenshot_enabled(hotkey::load_saved_hotkey_enabled(app.handle(), "screenshot-hotkey-enabled", true));
 
             // 准星「按住打开」模式：先载入持久化配置（按住模式下 init_crosshair 会跳过切换热键注册）
             let crosshair_hold_enabled = hotkey::read_settings_value(app.handle(), "crosshair-hold-enabled")
@@ -623,6 +669,10 @@ pub fn run() {
             let _ = hotkey::init_music_next(app.handle(), &music_next_hotkey);
             let _ = hotkey::init_music_playpause(app.handle(), &music_playpause_hotkey);
             let _ = hotkey::init_lyrics_btn_toggle(app.handle(), &lyrics_btn_hotkey);
+            let _ = hotkey::init_screenshot(app.handle(), &screenshot_hotkey);
+
+            // 快捷键截图的落地目录/格式/画质从设置文件读取，热键触发时不再回问前端
+            screenshot::init_from_store(app.handle());
 
             // 若保存的总开关为“关闭”，上面已注册的热键需立即注销以释放按键
             if !hotkey::is_hotkeys_enabled() {
@@ -928,6 +978,20 @@ pub fn run() {
         ping_monitor::stop_ping_monitor,
         ping_monitor::get_ping_monitor_snapshot,
         ping_monitor::ping_monitor_probe,
+        screenshot::get_screenshot_options,
+        screenshot::set_screenshot_options,
+        screenshot::take_screenshot,
+        screenshot::open_screenshot_dir,
+        keyboard_probe::start_keyboard_probe,
+        keyboard_probe::stop_keyboard_probe,
+        keyboard_probe::get_keyboard_probe_stats,
+        keyboard_probe::reset_keyboard_probe,
+        window_topmost::list_desktop_windows,
+        window_topmost::set_window_topmost,
+        screen_off::turn_monitor_off_now,
+        screen_off::schedule_monitor_off,
+        screen_off::cancel_monitor_off,
+        screen_off::get_screen_off_state,
         display_filter::get_displays,
         display_filter::get_screen_modes,
         display_filter::set_active_display,
@@ -1112,6 +1176,8 @@ pub fn run() {
         hotkey::set_music_playpause_hotkey,
         hotkey::get_lyrics_btn_hotkey,
         hotkey::set_lyrics_btn_hotkey,
+        hotkey::get_screenshot_hotkey,
+        hotkey::set_screenshot_hotkey,
         hotkey::set_hotkeys_enabled_cmd,
         hotkey::get_hotkeys_enabled_cmd,
         hotkey::get_overlay_hotkey_enabled,
@@ -1128,6 +1194,8 @@ pub fn run() {
         hotkey::set_music_next_hotkey_enabled,
         hotkey::get_music_playpause_hotkey_enabled,
         hotkey::set_music_playpause_hotkey_enabled,
+        hotkey::get_screenshot_hotkey_enabled,
+        hotkey::set_screenshot_hotkey_enabled,
         autoclicker::autoclicker_start,
         autoclicker::autoclicker_stop,
         autoclicker::autoclicker_toggle,
@@ -1365,6 +1433,8 @@ pub fn run() {
             tauri::RunEvent::Exit => {
                 // 退出前兜底保存主窗口位置（与竖排悬浮窗 cleanup 对齐）
                 mouse_probe::cleanup(); // 卸载鼠标回报率采样钩子
+                keyboard_probe::cleanup(); // 卸载键盘按键采样钩子
+                screen_off::cleanup(); // 取消未触发的定时息屏
                 ping_monitor::shutdown(); // 停止延迟监测采样线程
                 disk_benchmark::cleanup(); // 让测速线程收尾并删除临时文件
                 utils::lyrics_btn::cleanup(); // 卸载歌词解锁鼠标钩子，结束钩子线程

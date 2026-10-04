@@ -64,6 +64,12 @@ const DiskBenchmarkPage = lazy(() => import("./pages/DiskBenchmarkPage"));
 const PingMonitorPage = lazy(() => import("./pages/PingMonitorPage"));
 const SystemCheckupPage = lazy(() => import("./pages/SystemCheckupPage"));
 const RollbackCenterPage = lazy(() => import("./pages/RollbackCenterPage"));
+const ScreenshotPage = lazy(() => import("./pages/ScreenshotPage"));
+const KeyRolloverPage = lazy(() => import("./pages/KeyRolloverPage"));
+const PinWindowPage = lazy(() => import("./pages/PinWindowPage"));
+const ClipboardHistoryPage = lazy(() => import("./pages/ClipboardHistoryPage"));
+const ScreenOffPage = lazy(() => import("./pages/ScreenOffPage"));
+const MemoryRankPage = lazy(() => import("./pages/MemoryRankPage"));
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
@@ -533,6 +539,42 @@ function App() {
                     path="/optimize/rollback"
                     element={
                       <RollbackCenterPage />
+                    }
+                  />
+                  <Route
+                    path="/screenshot"
+                    element={
+                      <ScreenshotPage />
+                    }
+                  />
+                  <Route
+                    path="/key-rollover"
+                    element={
+                      <KeyRolloverPage />
+                    }
+                  />
+                  <Route
+                    path="/pin-window"
+                    element={
+                      <PinWindowPage />
+                    }
+                  />
+                  <Route
+                    path="/clipboard-history"
+                    element={
+                      <ClipboardHistoryPage />
+                    }
+                  />
+                  <Route
+                    path="/optimize/screen-off"
+                    element={
+                      <ScreenOffPage />
+                    }
+                  />
+                  <Route
+                    path="/optimize/memory-rank"
+                    element={
+                      <MemoryRankPage />
                     }
                   />
                   {/* 兜底：任何没登记的路径都回老家。之前没有这条，地址栏一旦落到不存在的

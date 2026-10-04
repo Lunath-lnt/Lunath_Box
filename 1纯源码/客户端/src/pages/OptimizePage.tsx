@@ -23,6 +23,8 @@ import {
   Stethoscope,
   Radio,
   Undo2,
+  MonitorOff,
+  BarChart3,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ViewGrid } from "@/components/special/view-grid";
@@ -173,6 +175,22 @@ const defaultTools: ViewItem[] = [
     titleKey: "rollbackCenter.title",
     descriptionKey: "rollbackCenter.description",
     color: "#E53E3E",
+  },
+  {
+    id: "screen-off",
+    path: "/optimize/screen-off",
+    icon: MonitorOff,
+    titleKey: "screenOff.title",
+    descriptionKey: "screenOff.description",
+    color: "#7C3AED",
+  },
+  {
+    id: "memory-rank",
+    path: "/optimize/memory-rank",
+    icon: BarChart3,
+    titleKey: "memoryRank.title",
+    descriptionKey: "memoryRank.description",
+    color: "#0EA5E9",
   },
 ];
 

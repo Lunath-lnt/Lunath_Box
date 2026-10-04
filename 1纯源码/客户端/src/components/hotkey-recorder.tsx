@@ -132,6 +132,11 @@ function buildComboFromEvent(e: React.KeyboardEvent): string[] {
 
 const MODIFIER_LABELS = ["Ctrl", "Shift", "Alt", "Command"];
 
+/// 组合键长度上限提示（录制时按键数超过 maxKeys 时显示）
+export function maxKeysHint(maxKeys: number): string {
+  return `最多 ${maxKeys} 个键（含修饰键）`;
+}
+
 /// 录制时按住 Esc 超过该毫秒数 = 绑定 Esc；短按（单击）= 不绑定任何键
 export const ESC_HOLD_MS = 500;
 /// 录制中按住 Esc 时的即时提示
@@ -140,9 +145,12 @@ export const ESC_RECORD_HINT = "长按绑定 Esc · 短按解绑";
 export function HotkeyRecorder({
   value,
   onChange,
+  maxKeys,
 }: {
   value: string;
   onChange: (val: string) => void;
+  /// 组合键最多按键数（含修饰键）。不传则不限长度，保持既有调用方行为不变。
+  maxKeys?: number;
 }) {
   const [isRecording, setIsRecording] = useState(false);
   const [displayText, setDisplayText] = useState("");
@@ -170,10 +178,16 @@ export function HotkeyRecorder({
         return;
       }
       const parts = buildComboFromEvent(e);
+      // 超出长度上限：不记入待提交组合，抬起修饰键时也不会误提交
+      if (maxKeys && parts.length > maxKeys) {
+        pendingRef.current = [];
+        setDisplayText(maxKeysHint(maxKeys));
+        return;
+      }
       pendingRef.current = parts;
       setDisplayText(parts.join("+"));
     },
-    [isRecording]
+    [isRecording, maxKeys]
   );
 
   const handleKeyUp = useCallback(

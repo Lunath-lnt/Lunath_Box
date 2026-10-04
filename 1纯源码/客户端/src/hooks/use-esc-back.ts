@@ -37,6 +37,10 @@ const PAGE_PARENT: Record<string, string> = {
   "/color-picker": "/builtin-tools",
   "/mouse-polling": "/builtin-tools",
   "/disk-benchmark": "/builtin-tools",
+  "/screenshot": "/builtin-tools",
+  "/key-rollover": "/builtin-tools",
+  "/pin-window": "/builtin-tools",
+  "/clipboard-history": "/builtin-tools",
   // NVIDIA 驱动页内打开的下载页（层级上属于驱动页子页）
   "/nvidia-driver-download": "/nvidia-driver",
   // 优化页子页
@@ -57,6 +61,8 @@ const PAGE_PARENT: Record<string, string> = {
   "/optimize/checkup": "/optimize",
   "/optimize/ping-monitor": "/optimize",
   "/optimize/rollback": "/optimize",
+  "/optimize/screen-off": "/optimize",
+  "/optimize/memory-rank": "/optimize",
   // 三角洲行动子页
   "/delta-force/other-platforms": "/delta-force",
   "/delta-force/random-equipment": "/delta-force",

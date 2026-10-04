@@ -6,6 +6,7 @@
 //! 把点击位置换算回真实屏幕坐标。
 
 use serde::Serialize;
+use tauri::Manager;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -52,14 +53,7 @@ pub async fn capture_screen(window: tauri::Window) -> Result<ScreenSnapshot, Str
 fn capture_blocking(hwnd: usize, scale_factor: f64) -> Result<ScreenSnapshot, String> {
     use std::ffi::c_void;
     use windows_sys::Win32::Foundation::{POINT, RECT};
-    use windows_sys::Win32::Graphics::Gdi::{
-        BitBlt, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GetDC, ReleaseDC,
-        SelectObject, BITMAPINFO, HBITMAP,
-    };
     use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect;
-
-    const SRCCOPY: u32 = 0x00CC_0020;
-    const CAPTUREBLT: u32 = 0x4000_0000;
 
     unsafe {
         // 1. 主窗口中心所在的显示器
@@ -96,7 +90,43 @@ fn capture_blocking(hwnd: usize, scale_factor: f64) -> Result<ScreenSnapshot, St
             return Err("显示器分辨率异常".to_string());
         }
 
-        // 2. 一次性设备上下文：DIB 段按自上而下 BGRA 排布，BitBlt 后直接读像素
+        // 2. 抓帧并编码
+        let data_url = grab_rect_rgba(&rc).and_then(|(rgba, w, h)| encode_png(rgba, w, h))?;
+
+        Ok(ScreenSnapshot {
+            data_url,
+            width: width as u32,
+            height: height as u32,
+            origin_x: rc.left,
+            origin_y: rc.top,
+            scale_percent: (scale_factor * 100.0).round() as u32,
+            monitor_count: monitors.len(),
+        })
+    }
+}
+
+/// 抓一块屏幕矩形的物理像素，返回 RGBA 缓冲与宽高。
+/// 取色器与快捷键截图共用：前者编码成 PNG data URL，后者按用户选的格式落盘。
+#[cfg(windows)]
+pub(crate) fn grab_rect_rgba(
+    rc: &windows_sys::Win32::Foundation::RECT,
+) -> Result<(Vec<u8>, u32, u32), String> {
+    use std::ffi::c_void;
+    use windows_sys::Win32::Graphics::Gdi::{
+        BitBlt, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GetDC, ReleaseDC,
+        SelectObject, BITMAPINFO, HBITMAP,
+    };
+
+    const SRCCOPY: u32 = 0x00CC_0020;
+    const CAPTUREBLT: u32 = 0x4000_0000;
+
+    let width = rc.right - rc.left;
+    let height = rc.bottom - rc.top;
+    if width <= 0 || height <= 0 {
+        return Err("显示器分辨率异常".to_string());
+    }
+
+    unsafe {
         let hdc_screen = GetDC(std::ptr::null_mut());
         if hdc_screen.is_null() {
             return Err("获取屏幕设备上下文失败".to_string());
@@ -108,7 +138,8 @@ fn capture_blocking(hwnd: usize, scale_factor: f64) -> Result<ScreenSnapshot, St
         }
 
         let mut bmi: BITMAPINFO = std::mem::zeroed();
-        bmi.bmiHeader.biSize = std::mem::size_of::<windows_sys::Win32::Graphics::Gdi::BITMAPINFOHEADER>() as u32;
+        bmi.bmiHeader.biSize =
+            std::mem::size_of::<windows_sys::Win32::Graphics::Gdi::BITMAPINFOHEADER>() as u32;
         bmi.bmiHeader.biWidth = width;
         bmi.bmiHeader.biHeight = -height;
         bmi.bmiHeader.biPlanes = 1;
@@ -137,8 +168,8 @@ fn capture_blocking(hwnd: usize, scale_factor: f64) -> Result<ScreenSnapshot, St
         );
         SelectObject(hdc, old);
 
-        let pixel_count = (width * height) as usize;
-        let png = if blit_ok != 0 {
+        let out = if blit_ok != 0 {
+            let pixel_count = (width * height) as usize;
             let src = std::slice::from_raw_parts(bits as *const u8, pixel_count * 4);
             let mut rgba = vec![0u8; pixel_count * 4];
             for (dst, bgra) in rgba.chunks_exact_mut(4).zip(src.chunks_exact(4)) {
@@ -148,28 +179,53 @@ fn capture_blocking(hwnd: usize, scale_factor: f64) -> Result<ScreenSnapshot, St
                 dst[2] = bgra[0];
                 dst[3] = 255;
             }
-            encode_png(rgba, width as u32, height as u32)
+            Ok((rgba, width as u32, height as u32))
         } else {
-            Err(format!("屏幕拷贝失败（Windows 错误码 {}）", last_error()))
+            Err(format!(
+                "屏幕拷贝失败（Windows 错误码 {}）",
+                last_error()
+            ))
         };
 
         DeleteObject(hbmp);
         DeleteDC(hdc);
         ReleaseDC(std::ptr::null_mut(), hdc_screen);
-
-        let data_url = png?;
-
-
-        Ok(ScreenSnapshot {
-            data_url,
-            width: width as u32,
-            height: height as u32,
-            origin_x: rc.left,
-            origin_y: rc.top,
-            scale_percent: (scale_factor * 100.0).round() as u32,
-            monitor_count: monitors.len(),
-        })
+        out
     }
+}
+
+/// 光标当前所在显示器的物理矩形（多屏时快捷键截的是光标那块屏，而不是固定主屏）
+#[cfg(windows)]
+pub(crate) fn cursor_monitor_rect() -> Result<windows_sys::Win32::Foundation::RECT, String> {
+    use windows_sys::Win32::Foundation::POINT;
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos;
+
+    let mut p = POINT { x: 0, y: 0 };
+    if unsafe { GetCursorPos(&mut p) } == 0 {
+        return Err("读取光标位置失败".to_string());
+    }
+    let monitors = list_monitors();
+    if monitors.is_empty() {
+        return Err("没有可用的显示器".to_string());
+    }
+    let hit = monitors
+        .iter()
+        .find(|(rc, _)| p.x >= rc.left && p.x < rc.right && p.y >= rc.top && p.y < rc.bottom);
+    // 光标落在两块屏之间的空隙（虚拟屏幕缝隙）时，取离它最近的一块
+    let chosen = match hit {
+        Some((rc, _)) => *rc,
+        None => {
+            let mut best: Option<(f64, windows_sys::Win32::Foundation::RECT)> = None;
+            for (rc, _) in &monitors {
+                let d = distance(rc, &p);
+                if best.as_ref().map_or(true, |(bd, _)| d < *bd) {
+                    best = Some((d, *rc));
+                }
+            }
+            best.ok_or_else(|| "没有可用的显示器".to_string())?.1
+        }
+    };
+    Ok(chosen)
 }
 
 #[cfg(windows)]
