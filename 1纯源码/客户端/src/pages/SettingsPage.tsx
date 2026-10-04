@@ -1381,6 +1381,7 @@ function GeneralSettings() {
               value={closeBehavior}
               onChange={handleCloseBehaviorChange}
               options={[
+                { value: "ask", label: t("settings.generalSettings.askEveryTime") },
                 { value: "close", label: t("settings.generalSettings.closeDirectly") },
                 { value: "minimize", label: t("settings.generalSettings.minimizeToTray") },
               ]}

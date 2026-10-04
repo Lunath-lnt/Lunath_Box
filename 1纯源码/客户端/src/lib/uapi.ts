@@ -10,7 +10,11 @@ import { invoke } from "@tauri-apps/api/core";
  * 携带 Authorization: Bearer <KEY>，规避 WebView 跨域限制）→ base64。
  */
 
-/** 接口文档支持的主类别（与官方文档一致） */
+/**
+ * 接口文档支持的主类别（与官方文档一致）。
+ * 文档还列了 ai_drawing，但它 302 到第三方图床 rpic.origz.com，该站证书是自签的，
+ * 任何校验证书的客户端都握手不过 —— 选了只会得到"网络连接失败"，所以这里不开放。
+ */
 export const RANDOM_IMAGE_CATEGORIES = [
   "acg",
   "landscape",
@@ -18,7 +22,6 @@ export const RANDOM_IMAGE_CATEGORIES = [
   "pc_wallpaper",
   "mobile_wallpaper",
   "general_anime",
-  "ai_drawing",
   "bq",
   "furry",
 ] as const;
@@ -31,7 +34,6 @@ export const RANDOM_IMAGE_CATEGORY_LABELS: Record<string, string> = {
   pc_wallpaper: "电脑壁纸",
   mobile_wallpaper: "手机壁纸",
   general_anime: "动漫图",
-  ai_drawing: "AI绘画",
   bq: "表情包/趣图",
   furry: "福瑞",
 };
@@ -80,7 +82,6 @@ export const RANDOM_IMAGE_TYPELESS_CATEGORIES: readonly string[] = [
   "pc_wallpaper",
   "mobile_wallpaper",
   "general_anime",
-  "ai_drawing",
 ];
 
 export type RandomImageCategory = (typeof RANDOM_IMAGE_CATEGORIES)[number];

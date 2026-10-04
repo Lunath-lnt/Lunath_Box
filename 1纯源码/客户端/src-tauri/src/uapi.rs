@@ -31,6 +31,8 @@ const MAX_TRANSIENT_RETRIES: u32 = 2;
 const RETRY_BACKOFF_MS: u64 = 400;
 
 /// 接口支持的主类别（与官方文档一致，用于参数校验）
+/// 文档另有 ai_drawing，但它 302 到第三方图床 rpic.origz.com，该站使用自签证书，
+/// 校验证书的 HTTPS 客户端一律握手失败，放开给用户只会得到"网络连接失败"，故不收录。
 const SUPPORTED_CATEGORIES: &[&str] = &[
     "acg",
     "landscape",
@@ -38,7 +40,6 @@ const SUPPORTED_CATEGORIES: &[&str] = &[
     "pc_wallpaper",
     "mobile_wallpaper",
     "general_anime",
-    "ai_drawing",
     "bq",
     "furry",
 ];

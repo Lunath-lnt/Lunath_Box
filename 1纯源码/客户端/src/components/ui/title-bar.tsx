@@ -4,7 +4,7 @@ import { Box, Flex, HStack, IconButton, Image, useColorMode, useColorModeValue }
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { LuMinus, LuSquare, LuCopy, LuX, LuMoon, LuSun } from "react-icons/lu";
-import { useCallback, useState, useEffect, useRef } from "react";
+import { useCallback, useState, useEffect } from "react";
 import { GlobalSearch } from "./global-search";
 import { GameModeSwitch } from "./game-mode-switch";
 import { CloseConfirmDialog } from "../CloseConfirmDialog";
@@ -119,20 +119,12 @@ export function TitleBar() {
     };
   }, []);
 
-  const getCloseBehavior = useCallback((): string => {
-    return "ask"; // 默认值，实际值在 useEffect 中异步加载
-  }, []);
-
-  // 存储 close_behavior 的引用，供 handleClose 使用
-  const closeBehaviorRef = useRef<string>("ask");
-  useEffect(() => {
-    (async () => {
-      let cb = await store.get<string>("lunathbox_close_behavior");
-      if (!cb) {
-        cb = localStorage.getItem("lunathbox_close_behavior") || "ask";
-      }
-      closeBehaviorRef.current = cb;
-    })();
+  // 每次点关闭都现读一次。原来是在挂载时读进 ref 缓存的，而顶栏整个进程只挂载一次 ——
+  // 设置页改了「关闭行为」要重启才生效（设置页派发的 close-behavior-changed 全项目无人监听），
+  // 用户在那头选了"直接关闭"，✕ 却照旧只藏进托盘，看上去就是关闭按钮失灵。
+  const readCloseBehavior = useCallback(async (): Promise<string> => {
+    const cb = await store.get<string>("lunathbox_close_behavior");
+    return cb || localStorage.getItem("lunathbox_close_behavior") || "ask";
   }, []);
 
   const handleMouseDown = useCallback(async (e: React.MouseEvent) => {
@@ -192,7 +184,7 @@ export function TitleBar() {
   };
 
   const handleClose = async () => {
-    const behavior = closeBehaviorRef.current;
+    const behavior = await readCloseBehavior();
     switch (behavior) {
       case "close":
         await performClose();
@@ -212,7 +204,6 @@ export function TitleBar() {
       localStorage.setItem("lunathbox_close_behavior", "minimize");
       await store.set("lunathbox_close_behavior", "minimize");
       await store.save();
-      closeBehaviorRef.current = "minimize";
     }
     try {
       await invoke("minimize_to_tray");
@@ -227,7 +218,6 @@ export function TitleBar() {
       localStorage.setItem("lunathbox_close_behavior", "close");
       await store.set("lunathbox_close_behavior", "close");
       await store.save();
-      closeBehaviorRef.current = "close";
     }
     try {
       await invoke("exit_app");
