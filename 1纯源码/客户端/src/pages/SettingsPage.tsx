@@ -3760,7 +3760,7 @@ function AboutSettings() {
 
 function HotkeySettings() {
   const { t } = useTranslation();
-  const { overlayHotkey, saveOverlayHotkey, overlayHotkeyEnabled, saveOverlayHotkeyEnabled, crosshairHotkey, saveCrosshairHotkey, crosshairHotkeyEnabled, saveCrosshairHotkeyEnabled, filterHotkey, saveFilterHotkey, filterHotkeyEnabled, saveFilterHotkeyEnabled, autoclickerHotkey, saveAutoclickerHotkey, autoclickerHotkeyEnabled, saveAutoclickerHotkeyEnabled, musicPrevHotkey, saveMusicPrevHotkey, musicPrevHotkeyEnabled, saveMusicPrevHotkeyEnabled, musicNextHotkey, saveMusicNextHotkey, musicNextHotkeyEnabled, saveMusicNextHotkeyEnabled, musicPlayPauseHotkey, saveMusicPlayPauseHotkey, musicPlayPauseHotkeyEnabled, saveMusicPlayPauseHotkeyEnabled, hotkeysEnabled, saveHotkeysEnabled } = useAppStartup();
+  const { overlayHotkey, saveOverlayHotkey, overlayHotkeyEnabled, saveOverlayHotkeyEnabled, crosshairHotkey, saveCrosshairHotkey, crosshairHotkeyEnabled, saveCrosshairHotkeyEnabled, filterHotkey, saveFilterHotkey, filterHotkeyEnabled, saveFilterHotkeyEnabled, autoclickerHotkey, saveAutoclickerHotkey, autoclickerHotkeyEnabled, saveAutoclickerHotkeyEnabled, screenshotHotkey, saveScreenshotHotkey, screenshotHotkeyEnabled, saveScreenshotHotkeyEnabled, longShotHotkey, saveLongShotHotkey, longShotHotkeyEnabled, saveLongShotHotkeyEnabled, musicPrevHotkey, saveMusicPrevHotkey, musicPrevHotkeyEnabled, saveMusicPrevHotkeyEnabled, musicNextHotkey, saveMusicNextHotkey, musicNextHotkeyEnabled, saveMusicNextHotkeyEnabled, musicPlayPauseHotkey, saveMusicPlayPauseHotkey, musicPlayPauseHotkeyEnabled, saveMusicPlayPauseHotkeyEnabled, hotkeysEnabled, saveHotkeysEnabled } = useAppStartup();
   const toast = useDynamicIsland("settings");
   const titleColor = useColorModeValue("gray.800", "#ffffff");
   const labelColor = useColorModeValue("gray.700", "#ffffff");
@@ -4086,6 +4086,81 @@ function HotkeySettings() {
                     title: err
                       ? (t("hotkeySettings.saveFailed") || "快捷键保存失败")
                       : (t("hotkeySettings.saved") || "快捷键已保存"),
+                    status: err ? "error" : "success",
+                    duration: 2000,
+                    isClosable: true,
+                  });
+                }}
+              />
+            </HStack>
+          </HStack>
+        </LiquidGlassCard>
+      </Box>
+
+      <Box mb={6}>
+        <Text
+          fontSize="xs"
+          fontWeight="semibold"
+          color={subLabelColor}
+          mb={3}
+          textTransform="uppercase"
+          letterSpacing="0.05em"
+        >
+          {t("hotkeySettings.screenshot") || "截图"}
+        </Text>
+        <LiquidGlassCard px={4} py={3} boxShadow="sm" {...hotkeyCardHover}>
+          <HStack justify="space-between">
+            <Box flex={1}>
+              <Text fontSize="sm" color={labelColor} fontWeight="medium">
+                {t("hotkeySettings.screenshotToggle") || "快捷键截图"}
+              </Text>
+              <Text fontSize="xs" color={subLabelColor} mt={0.5}>
+                {t("hotkeySettings.screenshotToggleDesc") || "抓光标所在屏幕的整屏画面，格式与保存目录在截图页设置"}
+              </Text>
+            </Box>
+            <HStack spacing={3} alignItems="center">
+              <ThemeSwitch
+                isChecked={screenshotHotkeyEnabled}
+                onChange={(e) => saveScreenshotHotkeyEnabled(e.target.checked)}
+                size="md"
+              />
+              <HotkeyRecorder
+                value={screenshotHotkey}
+                onChange={async (val) => {
+                  const err = await saveScreenshotHotkey(val);
+                  toast({
+                    title: err ? err : (t("hotkeySettings.saved") || "快捷键已保存"),
+                    status: err ? "error" : "success",
+                    duration: 2000,
+                    isClosable: true,
+                  });
+                }}
+              />
+            </HStack>
+          </HStack>
+        </LiquidGlassCard>
+        <LiquidGlassCard px={4} py={3} boxShadow="sm" {...hotkeyCardHover}>
+          <HStack justify="space-between">
+            <Box flex={1}>
+              <Text fontSize="sm" color={labelColor} fontWeight="medium">
+                {t("hotkeySettings.longShotToggle") || "长截图（滚动拼接）"}
+              </Text>
+              <Text fontSize="xs" color={subLabelColor} mt={0.5}>
+                {t("hotkeySettings.longShotToggleDesc") || "按下即对当前前台窗口逐屏滚动拼接长图，不用先把本程序切回前台"}
+              </Text>
+            </Box>
+            <HStack spacing={3} alignItems="center">
+              <ThemeSwitch
+                isChecked={longShotHotkeyEnabled}
+                onChange={(e) => saveLongShotHotkeyEnabled(e.target.checked)}
+                size="md"
+              />
+              <HotkeyRecorder
+                value={longShotHotkey}
+                onChange={async (val) => {
+                  const err = await saveLongShotHotkey(val);
+                  toast({
+                    title: err ? err : (t("hotkeySettings.saved") || "快捷键已保存"),
                     status: err ? "error" : "success",
                     duration: 2000,
                     isClosable: true,

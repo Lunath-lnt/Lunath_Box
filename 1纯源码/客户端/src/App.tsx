@@ -61,6 +61,7 @@ const BsodLogPage = lazy(() => import("./pages/BsodLogPage"));
 const ColorPickerPage = lazy(() => import("./pages/ColorPickerPage"));
 const MousePollingPage = lazy(() => import("./pages/MousePollingPage"));
 const LongScreenshotPage = lazy(() => import("./pages/LongScreenshotPage"));
+const AiImagePage = lazy(() => import("./pages/AiImagePage"));
 const DiskBenchmarkPage = lazy(() => import("./pages/DiskBenchmarkPage"));
 const PingMonitorPage = lazy(() => import("./pages/PingMonitorPage"));
 const SystemCheckupPage = lazy(() => import("./pages/SystemCheckupPage"));
@@ -510,6 +511,12 @@ function App() {
                     path="/color-picker"
                     element={
                       <ColorPickerPage />
+                    }
+                  />
+                  <Route
+                    path="/ai-image"
+                    element={
+                      <AiImagePage />
                     }
                   />
                   <Route

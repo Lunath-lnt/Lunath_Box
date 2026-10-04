@@ -38,6 +38,7 @@ define_hotkey_enabled!(MUSIC_NEXT_ENABLED, is_music_next_enabled, set_music_next
 define_hotkey_enabled!(MUSIC_PLAYPAUSE_ENABLED, is_music_playpause_enabled, set_music_playpause_enabled, true);
 define_hotkey_enabled!(LYRIC_BTN_ENABLED, is_lyric_btn_enabled, set_lyric_btn_enabled, true);
 define_hotkey_enabled!(SCREENSHOT_ENABLED, is_screenshot_enabled, set_screenshot_enabled, true);
+define_hotkey_enabled!(LONG_SHOT_ENABLED, is_long_shot_enabled, set_long_shot_enabled, true);
 
 /// 应用单个热键的注册/注销（以总开关与独立开关共同决定生效与否）。
 /// - shortcut 为空直接返回。
@@ -91,6 +92,7 @@ pub fn apply_hotkeys_enabled(app_handle: &tauri::AppHandle, enabled: bool) {
         apply_single_hotkey(app_handle, &get_music_playpause_shortcut(), is_music_playpause_enabled());
         apply_single_hotkey(app_handle, &get_lyrics_btn_toggle_shortcut(), is_lyric_btn_enabled());
         apply_single_hotkey(app_handle, &get_screenshot_shortcut(), is_screenshot_enabled());
+        apply_single_hotkey(app_handle, &get_long_shot_shortcut(), is_long_shot_enabled());
     } else {
         // 总开关关闭：注销全部快捷键（含鼠标键）。
         #[cfg(target_os = "windows")]
@@ -107,6 +109,7 @@ pub fn apply_hotkeys_enabled(app_handle: &tauri::AppHandle, enabled: bool) {
                 get_music_playpause_shortcut(),
                 get_lyrics_btn_toggle_shortcut(),
                 get_screenshot_shortcut(),
+                get_long_shot_shortcut(),
             ];
             for s in shortcuts {
                 if s.is_empty() {
@@ -155,6 +158,9 @@ static LYRIC_BTN_TOGGLE_SHORTCUT_ID: AtomicU32 = AtomicU32::new(0);
 
 static SCREENSHOT_SHORTCUT: Mutex<Option<String>> = Mutex::new(None);
 static SCREENSHOT_SHORTCUT_ID: AtomicU32 = AtomicU32::new(0);
+
+static LONG_SHOT_SHORTCUT: Mutex<Option<String>> = Mutex::new(None);
+static LONG_SHOT_SHORTCUT_ID: AtomicU32 = AtomicU32::new(0);
 
 pub fn init_overlay(app_handle: &tauri::AppHandle, shortcut: &str) -> Result<(), String> {
     set_overlay_shortcut(shortcut);
@@ -890,6 +896,80 @@ fn set_screenshot_shortcut(shortcut: &str) {
     }
 }
 
+// ==================== 长截图热键 ====================
+// 与快捷键截图分开绑定：按下即对"当前前台窗口"跑一次滚动拼接，不需要先切回本程序。
+
+pub fn init_long_shot(app_handle: &tauri::AppHandle, shortcut: &str) -> Result<(), String> {
+    set_long_shot_shortcut(shortcut);
+
+    if shortcut.is_empty() || !is_long_shot_enabled() {
+        log::info!("长截图热键未绑定或独立开关关闭，跳过注册: {}", shortcut);
+        return Ok(());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        use tauri_plugin_global_shortcut::GlobalShortcutExt;
+        app_handle
+            .global_shortcut()
+            .register(shortcut)
+            .map_err(|e| format!("注册长截图热键失败: {}", e))?;
+    }
+
+    log::info!("长截图热键已注册: {}", shortcut);
+    Ok(())
+}
+
+pub fn update_long_shot(app_handle: &tauri::AppHandle, new_shortcut: &str) -> Result<(), String> {
+    let old_shortcut = get_long_shot_shortcut();
+
+    if old_shortcut == new_shortcut {
+        return Ok(());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        use tauri_plugin_global_shortcut::GlobalShortcutExt;
+
+        if !old_shortcut.is_empty() {
+            let _ = app_handle.global_shortcut().unregister(old_shortcut.as_str());
+        }
+
+        if !new_shortcut.is_empty() {
+            if let Err(e) = app_handle.global_shortcut().register(new_shortcut) {
+                // 注册失败：回滚旧热键，避免"看着改了、实际两个都没生效"
+                if !old_shortcut.is_empty() {
+                    let _ = app_handle.global_shortcut().register(old_shortcut.as_str());
+                }
+                return Err(hotkey_register_error("注册长截图热键", new_shortcut, e));
+            }
+        }
+    }
+
+    set_long_shot_shortcut(new_shortcut);
+    log::info!("长截图热键已更新: {} -> {}", old_shortcut, new_shortcut);
+    Ok(())
+}
+
+pub fn get_long_shot_shortcut() -> String {
+    LONG_SHOT_SHORTCUT
+        .lock()
+        .unwrap()
+        .clone()
+        .unwrap_or_default()
+}
+
+pub fn get_long_shot_shortcut_id() -> u32 {
+    LONG_SHOT_SHORTCUT_ID.load(Ordering::SeqCst)
+}
+
+fn set_long_shot_shortcut(shortcut: &str) {
+    *LONG_SHOT_SHORTCUT.lock().unwrap() = Some(shortcut.to_string());
+    if let Ok(hotkey) = tauri_plugin_global_shortcut::Shortcut::from_str(shortcut) {
+        LONG_SHOT_SHORTCUT_ID.store(hotkey.id(), Ordering::SeqCst);
+    }
+}
+
 pub fn cleanup(app_handle: &tauri::AppHandle) {
     #[cfg(target_os = "windows")]
     {
@@ -938,6 +1018,11 @@ pub fn cleanup(app_handle: &tauri::AppHandle) {
         let screenshot = get_screenshot_shortcut();
         if !screenshot.is_empty() {
             let _ = app_handle.global_shortcut().unregister(screenshot.as_str());
+        }
+
+        let long_shot = get_long_shot_shortcut();
+        if !long_shot.is_empty() {
+            let _ = app_handle.global_shortcut().unregister(long_shot.as_str());
         }
     }
 }
@@ -1240,6 +1325,38 @@ pub fn set_screenshot_hotkey_enabled(app_handle: tauri::AppHandle, enabled: bool
     save_settings_value(&app_handle, "screenshot-hotkey-enabled", serde_json::Value::Bool(enabled));
     log::info!("截图热键开关: {}", if enabled { "开启" } else { "关闭" });
     Ok(())
+}
+
+#[tauri::command]
+pub fn get_long_shot_hotkey() -> String {
+    get_long_shot_shortcut()
+}
+
+#[tauri::command]
+pub fn set_long_shot_hotkey(app_handle: tauri::AppHandle, shortcut: String) -> Result<(), String> {
+    update_long_shot(&app_handle, &shortcut)?;
+    save_settings_value(
+        &app_handle,
+        "long-shot-hotkey",
+        serde_json::Value::String(shortcut),
+    );
+    Ok(())
+}
+
+#[tauri::command]
+pub fn set_long_shot_hotkey_enabled(app_handle: tauri::AppHandle, enabled: bool) -> Result<(), String> {
+    set_long_shot_enabled(enabled);
+    if is_hotkeys_enabled() {
+        apply_single_hotkey(&app_handle, &get_long_shot_shortcut(), enabled);
+    }
+    save_settings_value(&app_handle, "long-shot-hotkey-enabled", serde_json::Value::Bool(enabled));
+    log::info!("长截图热键开关: {}", if enabled { "开启" } else { "关闭" });
+    Ok(())
+}
+
+#[tauri::command]
+pub fn get_long_shot_hotkey_enabled() -> bool {
+    is_long_shot_enabled()
 }
 
 #[tauri::command]

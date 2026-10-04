@@ -188,6 +188,7 @@ details.adv .advbody{padding:16px 0 6px}
     <a data-t="peripheral_drivers"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v3"/></svg>外设驱动</a>
     <a data-t="community_tools"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>社区工具</a>
     <a data-t="recommendations"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l2.3 4.9 5.2.7-3.8 3.6.9 5.2-4.6-2.6-4.6 2.6.9-5.2L4.5 9.6l5.2-.7z"/></svg>官方推荐</a>
+    <a data-t="ai_image"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m3 16 4-4 3.5 3L15 11l6 6"/><path d="M18.5 4.5v3M17 6h3"/></svg>AI 生图</a>
     <a data-t="contributors"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0"/><path d="M18 8.5v5M15.5 11h5"/></svg>贡献者</a>
     <a data-t="loadouts"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18M3 12h18M3 17h12"/></svg>三角洲配装</a>
     <a data-t="mood"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.6-9.3-9A5.4 5.4 0 0 1 12 6.6 5.4 5.4 0 0 1 21.3 12C19 16.4 12 21 12 21z"/></svg>心境心声墙</a>
@@ -319,6 +320,7 @@ details.adv .advbody{padding:16px 0 6px}
     <div class="section" id="sec-peripheral_drivers" data-cfg="peripheral_drivers"></div>
     <div class="section" id="sec-community_tools" data-cfg="community_tools"></div>
     <div class="section" id="sec-recommendations"></div>
+    <div class="section" id="sec-ai_image"></div>
     <div class="section" id="sec-feedback"></div>
 
     <!-- 全站体检 -->
@@ -1049,13 +1051,232 @@ function rcSave(){
   fetch("/api/config/recommendations",{method:"POST",headers:hd(),body:JSON.stringify(j)}).then(r=>{if(!guard(r))return failTip();toast("官方推荐已保存");}).catch(()=>toast("保存失败: 网络异常",1));
 }
 
+/* ---- AI 生图（Agnes）: 开关/默认值 + 内置提示词库管理 (ai_prompts.json) ---- */
+// 模型与档位白名单必须和客户端 src/lib/agnes.ts 保持一致：客户端拿到白名单外的值会回落默认档，
+// 这里先拦住，免得管理端写进去一个"看起来保存成功、客户端却用不了"的参数。
+const AI_MODELS=["agnes-image-2.5-flash","agnes-image-2.1-flash"];
+const AI_SIZES=["1K","2K","3K","4K"];
+const AI_RATIOS=["16:9","9:16","1:1","3:4","4:3","2:3","3:2","21:9"];
+let AI_RAW=null;   // 整库副本：表单编辑先落在这里，再整体 POST
+let AI_CAT=0;      // 正在编辑的分类下标
+
+function aiSel(list,cur){return list.map(v=>'<option'+(v===cur?" selected":"")+">"+v+"</option>").join("")}
+function aiCat(){const cs=(AI_RAW&&AI_RAW.categories)||[];return cs[AI_CAT]||cs[0]||null}
+function aiCount(){return ((AI_RAW&&AI_RAW.categories)||[]).reduce((n,c)=>n+((c&&c.items)||[]).length,0)}
+
+function aiCheck(o){
+  if(!o||typeof o!=="object"||Array.isArray(o))return "根节点必须是对象";
+  if(!Array.isArray(o.categories)||!o.categories.length)return "categories 缺失或为空";
+  const ids={};
+  for(const c of o.categories){
+    if(!c||!Array.isArray(c.items))return "分类 "+((c&&c.id)||"?")+" 没有 items 数组";
+    if(!String(c.name||"").trim())return "分类 "+c.id+" 名称为空";
+    for(const it of c.items){
+      if(!it||!String(it.id||"").trim())return "分类 "+c.id+" 里有缺 id 的条目";
+      if(ids[it.id])return "条目 id 重复: "+it.id;
+      ids[it.id]=1;
+      if(!String(it.name||"").trim())return "条目 "+it.id+" 名称为空";
+      if(!String(it.prompt||"").trim())return "条目 "+it.id+" 提示词为空";
+      if(it.size&&AI_SIZES.indexOf(it.size)<0)return "条目 "+it.id+" 尺寸档位非法: "+it.size;
+      if(it.ratio&&AI_RATIOS.indexOf(it.ratio)<0)return "条目 "+it.id+" 比例非法: "+it.ratio;
+    }
+  }
+  const p=o.policy||{};
+  if(p.defaultPromptId&&!ids[p.defaultPromptId])return "默认提示词条目不存在: "+p.defaultPromptId;
+  if(p.defaultModel&&AI_MODELS.indexOf(p.defaultModel)<0)return "默认模型不在支持列表: "+p.defaultModel;
+  if(p.defaultSize&&AI_SIZES.indexOf(p.defaultSize)<0)return "默认尺寸不在支持列表: "+p.defaultSize;
+  if(p.defaultRatio&&AI_RATIOS.indexOf(p.defaultRatio)<0)return "默认比例不在支持列表: "+p.defaultRatio;
+  return "";
+}
+
+function aiSubmit(obj,hint,okMsg,after){
+  const bad=aiCheck(obj);
+  if(bad){if(hint)hint.textContent="已拒绝写入："+bad;toast("已拒绝写入："+bad,1);return}
+  obj.updated=new Date().toISOString().slice(0,10);
+  fetch("/api/config/ai_prompts",{method:"POST",headers:hd(),body:JSON.stringify(obj)})
+    .then(r=>{
+      if(!guard(r))return failTip();
+      AI_RAW=obj;if(hint)hint.textContent=okMsg+"（"+obj.updated+"）";toast(okMsg);
+      if(after)after();
+    })
+    .catch(()=>toast("保存失败: 网络异常",1));
+}
+
+// 把当前页面上的表单改动收集成一份新对象（不提交），供三个保存按钮和「切分类」共用，
+// 否则切分类会丢掉未保存的编辑。
+function aiCollect(){
+  const obj=JSON.parse(JSON.stringify(AI_RAW));
+  if($("#ai-enabled")){
+    obj.policy=Object.assign({},obj.policy||{},{
+      enabled:$("#ai-enabled").checked,
+      defaultModel:$("#ai-model").value,
+      defaultSize:$("#ai-size").value,
+      defaultRatio:$("#ai-ratio").value,
+      defaultPromptId:$("#ai-prompt").value,
+      maxPerDay:Math.max(0,parseInt($("#ai-maxday").value||"0",10)||0),
+      note:(obj.policy&&obj.policy.note)||""
+    });
+  }
+  if($("#ai-cat")){
+    const c=obj.categories[AI_CAT];
+    c.desc=$("#ai-cat-desc").value.trim();
+    const pit=$("#ai-cat-pit").value.trim();
+    c.pitfalls=Array.isArray(c.pitfalls)?pit.split(/\n{2,}/).map(s=>s.trim()).filter(Boolean):pit;
+    const items=[];
+    document.querySelectorAll("#ai-items .item").forEach(r=>{
+      const name=r.querySelector(".it-name").value.trim(),prompt=r.querySelector(".it-prompt").value.trim();
+      if(!name&&!prompt)return;
+      items.push({
+        id:r.dataset.id||aiNewId(c),
+        name,
+        size:r.querySelector(".it-size").value,
+        ratio:r.querySelector(".it-ratio").value,
+        prompt,
+        tags:r.querySelector(".it-tags").value.split(/[，,、;；]/).map(s=>s.trim()).filter(Boolean)
+      });
+    });
+    c.items=items;
+  }
+  return obj;
+}
+
+function aiNewId(c){
+  const used={};
+  ((AI_RAW&&AI_RAW.categories)||[]).forEach(x=>(x.items||[]).forEach(i=>{used[i.id]=1}));
+  document.querySelectorAll("#ai-items .item").forEach(r=>{if(r.dataset.id)used[r.dataset.id]=1});
+  let n=1;while(used[c.id+"-u"+n])n++;
+  return c.id+"-u"+n;
+}
+
+function aiPolicyPanel(){
+  const p=AI_RAW.policy||{};
+  const opts=[];
+  AI_RAW.categories.forEach(c=>(c.items||[]).forEach(it=>opts.push({v:it.id,l:(c.name||c.id)+" / "+it.name})));
+  return '<div class="panel"><h3>AI 生图开关与默认值<span class="badge c">客户端</span></h3>'+
+    '<p class="sub">客户端「内置工具 → AI 生图」每次进页面都读 /config/ai_prompts.json 的这一段：关开关后页面仍可查词库，但生成按钮置灰；默认参数决定进页面的初始模型、尺寸、比例和选中的提示词条目。写入后 App 下次进该页生效，服务端不用重启。</p>'+
+    '<div class="row"><div style="flex:1"><div class="hint">功能开关</div>'+
+      '<label class="sw"><input type="checkbox" id="ai-enabled"'+(p.enabled!==false?" checked":"")+'><span class="track"></span><span class="tx">允许客户端生成图片</span></label></div></div>'+
+    '<div class="row">'+
+      '<div style="flex:1"><div class="hint">默认模型</div><select id="ai-model">'+aiSel(AI_MODELS,p.defaultModel||AI_MODELS[0])+'</select></div>'+
+      '<div style="flex:1"><div class="hint">默认尺寸档位</div><select id="ai-size">'+aiSel(AI_SIZES,p.defaultSize||"2K")+'</select></div>'+
+      '<div style="flex:1"><div class="hint">默认画幅比例</div><select id="ai-ratio">'+aiSel(AI_RATIOS,p.defaultRatio||"16:9")+'</select></div>'+
+    '</div>'+
+    '<div class="row">'+
+      '<div style="flex:2"><div class="hint">默认提示词条目</div><select id="ai-prompt">'+
+        opts.map(o=>'<option'+(o.v===p.defaultPromptId?" selected":"")+' value="'+esc(o.v)+'">'+esc(o.l)+"</option>").join("")+'</select></div>'+
+      '<div style="flex:1"><div class="hint">每人每日生成上限（0 = 不限）</div><input id="ai-maxday" type="number" min="0" step="1" value="'+(Number(p.maxPerDay)||0)+'"></div>'+
+    '</div>'+
+    '<div class="savebar"><button class="btn" type="button" onclick="aiSavePolicy()">保存开关与默认值</button>'+
+      '<button class="btn g sm" type="button" onclick="aiLoad(1)">从服务器重新载入</button>'+
+      '<span class="hint" id="ai-policy-hint">注：三个保存按钮都会把本页当前所有改动一起写回。</span></div></div>';
+}
+function aiSavePolicy(){aiSubmit(aiCollect(),$("#ai-policy-hint"),"开关与默认值已保存")}
+
+function aiItemRow(it){
+  const row=document.createElement("div");
+  row.className="item";
+  row.dataset.id=it.id||"";
+  row.innerHTML='<div class="hd"><span class="idx"></span><button class="btn d sm" type="button">删除</button></div>'+
+    '<div class="f2"><div class="fld"><label>名称（客户端列表显示）</label><input class="it-name"></div>'+
+    '<div class="fld"><label>标签（逗号分隔）</label><input class="it-tags"></div></div>'+
+    '<div class="f2"><div class="fld"><label>尺寸档位</label><select class="it-size">'+aiSel(AI_SIZES,it.size||"2K")+'</select></div>'+
+    '<div class="fld"><label>画幅比例</label><select class="it-ratio">'+aiSel(AI_RATIOS,it.ratio||"16:9")+'</select></div></div>'+
+    '<div class="fld"><label>提示词（点条目即填入生成框；{槽位} 是留给使用者自填的部分）</label>'+
+    '<textarea class="it-prompt" style="min-height:96px"></textarea></div>';
+  row.querySelector(".it-name").value=it.name||"";
+  row.querySelector(".it-tags").value=(it.tags||[]).join("，");
+  row.querySelector(".it-prompt").value=it.prompt||"";
+  row.querySelector(".hd .idx").textContent="条目 "+(it.id||"新建");
+  row.querySelector("button").addEventListener("click",()=>{row.remove();aiLibHint("已删掉一条，记得点「保存提示词库」")});
+  return row;
+}
+function aiLibHint(s){const h=$("#ai-lib-hint");if(h)h.textContent=s}
+function aiRenderItems(){
+  const box=$("#ai-items");if(!box)return;
+  box.innerHTML="";
+  const c=aiCat();
+  ((c&&c.items)||[]).forEach(it=>box.appendChild(aiItemRow(it)));
+  if(!box.children.length)box.innerHTML='<div class="hint">该分类暂无条目，点「添加条目」写第一条。</div>';
+}
+function aiAddItem(){
+  const c=aiCat();if(!c)return;
+  const id=aiNewId(c);
+  const row=aiItemRow({id:id,name:"",size:c.defaultSize||"2K",ratio:c.defaultRatio||"16:9",prompt:"",tags:[]});
+  row.querySelector(".hd .idx").textContent="条目 "+id+"（新增）";
+  const tip=$("#ai-items .hint");if(tip)tip.remove();
+  document.getElementById("ai-items").appendChild(row);
+  row.querySelector(".it-name").focus();
+  aiLibHint("新增了 "+id+"，填好后点「保存提示词库」");
+}
+function aiLibPanel(){
+  const cs=AI_RAW.categories,c=cs[AI_CAT]||{};
+  const pit=Array.isArray(c.pitfalls)?c.pitfalls.join("\n\n"):(c.pitfalls||"");
+  return '<div class="panel"><h3>提示词库<span class="badge c">客户端</span></h3>'+
+    '<p class="sub">当前 '+cs.length+' 个分类、'+aiCount()+' 条提示词。分类名/说明/翻车点会显示在客户端的分类卡上，条目点一下就把提示词填进生成框并套用该条的档位。</p>'+
+    '<div class="row"><select id="ai-cat" style="max-width:300px">'+
+      cs.map((x,i)=>'<option'+(i===AI_CAT?" selected":"")+' value="'+i+'">'+esc(x.name||x.id)+"（"+((x.items||[]).length)+" 条）</option>").join("")+
+    '</select><button class="btn g sm" type="button" onclick="aiAddItem()">添加条目</button>'+
+    '<button class="btn" type="button" onclick="aiSaveLibrary()">保存提示词库</button></div>'+
+    '<div class="item" style="margin-bottom:12px">'+
+      '<div class="fld"><label>分类说明</label><textarea id="ai-cat-desc" style="min-height:56px"></textarea></div>'+
+      '<div class="fld"><label>翻车点 / 修正经验</label><textarea id="ai-cat-pit" style="min-height:80px"></textarea></div></div>'+
+    '<div class="cards" id="ai-items"></div>'+
+    '<div class="savebar"><span class="hint" id="ai-lib-hint">换分类前请先保存，否则未保存的条目改动会被丢掉。</span></div></div>';
+}
+function aiSaveLibrary(){aiSubmit(aiCollect(),$("#ai-lib-hint"),"提示词库已保存")}
+
+function aiRawPanel(){
+  return '<div class="panel"><h3>整库 JSON<span class="badge c">客户端</span></h3>'+
+    '<p class="sub">进阶内容只有这里能改：写作指引 usage、负面词默认值 negativeDefaults、修饰语库 modifiers、句式模板 templates、组合配方 recipes、词库 vocab。写盘前会校验结构与档位，不合法直接拒绝，不会留下半个文件。</p>'+
+    '<div class="row" style="flex-direction:column"><textarea id="ai-raw" style="min-height:240px" spellcheck="false"></textarea></div>'+
+    '<div class="savebar"><button class="btn g sm" type="button" onclick="aiRawFill()">从当前编辑载入</button>'+
+    '<button class="btn" type="button" onclick="aiSaveRaw()">校验并保存</button><span class="hint" id="ai-raw-hint"></span></div></div>';
+}
+function aiRawFill(){const t=$("#ai-raw");if(t)t.value=JSON.stringify(aiCollect(),null,2)}
+function aiSaveRaw(){
+  const t=$("#ai-raw"),h=$("#ai-raw-hint");
+  let o=null;
+  try{o=JSON.parse(t.value||"")}catch(e){h.textContent="JSON 语法有误: "+e.message;return toast("JSON 语法有误",1)}
+  aiSubmit(o,h,"整库已保存",()=>{AI_CAT=0;aiRender()});
+}
+
+function aiRender(){
+  const sec=$("#sec-ai_image");
+  sec.innerHTML=aiPolicyPanel()+aiLibPanel()+aiRawPanel();
+  const c=aiCat();
+  sec.querySelector("#ai-cat-desc").value=(c&&c.desc)||"";
+  sec.querySelector("#ai-cat-pit").value=Array.isArray(c.pitfalls)?c.pitfalls.join("\n\n"):(c&&c.pitfalls)||"";
+  aiRenderItems();
+  aiRawFill();
+  sec.querySelector("#ai-cat").addEventListener("change",e=>{
+    AI_RAW=aiCollect();          // 切分类前把当前编辑收进副本，避免改动凭空消失
+    AI_CAT=+e.target.value;
+    aiRender();
+  });
+}
+async function aiLoad(force){
+  const sec=$("#sec-ai_image");
+  if(!AI_RAW||force){
+    if(!AI_RAW)sec.innerHTML='<div class="panel"><h3>AI 生图</h3><p class="sub">载入中…</p></div>';
+    const j=await fetch("/api/config/ai_prompts",{headers:hd()}).then(r=>{if(!guard(r))return null;return r.json()}).catch(()=>null);
+    if(!j||!Array.isArray(j.categories)){
+      if(!AI_RAW){
+        sec.innerHTML='<div class="panel"><h3>AI 生图</h3><p class="sub">没读到 /api/config/ai_prompts。第一次用要么把 data/config/ai_prompts.json 部署到服务器，要么在这里贴一份整库 JSON 保存 —— 服务器上的 server.cjs 里 CONFIG_FILES 必须包含 ai_prompts，否则接口回 400。</p></div>';
+        return;
+      }
+      toast("服务器没返回词库，仍显示本页已载入的内容",1);
+    }else AI_RAW=j;
+  }
+  aiRender();
+}
+
 /* ---- 全站体检: 一键检查对外页面与配置里的链接是否可用 ---- */
 const HC_PAGES=[
   ["/","官网首页"],["/docs.html","使用文档"],["/changelog.html","更新日志"],
   ["/download.html","下载页"],["/author.html","作者页"],["/feedback/","问题反馈"],
   ["/love","心境互动页"],["/admin","管理端"],["/favicon.ico","站点图标"]
 ];
-const HC_CONFIGS=["site","downloads","changelog","notice","qq_groups","ads","thanks","sponsors","contributors","peripheral_drivers","community_tools","recommendations"];
+const HC_CONFIGS=["site","downloads","changelog","notice","qq_groups","ads","thanks","sponsors","contributors","peripheral_drivers","community_tools","recommendations","ai_prompts"];
 let HC_BUSY=false;
 async function healthCheck(){
   if(HC_BUSY){toast("体检进行中，请稍候",1);return}
@@ -1262,7 +1483,7 @@ function switchTab(t){
     const el=$("#sec-"+name); if(el)el.classList.add("on");
   });
   if(t.includes("health")&&!$("#sec-health").innerHTML.trim())healthCheck();
-  if(t.includes("loadouts"))loLoad();if(t.includes("changelog"))cgLoad();if(t.includes("sponsors"))spLoad();if(t.includes("notice"))ntLoad();if(t.includes("recommendations"))rcLoad();if(t.includes("uploads"))upListLoad();if(t.includes("feedback"))fbLoad();if(t.includes("mood"))mdLoad();
+  if(t.includes("loadouts"))loLoad();if(t.includes("changelog"))cgLoad();if(t.includes("sponsors"))spLoad();if(t.includes("notice"))ntLoad();if(t.includes("recommendations"))rcLoad();if(t.includes("ai_image"))aiLoad();if(t.includes("uploads"))upListLoad();if(t.includes("feedback"))fbLoad();if(t.includes("mood"))mdLoad();
 }
 document.querySelectorAll(".side a").forEach(a=>a.addEventListener("click",()=>switchTab(a.dataset.t)));
 upRenderCats();upPick(0);

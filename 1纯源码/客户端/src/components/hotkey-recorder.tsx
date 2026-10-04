@@ -137,10 +137,10 @@ export function maxKeysHint(maxKeys: number): string {
   return `最多 ${maxKeys} 个键（含修饰键）`;
 }
 
-/// 录制时按住 Esc 超过该毫秒数 = 绑定 Esc；短按（单击）= 不绑定任何键
+/// 录制时按住 Esc 超过该毫秒数 = 绑定 Esc；短按（单击）= 取消本次录制，原热键保持不动
 export const ESC_HOLD_MS = 500;
 /// 录制中按住 Esc 时的即时提示
-export const ESC_RECORD_HINT = "长按绑定 Esc · 短按解绑";
+export const ESC_RECORD_HINT = "长按绑定 Esc · 短按取消";
 
 export function HotkeyRecorder({
   value,
@@ -158,6 +158,7 @@ export function HotkeyRecorder({
   const escDownAtRef = useRef(0);
   const escPendingRef = useRef(false);
   const textColor = useColorModeValue("gray.800", "#ffffff");
+  const subColor = useColorModeValue("gray.500", "#888888");
   const borderColor = useColorModeValue("gray.200", "#333333");
   const { getActiveColor, getHoverColor } = useThemeColor();
   const recordBg = getHoverColor();
@@ -200,7 +201,9 @@ export function HotkeyRecorder({
         if (!escPendingRef.current) return;
         escPendingRef.current = false;
         const heldMs = Date.now() - escDownAtRef.current;
-        onChange(heldMs >= ESC_HOLD_MS ? "Escape" : "");
+        // 短按只表示"这次不录了"：旧实现在这里 onChange("")，
+        // 于是想按 Esc 退出录制的人会把自己的热键直接抹掉，界面上看着就是"保存不上"。
+        if (heldMs >= ESC_HOLD_MS) onChange("Escape");
         setIsRecording(false);
         setDisplayText("");
         pendingRef.current = [];
@@ -255,6 +258,8 @@ export function HotkeyRecorder({
       onBlur={stopRecording}
       px={3}
       py={2}
+      position="relative"
+      pr={value && !isRecording ? 8 : 3}
       borderRadius="lg"
       border="2px solid"
       borderColor={isRecording ? recordBorder : borderColor}
@@ -274,6 +279,37 @@ export function HotkeyRecorder({
         <Text color={textColor} fontSize="sm" fontWeight="medium">
           {value ? formatHotkeyDisplay(value) : "无"}
         </Text>
+      )}
+      {!isRecording && value && (
+        <Box
+          as="button"
+          type="button"
+          aria-label="解绑热键"
+          title="解绑热键"
+          position="absolute"
+          right="7px"
+          top="50%"
+          transform="translateY(-50%)"
+          w="17px"
+          h="17px"
+          display="flex"
+          alignItems="center"
+          justifyContent="center"
+          borderRadius="full"
+          border="1px solid"
+          borderColor={borderColor}
+          bg="transparent"
+          color={subColor}
+          fontSize="11px"
+          lineHeight="1"
+          onClick={(e: React.MouseEvent) => {
+            e.stopPropagation();
+            onChange("");
+          }}
+          _hover={{ color: "#E53E3E", borderColor: "#E53E3E" }}
+        >
+          ×
+        </Box>
       )}
     </Box>
   );

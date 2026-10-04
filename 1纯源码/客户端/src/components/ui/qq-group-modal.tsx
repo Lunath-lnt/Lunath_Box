@@ -73,7 +73,7 @@ export function QqGroupModal({ isOpen, onClose, onJoin }: QqGroupModalProps) {
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} size="md" isCentered>
+    <Modal isOpen={isOpen} onClose={onClose} size="md" isCentered scrollBehavior="inside">
       <ModalOverlay backdropFilter="blur(4px)" />
       <ModalContent bg={modalBg} borderRadius="xl" boxShadow="xl">
         <ModalHeader color={textColor} fontSize="lg">
@@ -83,7 +83,7 @@ export function QqGroupModal({ isOpen, onClose, onJoin }: QqGroupModalProps) {
           </HStack>
         </ModalHeader>
         <ModalCloseButton color={textColor} />
-        <ModalBody pb={6}>
+        <ModalBody pb={6} overflowY="auto">
           {loading ? (
             <VStack py={6} spacing={3}>
               <Spinner size="lg" color={getActiveColor()} />

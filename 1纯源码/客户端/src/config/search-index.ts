@@ -60,6 +60,7 @@ import {
   MonitorOff,
   BarChart3,
   MoveVertical,
+  Wand2,
 } from "lucide-react";
 import type { ComponentType } from "react";
 import { IS_STORE_BUILD } from "@/lib/build-flags";
@@ -469,6 +470,14 @@ export const searchIndex: SearchItem[] = [
     keywords: ["蓝屏", "蓝屏日志", "蓝屏代码", "bsod", "崩溃", "死机", "宕机", "bugcheck", "minidump", "转储", "dmp", "whea", "kernel power", "意外关机", "系统错误", "crash"],
   },
     {
+    id: "ai-image",
+    nameKey: "sidebar.aiImage",
+    path: "/ai-image",
+    icon: Wand2,
+    category: "builtin-tool",
+    keywords: ["AI", "生图", "AI生图", "绘画", "文生图", "提示词", "Agnes", "壁纸生成", "ai image", "text to image", "prompt"],
+  },
+  {
     id: "long-screenshot",
     nameKey: "sidebar.longShot",
     path: "/long-screenshot",

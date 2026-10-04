@@ -119,6 +119,10 @@ interface AppStartupContextType {
   saveMusicPlayPauseHotkey: (shortcut: string) => Promise<string | null>;
   lyricsBtnHotkey: string;
   saveLyricsBtnHotkey: (shortcut: string) => Promise<string | null>;
+  screenshotHotkey: string;
+  saveScreenshotHotkey: (shortcut: string) => Promise<string | null>;
+  longShotHotkey: string;
+  saveLongShotHotkey: (shortcut: string) => Promise<string | null>;
   hotkeysEnabled: boolean;
   saveHotkeysEnabled: (enabled: boolean) => Promise<void>;
   overlayHotkeyEnabled: boolean;
@@ -135,6 +139,10 @@ interface AppStartupContextType {
   saveMusicNextHotkeyEnabled: (enabled: boolean) => Promise<void>;
   musicPlayPauseHotkeyEnabled: boolean;
   saveMusicPlayPauseHotkeyEnabled: (enabled: boolean) => Promise<void>;
+  screenshotHotkeyEnabled: boolean;
+  saveScreenshotHotkeyEnabled: (enabled: boolean) => Promise<void>;
+  longShotHotkeyEnabled: boolean;
+  saveLongShotHotkeyEnabled: (enabled: boolean) => Promise<void>;
 }
 
 const DEFAULT_OVERLAY_SETTINGS: OverlaySettings = {
@@ -220,6 +228,10 @@ const AppStartupContext = createContext<AppStartupContextType>({
   saveMusicPlayPauseHotkey: async () => null,
   lyricsBtnHotkey: "",
   saveLyricsBtnHotkey: async () => null,
+  screenshotHotkey: "",
+  saveScreenshotHotkey: async () => null,
+  longShotHotkey: "",
+  saveLongShotHotkey: async () => null,
   hotkeysEnabled: true,
   saveHotkeysEnabled: async () => {},
   overlayHotkeyEnabled: true,
@@ -236,6 +248,10 @@ const AppStartupContext = createContext<AppStartupContextType>({
   saveMusicNextHotkeyEnabled: async () => {},
   musicPlayPauseHotkeyEnabled: true,
   saveMusicPlayPauseHotkeyEnabled: async () => {},
+  screenshotHotkeyEnabled: true,
+  saveScreenshotHotkeyEnabled: async () => {},
+  longShotHotkeyEnabled: true,
+  saveLongShotHotkeyEnabled: async () => {},
 });
 
 export function useAppStartup() {
@@ -262,6 +278,8 @@ export function AppStartupProvider({ children }: { children: ReactNode }) {
   const [musicNextHotkey, setMusicNextHotkey] = useState(DEFAULT_MUSIC_NEXT_HOTKEY);
   const [musicPlayPauseHotkey, setMusicPlayPauseHotkey] = useState(DEFAULT_MUSIC_PLAYPAUSE_HOTKEY);
   const [lyricsBtnHotkey, setLyricsBtnHotkey] = useState("");
+  const [screenshotHotkey, setScreenshotHotkey] = useState("");
+  const [longShotHotkey, setLongShotHotkey] = useState("");
   const [hotkeysEnabled, setHotkeysEnabled] = useState(true);
   const [overlayHotkeyEnabled, setOverlayHotkeyEnabled] = useState(true);
   const [crosshairHotkeyEnabled, setCrosshairHotkeyEnabled] = useState(true);
@@ -270,6 +288,8 @@ export function AppStartupProvider({ children }: { children: ReactNode }) {
   const [musicPrevHotkeyEnabled, setMusicPrevHotkeyEnabled] = useState(true);
   const [musicNextHotkeyEnabled, setMusicNextHotkeyEnabled] = useState(true);
   const [musicPlayPauseHotkeyEnabled, setMusicPlayPauseHotkeyEnabled] = useState(true);
+  const [screenshotHotkeyEnabled, setScreenshotHotkeyEnabled] = useState(true);
+  const [longShotHotkeyEnabled, setLongShotHotkeyEnabled] = useState(true);
   const hasStarted = useRef(false);
   // 最新的 overlay 设置（供事件监听器读取，避免闭包过期）
   const overlaySettingsRef = useRef<OverlaySettings | null>(null);
@@ -674,6 +694,48 @@ export function AppStartupProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const loadScreenshotHotkey = async () => {
+    try {
+      const saved = await invoke<string>("get_screenshot_hotkey");
+      if (saved) setScreenshotHotkey(saved);
+    } catch (error) {
+      console.error("Failed to load screenshot hotkey:", error);
+    }
+  };
+
+  const saveScreenshotHotkey = async (shortcut: string): Promise<string | null> => {
+    try {
+      await invoke("set_screenshot_hotkey", { shortcut });
+      await store.set("screenshot-hotkey", shortcut);
+      setScreenshotHotkey(shortcut);
+      return null;
+    } catch (error) {
+      console.error("Failed to save screenshot hotkey:", error);
+      return extractError(error);
+    }
+  };
+
+  const loadLongShotHotkey = async () => {
+    try {
+      const saved = await invoke<string>("get_long_shot_hotkey");
+      if (saved) setLongShotHotkey(saved);
+    } catch (error) {
+      console.error("Failed to load long screenshot hotkey:", error);
+    }
+  };
+
+  const saveLongShotHotkey = async (shortcut: string): Promise<string | null> => {
+    try {
+      await invoke("set_long_shot_hotkey", { shortcut });
+      await store.set("long-shot-hotkey", shortcut);
+      setLongShotHotkey(shortcut);
+      return null;
+    } catch (error) {
+      console.error("Failed to save long screenshot hotkey:", error);
+      return extractError(error);
+    }
+  };
+
   const loadHotkeysEnabled = async () => {
     try {
       // 总开关已由 Rust 端在启动时恢复，这里只同步 UI 显示值
@@ -832,6 +894,44 @@ export function AppStartupProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const loadScreenshotHotkeyEnabled = async () => {
+    try {
+      const saved = await invoke<boolean>("get_screenshot_hotkey_enabled");
+      setScreenshotHotkeyEnabled(saved);
+    } catch (error) {
+      console.error("Failed to load screenshot hotkey enabled:", error);
+    }
+  };
+
+  const saveScreenshotHotkeyEnabled = async (enabled: boolean) => {
+    try {
+      await invoke("set_screenshot_hotkey_enabled", { enabled });
+      await store.set("screenshot-hotkey-enabled", enabled);
+      setScreenshotHotkeyEnabled(enabled);
+    } catch (error) {
+      console.error("Failed to save screenshot hotkey enabled:", error);
+    }
+  };
+
+  const loadLongShotHotkeyEnabled = async () => {
+    try {
+      const saved = await invoke<boolean>("get_long_shot_hotkey_enabled");
+      setLongShotHotkeyEnabled(saved);
+    } catch (error) {
+      console.error("Failed to load long screenshot hotkey enabled:", error);
+    }
+  };
+
+  const saveLongShotHotkeyEnabled = async (enabled: boolean) => {
+    try {
+      await invoke("set_long_shot_hotkey_enabled", { enabled });
+      await store.set("long-shot-hotkey-enabled", enabled);
+      setLongShotHotkeyEnabled(enabled);
+    } catch (error) {
+      console.error("Failed to save long screenshot hotkey enabled:", error);
+    }
+  };
+
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingSettingsRef = useRef<OverlaySettings | null>(null);
 
@@ -935,6 +1035,8 @@ const saveOverlaySettings = async (settings: OverlaySettings) => {
         { name: "music-next-hotkey", fn: loadMusicNextHotkey, weight: 1 },
         { name: "music-playpause-hotkey", fn: loadMusicPlayPauseHotkey, weight: 1 },
         { name: "lyrics-btn-hotkey", fn: loadLyricsBtnHotkey, weight: 1 },
+        { name: "screenshot-hotkey", fn: loadScreenshotHotkey, weight: 1 },
+        { name: "long-shot-hotkey", fn: loadLongShotHotkey, weight: 1 },
         { name: "hotkeys-enabled", fn: loadHotkeysEnabled, weight: 1 },
         { name: "overlay-hotkey-enabled", fn: loadOverlayHotkeyEnabled, weight: 1 },
         { name: "crosshair-hotkey-enabled", fn: loadCrosshairHotkeyEnabled, weight: 1 },
@@ -943,6 +1045,8 @@ const saveOverlaySettings = async (settings: OverlaySettings) => {
         { name: "music-prev-hotkey-enabled", fn: loadMusicPrevHotkeyEnabled, weight: 1 },
         { name: "music-next-hotkey-enabled", fn: loadMusicNextHotkeyEnabled, weight: 1 },
         { name: "music-playpause-hotkey-enabled", fn: loadMusicPlayPauseHotkeyEnabled, weight: 1 },
+        { name: "screenshot-hotkey-enabled", fn: loadScreenshotHotkeyEnabled, weight: 1 },
+        { name: "long-shot-hotkey-enabled", fn: loadLongShotHotkeyEnabled, weight: 1 },
         {
           name: "filter-restore",
           fn: async () => {
@@ -1025,6 +1129,10 @@ const saveOverlaySettings = async (settings: OverlaySettings) => {
         saveMusicPlayPauseHotkey,
         lyricsBtnHotkey,
         saveLyricsBtnHotkey,
+        screenshotHotkey,
+        saveScreenshotHotkey,
+        longShotHotkey,
+        saveLongShotHotkey,
         hotkeysEnabled,
         saveHotkeysEnabled,
         overlayHotkeyEnabled,
@@ -1041,6 +1149,10 @@ const saveOverlaySettings = async (settings: OverlaySettings) => {
         saveMusicNextHotkeyEnabled,
         musicPlayPauseHotkeyEnabled,
         saveMusicPlayPauseHotkeyEnabled,
+        screenshotHotkeyEnabled,
+        saveScreenshotHotkeyEnabled,
+        longShotHotkeyEnabled,
+        saveLongShotHotkeyEnabled,
       }}
     >
       {children}

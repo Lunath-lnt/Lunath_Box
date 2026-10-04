@@ -58,6 +58,27 @@ pub fn cancel_long_screenshot() {
     CANCEL.store(true, Ordering::SeqCst);
 }
 
+/// 全局热键触发的长截图：目标就是当前前台窗口，所以不用先把本程序切回来。
+/// 结果照常发到截图目录，同时广播给前端（长截图页开着就能看到进度以外的回执）。
+pub fn capture_by_hotkey(app: &tauri::AppHandle) {
+    use tauri::Emitter;
+
+    if RUNNING.load(Ordering::SeqCst) {
+        log::info!("长截图已在进行中，忽略本次热键");
+        return;
+    }
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || match run(None, None) {
+        Ok(shot) => {
+            let _ = handle.emit("long-screenshot:saved", shot);
+        }
+        Err(e) => {
+            log::warn!("快捷键长截图失败: {}", e);
+            let _ = handle.emit("long-screenshot:failed", e);
+        }
+    });
+}
+
 #[derive(Clone)]
 struct Frame {
     rgba: Vec<u8>,

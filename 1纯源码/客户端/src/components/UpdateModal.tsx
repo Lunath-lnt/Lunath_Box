@@ -87,14 +87,14 @@ export function UpdateModal() {
   const showSponsorRow = Boolean(sponsors);
 
   return (
-    <Modal isOpen={isModalOpen} onClose={closeModal} isCentered closeOnOverlayClick size={showSponsorRow ? "lg" : "md"}>
+    <Modal isOpen={isModalOpen} onClose={closeModal} isCentered closeOnOverlayClick scrollBehavior="inside" size={showSponsorRow ? "lg" : "md"}>
       <ModalOverlay />
       <ModalContent bg={modalBg} borderColor={modalBorderColor} borderRadius="xl">
         <ModalHeader color={labelColor}>
           {t("settings.aboutSettings.updateModal.title")}
         </ModalHeader>
         <ModalCloseButton />
-        <ModalBody>
+        <ModalBody overflowY="auto">
           <VStack align="start" spacing={4}>
             <HStack>
               <Text color={subLabelColor} fontSize="sm">

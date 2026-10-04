@@ -27,7 +27,7 @@ const PAGE_SIZE = 12;
 const CONFIG_FILES = [
   "ads", "notice", "qq_groups", "thanks", "sponsors", "contributors",
   "peripheral_drivers", "community_tools", "changelog", "site", "downloads",
-  "recommendations",
+  "recommendations", "ai_prompts",
 ];
 
 // ---------- 管理鉴权 ----------

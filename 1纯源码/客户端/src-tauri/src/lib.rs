@@ -67,6 +67,7 @@ mod screen_pick;
 mod screen_off;
 mod screenshot;
 mod long_screenshot;
+mod agnes;
 mod window_topmost;
 mod shader_cache;
 mod pawnio_driver;
@@ -392,6 +393,8 @@ pub fn run() {
                             let _ = app.emit("lyrics:toggle-hide-unlock-btn", ());
                         } else if shortcut.id() == hotkey::get_screenshot_shortcut_id() {
                             screenshot::capture_by_hotkey(app);
+                        } else if shortcut.id() == hotkey::get_long_shot_shortcut_id() {
+                            long_screenshot::capture_by_hotkey(app);
                         }
                     }
                 })
@@ -635,6 +638,8 @@ pub fn run() {
             let lyrics_btn_hotkey = hotkey::load_saved_hotkey(app.handle(), "lyrics-btn-hotkey", "");
             // 截图热键默认不绑定，避免升级后静默抢占用户可能在用的按键
             let screenshot_hotkey = hotkey::load_saved_hotkey(app.handle(), "screenshot-hotkey", "");
+            // 长截图热键同样默认不绑定
+            let long_shot_hotkey = hotkey::load_saved_hotkey(app.handle(), "long-shot-hotkey", "");
             hotkey::set_hotkeys_enabled(hotkey::load_saved_hotkeys_enabled(app.handle()));
 
             // 恢复每个热键的独立开关（在注册热键前设置，使 apply_hotkeys_enabled 能正确判断）
@@ -648,6 +653,7 @@ pub fn run() {
             hotkey::set_music_playpause_enabled(hotkey::load_saved_hotkey_enabled(app.handle(), "music-playpause-hotkey-enabled", true));
             hotkey::set_lyric_btn_enabled(hotkey::load_saved_hotkey_enabled(app.handle(), "lyrics-btn-hotkey-enabled", true));
             hotkey::set_screenshot_enabled(hotkey::load_saved_hotkey_enabled(app.handle(), "screenshot-hotkey-enabled", true));
+            hotkey::set_long_shot_enabled(hotkey::load_saved_hotkey_enabled(app.handle(), "long-shot-hotkey-enabled", true));
 
             // 准星「按住打开」模式：先载入持久化配置（按住模式下 init_crosshair 会跳过切换热键注册）
             let crosshair_hold_enabled = hotkey::read_settings_value(app.handle(), "crosshair-hold-enabled")
@@ -671,6 +677,7 @@ pub fn run() {
             let _ = hotkey::init_music_playpause(app.handle(), &music_playpause_hotkey);
             let _ = hotkey::init_lyrics_btn_toggle(app.handle(), &lyrics_btn_hotkey);
             let _ = hotkey::init_screenshot(app.handle(), &screenshot_hotkey);
+            let _ = hotkey::init_long_shot(app.handle(), &long_shot_hotkey);
 
             // 快捷键截图的落地目录/格式/画质从设置文件读取，热键触发时不再回问前端
             screenshot::init_from_store(app.handle());
@@ -986,6 +993,9 @@ pub fn run() {
         long_screenshot::take_long_screenshot,
         long_screenshot::cancel_long_screenshot,
         long_screenshot::long_screenshot_running,
+        agnes::agnes_generate_image,
+        agnes::agnes_list_models,
+        agnes::save_agnes_image,
         keyboard_probe::start_keyboard_probe,
         keyboard_probe::stop_keyboard_probe,
         keyboard_probe::get_keyboard_probe_stats,
@@ -1182,6 +1192,8 @@ pub fn run() {
         hotkey::set_lyrics_btn_hotkey,
         hotkey::get_screenshot_hotkey,
         hotkey::set_screenshot_hotkey,
+        hotkey::get_long_shot_hotkey,
+        hotkey::set_long_shot_hotkey,
         hotkey::set_hotkeys_enabled_cmd,
         hotkey::get_hotkeys_enabled_cmd,
         hotkey::get_overlay_hotkey_enabled,
@@ -1200,6 +1212,8 @@ pub fn run() {
         hotkey::set_music_playpause_hotkey_enabled,
         hotkey::get_screenshot_hotkey_enabled,
         hotkey::set_screenshot_hotkey_enabled,
+        hotkey::get_long_shot_hotkey_enabled,
+        hotkey::set_long_shot_hotkey_enabled,
         autoclicker::autoclicker_start,
         autoclicker::autoclicker_stop,
         autoclicker::autoclicker_toggle,

@@ -271,7 +271,7 @@ export default function LongScreenshotPage() {
                   {formatBytes(result.size_bytes)}
                 </Text>
                 <Text fontSize="sm" color={labelColor}>
-                  {t("longShot.framesUsed", { count: result.frames })}
+                  {t("longShot.framesUsed", { n: result.frames })}
                 </Text>
                 <Text fontSize="sm" color={subColor}>
                   {result.saved_at}
