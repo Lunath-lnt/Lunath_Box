@@ -28,6 +28,8 @@
   "dir_browse": "Browse",
   "dir_space": "Available Space",
   "dir_required": "Required Space",
+  "dir_drives": "Available drives",
+  "dir_browse_failed": "The folder dialog could not be opened. Pick a drive below or edit the path above.",
 
   "install_title": "Installing",
   "install_desc": "Please wait while LunathBox is being installed...",

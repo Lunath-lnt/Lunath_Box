@@ -8,7 +8,7 @@
  * 去比服务器最新版，于是"更新完再打开还是提示更新"。
  *
  * 规则：客户端/package.json 的 version 是唯一真值，其它全部由本脚本注入。
- * 改版本只改那一个字段，然后 `npm run version`。
+ * 改版本只改那一个字段，然后 `npm run version:set`。
  *
  *   node scripts/sync-version.mjs           写入（已一致则不落盘，避免无谓重编）
  *   node scripts/sync-version.mjs --check   只校验，不一致就 exit 1（发版/CI 前置门）
@@ -150,7 +150,7 @@ for (const t of TARGETS) {
 
 if (checkOnly) {
   if (drift.length) {
-    console.error(`[version] 真值 ${want}，但以下文件不一致（运行 npm run version 修正）:`);
+    console.error(`[version] 真值 ${want}，但以下文件不一致（运行 npm run version:set 修正）:`);
     drift.forEach((d) => console.error("  - " + d));
     process.exit(1);
   }

@@ -29,6 +29,8 @@
   "dir_browse": "浏览",
   "dir_space": "可用空间",
   "dir_required": "所需空间",
+  "dir_drives": "可用磁盘",
+  "dir_browse_failed": "文件夹对话框没能打开，可以直接点下面的盘符换盘，或在上面的框里改路径",
 
   "install_title": "正在安装",
   "install_desc": "正在安装Lunath Box，请稍候...",

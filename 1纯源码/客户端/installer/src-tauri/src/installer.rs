@@ -25,6 +25,65 @@ extern "system" {
         lpTotalNumberOfBytes: *mut u64,
         lpTotalNumberOfFreeBytes: *mut u64,
     ) -> i32;
+    fn GetLogicalDrives() -> u32;
+    fn GetDriveTypeW(lpRootPathName: *const u16) -> u32;
+}
+
+#[derive(Serialize)]
+pub struct DriveEntry {
+    pub letter: String,
+    pub free: u64,
+    pub total: u64,
+    /// 3=固定磁盘 2=可移动 4=网络映射
+    pub kind: u32,
+}
+
+/// 枚举本机可用盘符。安装页光靠系统文件夹对话框选盘并不总好使：
+/// 有的机器装了安全软件会拦下 IFileDialog，有的用户干脆不知道路径可以直接改，
+/// 于是"装不到别的盘"。这里把盘符连同剩余空间直接给前端摆成按钮。
+#[tauri::command]
+pub fn list_drives() -> Vec<DriveEntry> {
+    let mut out = Vec::new();
+    #[cfg(target_os = "windows")]
+    unsafe {
+        let mask = GetLogicalDrives();
+        for i in 0..26u32 {
+            if mask & (1 << i) == 0 {
+                continue;
+            }
+            let letter = (b'A' + i as u8) as char;
+            let root = format!("{}:\\", letter);
+            let wide: Vec<u16> = std::ffi::OsStr::new(&root)
+                .encode_wide()
+                .chain(std::iter::once(0))
+                .collect();
+            let kind = GetDriveTypeW(wide.as_ptr());
+            // 1=没有根目录 5=光驱 6=内存盘：这几种装不了东西，不列出来
+            if !matches!(kind, 2 | 3 | 4) {
+                continue;
+            }
+            let mut free = 0u64;
+            let mut total = 0u64;
+            let mut avail = 0u64;
+            let ok = GetDiskFreeSpaceExW(
+                wide.as_ptr(),
+                &mut free as *mut u64,
+                &mut total as *mut u64,
+                &mut avail as *mut u64,
+            );
+            if ok == 0 {
+                continue;
+            }
+            out.push(DriveEntry {
+                letter: letter.to_string(),
+                free,
+                total,
+                kind,
+            });
+        }
+    }
+    out.sort_by(|a, b| a.letter.cmp(&b.letter));
+    out
 }
 
 /// UTF-16LE + Base64 编码 PowerShell 脚本

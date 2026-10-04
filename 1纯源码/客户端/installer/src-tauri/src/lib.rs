@@ -51,6 +51,7 @@ pub fn run() {
             get_default_install_path,
             is_existing_install,
             check_disk_space,
+            list_drives,
             get_resource_files,
             install,
             cancel_install,
