@@ -28,6 +28,7 @@ import {
 import { useDynamicIsland } from "@/components/ui/dynamic-island";
 import { LiquidGlassButton } from "@/components/special/liquid-glass-button";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
+import ContextGuardPanel from "@/components/context-guard-panel";
 import { useTranslation } from "react-i18next";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -435,6 +436,11 @@ export default function ContextMenuManagerPage() {
           >
             {t("contextMenu.thisPcTab")}
           </Tab>
+          <Tab
+            _selected={{ bg: themeConfig.primaryColor, color: tabTextColor }}
+          >
+            {t("contextMenu.guardTab")}
+          </Tab>
         </TabList>
         <TabPanels>
           <TabPanel px={0}>
@@ -773,6 +779,9 @@ export default function ContextMenuManagerPage() {
                 </LiquidGlassCard>
               )}
             </VStack>
+          </TabPanel>
+          <TabPanel px={0}>
+            <ContextGuardPanel />
           </TabPanel>
         </TabPanels>
       </Tabs>

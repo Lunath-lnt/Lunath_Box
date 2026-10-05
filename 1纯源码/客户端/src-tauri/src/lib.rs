@@ -83,6 +83,7 @@ mod startup_manager;
 mod service_manager;
 mod system_fonts;
 mod context_menu;
+mod context_guard;
 mod steam;
 mod speedtest;
 mod storage_clean;
@@ -974,6 +975,17 @@ pub fn run() {
         context_menu::scan_drives,
         context_menu::hide_drive,
         context_menu::restore_drive,
+        context_guard::guard_scan_entries,
+        context_guard::guard_get_state,
+        context_guard::guard_set_enabled,
+        context_guard::guard_set_settings,
+        context_guard::guard_rebuild_baseline,
+        context_guard::guard_trust_entry,
+        context_guard::guard_block_entry,
+        context_guard::guard_unblock_entry,
+        context_guard::guard_set_lock,
+        context_guard::guard_scan_now,
+        context_guard::guard_clear_events,
         screen_pick::capture_screen,
         mouse_probe::start_mouse_probe,
         mouse_probe::stop_mouse_probe,

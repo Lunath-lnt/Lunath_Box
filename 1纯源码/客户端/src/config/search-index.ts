@@ -411,7 +411,7 @@ export const searchIndex: SearchItem[] = [
     path: "/context-menu",
     icon: MousePointer2,
     category: "builtin-tool",
-    keywords: ["右键菜单", "右键", "context", "menu", "shell", "此电脑", "网盘", "onedrive", "命名空间", "namespace"],
+    keywords: ["右键菜单", "右键", "context", "menu", "shell", "此电脑", "网盘", "onedrive", "命名空间", "namespace", "右键防护", "禁止新增右键菜单", "菜单回灌", "shell extension", "context menu guard"],
   },
   {
     id: "network-optimizer",
