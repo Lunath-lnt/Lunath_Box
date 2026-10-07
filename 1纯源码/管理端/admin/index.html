@@ -991,22 +991,31 @@ function ntSave(){
 }
 
 /* ---- 官方推荐 (recommendations.json: App 工具页「官方推荐」板块) ---- */
+// cat 必须与客户端 src/config/tool-recommendations.ts 的 REC_CATS 对齐：
+// 客户端认不出的分类一律归「其他」，写错不会报错，只会让这条从所有标签里消失。
+const RC_CATS=[["network","网络与远控"],["game","游戏与模组"],["capture","截图与影像"],["file","文件与磁盘"],["sys","系统设置与清理"],["input","效率与键鼠"],["monitor","硬件监控"],["audio","音频"],["security","安全与密码"],["look","桌面美化"],["doc","阅读与开发"],["other","其他"]];
 function rcRow(it){
   const row=document.createElement("div");row.className="row";row.style.marginBottom="6px";
   const desc=(it&&it.desc)||"";
   // 简介允许写成 @i18n:tools.xxx 键（客户端按用户语言翻译），管理端直接显示键名会被当成乱码，
   // 所以原样填回输入框的同时，在下面补一行说明。
   const isKey=/^@i18n:/.test(desc);
+  const cat=(it&&it.cat)||"";
   row.innerHTML='<input class="rc-n" placeholder="名称" style="max-width:150px" value="">'+
     '<input class="rc-d" placeholder="简介，或 @i18n:tools.xxx 翻译键" style="flex:2" value="">'+
     '<input class="rc-i" list="rc-icon-opts" placeholder="图标：点右侧选，或填图片URL" style="max-width:180px" value="">'+
     '<input class="rc-u" placeholder="跳转链接 https://" style="flex:2" value="">'+
+    '<select class="rc-c" style="max-width:130px" title="客户端「官方推荐」板块的分类标签">'+
+      (cat&&!RC_CATS.some(c=>c[0]===cat)?'<option value="'+esc(cat)+'">'+esc(cat)+'（未知分类）</option>':"")+
+      RC_CATS.map(c=>'<option value="'+c[0]+'">'+c[1]+'</option>').join("")+
+    '</select>'+
     '<button class="btn d sm" type="button">删</button>'+
     (isKey?'<div class="hint" style="flex:1 0 100%;margin:-2px 0 2px 2px">这条简介存的是翻译键 <b>'+esc(desc)+'</b>，客户端会按玩家界面语言显示对应中文，这里不用改。</div>':'');
   row.querySelector(".rc-n").value=(it&&it.name)||"";
   row.querySelector(".rc-d").value=desc;
   row.querySelector(".rc-i").value=(it&&it.icon)||"";
   row.querySelector(".rc-u").value=(it&&it.url)||"";
+  row.querySelector(".rc-c").value=cat||"other";
   row.querySelector("button").addEventListener("click",()=>row.remove());
   return row;
 }
@@ -1027,7 +1036,7 @@ async function rcLoad(){
   const sec=$("#sec-recommendations");
   if(!sec.querySelector("#rc-list")){
     sec.innerHTML=`<div class="panel"><h3>官方推荐<span class=\"badge c\">客户端</span></h3>
-      <p class="sub">客户端工具页「官方推荐」板块。图标一栏点击输入框即可从列表选：内置图标名或「图片与文件」传到 icons 目录的图片，也可以直接填图片 URL；留空显示默认图标。保存后 App 下次打开生效。</p>
+      <p class="sub">客户端工具页「官方推荐」板块。图标一栏点击输入框即可从列表选：内置图标名或「图片与文件」传到 icons 目录的图片，也可以直接填图片 URL；留空则用名称首字打底。分类决定这条出现在客户端哪个标签下，选错只会落到「其他」。条目上百后客户端按分类标签＋搜索＋每 24 条展开显示，排序仍然是这里的顺序。保存后 App 下次打开生效。</p>
       <div id="rc-list"></div>
       <div class="row" style="margin-top:10px"><button class="btn g sm" type="button" onclick="rcAdd()">添加推荐</button>
         <button class="btn" type="button" onclick="rcSave()">保存官方推荐</button></div></div>`;
@@ -1045,7 +1054,7 @@ function rcSave(){
   document.querySelectorAll("#rc-list .row").forEach(r=>{
     const name=r.querySelector(".rc-n").value.trim(),url=r.querySelector(".rc-u").value.trim();
     if(!name||!url)return;
-    items.push({name,desc:r.querySelector(".rc-d").value.trim(),icon:r.querySelector(".rc-i").value.trim(),url});
+    items.push({name,desc:r.querySelector(".rc-d").value.trim(),icon:r.querySelector(".rc-i").value.trim(),url,cat:r.querySelector(".rc-c").value||"other"});
   });
   const j={update_time:new Date().toISOString().slice(0,10),items};
   fetch("/api/config/recommendations",{method:"POST",headers:hd(),body:JSON.stringify(j)}).then(r=>{if(!guard(r))return failTip();toast("官方推荐已保存");}).catch(()=>toast("保存失败: 网络异常",1));

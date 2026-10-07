@@ -8,6 +8,9 @@ pub struct RecommendationItem {
     pub desc: String,
     pub icon: String,
     pub url: String,
+    /// 分类 key（管理端下发，旧配置没有该字段时为空串，前端归到「其他」）
+    #[serde(default)]
+    pub cat: String,
 }
 
 #[derive(Debug, Deserialize)]

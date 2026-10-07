@@ -811,6 +811,23 @@
     "optimization": "最適化",
     "builtinTools": "内蔵ツール",
     "thirdpartyTools": "サードパーティツール",
+    "recCat": {
+      "network": "ネットワーク・リモート",
+      "game": "ゲーム・MOD",
+      "capture": "スクショ・映像",
+      "file": "ファイル・ディスク",
+      "sys": "システム設定・クリーンアップ",
+      "input": "効率・入力",
+      "monitor": "ハードウェア",
+      "audio": "音声",
+      "security": "セキュリティ・パスワード",
+      "look": "デスクトップ装飾",
+      "doc": "閲覧・開発",
+      "other": "その他"
+    },
+    "recSearchPlaceholder": "おすすめツールを検索",
+    "recShowMore": "もっと表示",
+    "recNoMatch": "条件に合うおすすめツールはありません",
     "officialTools": "公式おすすめ",
     "recommended": "推奨",
     "tools": {

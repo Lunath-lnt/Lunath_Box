@@ -765,6 +765,23 @@
     "optimization": "Optimierung",
     "builtinTools": "Eingebaute Werkzeuge",
     "thirdpartyTools": "Drittanbieter-Tools",
+    "recCat": {
+      "network": "Netzwerk & Fernzugriff",
+      "game": "Spiele & Mods",
+      "capture": "Aufnahme & Medien",
+      "file": "Dateien & Laufwerke",
+      "sys": "System & Bereinigung",
+      "input": "Produktivität",
+      "monitor": "Hardware",
+      "audio": "Audio",
+      "security": "Sicherheit & Passwörter",
+      "look": "Optik",
+      "doc": "Lesen & Entwickeln",
+      "other": "Sonstige"
+    },
+    "recSearchPlaceholder": "Empfohlene Tools suchen",
+    "recShowMore": "Mehr anzeigen",
+    "recNoMatch": "Keine passenden empfohlenen Tools",
     "officialTools": "Offizielle Empfehlungen",
     "recommended": "Empfohlen",
     "tools": {

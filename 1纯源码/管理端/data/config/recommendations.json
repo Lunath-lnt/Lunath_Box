@@ -1,167 +1,992 @@
 {
-  "update_time": "2026-10-02",
+  "update_time": "2026-10-07",
   "items": [
     {
       "name": "Watt Toolkit",
       "desc": "Steam++ 全能网络加速工具，开源免费、支持 GitHub/Steam 等加速。",
       "icon": "watt-toolkit",
-      "url": "https://steampp.net/"
+      "url": "https://steampp.net/",
+      "cat": "network"
     },
     {
       "name": "Pyisland",
       "desc": "Windows 灵动岛新时代 — 打造现代控制中心",
       "icon": "pyisland",
-      "url": "https://pyisland.com/"
+      "url": "https://pyisland.com/",
+      "cat": "look"
     },
     {
       "name": "图吧工具箱-CE",
       "desc": "WinUI 3 原生 · 完全免费 · 开源 PC 硬件检测利器",
       "icon": "tuba",
-      "url": "https://tubawinui3.cn/"
+      "url": "https://tubawinui3.cn/",
+      "cat": "monitor"
     },
     {
       "name": "MCTier",
       "desc": "虚拟局域网通用组网工具",
       "icon": "mctier",
-      "url": "https://mctier.pmhs.top/"
+      "url": "https://mctier.pmhs.top/",
+      "cat": "network"
     },
     {
       "name": "SJMCL",
       "desc": "上海交通大学开发的第三方我的世界启动器",
       "icon": "sjmcl",
-      "url": "https://mc.sjtu.cn/sjmcl/"
+      "url": "https://mc.sjtu.cn/sjmcl/",
+      "cat": "game"
     },
     {
       "name": "Axolotl Launcher",
       "desc": "Tauri v2 · Rust · Vue 3 免费、开源、无广告的跨平台 Minecraft Java 版启动器",
       "icon": "axolotl",
-      "url": "https://axlmc.org/"
+      "url": "https://axlmc.org/",
+      "cat": "game"
     },
     {
       "name": "东东电竞",
       "desc": "@i18n:tools.ddegameDesc",
       "icon": "ddegame",
-      "url": "https://www.ddegame.cn/"
+      "url": "https://www.ddegame.cn/",
+      "cat": "game"
     },
     {
       "name": "火绒安全",
       "desc": "@i18n:tools.huorongDesc",
       "icon": "huorong",
-      "url": "https://www.huorong.cn/"
+      "url": "https://www.huorong.cn/",
+      "cat": "security"
     },
     {
       "name": "Steam",
       "desc": "@i18n:tools.steamDesc",
       "icon": "steam",
-      "url": "https://store.steampowered.com/"
+      "url": "https://store.steampowered.com/",
+      "cat": "game"
     },
     {
       "name": "Epic Games",
       "desc": "@i18n:tools.epicGamesDesc",
       "icon": "epic-games",
-      "url": "https://www.epicgames.com/"
+      "url": "https://www.epicgames.com/",
+      "cat": "game"
     },
     {
       "name": "NVIDIA APP",
       "desc": "@i18n:tools.nvidiaAppDesc",
       "icon": "nvidia-app",
-      "url": "https://www.nvidia.cn/software/nvidia-app/"
+      "url": "https://www.nvidia.cn/software/nvidia-app/",
+      "cat": "sys"
     },
     {
       "name": "PCL2",
       "desc": "@i18n:tools.pcl2Desc",
       "icon": "pcl2",
-      "url": "https://ifdian.net/a/LTcat"
+      "url": "https://ifdian.net/a/LTcat",
+      "cat": "game"
     },
     {
       "name": "OBS Studio",
       "desc": "@i18n:tools.obsDesc",
       "icon": "obs",
-      "url": "https://obsproject.com/download"
+      "url": "https://obsproject.com/download",
+      "cat": "capture"
     },
     {
       "name": "Wallpaper Engine",
       "desc": "在 Windows 桌面上使用精美绝伦的动态壁纸。",
       "icon": "wallpaper",
-      "url": "https://www.wallpaperengine.io/zh-hans"
+      "url": "https://www.wallpaperengine.io/zh-hans",
+      "cat": "look"
     },
     {
       "name": "TieZ",
       "desc": "开源美观剪切板工具",
       "icon": "tiez",
-      "url": "https://tiez.name666.top/zh/"
+      "url": "https://tiez.name666.top/zh/",
+      "cat": "input"
     },
     {
       "name": "Mineradio",
       "desc": "随音乐律动的沉浸式可视化音乐播放器，把每一首歌，变成一场只属于你的私人视觉演出。",
       "icon": "mr",
-      "url": "https://mineradio.cn/"
+      "url": "https://mineradio.cn/",
+      "cat": "audio"
     },
     {
       "name": "DeepSeek Harness",
       "desc": "@i18n:tools.deepseekHarnessDesc",
       "icon": "deepseek",
-      "url": "https://www.deepseek.com/harness/"
+      "url": "https://www.deepseek.com/harness/",
+      "cat": "doc"
     },
     {
       "name": "灵动标签",
       "desc": "@i18n:tools.lingtabDesc",
       "icon": "lingtab",
-      "url": "https://lingtab.nexbox.top/"
+      "url": "https://lingtab.nexbox.top/",
+      "cat": "input"
     },
     {
       "name": "落雪音乐",
       "desc": "@i18n:tools.lxmusicDesc",
       "icon": "lx",
-      "url": "https://lxmusic.toside.cn/"
+      "url": "https://lxmusic.toside.cn/",
+      "cat": "audio"
     },
     {
       "name": "游戏加加",
       "desc": "@i18n:tools.gameppDesc",
       "icon": "gamepp",
-      "url": "https://gamepp.com/"
+      "url": "https://gamepp.com/",
+      "cat": "monitor"
     },
     {
       "name": "鼠大侠",
       "desc": "@i18n:tools.shudaxiaDesc",
       "icon": "sdx",
-      "url": "https://www.shudaxia.com/"
+      "url": "https://www.shudaxia.com/",
+      "cat": "input"
     },
     {
       "name": "鼠鼠格式",
       "desc": "一款鼠鼠主题、可离线使用的 Windows 文件格式转换工具。",
       "icon": "mouse-idle",
-      "url": "https://github.com/LaoFeng-mouse/flyingmouse-format"
+      "url": "https://github.com/LaoFeng-mouse/flyingmouse-format",
+      "cat": "file"
     },
     {
       "name": "Everything",
       "desc": "秒搜文件——比 Windows 自带搜索快百倍的极速文件搜索工具",
       "icon": "everything",
-      "url": "https://www.voidtools.com/"
+      "url": "https://www.voidtools.com/",
+      "cat": "file"
     },
     {
       "name": "Dism++",
       "desc": "开源 Windows 系统精简优化利器，基于 CBS 而非微软 DISM",
       "icon": "dismpp",
-      "url": "https://github.com/Chuyu-Team/Dism-Multi-language"
+      "url": "https://github.com/Chuyu-Team/Dism-Multi-language",
+      "cat": "sys"
     },
     {
       "name": "7-Zip",
       "desc": "免费开源的高压缩率解压工具，秒杀 WinRAR",
       "icon": "7zip",
-      "url": "https://7-zip.org/"
+      "url": "https://7-zip.org/",
+      "cat": "file"
     },
     {
       "name": "Lively Wallpaper",
       "desc": "开源免费 Windows 动态壁纸，支持视频、网页、GIF 等多种格式做桌面壁纸",
       "icon": "wallpaper",
-      "url": "https://www.rocksdanister.com/lively/"
+      "url": "https://www.rocksdanister.com/lively/",
+      "cat": "look"
     },
     {
       "name": "PowerToys",
       "desc": "微软官方开源的 Windows 高级工具集，含 FancyZones 窗口管理、颜色选择器等十余项实用功能",
       "icon": "powertoys",
-      "url": "https://github.com/microsoft/PowerToys"
+      "url": "https://github.com/microsoft/PowerToys",
+      "cat": "sys"
+    },
+    {
+      "name": "Wireshark",
+      "desc": "抓包分析工具，排查联机与丢包问题的第一选择",
+      "icon": "",
+      "url": "https://www.wireshark.org/",
+      "cat": "network"
+    },
+    {
+      "name": "GlassWire",
+      "desc": "图形化流量监控，哪个程序在偷偷上传一眼看清",
+      "icon": "",
+      "url": "https://www.glasswire.com/",
+      "cat": "network"
+    },
+    {
+      "name": "TCPView",
+      "desc": "微软官方小工具，实时看哪个进程占着哪个端口",
+      "icon": "",
+      "url": "https://learn.microsoft.com/en-us/sysinternals/downloads/tcpview",
+      "cat": "network"
+    },
+    {
+      "name": "LibreSpeed",
+      "desc": "开源测速页面，可自建，不装客户端也能测",
+      "icon": "",
+      "url": "https://librespeed.org/",
+      "cat": "network"
+    },
+    {
+      "name": "ZeroTier",
+      "desc": "虚拟局域网组网，联机开房和朋友同一内网",
+      "icon": "",
+      "url": "https://www.zerotier.com/",
+      "cat": "network"
+    },
+    {
+      "name": "Tailscale",
+      "desc": "基于 WireGuard 的组网工具，配置几乎零门槛",
+      "icon": "",
+      "url": "https://tailscale.com/",
+      "cat": "network"
+    },
+    {
+      "name": "Radmin VPN",
+      "desc": "轻量联机虚拟局域网，老游戏联机常用",
+      "icon": "",
+      "url": "https://www.radmin-vpn.com/",
+      "cat": "network"
+    },
+    {
+      "name": "AdGuard",
+      "desc": "广告与追踪拦截，支持系统级 DNS 过滤",
+      "icon": "",
+      "url": "https://adguard.com/",
+      "cat": "security"
+    },
+    {
+      "name": "Free Download Manager",
+      "desc": "免费多线程下载器，支持种子与视频嗅探",
+      "icon": "",
+      "url": "https://www.freedownloadmanager.org/",
+      "cat": "network"
+    },
+    {
+      "name": "Motrix",
+      "desc": "界面清爽的全能下载工具，支持 HTTP/BT/磁力",
+      "icon": "",
+      "url": "https://motrix.app/",
+      "cat": "network"
+    },
+    {
+      "name": "aria2",
+      "desc": "命令行下载内核，多线程断点续传，很多工具用它",
+      "icon": "",
+      "url": "https://aria2.github.io/",
+      "cat": "network"
+    },
+    {
+      "name": "qBittorrent",
+      "desc": "开源无广告的 BT 下载客户端",
+      "icon": "",
+      "url": "https://www.qbittorrent.org/",
+      "cat": "network"
+    },
+    {
+      "name": "Streamlink",
+      "desc": "直播流录制与转推工具，配合播放器看直播更稳",
+      "icon": "",
+      "url": "https://streamlink.github.io/",
+      "cat": "network"
+    },
+    {
+      "name": "FileZilla",
+      "desc": "老牌 FTP/SFTP 传输客户端",
+      "icon": "",
+      "url": "https://filezilla-project.org/",
+      "cat": "network"
+    },
+    {
+      "name": "WinSCP",
+      "desc": "SFTP/SCP 图形化传文件，带内置终端",
+      "icon": "",
+      "url": "https://winscp.net/",
+      "cat": "network"
+    },
+    {
+      "name": "Tabby",
+      "desc": "现代终端与 SSH 客户端，支持分屏与主题",
+      "icon": "",
+      "url": "https://tabby.sh/",
+      "cat": "network"
+    },
+    {
+      "name": "MobaXterm",
+      "desc": "SSH/RDP/串口一体化终端，自带 X 服务",
+      "icon": "",
+      "url": "https://mobaxterm.mobatek.net/",
+      "cat": "network"
+    },
+    {
+      "name": "RustDesk",
+      "desc": "开源远程控制，可自建中继，不依赖第三方服务器",
+      "icon": "",
+      "url": "https://rustdesk.com/",
+      "cat": "network"
+    },
+    {
+      "name": "Parsec",
+      "desc": "低延迟游戏串流，手柄与高帧率支持最好的一档",
+      "icon": "",
+      "url": "https://parsec.app/",
+      "cat": "network"
+    },
+    {
+      "name": "Moonlight",
+      "desc": "开源串流客户端，搭配 Sunshine 主机端自己组串流",
+      "icon": "",
+      "url": "https://moonlight-stream.org/",
+      "cat": "network"
+    },
+    {
+      "name": "NoMachine",
+      "desc": "局域网远控与文件传输，画质和延迟表现稳",
+      "icon": "",
+      "url": "https://www.nomachine.com/",
+      "cat": "network"
+    },
+    {
+      "name": "AnyDesk",
+      "desc": "轻量远控，穿透能力不错",
+      "icon": "",
+      "url": "https://anydesk.com/",
+      "cat": "network"
+    },
+    {
+      "name": "ToDesk",
+      "desc": "国产远控，国内节点连接速度快",
+      "icon": "",
+      "url": "https://www.todesk.com/",
+      "cat": "network"
+    },
+    {
+      "name": "Discord",
+      "desc": "游戏语音与社区，低延迟开黑首选",
+      "icon": "",
+      "url": "https://discord.com/",
+      "cat": "network"
+    },
+    {
+      "name": "KOOK",
+      "desc": "国内游戏语音社区，频道与权限体系完善",
+      "icon": "",
+      "url": "https://www.kookapp.cn/",
+      "cat": "network"
+    },
+    {
+      "name": "Voicemeeter",
+      "desc": "虚拟调音台，多路音频混音与路由",
+      "icon": "",
+      "url": "https://vb-audio.com/Voicemeeter/",
+      "cat": "audio"
+    },
+    {
+      "name": "Equalizer APO",
+      "desc": "系统级均衡器框架，配合配置可精细调声",
+      "icon": "",
+      "url": "https://sourceforge.net/projects/equalizerapo/",
+      "cat": "audio"
+    },
+    {
+      "name": "FXSound",
+      "desc": "一键音效增强，带均衡与清晰度的图形界面",
+      "icon": "",
+      "url": "https://fxsound.com/",
+      "cat": "audio"
+    },
+    {
+      "name": "foobar2000",
+      "desc": "老牌高音质播放器，插件与格式支持极广",
+      "icon": "",
+      "url": "https://www.foobar2000.org/",
+      "cat": "audio"
+    },
+    {
+      "name": "MusicBrainz Picard",
+      "desc": "批量整理音乐标签与封面，曲库规范化利器",
+      "icon": "",
+      "url": "https://picard.musicbrainz.org/",
+      "cat": "audio"
+    },
+    {
+      "name": "Voicemod",
+      "desc": "实时变声与音效板，开黑与直播常用",
+      "icon": "",
+      "url": "https://www.voicemod.net/",
+      "cat": "audio"
+    },
+    {
+      "name": "Cap",
+      "desc": "开源轻量录屏，录完自动出链接分享",
+      "icon": "",
+      "url": "https://cap.so/",
+      "cat": "capture"
+    },
+    {
+      "name": "Snipaste",
+      "desc": "截图后能贴在屏幕上当参考，国产装机必备",
+      "icon": "",
+      "url": "https://www.snipaste.com/",
+      "cat": "capture"
+    },
+    {
+      "name": "PixPin",
+      "desc": "截图 + 贴图 + 长截图 + 离线识字，功能很全",
+      "icon": "",
+      "url": "https://pixpinapp.com/",
+      "cat": "capture"
+    },
+    {
+      "name": "ShareX",
+      "desc": "开源截图录屏全流程，带自动上传与水印",
+      "icon": "",
+      "url": "https://getsharex.com/",
+      "cat": "capture"
+    },
+    {
+      "name": "ScreenToGif",
+      "desc": "把操作录成 GIF，做教程和反馈证据方便",
+      "icon": "",
+      "url": "https://www.screentogif.com/",
+      "cat": "capture"
+    },
+    {
+      "name": "FastStone Capture",
+      "desc": "老牌截图工具，长页滚动截图很稳",
+      "icon": "",
+      "url": "https://www.faststone.org/FSCaptureDetail.htm",
+      "cat": "capture"
+    },
+    {
+      "name": "ImageGlass",
+      "desc": "开源轻量看图器，支持格式多、启动快",
+      "icon": "",
+      "url": "https://imageglass.org/",
+      "cat": "capture"
+    },
+    {
+      "name": "qView",
+      "desc": "极简看图器，只画图片不带杂七杂八功能",
+      "icon": "",
+      "url": "https://interversehq.com/qview/",
+      "cat": "capture"
+    },
+    {
+      "name": "IrfanView",
+      "desc": "老牌看图与批量缩图，体积小速度快",
+      "icon": "",
+      "url": "https://www.irfanview.com/",
+      "cat": "capture"
+    },
+    {
+      "name": "Paint.NET",
+      "desc": "轻量图像处理，图层插件够用不臃肿",
+      "icon": "",
+      "url": "https://www.getpaint.net/",
+      "cat": "capture"
+    },
+    {
+      "name": "Krita",
+      "desc": "开源绘画与修图，压感与笔刷专业",
+      "icon": "",
+      "url": "https://krita.org/",
+      "cat": "capture"
+    },
+    {
+      "name": "RawTherapee",
+      "desc": "开源 RAW 后期，批量调片参数可控",
+      "icon": "",
+      "url": "https://rawtherapee.com/",
+      "cat": "capture"
+    },
+    {
+      "name": "ImageMagick",
+      "desc": "命令行图像批处理，格式转换与水印脚本化",
+      "icon": "",
+      "url": "https://imagemagick.org/",
+      "cat": "capture"
+    },
+    {
+      "name": "HandBrake",
+      "desc": "开源视频转码器，压制参数模板齐全",
+      "icon": "",
+      "url": "https://handbrake.fr/",
+      "cat": "capture"
+    },
+    {
+      "name": "FFmpeg",
+      "desc": "音视频处理底层工具，转码剪辑录制都能干",
+      "icon": "",
+      "url": "https://ffmpeg.org/",
+      "cat": "capture"
+    },
+    {
+      "name": "Shotcut",
+      "desc": "开源视频剪辑，时间轴与滤镜够日常用",
+      "icon": "",
+      "url": "https://shotcut.org/",
+      "cat": "capture"
+    },
+    {
+      "name": "Kdenlive",
+      "desc": "开源剪辑软件，多轨道与代理剪辑成熟",
+      "icon": "",
+      "url": "https://kdenlive.org/",
+      "cat": "capture"
+    },
+    {
+      "name": "f.lux",
+      "desc": "按时间调色温护眼，晚上屏幕不那么刺眼",
+      "icon": "",
+      "url": "https://justgetflux.com/",
+      "cat": "look"
+    },
+    {
+      "name": "Rainmeter",
+      "desc": "桌面美化与实时监控面板的鼻祖，皮肤海量",
+      "icon": "",
+      "url": "https://www.rainmeter.net/",
+      "cat": "look"
+    },
+    {
+      "name": "DisplayFusion",
+      "desc": "多显示器管理：任务栏、壁纸、窗口规则全都有",
+      "icon": "",
+      "url": "https://www.displayfusion.com/",
+      "cat": "look"
+    },
+    {
+      "name": "Fences",
+      "desc": "桌面图标自动分区收纳，双击隐藏桌面",
+      "icon": "",
+      "url": "https://www.stardock.com/products/fences/",
+      "cat": "look"
+    },
+    {
+      "name": "Wox",
+      "desc": "轻量快捷启动与插件搜索，Everything 搭档",
+      "icon": "",
+      "url": "https://www.wox.one/",
+      "cat": "input"
+    },
+    {
+      "name": "Flow Launcher",
+      "desc": "开源应用启动器，插件多、可替代开始菜单搜索",
+      "icon": "",
+      "url": "https://www.flowlauncher.com/",
+      "cat": "input"
+    },
+    {
+      "name": "Listary",
+      "desc": "双击 Ctrl 唤起搜索，还能加速文件框选路径",
+      "icon": "",
+      "url": "https://www.listary.com/",
+      "cat": "input"
+    },
+    {
+      "name": "Quicker",
+      "desc": "国产动作面板，鼠标一点跑一串自动化",
+      "icon": "",
+      "url": "https://getquicker.net/",
+      "cat": "input"
+    },
+    {
+      "name": "uTools",
+      "desc": "插件化效率工作台，截图翻译口令都塞得下",
+      "icon": "",
+      "url": "https://www.u-tools.cn/",
+      "cat": "input"
+    },
+    {
+      "name": "AutoHotkey",
+      "desc": "Windows 自动化脚本语言，改键和连点全能",
+      "icon": "",
+      "url": "https://www.autohotkey.com/",
+      "cat": "input"
+    },
+    {
+      "name": "Sumatra PDF",
+      "desc": "极快 PDF/ePub/CBX 阅读器，启动几乎不占资源",
+      "icon": "",
+      "url": "https://www.sumatrapdfreader.org/",
+      "cat": "doc"
+    },
+    {
+      "name": "PDF24",
+      "desc": "免费 PDF 工具箱：合并、拆分、压缩、转档",
+      "icon": "",
+      "url": "https://tools.pdf24.org/",
+      "cat": "doc"
+    },
+    {
+      "name": "Koodo Reader",
+      "desc": "开源电子书管理阅读，格式全、可同步进度",
+      "icon": "",
+      "url": "https://www.koodoreader.com/",
+      "cat": "doc"
+    },
+    {
+      "name": "Rime 小狼毫",
+      "desc": "开源输入法框架，词库可换且不上网",
+      "icon": "",
+      "url": "https://rime.im/",
+      "cat": "input"
+    },
+    {
+      "name": "Rufus",
+      "desc": "做启动盘小工具，写 ISO 快且能绕过部分限制",
+      "icon": "",
+      "url": "https://rufus.ie/",
+      "cat": "sys"
+    },
+    {
+      "name": "Ventoy",
+      "desc": "一次安装，多个 ISO 直接拷进去就能启动",
+      "icon": "",
+      "url": "https://www.ventoy.net/",
+      "cat": "sys"
+    },
+    {
+      "name": "balenaEtcher",
+      "desc": "跨平台镜像烧录，界面简单不易出错",
+      "icon": "",
+      "url": "https://etcher.balena.io/",
+      "cat": "sys"
+    },
+    {
+      "name": "Winaero Tweaker",
+      "desc": "Windows 隐藏设置集中改，覆盖面最广",
+      "icon": "",
+      "url": "https://winaerotweaker.com/",
+      "cat": "sys"
+    },
+    {
+      "name": "StartAllBack",
+      "desc": "开始菜单、任务栏、资源栏的经典化改造",
+      "icon": "",
+      "url": "https://www.startallback.com/",
+      "cat": "look"
+    },
+    {
+      "name": "BleachBit",
+      "desc": "开源清理工具，规则透明不夹带私货",
+      "icon": "",
+      "url": "https://www.bleachbit.org/",
+      "cat": "sys"
+    },
+    {
+      "name": "BCUninstaller",
+      "desc": "批量卸载并扫残留，卸载几百个软件也扛得住",
+      "icon": "",
+      "url": "https://www.bcuninstaller.com/",
+      "cat": "sys"
+    },
+    {
+      "name": "Revo Uninstaller",
+      "desc": "卸载后深挖注册表与残留文件",
+      "icon": "",
+      "url": "https://www.revouninstaller.com/",
+      "cat": "sys"
+    },
+    {
+      "name": "Geek Uninstaller",
+      "desc": "免安装单文件卸载器，右键强删很利落",
+      "icon": "",
+      "url": "https://geekuninstaller.com/",
+      "cat": "sys"
+    },
+    {
+      "name": "CCleaner",
+      "desc": "老牌清理与注册表维护，注意装时取消加料",
+      "icon": "",
+      "url": "https://www.ccleaner.com/",
+      "cat": "sys"
+    },
+    {
+      "name": "ShellExView",
+      "desc": "右键菜单与外壳扩展管理器，可逐个禁用排查",
+      "icon": "",
+      "url": "https://www.nirsoft.net/utils/shexview.html",
+      "cat": "sys"
+    },
+    {
+      "name": "Bulk Rename Utility",
+      "desc": "Windows 最强批量改名，正则与编号全能",
+      "icon": "",
+      "url": "https://www.bulkrenameutility.co.uk/",
+      "cat": "file"
+    },
+    {
+      "name": "ReNamer",
+      "desc": "规则链式批量改名，规则可存下来复用",
+      "icon": "",
+      "url": "https://www.den4b.com/products/renamer",
+      "cat": "file"
+    },
+    {
+      "name": "FastCopy",
+      "desc": "Windows 最快的复制工具，大文件与海量小文件都稳",
+      "icon": "",
+      "url": "https://fastcopy.jp/en/",
+      "cat": "file"
+    },
+    {
+      "name": "TeraCopy",
+      "desc": "接管复制粘贴，出错中断与校验更友好",
+      "icon": "",
+      "url": "https://www.codesector.com/teracopy",
+      "cat": "file"
+    },
+    {
+      "name": "FreeFileSync",
+      "desc": "镜像与双向同步文件夹，备份装备和存档",
+      "icon": "",
+      "url": "https://freefilesync.org/",
+      "cat": "file"
+    },
+    {
+      "name": "Macrium Reflect",
+      "desc": "磁盘镜像与系统备份，恢复盘做得很成熟",
+      "icon": "",
+      "url": "https://www.macrium.com/",
+      "cat": "file"
+    },
+    {
+      "name": "PeaZip",
+      "desc": "开源压缩管理器，界面友好支持格式多",
+      "icon": "",
+      "url": "https://peazip.github.io/",
+      "cat": "file"
+    },
+    {
+      "name": "WinRAR",
+      "desc": "老牌压缩工具，RAR 官方内核",
+      "icon": "",
+      "url": "https://www.win-rar.com/",
+      "cat": "file"
+    },
+    {
+      "name": "Bandizip",
+      "desc": "国产解压，预览与编码处理舒服",
+      "icon": "",
+      "url": "https://www.bandisoft.com/bandizip/",
+      "cat": "file"
+    },
+    {
+      "name": "VeraCrypt",
+      "desc": "开源加密容器与整盘加密，TrueCrypt 的继任",
+      "icon": "",
+      "url": "https://www.veracrypt.fr/",
+      "cat": "security"
+    },
+    {
+      "name": "Cryptomator",
+      "desc": "给网盘文件做透明加密，云端只见密文",
+      "icon": "",
+      "url": "https://cryptomator.org/",
+      "cat": "security"
+    },
+    {
+      "name": "KeePassXC",
+      "desc": "离线密码库，跨平台且不上云",
+      "icon": "",
+      "url": "https://keepassxc.org/",
+      "cat": "security"
+    },
+    {
+      "name": "Bitwarden",
+      "desc": "开源密码管理器，浏览器与手机同步方便",
+      "icon": "",
+      "url": "https://bitwarden.com/",
+      "cat": "security"
+    },
+    {
+      "name": "HWiNFO",
+      "desc": "传感器与硬件信息最全的检测工具",
+      "icon": "",
+      "url": "https://www.hwinfo.com/",
+      "cat": "monitor"
+    },
+    {
+      "name": "HWMonitor",
+      "desc": "温度电压风扇一表看，简单直接",
+      "icon": "",
+      "url": "https://www.cpuid.com/softwares/hwmonitor.html",
+      "cat": "monitor"
+    },
+    {
+      "name": "GPU-Z",
+      "desc": "显卡规格与链路信息，辨假卡看降速好用",
+      "icon": "",
+      "url": "https://www.techpowerup.com/gpuz/",
+      "cat": "monitor"
+    },
+    {
+      "name": "AIDA64",
+      "desc": "整机检测与压力测试，报表最详细",
+      "icon": "",
+      "url": "https://www.aida64.com/",
+      "cat": "monitor"
+    },
+    {
+      "name": "CrystalDiskInfo",
+      "desc": "硬盘 S.M.A.R.T. 与健康度监控，报警及时",
+      "icon": "",
+      "url": "https://crystalmark.info/en/software/crystaldiskinfo/",
+      "cat": "monitor"
+    },
+    {
+      "name": "WizTree",
+      "desc": "秒级扫描磁盘占用，比同类快一大截",
+      "icon": "",
+      "url": "https://diskanalyzer.com/",
+      "cat": "file"
+    },
+    {
+      "name": "TreeSize Free",
+      "desc": "树状看文件夹大小，配合清理很好用",
+      "icon": "",
+      "url": "https://www.jam-software.com/treesize_free",
+      "cat": "file"
+    },
+    {
+      "name": "AllDup",
+      "desc": "重复文件查找，可按内容、时间、规则筛",
+      "icon": "",
+      "url": "https://www.alldup.net/en/index.php",
+      "cat": "file"
+    },
+    {
+      "name": "DiskGenius",
+      "desc": "分区、恢复文件与磁盘维护一锅端",
+      "icon": "",
+      "url": "https://www.diskgenius.com/",
+      "cat": "file"
+    },
+    {
+      "name": "Snappy Driver Installer Origin",
+      "desc": "开源驱动包离线安装，装机后补驱动好用",
+      "icon": "",
+      "url": "https://www.snappy-driver-installer.org/",
+      "cat": "sys"
+    },
+    {
+      "name": "MSI Afterburner",
+      "desc": "超频、限速、风扇曲线，配 RivaTuner 看帧数",
+      "icon": "",
+      "url": "https://www.msi.com/Landing/afterburner",
+      "cat": "monitor"
+    },
+    {
+      "name": "Display Driver Uninstaller",
+      "desc": "彻底清驱动残留，换卡或驱动出问题先跑它",
+      "icon": "",
+      "url": "https://www.wagnardsoft.com/",
+      "cat": "sys"
+    },
+    {
+      "name": "ReShade",
+      "desc": "游戏画质滤镜平台，调色抗锯齿都能加",
+      "icon": "",
+      "url": "https://reshade.me/",
+      "cat": "game"
+    },
+    {
+      "name": "ReWASD",
+      "desc": "手柄映射与转换，非 Xbox 手柄也能通用",
+      "icon": "",
+      "url": "https://www.rewasd.com/",
+      "cat": "game"
+    },
+    {
+      "name": "x360ce",
+      "desc": "把任意手柄伪装成 360 手柄，老游戏救星",
+      "icon": "",
+      "url": "https://www.x360ce.com/",
+      "cat": "game"
+    },
+    {
+      "name": "JoyToKey",
+      "desc": "手柄按键映射成键盘鼠标，支持复杂组合",
+      "icon": "",
+      "url": "https://joytokey.net/en/",
+      "cat": "game"
+    },
+    {
+      "name": "Playnite",
+      "desc": "开源游戏库统一管理，Steam/Epic/GOG 一起显示",
+      "icon": "",
+      "url": "https://playnite.link/",
+      "cat": "game"
+    },
+    {
+      "name": "Heroic Games Launcher",
+      "desc": "开源 Epic/GOG 启动器，带下载管理与云存档",
+      "icon": "",
+      "url": "https://heroicgameslauncher.com/",
+      "cat": "game"
+    },
+    {
+      "name": "Vortex",
+      "desc": "Nexus 官方模组管理器，冲突与负载排序清楚",
+      "icon": "",
+      "url": "https://www.nexusmods.com/products/vortex",
+      "cat": "game"
+    },
+    {
+      "name": "WeMod",
+      "desc": "单机游戏修改器合集，自动识别版本",
+      "icon": "",
+      "url": "https://www.wemod.com/",
+      "cat": "game"
+    },
+    {
+      "name": "RetroArch",
+      "desc": "复古模拟器前端，核心可换手柄即插即用",
+      "icon": "",
+      "url": "https://www.retroarch.com/",
+      "cat": "game"
+    },
+    {
+      "name": "VirtualBox",
+      "desc": "开源虚拟机，测试与折腾系统的常用选择",
+      "icon": "",
+      "url": "https://www.virtualbox.org/",
+      "cat": "sys"
+    },
+    {
+      "name": "QEMU",
+      "desc": "多架构模拟器与虚拟机，性能与可脚本化都好",
+      "icon": "",
+      "url": "https://www.qemu.org/",
+      "cat": "sys"
+    },
+    {
+      "name": "Malwarebytes",
+      "desc": "恶意软件与广告插件查杀，扫残留很有效",
+      "icon": "",
+      "url": "https://www.malwarebytes.com/",
+      "cat": "security"
+    },
+    {
+      "name": "HitmanPro",
+      "desc": "第二意见式查杀，云端多引擎判定",
+      "icon": "",
+      "url": "https://www.surfright.nl/en/hitmanpro/",
+      "cat": "security"
+    },
+    {
+      "name": "VS Code",
+      "desc": "改配置文件、写小脚本最顺手的编辑器",
+      "icon": "",
+      "url": "https://code.visualstudio.com/",
+      "cat": "doc"
+    },
+    {
+      "name": "Git",
+      "desc": "版本管理基础工具，拉源码自己编译要用",
+      "icon": "",
+      "url": "https://git-scm.com/",
+      "cat": "doc"
+    },
+    {
+      "name": "Notepad++",
+      "desc": "轻量文本编辑器，大文件和插件生态成熟",
+      "icon": "",
+      "url": "https://notepad-plus-plus.org/",
+      "cat": "doc"
     }
   ]
 }

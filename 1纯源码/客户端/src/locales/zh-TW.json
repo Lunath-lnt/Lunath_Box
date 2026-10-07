@@ -750,6 +750,23 @@
     "optimization": "優化",
     "builtinTools": "內建工具",
     "thirdpartyTools": "第三方工具",
+    "recCat": {
+      "network": "網路與遠控",
+      "game": "遊戲與模組",
+      "capture": "截圖與影像",
+      "file": "檔案與磁碟",
+      "sys": "系統設定與清理",
+      "input": "效率與鍵鼠",
+      "monitor": "硬體監控",
+      "audio": "音訊",
+      "security": "安全與密碼",
+      "look": "桌面美化",
+      "doc": "閱讀與開發",
+      "other": "其他"
+    },
+    "recSearchPlaceholder": "搜尋推薦工具",
+    "recShowMore": "顯示更多",
+    "recNoMatch": "沒有符合條件的推薦工具",
     "officialTools": "官方推薦",
     "recommended": "推薦",
     "tools": {

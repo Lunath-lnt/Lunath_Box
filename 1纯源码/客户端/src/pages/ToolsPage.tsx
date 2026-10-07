@@ -21,6 +21,8 @@ import {
   ModalBody,
   ModalFooter,
   Input,
+  InputGroup,
+  InputLeftElement,
   Textarea,
   FormControl,
   FormLabel,
@@ -74,6 +76,7 @@ import { Image } from "@chakra-ui/react";
 import { store } from "@/lib/store";
 import { IS_STORE_BUILD } from "@/lib/build-flags";
 import { CommunityToolSection } from "@/components/community-tools/community-tool-section";
+import { REC_CATS, REC_PAGE, recCatOf, recIconSrc, recMonogram } from "@/config/tool-recommendations";
 const CUSTOM_TOOLS_KEY = "custom-added-tools";
 
 interface OfficialRecommendation {
@@ -81,32 +84,33 @@ interface OfficialRecommendation {
   desc: string;
   icon: string;
   url: string;
+  cat?: string;
 }
 
 /// 内置默认官方推荐（离线/拉取失败时的兜底，与管理端 recommendations.json 初始内容一致）
 const DEFAULT_OFFICIAL_RECOMMENDATIONS: OfficialRecommendation[] = [
-  { name: "Watt Toolkit", desc: "Steam++ 全能网络加速工具，开源免费、支持 GitHub/Steam 等加速。", icon: "watt-toolkit", url: "https://steampp.net/" },
-  { name: "Pyisland", desc: "Windows 灵动岛新时代 — 打造现代控制中心", icon: "pyisland", url: "https://pyisland.com/" },
-  { name: "图吧工具箱-CE", desc: "WinUI 3 原生 · 完全免费 · 开源 PC 硬件检测利器", icon: "tuba", url: "https://tubawinui3.cn/" },
-  { name: "MCTier", desc: "虚拟局域网通用组网工具", icon: "mctier", url: "https://mctier.pmhs.top/" },
-  { name: "SJMCL", desc: "上海交通大学开发的第三方我的世界启动器", icon: "sjmcl", url: "https://mc.sjtu.cn/sjmcl/" },
-  { name: "Axolotl Launcher", desc: "Tauri v2 · Rust · Vue 3 免费、开源、无广告的跨平台 Minecraft Java 版启动器", icon: "axolotl", url: "https://axlmc.org/" },
-  { name: "东东电竞", desc: "@i18n:tools.ddegameDesc", icon: "ddegame", url: "https://www.ddegame.cn/" },
-  { name: "火绒安全", desc: "@i18n:tools.huorongDesc", icon: "huorong", url: "https://www.huorong.cn/" },
-  { name: "Steam", desc: "@i18n:tools.steamDesc", icon: "steam", url: "https://store.steampowered.com/" },
-  { name: "Epic Games", desc: "@i18n:tools.epicGamesDesc", icon: "epic-games", url: "https://www.epicgames.com/" },
-  { name: "NVIDIA APP", desc: "@i18n:tools.nvidiaAppDesc", icon: "nvidia-app", url: "https://www.nvidia.cn/software/nvidia-app/" },
-  { name: "PCL2", desc: "@i18n:tools.pcl2Desc", icon: "pcl2", url: "https://ifdian.net/a/LTcat" },
-  { name: "OBS Studio", desc: "@i18n:tools.obsDesc", icon: "obs", url: "https://obsproject.com/download" },
-  { name: "Wallpaper Engine", desc: "在 Windows 桌面上使用精美绝伦的动态壁纸。", icon: "wallpaper", url: "https://www.wallpaperengine.io/zh-hans" },
-  { name: "TieZ", desc: "开源美观剪切板工具", icon: "tiez", url: "https://tiez.name666.top/zh/" },
-  { name: "Mineradio", desc: "随音乐律动的沉浸式可视化音乐播放器，把每一首歌，变成一场只属于你的私人视觉演出。", icon: "mr", url: "https://mineradio.cn/" },
-  { name: "DeepSeek Harness", desc: "@i18n:tools.deepseekHarnessDesc", icon: "deepseek", url: "https://www.deepseek.com/harness/" },
-  { name: "灵动标签", desc: "@i18n:tools.lingtabDesc", icon: "lingtab", url: "https://lingtab.nexbox.top/" },
-  { name: "落雪音乐", desc: "@i18n:tools.lxmusicDesc", icon: "lx", url: "https://lxmusic.toside.cn/" },
-  { name: "游戏加加", desc: "@i18n:tools.gameppDesc", icon: "gamepp", url: "https://gamepp.com/" },
-  { name: "鼠大侠", desc: "@i18n:tools.shudaxiaDesc", icon: "sdx", url: "https://www.shudaxia.com/" },
-  { name: "鼠鼠格式", desc: "一款鼠鼠主题、可离线使用的 Windows 文件格式转换工具。", icon: "mouse-idle", url: "https://github.com/LaoFeng-mouse/flyingmouse-format" },
+  { name: "Watt Toolkit", desc: "Steam++ 全能网络加速工具，开源免费、支持 GitHub/Steam 等加速。", icon: "watt-toolkit", url: "https://steampp.net/", cat: "network" },
+  { name: "Pyisland", desc: "Windows 灵动岛新时代 — 打造现代控制中心", icon: "pyisland", url: "https://pyisland.com/", cat: "look" },
+  { name: "图吧工具箱-CE", desc: "WinUI 3 原生 · 完全免费 · 开源 PC 硬件检测利器", icon: "tuba", url: "https://tubawinui3.cn/", cat: "monitor" },
+  { name: "MCTier", desc: "虚拟局域网通用组网工具", icon: "mctier", url: "https://mctier.pmhs.top/", cat: "network" },
+  { name: "SJMCL", desc: "上海交通大学开发的第三方我的世界启动器", icon: "sjmcl", url: "https://mc.sjtu.cn/sjmcl/", cat: "game" },
+  { name: "Axolotl Launcher", desc: "Tauri v2 · Rust · Vue 3 免费、开源、无广告的跨平台 Minecraft Java 版启动器", icon: "axolotl", url: "https://axlmc.org/", cat: "game" },
+  { name: "东东电竞", desc: "@i18n:tools.ddegameDesc", icon: "ddegame", url: "https://www.ddegame.cn/", cat: "game" },
+  { name: "火绒安全", desc: "@i18n:tools.huorongDesc", icon: "huorong", url: "https://www.huorong.cn/", cat: "security" },
+  { name: "Steam", desc: "@i18n:tools.steamDesc", icon: "steam", url: "https://store.steampowered.com/", cat: "game" },
+  { name: "Epic Games", desc: "@i18n:tools.epicGamesDesc", icon: "epic-games", url: "https://www.epicgames.com/", cat: "game" },
+  { name: "NVIDIA APP", desc: "@i18n:tools.nvidiaAppDesc", icon: "nvidia-app", url: "https://www.nvidia.cn/software/nvidia-app/", cat: "sys" },
+  { name: "PCL2", desc: "@i18n:tools.pcl2Desc", icon: "pcl2", url: "https://ifdian.net/a/LTcat", cat: "game" },
+  { name: "OBS Studio", desc: "@i18n:tools.obsDesc", icon: "obs", url: "https://obsproject.com/download", cat: "capture" },
+  { name: "Wallpaper Engine", desc: "在 Windows 桌面上使用精美绝伦的动态壁纸。", icon: "wallpaper", url: "https://www.wallpaperengine.io/zh-hans", cat: "look" },
+  { name: "TieZ", desc: "开源美观剪切板工具", icon: "tiez", url: "https://tiez.name666.top/zh/", cat: "input" },
+  { name: "Mineradio", desc: "随音乐律动的沉浸式可视化音乐播放器，把每一首歌，变成一场只属于你的私人视觉演出。", icon: "mr", url: "https://mineradio.cn/", cat: "audio" },
+  { name: "DeepSeek Harness", desc: "@i18n:tools.deepseekHarnessDesc", icon: "deepseek", url: "https://www.deepseek.com/harness/", cat: "doc" },
+  { name: "灵动标签", desc: "@i18n:tools.lingtabDesc", icon: "lingtab", url: "https://lingtab.nexbox.top/", cat: "input" },
+  { name: "落雪音乐", desc: "@i18n:tools.lxmusicDesc", icon: "lx", url: "https://lxmusic.toside.cn/", cat: "audio" },
+  { name: "游戏加加", desc: "@i18n:tools.gameppDesc", icon: "gamepp", url: "https://gamepp.com/", cat: "monitor" },
+  { name: "鼠大侠", desc: "@i18n:tools.shudaxiaDesc", icon: "sdx", url: "https://www.shudaxia.com/", cat: "input" },
+  { name: "鼠鼠格式", desc: "一款鼠鼠主题、可离线使用的 Windows 文件格式转换工具。", icon: "mouse-idle", url: "https://github.com/LaoFeng-mouse/flyingmouse-format", cat: "file" },
 ];
 
 
@@ -459,7 +463,7 @@ function OfficialToolSection({
 }) {
   const { t } = useTranslation();
   const toast = useDynamicIsland("layers");
-  const { getActiveColor } = useThemeColor();
+  const { getActiveColor, getContrastTextColor } = useThemeColor();
   const sectionTitleColor = useColorModeValue("gray.800", "#ffffff");
   const dividerColor = useColorModeValue("gray.200", "#333333");
   const iconColor = useColorModeValue("gray.700", "#cccccc");
@@ -473,6 +477,14 @@ function OfficialToolSection({
   const [customItems, setCustomItems] = useState<CustomRecommendation[]>([]);
   const { isOpen, onOpen, onClose } = useDisclosure();
   const [draft, setDraft] = useState({ name: "", desc: "", url: "", icon: "", recommended: true });
+  // 一百多条一次性铺出来就是一堵墙：分类标签 + 板块内搜索 + 每 24 条展开一批
+  const [recCat, setRecCat] = useState<string>("all");
+  const [recQuery, setRecQuery] = useState("");
+  const [recLimit, setRecLimit] = useState(REC_PAGE);
+
+  useEffect(() => {
+    setRecLimit(REC_PAGE);
+  }, [recCat, recQuery]);
 
   useEffect(() => {
     let cancelled = false;
@@ -543,21 +555,43 @@ function OfficialToolSection({
   // Official recommendation only shows when category is "all"
   if (activeCategory !== "all") return null;
 
+  const kw = recQuery.trim().toLowerCase();
+  const matchKw = (it: OfficialRecommendation) =>
+    !kw || it.name.toLowerCase().includes(kw) || (it.desc || "").toLowerCase().includes(kw);
+  // 本机条目不参与分类（用户没地方选分类），只跟着搜索词走
   const merged: CustomRecommendation[] = [
-    ...customItems,
-    ...items.map((it) => ({ ...it, recommended: true })),
+    ...customItems.filter(matchKw),
+    ...items
+      .filter((it) => (recCat === "all" || recCatOf(it.cat) === recCat) && matchKw(it))
+      .map((it) => ({ ...it, recommended: true })),
   ];
+  const shown = merged.slice(0, recLimit);
+  const rest = merged.length - shown.length;
+  const catCount = (c: string) => (c === "all" ? items.length : items.filter((it) => recCatOf(it.cat) === c).length);
 
   return (
     <Box mb={8}>
-      <HStack mb={4} spacing={3}>
+      <HStack mb={3} spacing={3}>
         <Text fontSize={"lg"} fontWeight={"bold"} color={sectionTitleColor}>
           {t("tools.officialTools")}
         </Text>
-        <Badge fontSize={"xs"} variant={"subtle"} color={getActiveColor()} bg={`${getActiveColor()}20`}>
-          {t("tools.recommended")}
-        </Badge>
+        <Text fontSize={"xs"} color={descColor}>
+          {items.length}
+        </Text>
         <Box flex={1} />
+        <InputGroup size="sm" maxW={"240px"}>
+          <InputLeftElement pointerEvents="none">
+            <Icon as={Search} boxSize={3.5} color={iconColor} />
+          </InputLeftElement>
+          <Input
+            pl={9}
+            borderRadius="full"
+            value={recQuery}
+            onChange={(e) => setRecQuery(e.target.value)}
+            placeholder={t("tools.recSearchPlaceholder")}
+            aria-label={t("tools.recSearchPlaceholder")}
+          />
+        </InputGroup>
         <Tooltip label={t("tools.addCustomHint") || "添加自己的工具条目（仅保存在本机）"}>
           <Button
             size="xs"
@@ -570,13 +604,43 @@ function OfficialToolSection({
           </Button>
         </Tooltip>
       </HStack>
-      <Divider borderColor={dividerColor} mb={4} />
+      <Divider borderColor={dividerColor} mb={3} />
+      <HStack spacing={1.5} mb={4} flexWrap="wrap">
+        {["all", ...REC_CATS].map((c) => {
+          const n = catCount(c);
+          if (c !== "all" && n === 0) return null;
+          const on = recCat === c;
+          return (
+            <Button
+              key={c}
+              size="xs"
+              variant="ghost"
+              borderRadius="full"
+              bg={on ? getActiveColor() : iconBg}
+              color={on ? getContrastTextColor() : iconColor}
+              onClick={() => setRecCat(c)}
+            >
+              {c === "all" ? t("tools.all") : t(`tools.recCat.${c}`)}
+              <Text as="span" ml={1} fontSize={"2xs"} opacity={0.75}>
+                {n}
+              </Text>
+            </Button>
+          );
+        })}
+      </HStack>
       <Grid
         templateColumns="repeat(auto-fill, minmax(240px, 1fr))"
         gap={4}
         alignItems="stretch"
       >
-        {merged.map((item) => (
+        {shown.map((item) => {
+          const iconSrc = recIconSrc(item.icon, getToolIconImage);
+          const monogram = (
+            <Text fontSize={"lg"} fontWeight={"bold"} color={iconColor} lineHeight={"1"}>
+              {recMonogram(item.name)}
+            </Text>
+          );
+          return (
           <LiquidGlassToolCard key={item.url} size={"md"} onClick={() => openLink(item.url)}>
             <VStack align={"start"} spacing={3} h="full">
               <Flex
@@ -588,14 +652,18 @@ function OfficialToolSection({
                 bg={iconBg}
                 overflow={"hidden"}
               >
-                <Image
-                  src={getToolIconImage(item.icon) || item.icon || ""}
-                  alt={item.name}
-                  w={"32px"}
-                  h={"32px"}
-                  objectFit={"contain"}
-                  fallback={<ExternalLink size={24} color={iconColor} />}
-                />
+                {iconSrc ? (
+                  <Image
+                    src={iconSrc}
+                    alt={item.name}
+                    w={"32px"}
+                    h={"32px"}
+                    objectFit={"contain"}
+                    fallback={monogram}
+                  />
+                ) : (
+                  monogram
+                )}
               </Flex>
               <Box flex={1} w={"full"}>
                 <HStack justify={"space-between"} align={"start"} mb={1}>
@@ -630,8 +698,29 @@ function OfficialToolSection({
               )}
             </VStack>
           </LiquidGlassToolCard>
-        ))}
+          );
+        })}
       </Grid>
+      {!merged.length && (
+        <Text fontSize={"sm"} color={descColor} mt={4}>
+          {t("tools.recNoMatch")}
+        </Text>
+      )}
+      {rest > 0 && (
+        <Flex justify="center" mt={5}>
+          <Button
+            size="sm"
+            variant="ghost"
+            borderRadius="full"
+            color={getActiveColor()}
+            border="1px solid"
+            borderColor={`${getActiveColor()}50`}
+            onClick={() => setRecLimit((n) => n + REC_PAGE)}
+          >
+            {t("tools.recShowMore")} · {rest}
+          </Button>
+        </Flex>
+      )}
 
       <Modal isOpen={isOpen} onClose={onClose} isCentered size="md">
         <ModalOverlay />

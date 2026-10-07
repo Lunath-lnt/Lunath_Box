@@ -1053,6 +1053,23 @@
       "unknown": "无法获取硬件信息"
     },
     "thirdpartyTools": "第三方工具",
+    "recCat": {
+      "network": "网络与远控",
+      "game": "游戏与模组",
+      "capture": "截图与影像",
+      "file": "文件与磁盘",
+      "sys": "系统设置与清理",
+      "input": "效率与键鼠",
+      "monitor": "硬件监控",
+      "audio": "音频",
+      "security": "安全与密码",
+      "look": "桌面美化",
+      "doc": "阅读与开发",
+      "other": "其他"
+    },
+    "recSearchPlaceholder": "搜索推荐工具",
+    "recShowMore": "显示更多",
+    "recNoMatch": "没有符合条件的推荐工具",
     "officialTools": "官方推荐",
     "recommended": "推荐",
     "peripheralDrivers": "外设驱动",
