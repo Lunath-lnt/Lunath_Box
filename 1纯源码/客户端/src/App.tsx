@@ -66,6 +66,9 @@ const PingMonitorPage = lazy(() => import("./pages/PingMonitorPage"));
 const SystemCheckupPage = lazy(() => import("./pages/SystemCheckupPage"));
 const RollbackCenterPage = lazy(() => import("./pages/RollbackCenterPage"));
 const ScreenshotPage = lazy(() => import("./pages/ScreenshotPage"));
+const GuardKitPage = lazy(() => import("./pages/GuardKitPage"));
+const FileKitPage = lazy(() => import("./pages/FileKitPage"));
+const SysCheckPage = lazy(() => import("./pages/SysCheckPage"));
 const KeyRolloverPage = lazy(() => import("./pages/KeyRolloverPage"));
 const PinWindowPage = lazy(() => import("./pages/PinWindowPage"));
 const ClipboardHistoryPage = lazy(() => import("./pages/ClipboardHistoryPage"));
@@ -550,6 +553,24 @@ function App() {
                     path="/optimize/rollback"
                     element={
                       <RollbackCenterPage />
+                    }
+                  />
+                  <Route
+                    path="/sys-check"
+                    element={
+                      <SysCheckPage />
+                    }
+                  />
+                  <Route
+                    path="/file-kit"
+                    element={
+                      <FileKitPage />
+                    }
+                  />
+                  <Route
+                    path="/guard-kit"
+                    element={
+                      <GuardKitPage />
                     }
                   />
                   <Route

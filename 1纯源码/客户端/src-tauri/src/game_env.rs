@@ -256,6 +256,15 @@ fn is_applied(s: &TweakSpec) -> bool {
         .all(|e| e.target.matches(&read_value(e.path, e.name)))
 }
 
+/// 给「游戏环境预设档」用的对外视图：id + 标题 + 当前是否已生效
+pub async fn tweak_summary(app: tauri::AppHandle) -> Result<Vec<(String, String, bool)>, String> {
+    let rows = get_game_env_tweaks(app).await?;
+    Ok(rows
+        .into_iter()
+        .map(|tw| (tw.id.to_string(), tw.title.to_string(), tw.applied))
+        .collect())
+}
+
 #[tauri::command]
 pub async fn get_game_env_tweaks(app: tauri::AppHandle) -> Result<Vec<GameEnvTweak>, String> {
     let backup = load_backup(&app);

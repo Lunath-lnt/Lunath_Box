@@ -84,6 +84,9 @@ mod service_manager;
 mod system_fonts;
 mod context_menu;
 mod context_guard;
+mod syscheck;
+mod filekit;
+mod guardkit;
 mod steam;
 mod speedtest;
 mod storage_clean;
@@ -682,6 +685,8 @@ pub fn run() {
 
             // 快捷键截图的落地目录/格式/画质从设置文件读取，热键触发时不再回问前端
             screenshot::init_from_store(app.handle());
+            // 定时清理按用户设定的节奏在后台补跑一次
+            guardkit::spawn_autoclean(app.handle().clone());
 
             // 若保存的总开关为“关闭”，上面已注册的热键需立即注销以释放按键
             if !hotkey::is_hotkeys_enabled() {
@@ -985,6 +990,56 @@ pub fn run() {
         context_guard::guard_unblock_entry,
         context_guard::guard_set_lock,
         context_guard::guard_scan_now,
+        syscheck::syscheck_boot,
+        syscheck::syscheck_memory,
+        syscheck::syscheck_gpu_link,
+        syscheck::syscheck_hags,
+        syscheck::syscheck_set_hags,
+        syscheck::syscheck_mpo,
+        syscheck::syscheck_set_mpo,
+        syscheck::syscheck_usb,
+        syscheck::syscheck_set_usb,
+        syscheck::syscheck_battery,
+        syscheck::syscheck_dns,
+        syscheck::syscheck_set_dns,
+        syscheck::syscheck_flush_dns,
+        syscheck::syscheck_nic,
+        syscheck::syscheck_set_nic,
+        syscheck::syscheck_refresh,
+        syscheck::syscheck_set_refresh,
+        syscheck::syscheck_summary,
+        filekit::filekit_progress,
+        filekit::filekit_cancel,
+        filekit::filekit_hash,
+        filekit::filekit_compare,
+        filekit::filekit_duplicates,
+        filekit::filekit_rename_preview,
+        filekit::filekit_rename_apply,
+        filekit::filekit_rename_undo,
+        filekit::filekit_treemap,
+        filekit::filekit_hosts,
+        filekit::filekit_hosts_toggle,
+        filekit::filekit_hosts_restore,
+        filekit::filekit_hosts_flush,
+        filekit::filekit_reveal,
+        filekit::filekit_is_dir,
+        filekit::filekit_free_bytes,
+        filekit::filekit_hint_bytes,
+        guardkit::autoclean_view,
+        guardkit::autoclean_set,
+        guardkit::autoclean_run_now,
+        guardkit::temp_view,
+        guardkit::temp_set,
+        guardkit::temp_clear_events,
+        guardkit::gametimer_start,
+        guardkit::gametimer_cancel,
+        guardkit::gametimer_state,
+        guardkit::env_view,
+        guardkit::env_apply,
+        guardkit::disk_space_rows,
+        guardkit::text_tool,
+        guardkit::export_syscheck_report,
+        context_guard::guard_clear_events,
         context_guard::guard_clear_events,
         screen_pick::capture_screen,
         mouse_probe::start_mouse_probe,

@@ -37,7 +37,8 @@ import {
   Pin,
   ClipboardList,
   Wand2,
-} from "lucide-react";
+  Stethoscope,
+  Thermometer,} from "lucide-react";
 import nvidiaLogoImg from "@/assets/nvidia.png";
 import csLogoImg from "@/assets/cs-logo.png";
 import { useTranslation } from "react-i18next";
@@ -297,6 +298,30 @@ const defaultTools: ViewItem[] = [
     titleKey: "sidebar.diskBenchmark",
     descriptionKey: "builtinTools.diskBenchmarkDesc",
     color: "#3182CE",
+  },
+  {
+    id: "sysCheck",
+    path: "/sys-check",
+    icon: Stethoscope,
+    titleKey: "sidebar.sysCheck",
+    descriptionKey: "builtinTools.sysCheckDesc",
+    color: "#22C55E",
+  },
+  {
+    id: "fileKit",
+    path: "/file-kit",
+    icon: Boxes,
+    titleKey: "sidebar.fileKit",
+    descriptionKey: "builtinTools.fileKitDesc",
+    color: "#0EA5E9",
+  },
+  {
+    id: "guardKit",
+    path: "/guard-kit",
+    icon: Thermometer,
+    titleKey: "sidebar.guardKit",
+    descriptionKey: "builtinTools.guardKitDesc",
+    color: "#F97316",
   },
   {
     id: "screenshot",
