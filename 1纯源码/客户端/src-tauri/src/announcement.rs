@@ -5,7 +5,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 use tokio::sync::RwLock;
 
-const ANNOUNCEMENT_URL: &str = "https://box.lunath.top/config/notice.json";
+const ANNOUNCEMENT_URL: &str = "https://box.lunath.cn/config/notice.json";
 const CACHE_FILE_NAME: &str = "announcement_cache.json";
 const CONNECT_TIMEOUT_SECS: u64 = 3;
 const REQUEST_TIMEOUT_SECS: u64 = 5;

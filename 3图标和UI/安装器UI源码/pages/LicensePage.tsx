@@ -120,7 +120,7 @@ export default function LicensePage({ onAgreed }: { onAgreed: (v: boolean) => vo
         <p style={{ fontWeight: 600, marginTop: 8 }}>7.4 联系信息</p>
         <p>如有任何问题或建议，可通过以下方式联系：</p>
         <p>- GitHub：<a href="#" style={{ color: "#ffffff" }}>github.com/Lunath/LunathBox</a></p>
-        <p>- 官方网站：<a href="#" style={{ color: "#ffffff" }}>www.box.lunath.top</a></p>
+        <p>- 官方网站：<a href="#" style={{ color: "#ffffff" }}>box.lunath.cn</a></p>
         <hr style={{ border: "none", borderTop: "1px solid rgba(255, 255, 255, 0.15)", margin: "12px 0" }} />
 
         <p style={{ fontWeight: 600 }}>继续安装即表示您已阅读并同意本协议的全部条款。</p>

@@ -1651,9 +1651,9 @@ const QISHUI_SIGNER_JS: &str = include_str!("../../resources/qishui-auth/qishui-
 //  缺失时由前端提示「需下载 Node 包」并手动从下面的地址下载安装到缓存目录。
 // ============================================================
 
-/// 依赖包下载地址（zip 根目录含 node.exe / bdms.node / metasecml.dll），由维护者上传至 box.lunath.top 后端
+/// 依赖包下载地址（zip 根目录含 node.exe / bdms.node / metasecml.dll），由维护者上传至 box.lunath.cn 后端
 const QISHUI_DEPS_URL: &str =
-    "https://box.lunath.top/downloads/qishui/node-v22.15.1-win-x64.zip";
+    "https://box.lunath.cn/downloads/qishui/node-v22.15.1-win-x64.zip";
 /// 依赖包内允许提取的文件白名单（只按文件名提取，避免 zip 路径穿越）
 const QISHUI_DEPS_FILES: [&str; 3] = ["node.exe", "bdms.node", "metasecml.dll"];
 /// 依赖缺失的统一错误前缀，前端据此识别并弹出下载提示框

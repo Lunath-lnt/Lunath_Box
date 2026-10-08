@@ -8,12 +8,12 @@
 
 ## 相关链接
 
-- 官网首页: https://box.lunath.top/
-- 下载页（推荐入口，随版本自动更新）: https://box.lunath.top/download.html
-- 更新日志: https://box.lunath.top/changelog.html
-- 使用文档: https://box.lunath.top/docs.html
-- 问题反馈: https://box.lunath.top/feedback/
-- 心境心声墙: https://box.lunath.top/love
+- 官网首页: https://box.lunath.cn/
+- 下载页（推荐入口，随版本自动更新）: https://box.lunath.cn/download.html
+- 更新日志: https://box.lunath.cn/changelog.html
+- 使用文档: https://box.lunath.cn/docs.html
+- 问题反馈: https://box.lunath.cn/feedback/
+- 心境心声墙: https://box.lunath.cn/love
 - 发行版页面（源码存档 + 安装包附件）: https://gitcode.com/Lunath/Lunath_Box/releases
 - 木流老师的 NexBox 原仓库: https://github.com/MuLiuSaMa/NexBox
 - 原作者官网: https://nexbox.cn

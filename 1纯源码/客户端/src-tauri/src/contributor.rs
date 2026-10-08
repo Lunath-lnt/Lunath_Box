@@ -13,7 +13,7 @@ pub struct Contributor {
 }
 
 async fn fetch_contributors() -> Result<Vec<Contributor>, reqwest::Error> {
-    let url = "https://box.lunath.top/config/contributors.json";
+    let url = "https://box.lunath.cn/config/contributors.json";
 
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(5))

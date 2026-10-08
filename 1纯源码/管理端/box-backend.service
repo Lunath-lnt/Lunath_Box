@@ -1,5 +1,5 @@
 [Unit]
-Description=Lunath Box backend (box.lunath.top)
+Description=Lunath Box backend (box.lunath.cn)
 After=network.target
 
 [Service]

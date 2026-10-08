@@ -568,13 +568,13 @@ fn register_uninstall(install_dir: &str, version: &str) -> Result<(), String> {
     let size_kb = (dir_size_bytes(Path::new(install_dir)) / 1024) as u32;
     key.set_value("EstimatedSize", &if size_kb > 0 { size_kb } else { 250_000u32 })
         .map_err(|e| format!("写入注册表失败: {}", e))?;
-    // 官网是 box.lunath.top（www 子域没有解析，实测 https://www.box.lunath.top 连不上），
+    // 官网是 box.lunath.cn（www 子域没有解析，实测 https://box.lunath.cn 连不上），
     // 这里与全仓其余 31 处保持一致，避免"应用和功能"里点链接 404。
-    key.set_value("URLInfoAbout", &"https://box.lunath.top/")
+    key.set_value("URLInfoAbout", &"https://box.lunath.cn/")
         .map_err(|e| format!("写入注册表失败: {}", e))?;
     // 「设置 → 应用」里那行可点的链接读的是 HelpLink，控制面板那侧读的是 URLInfoAbout，
     // 两个都写才不会出现"只有控制面板有链接、设置页空白"。
-    key.set_value("HelpLink", &"https://box.lunath.top/")
+    key.set_value("HelpLink", &"https://box.lunath.cn/")
         .map_err(|e| format!("写入注册表失败: {}", e))?;
 
     Ok(())

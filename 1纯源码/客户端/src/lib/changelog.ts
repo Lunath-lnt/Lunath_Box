@@ -4,7 +4,7 @@
 // 保证客户端「当前版本更新内容」和网页三段分组（修复 / 整理 / 开源）永远一致。
 // 不再走 /api/releases 的 body 拼接结果 —— 那个接口把分组压成一整段文字，在界面上糊成一片。
 
-const CHANGELOG_URL = "https://box.lunath.top/config/changelog.json";
+const CHANGELOG_URL = "https://box.lunath.cn/config/changelog.json";
 const CACHE_TTL = 5 * 60 * 1000;
 
 export interface ChangelogGroup {

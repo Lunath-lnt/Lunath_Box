@@ -19,7 +19,7 @@ struct RecommendationRoot {
     items: Vec<RecommendationItem>,
 }
 
-const RECOMMENDATIONS_URL: &str = "https://box.lunath.top/config/recommendations.json";
+const RECOMMENDATIONS_URL: &str = "https://box.lunath.cn/config/recommendations.json";
 
 /// 拉取官方推荐列表。失败返回错误，由前端回退到内置默认列表。
 #[tauri::command]

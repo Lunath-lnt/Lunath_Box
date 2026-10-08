@@ -55,7 +55,7 @@ fn format_number(v: f64) -> String {
 }
 
 async fn fetch_sponsors() -> Result<SponsorRoot, reqwest::Error> {
-    let url = "https://box.lunath.top/config/sponsors.json";
+    let url = "https://box.lunath.cn/config/sponsors.json";
 
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(5))

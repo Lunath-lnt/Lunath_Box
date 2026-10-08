@@ -6,7 +6,7 @@
 
 import bundled from "@/assets/ai-prompts.json";
 
-const LIB_URL = "https://box.lunath.top/config/ai_prompts.json";
+const LIB_URL = "https://box.lunath.cn/config/ai_prompts.json";
 const CACHE_TTL = 5 * 60 * 1000;
 
 export interface PromptItem {

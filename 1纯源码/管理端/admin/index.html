@@ -172,7 +172,7 @@ details.adv .advbody{padding:16px 0 6px}
 <div class="top"><div class="in">
   <div class="bd"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/></svg> Lunath Box · 管理端</div>
   <div style="display:flex;gap:8px;align-items:center">
-    <span class="chip">box.lunath.top</span>
+    <span class="chip">box.lunath.cn</span>
     <button class="btn g sm" onclick="logout()">退出</button>
   </div>
 </div></div>
@@ -224,7 +224,7 @@ details.adv .advbody{padding:16px 0 6px}
           <div><div class="hint">修复（每行一条）</div><textarea id="cg-fix" style="min-height:110px" placeholder="修复更新失败"></textarea></div>
         </div>
         <div class="row"><input id="cg-opt" placeholder="优化（每行一条，可空）" style="flex:2" /></div>
-        <div class="row"><input id="cg-asset-name" placeholder="资产文件名，如 LunathBox_9.9.4_Windows_x86_64.exe" /><input id="cg-asset-url" placeholder="下载 URL，如 https://box.lunath.top/downloads/LunathBox_9.9.4_Windows_x86_64.exe" /></div>
+        <div class="row"><input id="cg-asset-name" placeholder="资产文件名，如 LunathBox_9.9.4_Windows_x86_64.exe" /><input id="cg-asset-url" placeholder="下载 URL，如 https://box.lunath.cn/downloads/LunathBox_9.9.4_Windows_x86_64.exe" /></div>
         <button class="btn" onclick="cgAdd()">添加版本</button>
       </div>
       <div class="panel">
@@ -243,7 +243,7 @@ details.adv .advbody{padding:16px 0 6px}
           <div><div class="hint">日期</div><input id="dl-date" placeholder="如 2026-09-29" style="margin-top:4px"></div>
         </div>
         <div class="hint" style="margin:14px 0 5px">安装包下载链接（留空 = 自动使用「更新日志」里最新版的安装包）</div>
-        <input id="dl-exe" placeholder="https://box.lunath.top/downloads/Lunath_Box_10.7.1.exe">
+        <input id="dl-exe" placeholder="https://box.lunath.cn/downloads/Lunath_Box_10.7.1.exe">
         <div id="dl-current" class="hint" style="margin-top:12px">加载中…</div>
         <div class="row" style="margin-top:18px;margin-bottom:0">
           <button class="btn" type="button" onclick="dlSave()">保存下载配置</button>
@@ -685,7 +685,7 @@ function dlTestLinks(){
   box.textContent="测试中…";
   // 同源=真实状态码; 跨域=no-cors 可达性(opaque=可达, 拒绝=不可达), 避免 CORS 误报
   Promise.all(urls.map(([n,u])=>{
-    const same=u.indexOf("https://box.lunath.top")===0;
+    const same=u.indexOf("https://box.lunath.cn")===0;
     return fetch(u,{method:"GET",mode:same?"cors":"no-cors",cache:"no-store"})
       .then(r=>({n,u,ok:same?r.status<400:true,status:same?String(r.status):"可达(跨域)"}))
       .catch(()=>({n,u,ok:false,status:"不可达"}));
@@ -811,7 +811,7 @@ async function siteLoad(){
     const cur=SITE[k]||'';
     d.innerHTML='<div class="slot-head"><b>'+label+'</b><span class="tag ghost">'+k+'</span></div>'+
       '<div class="slot-body"><img class="up-preview" src="'+(cur||'')+'" '+(cur?'':'style=display:none')+' alt="">'+
-      '<div style="flex:1"><input class="slot-url" data-k="'+k+'" value="'+cur+'" placeholder="https://box.lunath.top/downloads/media/xxx.webp" style="margin-bottom:8px">'+
+      '<div style="flex:1"><input class="slot-url" data-k="'+k+'" value="'+cur+'" placeholder="https://box.lunath.cn/downloads/media/xxx.webp" style="margin-bottom:8px">'+
       '<input type="file" class="slot-file" data-k="'+k+'" accept="image/*"></div></div>';
     wrap.appendChild(d);
     d.querySelector('.slot-file').addEventListener('change',async e=>{
@@ -1333,7 +1333,7 @@ async function healthCheck(){
     (cl||[]).slice(0,3).forEach(e=>{if(e.asset&&e.asset.url)links.push(["更新日志 "+e.version,e.asset.url])});
   }catch(e){}
   for(const [name,u] of links){
-    const same=u.indexOf("https://box.lunath.top")===0;
+    const same=u.indexOf("https://box.lunath.cn")===0;
     try{
       const r=await fetch(u,{method:"GET",mode:same?"cors":"no-cors",cache:"no-store"});
       rows.push({g:"链接",name:u.replace(/^https?:[/][/]/,""),u,ok:same?r.status<400:true,info:same?r.status:"可达(跨域)"});

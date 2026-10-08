@@ -1,9 +1,9 @@
 "use client";
 
-// Lunath Box 更新检查 —— 指向自托管 box.lunath.top 的 release API。
+// Lunath Box 更新检查 —— 指向自托管 box.lunath.cn 的 release API。
 // （原 GitCode 仓库 Lunath/lunathbox 已弃用，不再依赖第三方代码托管；
 //   换服务器时只需改 DNS，本文件无需改动。）
-const BOX_API_BASE = "https://box.lunath.top/api";
+const BOX_API_BASE = "https://box.lunath.cn/api";
 
 export interface ReleaseInfo {
   tag_name: string;
@@ -20,7 +20,7 @@ export interface ReleaseInfo {
 
 // 自托管服务: 列表接口不返回 html_url, 统一指向官网
 function releaseHtmlUrl(tagName: string): string {
-  return `https://box.lunath.top/releases/tag/${encodeURIComponent(tagName)}`;
+  return `https://box.lunath.cn/releases/tag/${encodeURIComponent(tagName)}`;
 }
 
 export async function fetchLatestRelease(): Promise<ReleaseInfo | null> {

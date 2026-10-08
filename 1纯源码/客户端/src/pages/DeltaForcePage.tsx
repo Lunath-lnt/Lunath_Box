@@ -96,7 +96,7 @@ interface LoadoutsResponse {
 }
 
 // ── API ──
-const API_BASE = "https://box.lunath.top";
+const API_BASE = "https://box.lunath.cn";
 
 async function apiGet<T>(path: string): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`);

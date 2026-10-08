@@ -10,8 +10,8 @@ import { openExternal, useQQGroups } from "@/hooks/use-qq-groups";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import { store } from "@/lib/store";
 
-const FEEDBACK_URL = "https://box.lunath.top/feedback";
-const DOCS_URL = "https://docs.box.lunath.top";
+const FEEDBACK_URL = "https://box.lunath.cn/feedback";
+const DOCS_URL = "https://box.lunath.cn/docs.html";
 /** 本地兜底的 QQ 群图标 */
 const LOCAL_QQ_ICON = "/icons/qq.webp";
 

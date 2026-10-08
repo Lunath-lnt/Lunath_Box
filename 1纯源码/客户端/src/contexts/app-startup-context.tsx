@@ -318,7 +318,7 @@ export function AppStartupProvider({ children }: { children: ReactNode }) {
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 5000);
-      const res = await fetch("https://box.lunath.top/config/site.json", { signal: controller.signal });
+      const res = await fetch("https://box.lunath.cn/config/site.json", { signal: controller.signal });
       clearTimeout(timer);
       const cfg = await res.json();
       // background_images 可能是字符串数组，也可能管理端只填了单个 home_background_url，

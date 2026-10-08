@@ -48,7 +48,7 @@ export default function MoodPage() {
         overflow="hidden"
       >
         <iframe
-          src="https://box.lunath.top/love"
+          src="https://box.lunath.cn/love"
           style={{
             width: "100%",
             height: "100%",

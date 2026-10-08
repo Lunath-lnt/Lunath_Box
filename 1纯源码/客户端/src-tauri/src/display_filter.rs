@@ -1404,7 +1404,7 @@ fn resolve_display_index(display_index: Option<usize>) -> usize {
 
 /// Gitee 托管的滤镜工具包(icc-tools)下载地址。
 /// 商店版(MSIX)因商店预处理 5001 无法打包这些工具,运行时检测到缺失时按需下载。
-const ICC_TOOLS_DOWNLOAD_URL: &str = "https://box.lunath.top/downloads/icc-tools.zip";
+const ICC_TOOLS_DOWNLOAD_URL: &str = "https://box.lunath.cn/downloads/icc-tools.zip";
 const ICC_TOOLS_DIR: &str = "icc-tools";
 
 /// 滤镜工具包解压根目录(binaries 根,不含 icc-tools 子目录)。
