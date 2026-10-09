@@ -2,6 +2,7 @@ import { Box, Text, VStack, useColorModeValue, Modal, ModalOverlay, ModalContent
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
+import { remoteSource, sourceLine } from "@/lib/site";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
 import { useBackground } from "@/contexts/background-context";
 import { store } from "@/lib/store";
@@ -51,6 +52,7 @@ export function AnnouncementCard() {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(false);
   const [hasUnread, setHasUnread] = useState(false);
+  const [srcText, setSrcText] = useState("");
 
   const labelColor = useColorModeValue("gray.500", "#ffffff");
   const cardBg = useColorModeValue("white", "#1a1a1a");
@@ -65,6 +67,9 @@ export function AnnouncementCard() {
       try {
         const response = await invoke<AnnouncementResponse>("get_announcements");
         setAnnouncements(response.announce_list);
+        remoteSource("notice").then((st) => {
+          if (st) setSrcText(sourceLine({ ok: st.ok, host: st.host, last_ok_ms: st.last_ok_ms, error: st.error }));
+        });
 
         // 优先从 store 读取，兼容旧 localStorage
         let lastReadTime = await store.get<string>("lunathbox_announcement_last_read");
@@ -142,6 +147,11 @@ export function AnnouncementCard() {
       <ModalOverlay />
       <ModalContent maxH="80vh" bg={modalBg}>
         <ModalHeader>{t("home.announcementList")}</ModalHeader>
+        {srcText && (
+          <Text px={6} mt={2} fontSize="xs" color={labelColor} opacity={0.75}>
+            {srcText}
+          </Text>
+        )}
         <ModalCloseButton />
         <ModalBody pb={6} overflowY="auto" sx={{
           "&::-webkit-scrollbar": {
@@ -162,7 +172,10 @@ export function AnnouncementCard() {
             </VStack>
           ) : announcements.length === 0 ? (
             <VStack py={8}>
-              <Text color={labelColor}>{t("home.noAnnouncement")}</Text>
+              <VStack spacing={1}>
+                <Text color={labelColor}>{t("home.noAnnouncement")}</Text>
+                {srcText && <Text fontSize="xs" color={labelColor} opacity={0.75}>{srcText}</Text>}
+              </VStack>
             </VStack>
           ) : (
             <VStack spacing={4} align="stretch">

@@ -12,15 +12,11 @@ pub struct Contributor {
     pub douyin: String,
 }
 
-async fn fetch_contributors() -> Result<Vec<Contributor>, reqwest::Error> {
-    let url = "https://box.lunath.cn/config/contributors.json";
+async fn fetch_contributors() -> Result<Vec<Contributor>, String> {
+    const CONTRIBUTORS_PATH: &str = "/config/contributors.json";
 
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(5))
-        .build()?;
-
-    let resp = client.get(url).send().await?;
-    let data = resp.json::<Vec<Contributor>>().await?;
+    let (text, _host) = crate::site::fetch_text("contributors", CONTRIBUTORS_PATH).await?;
+    let data: Vec<Contributor> = serde_json::from_str(&text).map_err(|e| e.to_string())?;
     Ok(data)
 }
 

@@ -828,6 +828,10 @@
     "recSearchPlaceholder": "おすすめツールを検索",
     "recShowMore": "もっと表示",
     "recNoMatch": "条件に合うおすすめツールはありません",
+    "recSourceBuiltin": "· 内蔵リスト（サーバーに接続できず）",
+    "customDuplicated": "このリンクはすでに一覧にあります",
+    "customSaveFailed": "この項目は本机に保存できませんでした（再起動すると消えます）：",
+    "customCat": "分類",
     "officialTools": "公式おすすめ",
     "recommended": "推奨",
     "tools": {

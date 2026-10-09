@@ -1,11 +1,12 @@
 /**
  * 系统体检中心。
  *
- * 每一项都是"先给结论，再给能点的操作"：开机耗时、内存频率档、显卡 PCIe 链路、HAGS、MPO、
- * USB 选择性挂起、电池损耗、DNS、网卡高级属性、刷新率。数据来源全是系统自己的 WMI、注册表、
- * 事件日志和 GDI，不联网；改动前会说明是否需要重启，改完都能改回去。
+ * 每一项都是"先给结论，再给能点的操作"：开机耗时、开机自启、内存频率档、显卡 PCIe 链路、HAGS、MPO、
+ * USB 选择性挂起、电池损耗、DNS、网卡高级属性、刷新率、屏幕亮度、运行库真伪。数据来源全是系统自己的
+ * WMI、注册表、事件日志和 GDI，不联网；改动前会说明是否需要重启，改完都能改回去。
+ * 开机自启那项只看不动手，两个按钮只负责把地方打开。
  */
-import { Box, Text, Heading, VStack, HStack, Button, Badge, Spinner, Select, IconButton, useColorModeValue, useToast } from "@chakra-ui/react";
+import { Box, Text, Heading, VStack, HStack, Button, Badge, Spinner, Select, Slider, SliderTrack, SliderFilledTrack, SliderThumb, IconButton, useColorModeValue, useToast } from "@chakra-ui/react";
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
@@ -105,7 +106,57 @@ interface RefreshReport {
   current: string;
 }
 
+interface StartupEntry {
+  source: string;
+  name: string;
+  command: string;
+  target: string;
+  resolved: boolean;
+  target_exists: boolean;
+  suspicious: boolean;
+  hits: string[];
+  hive: string;
+  reg_key_path: string;
+  reveal_path: string;
+}
+
+interface StartupReport {
+  verdict: Verdict;
+  entries: StartupEntry[];
+  total: number;
+  suspicious_count: number;
+  note: string;
+}
+
+interface BrightnessState {
+  verdict: Verdict;
+  supported: boolean;
+  current: number;
+  note: string;
+}
+
+interface RuntimeRow {
+  group: string;
+  label: string;
+  registry: string;
+  file_version: string;
+  present: boolean;
+  mismatch: boolean;
+  remark: string;
+}
+
+interface RuntimeReport {
+  verdict: Verdict;
+  rows: RuntimeRow[];
+  mismatch_count: number;
+  missing_count: number;
+  note: string;
+}
+
 const LEVEL_COLORS: Record<string, string> = { ok: "green", warn: "orange", bad: "red", info: "gray" };
+
+// 卡片 id 与后端命令名对不上的那几个，用来按卡片找它的失败原因
+const CMD_BY_ID: Record<string, string> = { gpulink: "syscheck_gpu_link" };
 
 function useColors() {
   return {
@@ -113,6 +164,8 @@ function useColors() {
     label: useColorModeValue("gray.700", "#cccccc"),
     main: useColorModeValue("#000000", "#ffffff"),
     border: useColorModeValue("gray.200", "whiteAlpha.200"),
+    track: useColorModeValue("gray.200", "gray.600"),
+    bad: useColorModeValue("red.600", "red.300"),
   };
 }
 
@@ -137,20 +190,29 @@ export default function SysCheckPage() {
   const [dns, setDns] = useState<DnsReport | null>(null);
   const [nic, setNic] = useState<NicReport | null>(null);
   const [refresh, setRefresh] = useState<RefreshReport | null>(null);
+  const [startup, setStartup] = useState<StartupReport | null>(null);
+  const [brightness, setBrightness] = useState<BrightnessState | null>(null);
+  const [runtimes, setRuntimes] = useState<RuntimeReport | null>(null);
+  const [errs, setErrs] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [showDetail, setShowDetail] = useState(false);
   const [dnsIface, setDnsIface] = useState("");
   const [dnsPreset, setDnsPreset] = useState("ali");
+  const [startupPick, setStartupPick] = useState("0");
+  const [brightVal, setBrightVal] = useState(0);
 
   const loadAll = useCallback(async () => {
     setBusy(true);
+    setErrs({});
     const grab = async <T,>(cmd: string, set: (v: T) => void) => {
       try {
         set(await invoke<T>(cmd));
       } catch (err) {
+        const msg = typeof err === "string" ? err : String(err);
+        setErrs((prev) => ({ ...prev, [cmd]: msg }));
         toast({
           title: cmd,
-          description: typeof err === "string" ? err : String(err),
+          description: msg,
           status: "warning",
           duration: 3500,
           isClosable: true,
@@ -168,6 +230,9 @@ export default function SysCheckPage() {
       grab("syscheck_dns", setDns),
       grab("syscheck_nic", setNic),
       grab("syscheck_refresh", setRefresh),
+      grab("syscheck_startup", setStartup),
+      grab("syscheck_brightness", setBrightness),
+      grab("syscheck_runtimes", setRuntimes),
     ]);
     setBusy(false);
   }, [toast]);
@@ -179,6 +244,22 @@ export default function SysCheckPage() {
   useEffect(() => {
     if (dns && !dnsIface && dns.rows.length) setDnsIface(dns.rows[0].alias);
   }, [dns, dnsIface]);
+
+  // 启动项列表每次重扫都可能变短，把选中的那条拉回合法范围
+  useEffect(() => {
+    if (!startup || !startup.entries.length) return;
+    setStartupPick((prev) => {
+      const idx = Number(prev);
+      if (Number.isInteger(idx) && idx >= 0 && idx < startup.entries.length) return prev;
+      const firstBad = startup.entries.findIndex((e) => e.suspicious);
+      return String(firstBad >= 0 ? firstBad : 0);
+    });
+  }, [startup]);
+
+  // 亮度滑块跟着系统读回来的值走，别停在用户拖的那个假数上
+  useEffect(() => {
+    if (brightness?.supported) setBrightVal(brightness.current);
+  }, [brightness]);
 
   const act = useCallback(
     async (cmd: string, args?: Record<string, unknown>, then?: () => void) => {
@@ -198,50 +279,86 @@ export default function SysCheckPage() {
 
   const rescanOne = useCallback(
     (cmd: string, setter: (v: never) => void) => {
-      invoke(cmd).then((v) => setter(v as never)).catch(() => {});
+      invoke(cmd)
+        .then((v) => setter(v as never))
+        .catch((err) => {
+          const msg = typeof err === "string" ? err : String(err);
+          setErrs((prev) => ({ ...prev, [cmd]: msg }));
+        });
     },
     []
   );
 
-  type CardProps = { id: string; icon: React.ReactNode; verdict: Verdict | null; detail?: React.ReactNode; actions?: React.ReactNode };
-  const Card = ({ id, icon, verdict, detail, actions }: CardProps) => (
-    <LiquidGlassCard p={5}>
-      <VStack align="stretch" spacing={2}>
-        <HStack justify="space-between" flexWrap="wrap">
-          <HStack spacing={2}>
-            <Box color={activeColor}>{icon}</Box>
-            <Text fontSize="sm" fontWeight="bold" color={colors.main}>
-              {t(`syscheck.name_${id}`)}
-            </Text>
-          </HStack>
-          {verdict && (
-            <Badge px={2} py={0.5} borderRadius="full" fontSize="xs" colorScheme={LEVEL_COLORS[verdict.level] ?? "gray"}>
-              {verdict.summary}
-            </Badge>
-          )}
-        </HStack>
-        {verdict ? (
-          <Text fontSize="xs" color={colors.label} lineHeight="1.7">
-            {verdict.advice}
-          </Text>
-        ) : (
-          <HStack spacing={2}>
-            <Spinner size="xs" />
-            <Text fontSize="xs" color={colors.sub}>
-              {t("syscheck.loading")}
-            </Text>
-          </HStack>
-        )}
-        {showDetail && detail}
-        {actions}
-      </VStack>
-    </LiquidGlassCard>
+  // 只是把地方给你打开：注册表定位、资源管理器定位，都不替你改任何东西
+  const openWhere = useCallback(
+    async (cmd: string, args: Record<string, unknown>) => {
+      try {
+        await invoke(cmd, args);
+      } catch (err) {
+        toast({ title: t("syscheck.failed"), description: typeof err === "string" ? err : String(err), status: "error", duration: 5000, isClosable: true });
+      }
+    },
+    [toast, t]
   );
+
+  type CardProps = { id: string; icon: React.ReactNode; verdict: Verdict | null; detail?: React.ReactNode; actions?: React.ReactNode };
+  const Card = ({ id, icon, verdict, detail, actions }: CardProps) => {
+    const err = errs[CMD_BY_ID[id] ?? `syscheck_${id}`] ?? "";
+    return (
+      <LiquidGlassCard p={5}>
+        <VStack align="stretch" spacing={2}>
+          <HStack justify="space-between" flexWrap="wrap">
+            <HStack spacing={2}>
+              <Box color={activeColor}>{icon}</Box>
+              <Text fontSize="sm" fontWeight="bold" color={colors.main}>
+                {t(`syscheck.name_${id}`)}
+              </Text>
+            </HStack>
+            {verdict && (
+              <Badge px={2} py={0.5} borderRadius="full" fontSize="xs" colorScheme={LEVEL_COLORS[verdict.level] ?? "gray"}>
+                {verdict.summary}
+              </Badge>
+            )}
+          </HStack>
+          {verdict ? (
+            <Text fontSize="xs" color={colors.label} lineHeight="1.7">
+              {verdict.advice}
+            </Text>
+          ) : err ? (
+            <VStack align="stretch" spacing={0}>
+              <Text fontSize="xs" color={colors.bad}>
+                {t("syscheck.failed")}
+              </Text>
+              <Text fontSize="10px" color={colors.sub}>
+                {err}
+              </Text>
+            </VStack>
+          ) : (
+            <HStack spacing={2}>
+              <Spinner size="xs" />
+              <Text fontSize="xs" color={colors.sub}>
+                {t("syscheck.loading")}
+              </Text>
+            </HStack>
+          )}
+          {showDetail && detail}
+          {actions}
+        </VStack>
+      </LiquidGlassCard>
+    );
+  };
 
   const sec = (ms: number) => `${(ms / 1000).toFixed(0)} 秒`;
   const maxHz = Math.max(0, ...(refresh?.modes ?? []).map((m) => m.hz));
   const hzList = Array.from(new Set((refresh?.modes ?? []).map((m) => m.hz))).sort((a, b) => b - a);
   const uniqDevices = Array.from(new Map((refresh?.modes ?? []).map((m) => [m.device, m])).values());
+  const pickedStartup = startup?.entries.length ? startup.entries[Number(startupPick)] ?? null : null;
+  const runtimeGroups: string[] = Array.from(new Set((runtimes?.rows ?? []).map((r) => r.group)));
+  const runtimeRight = (r: RuntimeRow) => {
+    if (!r.present) return r.label.startsWith("System32") ? t("syscheck.runtimeGone") : t("syscheck.runtimeNoReg");
+    if (r.mismatch) return t("syscheck.runtimeMismatch");
+    return r.file_version || r.registry || t("syscheck.runtimeFileUnknown");
+  };
 
   return (
     <Box pt={2} minH={fillMinH} display="flex" flexDirection="column">
@@ -284,6 +401,78 @@ export default function SysCheckPage() {
                 ))}
                 <Text fontSize="10px" color={colors.sub}>
                   {boot.note}
+                </Text>
+              </VStack>
+            ) : null
+          }
+        />
+
+        <Card
+          id="startup"
+          icon={<ShieldCheck size={16} />}
+          verdict={startup?.verdict ?? null}
+          detail={
+            startup ? (
+              <VStack align="stretch" spacing={1}>
+                <Text fontSize="10px" color={colors.sub}>
+                  {t("syscheck.startupTotal", { n: startup.total })} · {t("syscheck.startupSuspect", { n: startup.suspicious_count })}
+                </Text>
+                {startup.entries.slice(0, 40).map((e, i) => (
+                  <VStack key={`${e.source}-${e.name}-${i}`} align="stretch" spacing={0}>
+                    <HStack justify="space-between" fontSize="xs" color={colors.label} wrap="wrap">
+                      <Text>
+                        {e.source} · {e.name}
+                      </Text>
+                      <Text color={e.suspicious ? colors.bad : colors.sub}>
+                        {e.resolved ? (e.target_exists ? t("syscheck.startupTargetOk") : t("syscheck.startupTargetGone")) : t("syscheck.startupNoPath")}
+                      </Text>
+                    </HStack>
+                    <Text fontSize="10px" color={colors.sub} wordBreak="break-all">
+                      {e.command}
+                    </Text>
+                    {e.hits.length > 0 && (
+                      <Text fontSize="10px" color={colors.bad}>
+                        {e.hits.join("；")}
+                      </Text>
+                    )}
+                  </VStack>
+                ))}
+                <Text fontSize="10px" color={colors.sub}>
+                  {startup.note}
+                </Text>
+              </VStack>
+            ) : null
+          }
+          actions={
+            startup && startup.entries.length > 0 ? (
+              <VStack align="stretch" spacing={2}>
+                <HStack spacing={2} wrap="wrap">
+                  <Select size="xs" w="240px" value={startupPick} onChange={(e) => setStartupPick(e.target.value)}>
+                    {startup.entries.map((e, i) => (
+                      <option key={`${e.source}-${e.name}-${i}`} value={String(i)}>
+                        {e.source} · {e.name}
+                      </option>
+                    ))}
+                  </Select>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    isDisabled={!pickedStartup?.hive}
+                    onClick={() => pickedStartup && openWhere("find_startup_key_in_registry", { regKeyPath: pickedStartup.reg_key_path, locationType: pickedStartup.hive })}
+                  >
+                    {t("syscheck.openRegistry")}
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    isDisabled={!pickedStartup?.reveal_path}
+                    onClick={() => pickedStartup && openWhere("locate_startup_file", { fileLocation: pickedStartup.reveal_path, itemType: "Folder", rawRegistryValue: null })}
+                  >
+                    {t("syscheck.revealFile")}
+                  </Button>
+                </HStack>
+                <Text fontSize="10px" color={colors.sub}>
+                  {t("syscheck.startupHint")}
                 </Text>
               </VStack>
             ) : null
@@ -568,6 +757,94 @@ export default function SysCheckPage() {
                   {t("syscheck.refreshNote")}
                 </Text>
               </HStack>
+            ) : null
+          }
+        />
+
+        <Card
+          id="brightness"
+          icon={<Monitor size={16} />}
+          verdict={brightness?.verdict ?? null}
+          detail={
+            brightness ? (
+              <VStack align="stretch" spacing={0}>
+                <Text fontSize="xs" color={colors.label}>
+                  {t("syscheck.brightnessNow")} {brightness.current}%
+                </Text>
+                <Text fontSize="10px" color={colors.sub}>
+                  {brightness.note}
+                </Text>
+              </VStack>
+            ) : null
+          }
+          actions={
+            brightness?.supported ? (
+              <VStack align="stretch" spacing={1}>
+                <HStack spacing={3} wrap="wrap">
+                  <Text fontSize="xs" color={colors.label} minW="84px">
+                    {t("syscheck.brightnessNow")} {brightVal}%
+                  </Text>
+                  <Box flex={1} minW="180px">
+                    <Slider
+                      min={0}
+                      max={100}
+                      step={1}
+                      value={brightVal}
+                      isDisabled={busy}
+                      aria-label={t("syscheck.name_brightness")}
+                      onChange={(v) => setBrightVal(v)}
+                      onChangeEnd={(v) => act("set_brightness", { brightness: v }, () => rescanOne("syscheck_brightness", setBrightness))}
+                    >
+                      <SliderTrack bg={colors.track}>
+                        <SliderFilledTrack bg={activeColor} />
+                      </SliderTrack>
+                      <SliderThumb />
+                    </Slider>
+                  </Box>
+                </HStack>
+                <Text fontSize="10px" color={colors.sub}>
+                  {t("syscheck.brightnessDrag")}
+                </Text>
+              </VStack>
+            ) : brightness ? (
+              <Text fontSize="10px" color={colors.sub}>
+                {t("syscheck.brightnessUnsupported")}
+              </Text>
+            ) : null
+          }
+        />
+
+        <Card
+          id="runtimes"
+          icon={<HardDrive size={16} />}
+          verdict={runtimes?.verdict ?? null}
+          detail={
+            runtimes ? (
+              <VStack align="stretch" spacing={2}>
+                {runtimeGroups.map((g) => (
+                  <VStack key={g} align="stretch" spacing={0}>
+                    <Text fontSize="10px" fontWeight="bold" color={colors.label}>
+                      {t(`syscheck.group_${g}`)}
+                    </Text>
+                    {runtimes.rows
+                      .filter((r) => r.group === g)
+                      .map((r, i) => (
+                        <VStack key={`${g}-${r.label}-${i}`} align="stretch" spacing={0}>
+                          <HStack justify="space-between" fontSize="xs" color={colors.label} wrap="wrap">
+                            <Text>{r.label}</Text>
+                            <Text color={r.mismatch ? colors.bad : colors.sub}>{runtimeRight(r)}</Text>
+                          </HStack>
+                          <Text fontSize="10px" color={colors.sub} wordBreak="break-all">
+                            {r.remark}
+                          </Text>
+                        </VStack>
+                      ))}
+                  </VStack>
+                ))}
+                <Text fontSize="10px" color={colors.sub}>
+                  {runtimes.note}
+                </Text>
+              </VStack>
             ) : null
           }
         />

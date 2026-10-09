@@ -54,15 +54,11 @@ fn format_number(v: f64) -> String {
     }
 }
 
-async fn fetch_sponsors() -> Result<SponsorRoot, reqwest::Error> {
-    let url = "https://box.lunath.cn/config/sponsors.json";
+async fn fetch_sponsors() -> Result<SponsorRoot, String> {
+    const SPONSORS_PATH: &str = "/config/sponsors.json";
 
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(5))
-        .build()?;
-
-    let resp = client.get(url).send().await?;
-    let data = resp.json::<SponsorRaw>().await?;
+    let (text, _host) = crate::site::fetch_text("sponsors", SPONSORS_PATH).await?;
+    let data: SponsorRaw = serde_json::from_str(&text).map_err(|e| e.to_string())?;
 
     // 全体累计总额
     let grand_total: f64 = data.list.iter().map(|item| parse_amount(&item.amount)).sum();

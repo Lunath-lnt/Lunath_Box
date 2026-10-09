@@ -782,6 +782,10 @@
     "recSearchPlaceholder": "Rechercher des outils recommandés",
     "recShowMore": "Afficher plus",
     "recNoMatch": "Aucun outil recommandé correspondant",
+    "recSourceBuiltin": "· liste intégrée (serveur injoignable)",
+    "customDuplicated": "Ce lien est déjà dans la liste",
+    "customSaveFailed": "Impossible d'enregistrer cette entrée sur ce PC (perdue au redémarrage) : ",
+    "customCat": "Catégorie",
     "officialTools": "Recommandations officielles",
     "recommended": "Recommandé",
     "tools": {

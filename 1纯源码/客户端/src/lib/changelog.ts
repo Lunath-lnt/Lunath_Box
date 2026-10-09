@@ -1,10 +1,11 @@
 "use client";
 
+import { fetchBox } from "@/lib/site";
+
 // 更新日志：与官网 changelog.html 读取同一份 /config/changelog.json，
 // 保证客户端「当前版本更新内容」和网页三段分组（修复 / 整理 / 开源）永远一致。
 // 不再走 /api/releases 的 body 拼接结果 —— 那个接口把分组压成一整段文字，在界面上糊成一片。
 
-const CHANGELOG_URL = "https://box.lunath.cn/config/changelog.json";
 const CACHE_TTL = 5 * 60 * 1000;
 
 export interface ChangelogGroup {
@@ -33,8 +34,8 @@ export async function fetchChangelog(force = false): Promise<ChangelogEntry[]> {
   if (pending) return pending;
   pending = (async () => {
     try {
-      const response = await fetch(CHANGELOG_URL, { cache: "no-store" });
-      if (!response.ok) return cache?.data ?? [];
+      const response = await fetchBox("changelog", "/config/changelog.json", { cache: "no-store" });
+      if (!response) return cache?.data ?? [];
       const data = await response.json();
       const list = Array.isArray(data) ? (data as ChangelogEntry[]) : [];
       if (list.length) cache = { at: Date.now(), data: list };

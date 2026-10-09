@@ -1,9 +1,10 @@
 "use client";
 
+import { boxUrl, fetchBox } from "@/lib/site";
+
 // Lunath Box 更新检查 —— 指向自托管 box.lunath.cn 的 release API。
 // （原 GitCode 仓库 Lunath/lunathbox 已弃用，不再依赖第三方代码托管；
 //   换服务器时只需改 DNS，本文件无需改动。）
-const BOX_API_BASE = "https://box.lunath.cn/api";
 
 export interface ReleaseInfo {
   tag_name: string;
@@ -20,13 +21,13 @@ export interface ReleaseInfo {
 
 // 自托管服务: 列表接口不返回 html_url, 统一指向官网
 function releaseHtmlUrl(tagName: string): string {
-  return `https://box.lunath.cn/releases/tag/${encodeURIComponent(tagName)}`;
+  return boxUrl(`/releases/tag/${encodeURIComponent(tagName)}`);
 }
 
 export async function fetchLatestRelease(): Promise<ReleaseInfo | null> {
   try {
-    const response = await fetch(`${BOX_API_BASE}/releases/latest`);
-    if (!response.ok) return null;
+    const response = await fetchBox("update", "/api/releases/latest");
+    if (!response) return null;
     const data = await response.json();
     if (!data) return null;
     return { ...data, html_url: releaseHtmlUrl(data.tag_name) };
@@ -37,8 +38,8 @@ export async function fetchLatestRelease(): Promise<ReleaseInfo | null> {
 
 export async function fetchAllReleases(): Promise<ReleaseInfo[]> {
   try {
-    const response = await fetch(`${BOX_API_BASE}/releases`);
-    if (!response.ok) return [];
+    const response = await fetchBox("update", "/api/releases");
+    if (!response) return [];
     const data = await response.json();
     if (!Array.isArray(data)) return [];
     return data.map((r: ReleaseInfo) => ({
@@ -52,10 +53,11 @@ export async function fetchAllReleases(): Promise<ReleaseInfo[]> {
 
 export async function fetchReleaseByTag(tag: string): Promise<ReleaseInfo | null> {
   try {
-    const response = await fetch(
-      `${BOX_API_BASE}/releases/tags/${encodeURIComponent(tag)}`
+    const response = await fetchBox(
+      "update",
+      `/api/releases/tags/${encodeURIComponent(tag)}`
     );
-    if (!response.ok) return null;
+    if (!response) return null;
     const data = await response.json();
     return { ...data, html_url: releaseHtmlUrl(data.tag_name) };
   } catch {

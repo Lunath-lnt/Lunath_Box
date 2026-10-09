@@ -19,27 +19,14 @@ struct RecommendationRoot {
     items: Vec<RecommendationItem>,
 }
 
-const RECOMMENDATIONS_URL: &str = "https://box.lunath.cn/config/recommendations.json";
+const RECOMMENDATIONS_PATH: &str = "/config/recommendations.json";
 
 /// 拉取官方推荐列表。失败返回错误，由前端回退到内置默认列表。
 #[tauri::command]
 pub async fn get_recommendations() -> Result<Vec<RecommendationItem>, String> {
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(5))
-        .build()
-        .map_err(|e| e.to_string())?;
-    let resp = client
-        .get(RECOMMENDATIONS_URL)
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
-    if !resp.status().is_success() {
-        return Err(format!("HTTP {}", resp.status().as_u16()));
-    }
-    let data = resp
-        .json::<RecommendationRoot>()
-        .await
-        .map_err(|e| e.to_string())?;
+    let (text, _host) = crate::site::fetch_text("recommendations", RECOMMENDATIONS_PATH).await?;
+    let data: RecommendationRoot =
+        serde_json::from_str(&text).map_err(|e| e.to_string())?;
     Ok(data
         .items
         .into_iter()

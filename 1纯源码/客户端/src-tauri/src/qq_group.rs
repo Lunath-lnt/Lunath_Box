@@ -7,7 +7,7 @@ use tauri::Manager;
 use tokio::sync::RwLock;
 
 /// 官方 QQ 群配置文件地址（gitee 仓库 Lunath/lunathbox，与 notice.json / sponsors.json 同目录）
-const QQ_GROUPS_URL: &str = "https://box.lunath.cn/config/qq_groups.json";
+const QQ_GROUPS_PATH: &str = "/config/qq_groups.json";
 const CONNECT_TIMEOUT_SECS: u64 = 3;
 const REQUEST_TIMEOUT_SECS: u64 = 6;
 /// 内存缓存时长，避免每次打开弹窗都请求 gitee
@@ -87,26 +87,7 @@ fn get_memory_cache() -> Arc<RwLock<MemoryCache>> {
 }
 
 async fn fetch_qq_groups() -> Result<Vec<QqGroup>, String> {
-    let client = reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs(CONNECT_TIMEOUT_SECS))
-        .timeout(Duration::from_secs(REQUEST_TIMEOUT_SECS))
-        .build()
-        .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
-
-    let response = client
-        .get(QQ_GROUPS_URL)
-        .send()
-        .await
-        .map_err(|e| format!("Network request failed: {}", e))?;
-
-    if !response.status().is_success() {
-        return Err(format!("HTTP error: {}", response.status()));
-    }
-
-    let text = response
-        .text()
-        .await
-        .map_err(|e| format!("Failed to read response: {}", e))?;
+    let (text, _host) = crate::site::fetch_text("qq_groups", QQ_GROUPS_PATH).await?;
 
     let data: QqGroupResponse =
         serde_json::from_str(&text).map_err(|e| format!("JSON parse error: {}", e))?;

@@ -27,6 +27,7 @@ import {
   Divider,
   IconButton,
 } from "@chakra-ui/react";
+import { fetchBox } from "@/lib/site";
 import { useDynamicIsland } from "@/components/ui/dynamic-island";
 import { useState, useEffect, useRef, useCallback, useMemo, memo } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -99,7 +100,8 @@ interface LoadoutsResponse {
 const API_BASE = "https://box.lunath.cn";
 
 async function apiGet<T>(path: string): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`);
+  const res = await fetchBox("deltaforce", path);
+  if (!res) throw new Error("连不上改枪码服务器");
   if (!res.ok) {
     const text = await res.text();
     throw new Error(text.slice(0, 100) || `HTTP ${res.status}`);
@@ -725,7 +727,8 @@ const GunLoadoutBrowser = memo(function GunLoadoutBrowser() {
       if (activeSearch.trim()) params.set("search", activeSearch.trim());
       params.set("page", String(page));
 
-      const res = await fetch(`${API_BASE}/api/loadouts?${params}`, { signal: controller.signal });
+      const res = await fetchBox("deltaforce", `/api/loadouts?${params}`, { signal: controller.signal });
+      if (!res) throw new Error("连不上改枪码服务器");
       if (!res.ok) {
         const text = await res.text();
         throw new Error(text.slice(0, 100) || `HTTP ${res.status}`);

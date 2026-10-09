@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, ReactNode, useEffect, useRef } from "react";
+import { fetchBox } from "@/lib/site";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { store } from "@/lib/store";
@@ -318,8 +319,9 @@ export function AppStartupProvider({ children }: { children: ReactNode }) {
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 5000);
-      const res = await fetch("https://box.lunath.cn/config/site.json", { signal: controller.signal });
+      const res = await fetchBox("site", "/config/site.json", { signal: controller.signal });
       clearTimeout(timer);
+      if (!res) return;
       const cfg = await res.json();
       // background_images 可能是字符串数组，也可能管理端只填了单个 home_background_url，
       // 这里统一成"去空 + 去重 + 只留 http(s) 链接"的数组，脏数据不会把背景层带崩。

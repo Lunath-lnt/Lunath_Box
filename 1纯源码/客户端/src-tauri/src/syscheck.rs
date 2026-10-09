@@ -1133,3 +1133,759 @@ pub fn syscheck_summary() -> Result<SysCheckSummary, String> {
     }
     Ok(SysCheckSummary { items })
 }
+
+// ---------- 11 开机自启体检（只看，不动手） ----------
+
+/// 两个自启注册表位置，HKLM 与 HKCU 各扫一遍
+const STARTUP_SUBKEYS: [&str; 2] = ["Run", "RunOnce"];
+
+#[derive(Debug, Clone, Serialize)]
+pub struct StartupEntry {
+    /// 从哪儿来的：HKLM:Run / HKCU:RunOnce / 启动文件夹（当前用户）……
+    pub source: String,
+    pub name: String,
+    /// 注册表里那条值原样，或启动文件夹里那个文件的路径
+    pub command: String,
+    /// 能解析出来的真实程序路径，解析不出来就是空
+    pub target: String,
+    /// 有没有解析出路径（没解析出来时不谈存在与否）
+    pub resolved: bool,
+    pub target_exists: bool,
+    pub suspicious: bool,
+    /// 命中了哪几条特征，一条一句话
+    pub hits: Vec<String>,
+    /// 下面两个给「打开注册表位置」用
+    pub hive: String,
+    pub reg_key_path: String,
+    /// 给「在资源管理器中定位该文件」用
+    pub reveal_path: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct StartupReport {
+    pub verdict: Verdict,
+    pub entries: Vec<StartupEntry>,
+    pub total: usize,
+    pub suspicious_count: usize,
+    pub note: String,
+}
+
+fn windows_root() -> std::path::PathBuf {
+    std::env::var_os("SystemRoot")
+        .or_else(|| std::env::var_os("WINDIR"))
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(r"C:\Windows"))
+}
+
+/// 命令行里头一个「要被执行的东西」：带引号取引号里的，不带就切到 .exe
+fn cmd_program(cmd: &str) -> Option<String> {
+    let c = cmd.trim();
+    if c.is_empty() {
+        return None;
+    }
+    if let Some(rest) = c.strip_prefix('"') {
+        let head = rest.split('"').next().unwrap_or("").trim().to_string();
+        if !head.is_empty() {
+            return Some(head);
+        }
+    }
+    let lower = c.to_lowercase();
+    if let Some(pos) = lower.find(".exe") {
+        let head = c[..pos + 4].trim().to_string();
+        if !head.is_empty() {
+            return Some(head);
+        }
+    }
+    c.split_whitespace().next().map(|s| s.to_string())
+}
+
+/// 命令行里头一个带盘符的绝对路径：rundll32 拖的 dll、脚本参数都靠它兜底
+fn cmd_embedded_path(cmd: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for raw in cmd.split(|c: char| c == ' ' || c == '"' || c == '\'' || c == ',').map(|s| s.trim()) {
+        let b = raw.as_bytes();
+        if raw.len() > 3 && b[1] == b':' && raw.contains('\\') && !out.iter().any(|x| x == raw) {
+            out.push(raw.to_string());
+        }
+    }
+    out
+}
+
+/// 把命令行里的路径摊开成绝对路径顺便判个存在（能补 .exe、能补 System32 的就补）
+fn probe_target(program: &str) -> (String, bool, bool) {
+    let expanded = crate::startup_manager::expand_env_vars(program)
+        .trim()
+        .trim_matches('"')
+        .trim()
+        .to_string();
+    if expanded.is_empty() {
+        return (String::new(), false, false);
+    }
+    let mut candidates: Vec<String> = vec![expanded.clone()];
+    if !expanded.contains('\\') && !expanded.contains('/') {
+        let root = windows_root();
+        for dir in [root.join("System32"), root.join("SysWOW64"), root.clone()] {
+            candidates.push(dir.join(&expanded).to_string_lossy().to_string());
+        }
+    }
+    for c in &candidates {
+        if std::path::Path::new(c).exists() {
+            return (c.clone(), true, true);
+        }
+        if !c.to_lowercase().ends_with(".exe") {
+            let with_exe = format!("{}.exe", c);
+            if std::path::Path::new(&with_exe).exists() {
+                return (with_exe, true, true);
+            }
+        }
+    }
+    (candidates.first().cloned().unwrap_or_default(), true, false)
+}
+
+/// 先按头一个 token 试，不行再试命令行里别的绝对路径，能指着真文件的优先
+fn probe_command(cmd: &str) -> (String, bool, bool) {
+    let mut best = (String::new(), false, false);
+    if let Some(p) = cmd_program(cmd) {
+        let hit = probe_target(&p);
+        if hit.2 {
+            return hit;
+        }
+        best = hit;
+    }
+    for p in cmd_embedded_path(cmd) {
+        let hit = probe_target(&p);
+        if hit.2 {
+            return hit;
+        }
+        if !best.1 && hit.1 {
+            best = hit;
+        }
+    }
+    best
+}
+
+/// 六条常见特征，命中哪条就写清是哪条
+fn startup_risk_tags(haystack: &str) -> Vec<String> {
+    let low = haystack.to_lowercase();
+    let mut hits: Vec<String> = Vec::new();
+    if low.contains("%temp%") || low.contains("\\temp\\") || low.contains("appdata\\local\\temp") {
+        hits.push("要跑的东西放在临时文件夹里".to_string());
+    }
+    if (low.contains("powershell") || low.contains("pwsh")) && (low.contains("-enc") || low.contains("-encodedcommand")) {
+        hits.push("powershell 后面跟了 -enc（一段编码过的命令）".to_string());
+    }
+    if low.contains("rundll32") && (low.contains("http://") || low.contains("https://")) {
+        hits.push("rundll32 带着网址".to_string());
+    }
+    if low.contains("mshta") {
+        hits.push("mshta 拉网页脚本".to_string());
+    }
+    if low.contains("wscript") || low.contains("cscript") {
+        hits.push("用 wscript / cscript 跑脚本文件".to_string());
+    }
+    if low.contains("\\downloads\\") {
+        hits.push("程序是从「下载」文件夹里启动的".to_string());
+    }
+    hits
+}
+
+fn startup_entry(source: &str, hive: &str, reg_path: &str, name: &str, command: &str) -> StartupEntry {
+    let (target, resolved, target_exists) = probe_command(command);
+    let hits = startup_risk_tags(&format!("{} {}", command, target));
+    StartupEntry {
+        source: source.to_string(),
+        name: name.to_string(),
+        command: command.to_string(),
+        target,
+        resolved,
+        target_exists,
+        suspicious: !hits.is_empty(),
+        hits,
+        hive: hive.to_string(),
+        reg_key_path: reg_path.to_string(),
+        reveal_path: String::new(),
+    }
+}
+
+fn scan_run_values(root: &RegKey, hive: &str, sub: &str, out: &mut Vec<StartupEntry>) {
+    use winreg::types::FromRegValue;
+    let reg_path = format!(r"Software\Microsoft\Windows\CurrentVersion\{}", sub);
+    let Ok(key) = root.open_subkey_with_flags(&reg_path, KEY_READ) else {
+        return;
+    };
+    let source = format!("{}:{}", hive, sub);
+    for item in key.enum_values().flatten() {
+        let (name, value) = item;
+        if name.trim().is_empty() {
+            continue;
+        }
+        let raw = match String::from_reg_value(&value) {
+            Ok(s) => s,
+            Err(_) => Vec::<String>::from_reg_value(&value).unwrap_or_default().join(" "),
+        };
+        if raw.trim().is_empty() {
+            continue;
+        }
+        out.push(startup_entry(&source, hive, &reg_path, &name, &raw));
+    }
+}
+
+fn scan_startup_folder(dir: std::path::PathBuf, source: &str, out: &mut Vec<StartupEntry>) {
+    let Ok(readme) = fs::read_dir(&dir) else {
+        return;
+    };
+    for item in readme.flatten() {
+        let path = item.path();
+        let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        if ext != "lnk" && ext != "bat" && ext != "vbs" {
+            continue;
+        }
+        let name = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        let file = path.to_string_lossy().to_string();
+        let linked = if ext == "lnk" {
+            crate::startup_manager::resolve_shortcut_target(&file).unwrap_or_default()
+        } else {
+            String::new()
+        };
+        let (target, resolved, target_exists) = if linked.is_empty() {
+            probe_command(&file)
+        } else {
+            (linked.clone(), true, std::path::Path::new(&linked).exists())
+        };
+        let hits = startup_risk_tags(&format!("{} {}", file, linked));
+        out.push(StartupEntry {
+            source: source.to_string(),
+            name,
+            command: file.clone(),
+            target,
+            resolved,
+            target_exists,
+            suspicious: !hits.is_empty(),
+            hits,
+            hive: String::new(),
+            reg_key_path: String::new(),
+            reveal_path: file,
+        });
+    }
+}
+
+#[tauri::command]
+pub fn syscheck_startup() -> Result<StartupReport, String> {
+    let mut entries: Vec<StartupEntry> = Vec::new();
+    let lm = hklm();
+    let cu = hkcu();
+    for sub in STARTUP_SUBKEYS.iter() {
+        scan_run_values(&lm, "HKLM", sub, &mut entries);
+        scan_run_values(&cu, "HKCU", sub, &mut entries);
+    }
+    if let Some(appdata) = std::env::var_os("APPDATA") {
+        scan_startup_folder(
+            std::path::PathBuf::from(appdata).join(r"Microsoft\Windows\Start Menu\Programs\Startup"),
+            "启动文件夹（当前用户）",
+            &mut entries,
+        );
+    }
+    let common = std::env::var_os("PROGRAMDATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(r"C:\ProgramData"))
+        .join(r"Microsoft\Windows\Start Menu\Programs\Startup");
+    scan_startup_folder(common, "启动文件夹（所有用户）", &mut entries);
+
+    entries.sort_by(|a, b| {
+        b.suspicious
+            .cmp(&a.suspicious)
+            .then_with(|| a.source.cmp(&b.source))
+            .then_with(|| a.name.cmp(&b.name))
+    });
+    for e in entries.iter_mut() {
+        if e.reveal_path.is_empty() {
+            e.reveal_path = if !e.target.is_empty() { e.target.clone() } else { e.command.clone() };
+        }
+    }
+
+    let total = entries.len();
+    let suspicious_count = entries.iter().filter(|e| e.suspicious).count();
+    let gone = entries.iter().filter(|e| e.resolved && !e.target_exists).count();
+    let (level, advice) = if total == 0 {
+        ("info", "两个注册表位置和两个启动文件夹都翻过了，全是空的，开机路上没人排队。".to_string())
+    } else if suspicious_count > 0 {
+        let who = entries
+            .iter()
+            .filter(|e| e.suspicious)
+            .take(4)
+            .map(|e| format!("{}（{}）", e.name, e.hits.join("、")))
+            .collect::<Vec<_>>()
+            .join("；");
+        (
+            "bad",
+            format!(
+                "{} 项里有 {} 项看着不对劲：{}。先弄清它是谁给装的再决定，别急着删；这一项只负责把你领到地方，不会替你动注册表。",
+                total,
+                suspicious_count,
+                who
+            ),
+        )
+    } else {
+        let mut s = format!(
+            "{} 项自启，没有一条踩到常见特征（临时文件夹、powershell -enc、rundll32 带网址、mshta、wscript/cscript、从「下载」里跑）。想清理就挑眼生的那条，自己到注册表或启动文件夹里删。",
+            total
+        );
+        if gone > 0 {
+            s.push_str(&format!("另有 {} 项的目标文件已经不在了，开机纯属白等，可以顺手清掉。", gone));
+        }
+        ("ok", s)
+    };
+    Ok(StartupReport {
+        verdict: verdict(level, &format!("开机自启 {} 项", total), &advice, true),
+        entries,
+        total,
+        suspicious_count,
+        note: "这一项只往外看：不写注册表、不删启动项，两个按钮也只是帮你把地方打开。".to_string(),
+    })
+}
+
+// ---------- 12 屏幕亮度（读得到就顺手能调） ----------
+
+#[derive(Debug, Clone, Serialize)]
+pub struct BrightnessState {
+    pub verdict: Verdict,
+    pub supported: bool,
+    pub current: u32,
+    pub note: String,
+}
+
+#[tauri::command]
+pub fn syscheck_brightness() -> Result<BrightnessState, String> {
+    let rows = wmi_query::wmi_query_ns("root\\wmi", "SELECT Active, CurrentBrightness, InstanceName FROM WmiMonitorBrightness")
+        .unwrap_or_default();
+    let current = rows.iter().find_map(|r| r.get("CurrentBrightness").and_then(wmi_query::v_u32));
+    let screen = rows
+        .iter()
+        .find_map(|r| r.get("InstanceName").and_then(wmi_query::v_str))
+        .unwrap_or_default();
+    let note = if screen.is_empty() {
+        "来源：root\\wmi 的 WmiMonitorBrightness，只是读一下，不动任何设置。".to_string()
+    } else {
+        format!("来源：root\\wmi 的 WmiMonitorBrightness（{}），只是读一下，不动任何设置。", screen)
+    };
+    match current {
+        None => Ok(BrightnessState {
+            verdict: verdict(
+                "info",
+                "这台机器不让系统调亮度",
+                "没找到 WmiMonitorBrightness 这个类。台式机和外接显示器基本都是这样：系统这边调不了，请用显示器自己的按钮，或者厂商的屏幕工具。这一项在这台机器上用不了，不影响别的体检。",
+                false,
+            ),
+            supported: false,
+            current: 0,
+            note,
+        }),
+        Some(v) => Ok(BrightnessState {
+            verdict: verdict(
+                "ok",
+                &format!("屏幕亮度 {}%", v),
+                "这块屏归系统管，拖下面的滑块就能改；松手就发下去，系统真正生效的值会回填到滑块上。外接显示器通常不吃这一套，那得用显示器自己的按钮。",
+                true,
+            ),
+            supported: true,
+            current: v,
+            note,
+        }),
+    }
+}
+
+const BRIGHTNESS_PS: &str = r#"
+try {
+  $ms = @(Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods -ErrorAction Stop)
+  if ($ms.Count -eq 0) { '这台机器上没有能被系统调亮度的屏幕（台式机和外接显示器通常是这样）' | Set-Content -LiteralPath $env:LB_OUT -Encoding UTF8; exit }
+  $r = Invoke-CimMethod -InputObject $ms[0] -MethodName WmiSetBrightness -Arguments @{ Timeout = 1; Brightness = [uint32]$env:LB_BRIGHT } -ErrorAction Stop
+  $code = if ($null -ne $r.ReturnValue) { [string]$r.ReturnValue } else { '0' }
+  if ($code -eq '0') { 'ok' | Set-Content -LiteralPath $env:LB_OUT -Encoding UTF8 }
+  else { "系统给的返回码是 $code" | Set-Content -LiteralPath $env:LB_OUT -Encoding UTF8 }
+} catch {
+  $_.Exception.Message | Set-Content -LiteralPath $env:LB_OUT -Encoding UTF8
+}
+"#;
+
+#[tauri::command]
+pub fn set_brightness(brightness: u32) -> Result<String, String> {
+    let v = brightness.min(100).to_string();
+    let out = run_ps_capped(BRIGHTNESS_PS, "bright", &[("LB_BRIGHT", v.as_str())])?;
+    let text = out.trim().to_string();
+    if text.eq_ignore_ascii_case("ok") {
+        Ok(format!("已把亮度设到 {}%，滑块上回填的是系统读回来的值。", v))
+    } else {
+        Err(format!("这次调亮度没成：{}", text))
+    }
+}
+
+// ---------- 13 运行库真伪（注册表说的 vs 磁盘上真的） ----------
+
+#[derive(Debug, Clone, Serialize)]
+pub struct RuntimeRow {
+    /// vc / dotnet / dx
+    pub group: String,
+    pub label: String,
+    pub registry: String,
+    pub file_version: String,
+    pub present: bool,
+    /// 文件版本和注册表对不上（这就是「假运行库」最常见的样子）
+    pub mismatch: bool,
+    pub remark: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct RuntimeReport {
+    pub verdict: Verdict,
+    pub rows: Vec<RuntimeRow>,
+    pub mismatch_count: usize,
+    pub missing_count: usize,
+    pub note: String,
+}
+
+/// .NET 4.x 的 Release 号，只收公认的那几个，收不到的照注册表原值报
+const NET_RELEASES: [(u32, &str); 6] = [
+    (533_320, "4.8.1"),
+    (528_040, "4.8"),
+    (461_808, "4.7.2"),
+    (379_893, "4.6"),
+    (378_358, "4.5.1"),
+    (208_564, "3.5 SP1"),
+];
+
+const V14_FILES: [&str; 3] = ["vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll"];
+const DX_FILES: [&str; 3] = ["d3d12.dll", "D3DCOMPILER_47.dll", "dxgi.dll"];
+const PS_WAIT_SECS: u64 = 8;
+
+fn net_name(release: u32) -> Option<&'static str> {
+    NET_RELEASES.iter().find(|(min, _)| release >= *min).map(|(_, n)| *n)
+}
+
+/// "v14.38.33130.00" 这种串拆成数字段
+fn ver_parts(s: &str) -> Vec<u32> {
+    s.split(|c: char| !c.is_ascii_digit())
+        .filter(|p| !p.is_empty())
+        .take(4)
+        .map(|p| p.parse::<u32>().unwrap_or(0))
+        .collect()
+}
+
+/// 跑一段 PowerShell，最多等 8 秒，超时就掐掉。跟 run_ps_json 的区别就在这儿：体检页不能卡住。
+fn run_ps_capped(script: &str, tag: &str, envs: &[(&str, &str)]) -> Result<String, String> {
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let tmp = std::env::temp_dir().join(format!("lunathbox_{}_{}_{}.json", tag, std::process::id(), stamp));
+    let tmp_str = tmp.to_string_lossy().to_string();
+    let mut cmd = Command::new("powershell");
+    cmd.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script])
+        .env("LB_OUT", &tmp_str)
+        .current_dir("C:\\")
+        .creation_flags(CREATE_NO_WINDOW);
+    for (k, v) in envs {
+        cmd.env(k, v);
+    }
+    let mut child = cmd
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(|e| format!("启动 PowerShell 失败: {}", e))?;
+    let deadline = std::time::Instant::now() + Duration::from_secs(PS_WAIT_SECS);
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) => {
+                if std::time::Instant::now() >= deadline {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    let _ = fs::remove_file(&tmp);
+                    return Err(format!("系统 {} 秒内没回话，这项先当读不出来", PS_WAIT_SECS));
+                }
+                std::thread::sleep(Duration::from_millis(60));
+            }
+            Err(e) => {
+                let _ = child.kill();
+                return Err(format!("等 PowerShell 收尾时出错了: {}", e));
+            }
+        }
+    }
+    let text = fs::read_to_string(&tmp).unwrap_or_default();
+    let _ = fs::remove_file(&tmp);
+    let text = text.trim_start_matches('\u{feff}').trim().to_string();
+    if text.is_empty() {
+        return Err("PowerShell 回了一句空的（多半是这台机器不认这个命令）".to_string());
+    }
+    Ok(text)
+}
+
+/// 一次问完所有 DLL 的文件版本；超时或读不到就退回「只看文件在不在」
+fn file_versions(paths: &[String]) -> Vec<(String, bool, String)> {
+    let list = paths.iter().map(|p| quote_ps(p)).collect::<Vec<_>>().join(", ");
+    let script = format!(
+        r#"
+$rows = @()
+foreach ($f in @({})) {{
+  if (Test-Path -LiteralPath $f) {{
+    $v = ''
+    try {{ $v = [string](Get-Item -LiteralPath $f).VersionInfo.FileVersion }} catch {{ $v = '' }}
+    $rows += [pscustomobject]@{{ path = $f; present = $true; version = $v }}
+  }} else {{
+    $rows += [pscustomobject]@{{ path = $f; present = $false; version = '' }}
+  }}
+}}
+$rows | ConvertTo-Json -Depth 3 -Compress | Set-Content -LiteralPath $env:LB_OUT -Encoding UTF8
+"#,
+        list
+    );
+    let text = match run_ps_capped(&script, "rtver", &[]) {
+        Ok(t) => t,
+        Err(_) => {
+            return paths
+                .iter()
+                .map(|p| (p.clone(), std::path::Path::new(p).exists(), String::new()))
+                .collect()
+        }
+    };
+    let v: serde_json::Value = parse_json(&text, "rtver").unwrap_or(serde_json::Value::Null);
+    let arr: Vec<serde_json::Value> = match &v {
+        serde_json::Value::Array(a) => a.clone(),
+        serde_json::Value::Object(_) => vec![v.clone()],
+        _ => Vec::new(),
+    };
+    let mut out: Vec<(String, bool, String)> = Vec::new();
+    for row in arr {
+        out.push((
+            row.get("path").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
+            row.get("present").and_then(|x| x.as_bool()).unwrap_or(false),
+            row.get("version").and_then(|x| x.as_str()).unwrap_or_default().trim().to_string(),
+        ));
+    }
+    if out.is_empty() {
+        return paths.iter().map(|p| (p.clone(), std::path::Path::new(p).exists(), String::new())).collect();
+    }
+    out
+}
+
+fn find_ver(got: &[(String, bool, String)], path: &str) -> (bool, String) {
+    for (p, present, v) in got {
+        if p.eq_ignore_ascii_case(path) {
+            return (*present, v.clone());
+        }
+    }
+    (std::path::Path::new(path).exists(), String::new())
+}
+
+/// VC v14 的一档注册表：先 64 位视图，再看 WOW6432Node
+fn vc_registry_of(arch: &str) -> (bool, String, Vec<u32>) {
+    let paths = [
+        format!(r"SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\{}", arch),
+        format!(r"SOFTWARE\WOW6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\{}", arch),
+    ];
+    let lm = hklm();
+    for p in paths.iter() {
+        if let Ok(key) = lm.open_subkey_with_flags(p, KEY_READ) {
+            let version = key.get_value::<String, _>("Version").unwrap_or_default().trim().to_string();
+            let major = read_dword(&lm, p, "Major").unwrap_or(0);
+            let minor = read_dword(&lm, p, "Minor").unwrap_or(0);
+            let bld = read_dword(&lm, p, "Bld").unwrap_or(0);
+            let installed = read_dword(&lm, p, "Installed").unwrap_or(1);
+            let text = if !version.is_empty() {
+                version.clone()
+            } else if major + minor + bld > 0 {
+                format!("{}.{}.{}", major, minor, bld)
+            } else {
+                "有这一档，但没写出版本号".to_string()
+            };
+            let parts = if version.is_empty() {
+                vec![major, minor, bld]
+            } else {
+                ver_parts(&version)
+            };
+            return (installed != 0, text, parts);
+        }
+    }
+    (false, String::new(), Vec::new())
+}
+
+/// Installer\Dependencies 里 VC 打头的安装记录，装过几回一目了然
+fn vc_installer_deps() -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let lm = hklm();
+    if let Ok(key) = lm.open_subkey_with_flags(r"SOFTWARE\Classes\Installer\Dependencies", KEY_READ) {
+        for name in key.enum_keys().flatten() {
+            let low = name.to_lowercase();
+            let wanted = low.starts_with("vc") && (low.contains(",") || low.contains("red"));
+            if !wanted {
+                continue;
+            }
+            let ver = key
+                .open_subkey(&name)
+                .ok()
+                .and_then(|k| k.get_value::<String, _>("Version").ok())
+                .unwrap_or_default();
+            out.push(if ver.is_empty() { name } else { format!("{} = {}", name, ver) });
+        }
+    }
+    out.sort();
+    out.dedup();
+    out.truncate(6);
+    out
+}
+
+#[tauri::command]
+pub fn syscheck_runtimes() -> Result<RuntimeReport, String> {
+    let system32 = windows_root().join("System32");
+    let mut paths: Vec<String> = Vec::new();
+    for f in V14_FILES.iter().chain(DX_FILES.iter()) {
+        paths.push(system32.join(f).to_string_lossy().to_string());
+    }
+    let got = file_versions(&paths);
+
+    let mut rows: Vec<RuntimeRow> = Vec::new();
+    let mut x64_parts: Vec<u32> = Vec::new();
+    let mut x64_text = String::new();
+    let mut any_vc_reg = false;
+    for arch in ["X64", "X86"].iter() {
+        let (installed, text, parts) = vc_registry_of(arch);
+        if *arch == "X64" {
+            x64_parts = parts.clone();
+            x64_text = text.clone();
+        }
+        any_vc_reg |= installed;
+        rows.push(RuntimeRow {
+            group: "vc".to_string(),
+            label: format!("注册表里的 VC v14 {}", arch),
+            registry: text.clone(),
+            file_version: String::new(),
+            present: installed,
+            mismatch: false,
+            remark: if installed {
+                format!("注册表写的是 {}，位置 HKLM\\SOFTWARE{}\\Microsoft\\VisualStudio\\14.0\\VC\\Runtimes\\{}", text, if *arch == "X64" { "" } else { "\\WOW6432Node" }, arch)
+            } else {
+                format!("这台机器没写 {} 这一档注册表", arch)
+            },
+        });
+    }
+
+    let deps = vc_installer_deps();
+    rows.push(RuntimeRow {
+        group: "vc".to_string(),
+        label: "VC 安装记录".to_string(),
+        registry: deps.join("、"),
+        file_version: String::new(),
+        present: !deps.is_empty(),
+        mismatch: false,
+        remark: if deps.is_empty() {
+            "HKLM\\SOFTWARE\\Classes\\Installer\\Dependencies 这一带没枚举到 VC 打头的项。查不到记录不等于没装，别当缺项看".to_string()
+        } else {
+            format!("在 HKLM\\SOFTWARE\\Classes\\Installer\\Dependencies 下能数出 {} 条", deps.len())
+        },
+    });
+
+    for f in V14_FILES.iter() {
+        let path = system32.join(f).to_string_lossy().to_string();
+        let (present, fv) = find_ver(&got, &path);
+        let parts = ver_parts(&fv);
+        let major_clash = parts.len() >= 2 && x64_parts.len() >= 2 && parts[0] != x64_parts[0];
+        let older_than_reg = parts.len() >= 3 && x64_parts.len() >= 3 && parts[2] < x64_parts[2];
+        let mismatch = present && !fv.is_empty() && !x64_parts.is_empty() && (major_clash || older_than_reg);
+        let remark = if !present {
+            format!("System32 里没有 {}，用到它的程序会直接报「找不到 DLL」", f)
+        } else if fv.is_empty() {
+            "文件在，但版本没读到（PowerShell 8 秒内没回话）".to_string()
+        } else if x64_parts.is_empty() {
+            format!("文件版本 {}；注册表里没有 VC v14 的记录能拿来对照", fv)
+        } else if major_clash {
+            format!("文件是 {}，注册表说的是 {}，主版本就对不上", fv, x64_text)
+        } else if older_than_reg {
+            format!("文件版本 {} 比注册表写的 {} 还旧，多半是被别的安装包盖了一遍", fv, x64_text)
+        } else {
+            format!("文件版本 {}，不低于注册表写的 {}", fv, x64_text)
+        };
+        rows.push(RuntimeRow {
+            group: "vc".to_string(),
+            label: format!("System32\\{}", f),
+            registry: x64_text.clone(),
+            file_version: fv,
+            present,
+            mismatch,
+            remark,
+        });
+    }
+
+    let release = read_dword(&hklm(), r"SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full", "Release").unwrap_or(0);
+    rows.push(RuntimeRow {
+        group: "dotnet".to_string(),
+        label: ".NET Framework 4.x".to_string(),
+        registry: if release > 0 { format!("Release {}", release) } else { String::new() },
+        file_version: String::new(),
+        present: release > 0,
+        mismatch: false,
+        remark: if release == 0 {
+            "没读到 NDP\\v4\\Full 的 Release，这台机器上大概没有 4.x".to_string()
+        } else {
+            match net_name(release) {
+                Some(n) => format!("按对照表这是 {}。哪个游戏要 4.8 而这里比它低，就得自己补一次。", n),
+                None => format!("这个号我们没收录，按注册表原值显示：Release {}。", release),
+            }
+        },
+    });
+
+    for f in DX_FILES.iter() {
+        let path = system32.join(f).to_string_lossy().to_string();
+        let (present, fv) = find_ver(&got, &path);
+        rows.push(RuntimeRow {
+            group: "dx".to_string(),
+            label: format!("System32\\{}", f),
+            registry: String::new(),
+            file_version: fv.clone(),
+            present,
+            mismatch: false,
+            remark: if !present {
+                "System32 里没这个文件".to_string()
+            } else if fv.is_empty() {
+                "文件在，版本没读到（PowerShell 8 秒内没回话）".to_string()
+            } else {
+                format!("Windows 自己带着它，版本跟着系统走：{}", fv)
+            },
+        });
+    }
+
+    let missing_count = rows.iter().filter(|r| r.label.contains(".dll") && !r.present).count();
+    let mismatch_count = rows.iter().filter(|r| r.mismatch).count();
+    let missing_names = rows
+        .iter()
+        .filter(|r| r.label.contains(".dll") && !r.present)
+        .map(|r| r.label.clone())
+        .collect::<Vec<_>>()
+        .join("、");
+    let mut advice = if missing_count > 0 {
+        format!("{} 不在盘上：{}。游戏弹「找不到 xxx.dll」或者 0xc000007b，八成就是它，去微软官网装一次对应的运行库就好，这一项不替你装。", missing_count, missing_names)
+    } else if mismatch_count > 0 {
+        format!(
+            "有 {} 个文件和注册表对不上号，这就是大家说的「假运行库」最常见的样子：某个程序包把旧文件盖上去了。重装一次对应版本的 VC 运行库就能对齐，这一项不替你装。",
+            mismatch_count
+        )
+    } else {
+        "注册表说的版本和磁盘上的文件能对上，没看出被盖过的痕迹。".to_string()
+    };
+    if !any_vc_reg {
+        advice.push_str("另外，VC v14 的注册表两档都没找到，这台机器多半没装过 VC 运行库。");
+    }
+    let level = if missing_count > 0 {
+        "bad"
+    } else if mismatch_count > 0 || !any_vc_reg {
+        "warn"
+    } else {
+        "ok"
+    };
+    Ok(RuntimeReport {
+        verdict: verdict(level, &format!("对完了 {} 项", rows.len()), &advice, false),
+        rows,
+        mismatch_count,
+        missing_count,
+        note: "VC 读了注册表和 System32 的真实文件；.NET 按 Release 换算，表里没有就照原值报；DirectX 只报这三个能确证的文件，没跑 dxdiag，也不猜 D3D 用没用。全程只读。"
+            .to_string(),
+    })
+}

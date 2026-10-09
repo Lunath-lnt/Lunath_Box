@@ -5,8 +5,8 @@
 // 结构不对就继续用内置那份，不能让一个写坏的配置文件把整个页面打空。
 
 import bundled from "@/assets/ai-prompts.json";
+import { fetchBox } from "@/lib/site";
 
-const LIB_URL = "https://box.lunath.cn/config/ai_prompts.json";
 const CACHE_TTL = 5 * 60 * 1000;
 
 export interface PromptItem {
@@ -78,8 +78,8 @@ export async function loadPromptLibrary(force = false): Promise<LibraryState> {
     try {
       // nginx 对 /config 给了 30 天长缓存，按 10 分钟粒度加版本串，既躲开旧文件又不打爆后端
       const bucket = Math.floor(Date.now() / CACHE_TTL);
-      const response = await fetch(`${LIB_URL}?v=${bucket}`, { cache: "no-store" });
-      if (!response.ok) return cache?.data ?? fallback;
+      const response = await fetchBox("ai_prompts", `/config/ai_prompts.json?v=${bucket}`, { cache: "no-store" });
+      if (!response) return cache?.data ?? fallback;
       const data = await response.json();
       if (!hasShape(data)) return cache?.data ?? fallback;
       const next: LibraryState = { lib: data, policy: data.policy || {}, online: true };

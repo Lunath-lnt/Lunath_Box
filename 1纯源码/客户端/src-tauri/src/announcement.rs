@@ -5,7 +5,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 use tokio::sync::RwLock;
 
-const ANNOUNCEMENT_URL: &str = "https://box.lunath.cn/config/notice.json";
+const NOTICE_PATH: &str = "/config/notice.json";
 const CACHE_FILE_NAME: &str = "announcement_cache.json";
 const CONNECT_TIMEOUT_SECS: u64 = 3;
 const REQUEST_TIMEOUT_SECS: u64 = 5;
@@ -90,26 +90,7 @@ fn load_from_cache() -> Option<AnnouncementResponse> {
 }
 
 pub async fn fetch_announcements() -> Result<AnnouncementResponse, String> {
-    let client = reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs(CONNECT_TIMEOUT_SECS))
-        .timeout(Duration::from_secs(REQUEST_TIMEOUT_SECS))
-        .build()
-        .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
-
-    let response = client
-        .get(ANNOUNCEMENT_URL)
-        .send()
-        .await
-        .map_err(|e| format!("Network request failed: {}", e))?;
-
-    if !response.status().is_success() {
-        return Err(format!("HTTP error: {}", response.status()));
-    }
-
-    let text = response
-        .text()
-        .await
-        .map_err(|e| format!("Failed to read response: {}", e))?;
+    let (text, _host) = crate::site::fetch_text("notice", NOTICE_PATH).await?;
 
     let data: AnnouncementResponse = serde_json::from_str(&text)
         .map_err(|e| format!("JSON parse error: {}", e))?;

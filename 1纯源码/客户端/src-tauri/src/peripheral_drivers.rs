@@ -8,8 +8,7 @@ use tokio::sync::RwLock;
 
 /// 外设驱动配置文件地址（gitee 仓库 Lunath/lunathbox，与 qq_groups.json / ads.json 同目录）。
 /// 数据文件更新后，应用在缓存过期后自动拉到最新列表，实现"外设驱动"栏目远程增改。
-const PERIPHERAL_DRIVERS_URL: &str =
-    "https://box.lunath.cn/config/peripheral_drivers.json";
+const PERIPHERAL_DRIVERS_PATH: &str = "/config/peripheral_drivers.json";
 const CONNECT_TIMEOUT_SECS: u64 = 3;
 const REQUEST_TIMEOUT_SECS: u64 = 6;
 /// 内存缓存时长，避免每次进入外设驱动页面都请求 gitee
@@ -123,26 +122,7 @@ fn get_memory_cache() -> Arc<RwLock<MemoryCache>> {
 }
 
 async fn fetch_peripheral_drivers() -> Result<Vec<PeripheralDriver>, String> {
-    let client = reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs(CONNECT_TIMEOUT_SECS))
-        .timeout(Duration::from_secs(REQUEST_TIMEOUT_SECS))
-        .build()
-        .map_err(|e| format!("Failed to create HTTP client: {}", e))?;
-
-    let response = client
-        .get(PERIPHERAL_DRIVERS_URL)
-        .send()
-        .await
-        .map_err(|e| format!("Network request failed: {}", e))?;
-
-    if !response.status().is_success() {
-        return Err(format!("HTTP error: {}", response.status()));
-    }
-
-    let text = response
-        .text()
-        .await
-        .map_err(|e| format!("Failed to read response: {}", e))?;
+    let (text, _host) = crate::site::fetch_text("peripheral_drivers", PERIPHERAL_DRIVERS_PATH).await?;
 
     let data: PeripheralDriverResponse =
         serde_json::from_str(&text).map_err(|e| format!("JSON parse error: {}", e))?;

@@ -74,6 +74,7 @@ mod pawnio_driver;
 mod peripheral_drivers;
 mod ping_monitor;
 mod smart;
+mod site;
 mod sponsor;
 mod time_sync;
 mod contributor;
@@ -714,6 +715,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
         webview_guard::webview_beat,
         announcement::get_announcements,
+        site::remote_sources,
         announcement::get_important_announcements,
         recommendations::get_recommendations,
         auto_start::set_lunathbox_auto_start,
@@ -1008,6 +1010,10 @@ pub fn run() {
         syscheck::syscheck_refresh,
         syscheck::syscheck_set_refresh,
         syscheck::syscheck_summary,
+        syscheck::syscheck_startup,
+        syscheck::syscheck_brightness,
+        syscheck::set_brightness,
+        syscheck::syscheck_runtimes,
         filekit::filekit_progress,
         filekit::filekit_cancel,
         filekit::filekit_hash,

@@ -782,6 +782,10 @@
     "recSearchPlaceholder": "Empfohlene Tools suchen",
     "recShowMore": "Mehr anzeigen",
     "recNoMatch": "Keine passenden empfohlenen Tools",
+    "recSourceBuiltin": "· integrierte Liste (Server nicht erreichbar)",
+    "customDuplicated": "Dieser Link ist bereits in der Liste",
+    "customSaveFailed": "Eintrag konnte nicht lokal gespeichert werden (nach Neustart weg): ",
+    "customCat": "Kategorie",
     "officialTools": "Offizielle Empfehlungen",
     "recommended": "Empfohlen",
     "tools": {

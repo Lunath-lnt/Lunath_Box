@@ -1,6 +1,7 @@
 import {
   Box,
   Flex,
+  Select,
   Grid,
   Text,
   Heading,
@@ -77,6 +78,8 @@ import { store } from "@/lib/store";
 import { IS_STORE_BUILD } from "@/lib/build-flags";
 import { CommunityToolSection } from "@/components/community-tools/community-tool-section";
 import { REC_CATS, REC_PAGE, recCatOf, recIconSrc, recMonogram } from "@/config/tool-recommendations";
+import { remoteSource, sourceLine } from "@/lib/site";
+import type { RemoteSourceState } from "@/lib/site";
 const CUSTOM_TOOLS_KEY = "custom-added-tools";
 
 interface OfficialRecommendation {
@@ -476,11 +479,16 @@ function OfficialToolSection({
   // 本机自定义条目：添加后与后台列表合并展示，移除后仅影响本机
   const [customItems, setCustomItems] = useState<CustomRecommendation[]>([]);
   const { isOpen, onOpen, onClose } = useDisclosure();
-  const [draft, setDraft] = useState({ name: "", desc: "", url: "", icon: "", recommended: true });
+  const [draft, setDraft] = useState({ name: "", desc: "", url: "", icon: "", cat: "other", recommended: true });
   // 一百多条一次性铺出来就是一堵墙：分类标签 + 板块内搜索 + 每 24 条展开一批
   const [recCat, setRecCat] = useState<string>("all");
   const [recQuery, setRecQuery] = useState("");
   const [recLimit, setRecLimit] = useState(REC_PAGE);
+  // 这份列表到底来自线上还是内置兜底，界面必须讲清楚：以前拉不到就静默用兜底，
+  // 管理端加完条目在客户端看不见，也分不清是没存上还是客户端没连上服务器。
+  const [recFrom, setRecFrom] = useState<RemoteSourceState | null>(null);
+  const [usingBuiltin, setUsingBuiltin] = useState(false);
+  const [customSaveError, setCustomSaveError] = useState("");
 
   useEffect(() => {
     setRecLimit(REC_PAGE);
@@ -488,11 +496,19 @@ function OfficialToolSection({
 
   useEffect(() => {
     let cancelled = false;
-    invoke<OfficialRecommendation[]>("get_recommendations")
-      .then((list) => {
-        if (!cancelled && Array.isArray(list) && list.length > 0) setItems(list);
-      })
-      .catch(() => {});
+    (async () => {
+      let onOnline = false;
+      try {
+        const list = await invoke<OfficialRecommendation[]>("get_recommendations");
+        onOnline = Array.isArray(list) && list.length > 0;
+        if (onOnline && !cancelled) setItems(list);
+      } catch {
+        onOnline = false;
+      }
+      if (cancelled) return;
+      setUsingBuiltin(!onOnline);
+      setRecFrom(await remoteSource("recommendations"));
+    })();
     return () => {
       cancelled = true;
     };
@@ -513,14 +529,23 @@ function OfficialToolSection({
   const persistCustom = useCallback(async (next: CustomRecommendation[]) => {
     setCustomItems(next);
     try {
-      await store.set(CUSTOM_RECOMMEND_KEY, next);
-      await store.save();
-    } catch {
-      /* ignore */
+// 卡住不返回也要有个上限：不然弹窗永远关不掉，玩家只看到点了没反应
+            await Promise.race([
+              (async () => {
+                await store.set(CUSTOM_RECOMMEND_KEY, next);
+                await store.save();
+              })(),
+              new Promise((_, rej) => setTimeout(() => rej(new Error("写入本机设置超时")), 5000)),
+            ]);
+
+      setCustomSaveError("");
+    } catch (e) {
+      // 静默失败是这段最难查的地方：条目当场看得见，重启就没了
+      setCustomSaveError(String((e as { message?: string })?.message || e));
     }
   }, []);
 
-  const addCustom = useCallback(() => {
+  const addCustom = useCallback(async () => {
     const name = draft.name.trim();
     const url = draft.url.trim();
     if (!name) {
@@ -531,9 +556,14 @@ function OfficialToolSection({
       toast({ title: t("tools.customUrlRequired") || "请填写以 http(s) 开头的链接", status: "warning", duration: 1800, isClosable: false });
       return;
     }
-    const next = [{ name, url, desc: draft.desc.trim(), icon: draft.icon.trim(), recommended: draft.recommended }, ...customItems];
-    void persistCustom(next);
-    setDraft({ name: "", desc: "", url: "", icon: "", recommended: true });
+    const exists = (it: { url?: string }) => (it.url || "").replace(/\/+$/, "") === url.replace(/\/+$/, "");
+    if (customItems.some(exists) || items.some(exists)) {
+      toast({ title: t("tools.customDuplicated") || "这条链接已经在列表里了", status: "warning", duration: 1600, isClosable: false });
+      return;
+    }
+    const next = [{ name, url, desc: draft.desc.trim(), icon: draft.icon.trim(), cat: draft.cat, recommended: draft.recommended }, ...customItems];
+    await persistCustom(next);
+    setDraft({ name: "", desc: "", url: "", icon: "", cat: "other", recommended: true });
     onClose();
   }, [draft, customItems, persistCustom, onClose, t, toast]);
 
@@ -559,15 +589,19 @@ function OfficialToolSection({
   const matchKw = (it: OfficialRecommendation) =>
     !kw || it.name.toLowerCase().includes(kw) || (it.desc || "").toLowerCase().includes(kw);
   // 本机条目不参与分类（用户没地方选分类），只跟着搜索词走
+  const inCat = (it: { cat?: string }) => recCat === "all" || recCatOf(it.cat) === recCat;
   const merged: CustomRecommendation[] = [
-    ...customItems.filter(matchKw),
-    ...items
-      .filter((it) => (recCat === "all" || recCatOf(it.cat) === recCat) && matchKw(it))
+    ...customItems.filter((it) => inCat(it) && matchKw(it)),
+    ...items.filter((it) => inCat(it) && matchKw(it))
       .map((it) => ({ ...it, recommended: true })),
   ];
   const shown = merged.slice(0, recLimit);
   const rest = merged.length - shown.length;
-  const catCount = (c: string) => (c === "all" ? items.length : items.filter((it) => recCatOf(it.cat) === c).length);
+  // 计数把本机条目一起算进去：只算线上那部分会让人以为"我加的那条不见了"
+  const catCount = (c: string) => {
+    const hit = (it: { cat?: string }) => (c === "all" ? true : recCatOf(it.cat) === c);
+    return items.filter(hit).length + customItems.filter(hit).length;
+  };
 
   return (
     <Box mb={8}>
@@ -575,8 +609,9 @@ function OfficialToolSection({
         <Text fontSize={"lg"} fontWeight={"bold"} color={sectionTitleColor}>
           {t("tools.officialTools")}
         </Text>
-        <Text fontSize={"xs"} color={descColor}>
-          {items.length}
+        <Text fontSize={"2xs"} color={descColor} title={recFrom ? sourceLine({ ok: recFrom.ok, host: recFrom.host, last_ok_ms: recFrom.last_ok_ms, error: recFrom.error }) : ""}>
+          {catCount("all")}
+          {usingBuiltin ? t("tools.recSourceBuiltin") || "· 内置列表，没连上服务器" : recFrom?.ok ? "· " + sourceLine({ ok: true, host: recFrom.host, last_ok_ms: recFrom.last_ok_ms }) : ""}
         </Text>
         <Box flex={1} />
         <InputGroup size="sm" maxW={"240px"}>
@@ -604,7 +639,12 @@ function OfficialToolSection({
           </Button>
         </Tooltip>
       </HStack>
-      <Divider borderColor={dividerColor} mb={3} />
+      {customSaveError && (
+        <Text fontSize="2xs" color="tomato" mb={2}>
+          {(t("tools.customSaveFailed") || "这条没能存到本机，重启后会丢：") + customSaveError}
+        </Text>
+      )}
+      <Divider borderColor={dividerColor} mb={3}/>
       <HStack spacing={1.5} mb={4} flexWrap="wrap">
         {["all", ...REC_CATS].map((c) => {
           const n = catCount(c);
@@ -641,7 +681,7 @@ function OfficialToolSection({
             </Text>
           );
           return (
-          <LiquidGlassToolCard key={item.url} size={"md"} onClick={() => openLink(item.url)}>
+          <LiquidGlassToolCard key={(customItems.some((c) => c.url === item.url) ? "本机:" : "线上:") + item.url} size={"md"} onClick={() => openLink(item.url)}>
             <VStack align={"start"} spacing={3} h="full">
               <Flex
                 h={12}
@@ -746,6 +786,18 @@ function OfficialToolSection({
                   onChange={(e) => setDraft((d) => ({ ...d, url: e.target.value }))}
                   placeholder="https://example.com/"
                 />
+              </FormControl>
+              <FormControl>
+                <FormLabel fontSize="sm">{t("tools.customCat") || "分类"}</FormLabel>
+                <Select
+                  size="sm"
+                  value={draft.cat}
+                  onChange={(e) => setDraft((d) => ({ ...d, cat: e.target.value }))}
+                >
+                  {REC_CATS.map((c) => (
+                    <option key={c} value={c}>{t(`tools.recCat.${c}`)}</option>
+                  ))}
+                </Select>
               </FormControl>
               <FormControl>
                 <FormLabel fontSize="sm">{t("tools.customDesc") || "简介"}</FormLabel>

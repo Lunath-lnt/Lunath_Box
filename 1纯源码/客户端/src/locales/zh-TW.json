@@ -767,6 +767,10 @@
     "recSearchPlaceholder": "搜尋推薦工具",
     "recShowMore": "顯示更多",
     "recNoMatch": "沒有符合條件的推薦工具",
+    "recSourceBuiltin": "· 內建清單，沒連上伺服器",
+    "customDuplicated": "这条連結已經在清單裡了",
+    "customSaveFailed": "这条没法存到本機，重啟後會丟：",
+    "customCat": "分類",
     "officialTools": "官方推薦",
     "recommended": "推薦",
     "tools": {
