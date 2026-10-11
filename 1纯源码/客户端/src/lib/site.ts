@@ -95,10 +95,44 @@ function hhmm(ms: number): string {
   return p(d.getHours()) + ":" + p(d.getMinutes());
 }
 
+function ymdhm(ms: number): string {
+  if (!ms) return "";
+  const d = new Date(ms);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
 /** 一行来源说明：连上用"来自 域名 · 时间"，连不上直说没连上并给原因 */
 export function sourceLine(s: { ok: boolean; base?: string; host?: string; at?: number; last_ok_ms?: number; error?: string; fallback_used?: boolean }): string {
   const host = s.base || s.host || "";
   const time = hhmm(s.at ?? s.last_ok_ms ?? 0);
   if (s.ok) return `来自 ${host}${time ? " · " + time : ""}${s.fallback_used ? "（旧域名兜底）" : ""}`;
   return `没连上服务器${s.error ? "：" + s.error : ""}`;
+}
+
+export interface AnnouncementSource {
+  source: string;
+  stale: boolean;
+  host: string;
+  fallback_used: boolean;
+  fetched_at_ms: number;
+  error: string;
+}
+
+/** 公告来源说明：缓存兜底要明确标出缓存时间和网络失败原因 */
+export function announcementSourceLine(s: AnnouncementSource): string {
+  const source = (s.source || "").toLowerCase();
+  if (source === "cache" || s.stale) {
+    const when = ymdhm(s.fetched_at_ms);
+    return `显示${when ? " " + when : ""}的缓存内容，没连上服务器${s.error ? "：" + s.error : ""}`;
+  }
+  if (source === "none") {
+    return `没有缓存，没连上服务器${s.error ? "：" + s.error : ""}`;
+  }
+  return sourceLine({
+    ok: true,
+    host: s.host,
+    last_ok_ms: s.fetched_at_ms,
+    fallback_used: s.fallback_used,
+  });
 }

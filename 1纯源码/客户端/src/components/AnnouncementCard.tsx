@@ -2,7 +2,7 @@ import { Box, Text, VStack, useColorModeValue, Modal, ModalOverlay, ModalContent
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
-import { remoteSource, sourceLine } from "@/lib/site";
+import { announcementSourceLine } from "@/lib/site";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
 import { useBackground } from "@/contexts/background-context";
 import { store } from "@/lib/store";
@@ -17,6 +17,12 @@ interface Announcement {
 interface AnnouncementResponse {
   version: number;
   announce_list: Announcement[];
+  source: string;
+  stale: boolean;
+  host: string;
+  fallback_used: boolean;
+  fetched_at_ms: number;
+  error: string;
 }
 
 export function useAnnouncementEnabled() {
@@ -67,9 +73,7 @@ export function AnnouncementCard() {
       try {
         const response = await invoke<AnnouncementResponse>("get_announcements");
         setAnnouncements(response.announce_list);
-        remoteSource("notice").then((st) => {
-          if (st) setSrcText(sourceLine({ ok: st.ok, host: st.host, last_ok_ms: st.last_ok_ms, error: st.error }));
-        });
+        setSrcText(announcementSourceLine(response));
 
         // 优先从 store 读取，兼容旧 localStorage
         let lastReadTime = await store.get<string>("lunathbox_announcement_last_read");
@@ -86,6 +90,7 @@ export function AnnouncementCard() {
         }
       } catch (e) {
         console.error("Failed to fetch announcements:", e);
+        setSrcText(`没连上服务器：${String(e)}`);
       }
     };
     fetchAnnouncements();
@@ -97,6 +102,7 @@ export function AnnouncementCard() {
     try {
       const response = await invoke<AnnouncementResponse>("get_announcements");
       setAnnouncements(response.announce_list);
+      setSrcText(announcementSourceLine(response));
       const now = new Date().toISOString();
       localStorage.setItem("lunathbox_announcement_last_read", now);
       await store.set("lunathbox_announcement_last_read", now);
@@ -104,6 +110,7 @@ export function AnnouncementCard() {
       setHasUnread(false);
     } catch (e) {
       console.error("Failed to fetch announcements:", e);
+      setSrcText(`没连上服务器：${String(e)}`);
     } finally {
       setLoading(false);
     }

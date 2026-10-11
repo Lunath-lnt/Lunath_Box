@@ -59,6 +59,10 @@ fn record(name: &str, ok: bool, host: &str, fallback_used: bool, err: &str) {
         entry.host = host.to_string();
         entry.fallback_used = fallback_used;
         entry.last_ok_ms = now_ms();
+    } else {
+        // 失败时按 SourceStatus 的约定清空当前基址，避免界面把上一次成功的 host 当成这次用的
+        entry.host.clear();
+        entry.fallback_used = false;
     }
 }
 
@@ -71,7 +75,13 @@ pub async fn fetch_text(name: &str, path: &str) -> Result<(String, String), Stri
     {
         Ok(c) => c,
         Err(e) => {
-            record(name, false, "", false, &format!("HTTP 客户端创建失败: {}", e));
+            record(
+                name,
+                false,
+                "",
+                false,
+                &format!("HTTP 客户端创建失败: {}", e),
+            );
             return Err(format!("Failed to create HTTP client: {}", e));
         }
     };

@@ -595,8 +595,8 @@ function cgRender(){
   const tb=$("#cg-table tbody");
   tb.innerHTML=window.__cg.map((e,i)=>{
     const sum=(e.groups||[]).map(g=>g.label+" "+(g.items||[]).length).join(" · ");
-    const asset=e.asset?`<span class="nolink">${e.asset.name||"下载"}</span>`:"—";
-    return `<tr><td><b>${e.latest?'[最新] ':''}${e.version}</b></td><td>${e.date}</td><td>${sum||'—'}</td><td>${asset}</td>
+    const asset=e.asset?`<span class="nolink">${esc(e.asset.name||"下载")}</span>`:"—";
+    return `<tr><td><b>${e.latest?'[最新] ':''}${esc(e.version)}</b></td><td>${esc(e.date)}</td><td>${esc(sum)||'—'}</td><td>${asset}</td>
       <td><button class="btn d sm" onclick="cgDel(${i})">删除</button></td></tr>`;
   }).join("");
 }
@@ -695,7 +695,7 @@ function dlTestLinks(){
 
 /* ---- 配装 ---- */
 async function loLoad(){const list=await fetch("/api/admin/loadouts",{headers:hd()}).then(r=>{if(!guard(r))return [];return r.json()}).catch(()=>[]);
-  $("#lo-table tbody").innerHTML=(list||[]).map(l=>`<tr><td>${l.id}</td><td>${l.weapon_name} <span class="tag ghost">类${l.category_id}</span></td><td>${l.code}</td><td>${l.likes}</td><td>${l.status}</td>
+  $("#lo-table tbody").innerHTML=(list||[]).map(l=>`<tr><td>${esc(l.id)}</td><td>${esc(l.weapon_name)} <span class="tag ghost">类${esc(l.category_id)}</span></td><td>${esc(l.code)}</td><td>${esc(l.likes)}</td><td>${esc(l.status)}</td>
    <td><button class="btn g sm" onclick="loLike(${l.id})">赞</button> <button class="btn d sm" onclick="loDel(${l.id})">删</button></td></tr>`).join("");
 }
 function loAdd(){const b={category_id:$("#lo-cat").value,weapon_name:$("#lo-wp").value.trim(),code:$("#lo-code").value.trim(),description:$("#lo-desc").value.trim(),cost:0};if(!b.weapon_name)return toast("填武器名",1);

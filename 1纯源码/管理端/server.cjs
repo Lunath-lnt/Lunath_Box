@@ -542,10 +542,12 @@ const server = http.createServer(async (req, res) => {
       // 公开写入必须自带护栏（长度上限 + 每 IP 限频 + 总量上限），否则一条脚本即可撑爆 JSON 文件。
       const b = await readJson(req, res, 64e3);
       if (b === undefined) return;
-      const weapon = String(b.weapon_name || "").trim().slice(0, 60);
-      const code = String(b.code || "").trim().slice(0, 120);
-      const desc = String(b.description || "").trim().slice(0, 500);
-      const author = String(b.author || "Lunath").trim().slice(0, 40) || "Lunath";
+      // 投稿是公开写入：去掉尖括号，作为渲染端转义之外的第二道防线。
+      const strip = (v) => String(v || "").replace(/[<>]/g, "").trim();
+      const weapon = strip(b.weapon_name).slice(0, 60);
+      const code = strip(b.code).slice(0, 120);
+      const desc = strip(b.description).slice(0, 500);
+      const author = strip(b.author).slice(0, 40) || "Lunath";
       if (!weapon || !code) return sendText(res, 400, "weapon_name and code required");
       const ip = clientIp(req);
       if (rateLimited("loadout:post:" + ip, 3, 10 * 60 * 1000)) {
