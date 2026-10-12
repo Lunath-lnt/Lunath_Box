@@ -1348,3 +1348,14 @@ G 全部完成后，把整个主文件夹复制回 D:\Lunath_项目结果产品\
 7 因修改了源码，安装包已重新构建并重装，2发布版 下 Lunath_Box_12.0.2.exe 与 SHA256_12.0.2.txt 已同步为新构建结果（SHA256 3FD3AD23C92389883565D4F5F760C783B8CF10758D75C87E90C1EDC95DD828ED）。2发布版 同时保留 12.0.0 安装包作回滚点，验证通过后再决定是否清理。
 8 未验证：Tauri dev 模式下的真实探测结果（线路画像显示、DNS 延迟排序、自定义 DNS 回车测试）尚未实测，dev 首次编译需较长时间；仓库 README 记载该机历史上多次出现应用内浏览器视口 0x0 导致桌面坐标点击落不中的问题，本轮改计划用 DevTools 控制台直连 WebView 读取渲染结果来验证，避开坐标点击。
 9 回滚方式：删除本轮新增文件（dns_probe.rs、DnsProbePage.tsx、2发布版 下 12.0.2 两个文件、重启续作交接.txt、系统诊断记录_20261012.txt），还原 App.tsx、BuiltinToolsPage.tsx、lib.rs、network_optimize.rs、六个 locale 与 11 处版本清单，执行 version:set 12.0.1；卸载安装版并重装 2发布版\Lunath_Box_12.0.0.exe 即可回到旧版。
+
+二十 12.0.2 发布闭环：安装包、开源推送、服务器上线、结果交付（2026-10-12）
+1 主程序重建：上一轮修完非 Tauri 环境判空缺陷后只重建了前端，exe 里内嵌的仍是修复前的前端（旧 chunk aXgjxo5u）。本轮补跑 Tauri release 构建，新 exe 内嵌 chunk 变为 CuvlL7Qy，旧 chunk 已消失。另把 dns_probe.rs 的阻塞式 UDP 收发统一改为 spawn_blocking，避免 15 个 DNS 并发时占满 tokio 工作线程把界面卡死（原实现漏了这一步，项目既有 test_dns_latency 就是这么写的）。
+2 安装包：Lunath_Box_12.0.2.exe 62.44 MB，SHA256 9D202BC47000E12826071257364CF9671666B27FACB3DF12C1F5A6B731DB2677。静默安装退出码 0，注册表 DisplayVersion 12.0.2，Program Files 里主程序 SHA256 与构建产物逐字节一致。
+3 GitCode 开源：两次提交。f19e68c 新增 DNS 连通性测试（29 文件，1242 增 25 删），85ed084 线上更新数据加入 v12.0.2 条目。远端 main 回读与本地 HEAD 一致。第一次提交曾把 de/fr/ja/zh-TW 四个 locale 的行尾从 CRLF 改成 LF，导致 diff 虚增到 11810 行；已用 git -c core.autocrlf=false 重新暂存并按原行尾重建，修正后每个 locale 的真实差异只有 33 行。
+4 服务器上线：备份到 /root/backups/box-12.0.2-20261012-051430/（changelog.json、downloads.json、Lunath_Box_12.0.0.exe）。上传 Lunath_Box_12.0.2.exe（65474560 字节）与两份配置。线上验证：api/releases/latest 返回 v12.0.2、changelog 93 条且 v12.0.1 未丢、badge 91 条、公网下载 206、MZ 头正确、sha256sum 与本地一致、公网整包重下同哈希（端到端通过）。首页 200、api/status 200、changelog.html 200、download.html 200。
+5 修正一次自己造成的数据风险：更新线上 changelog 时最初以线上 91 条为基础插入，导致线上原本缺失的 v12.0.1 被跳过、且用 JSON 重写丢掉了 88 条的 badge 字段。改为以仓库 HEAD（含 v12.0.1 与完整 badge）为基础插入 v12.0.2，逐条校验除新增外零差异后重新上传，线上现为 93 条。
+6 结果交付：工作目录里含 24.21 GB 编译产物（target、node_modules、dist），按「只交整理后的纯源码」要求用 robocopy 排除 node_modules/target/dist/obj/bin 后产出交付版，1335 文件 151.8 MB（原始 29710 文件 2938.8 MB）。复制到 D:\Lunath_项目结果产品\DeepSeek_Harness\Lunath_Box_v12.0.2，文件数、体积、安装包哈希三项校验一致。
+7 README.md 当前版本已由 12.0.1 更新为 12.0.2。
+8 未做：旧版目录 Lunath_Box_v12.0.0（29710 文件 2938.8 MB）未删除。原因是它是用户提供的原始目录、不是本次任务产生的文件，且指令第六条禁止递归删除；已生成 29710 行完整清单存于工作目录，等用户决定是否清理。
+9 环境备注：MSVC 链接器需先 call C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat；构建统一用 CARGO_BUILD_JOBS=4 并低优先级后台跑，避免抢占用户游戏资源；本机页面文件已改为系统自动管理（需重启生效），用于解决内存提交上限被压穿导致的应用集体重启。
