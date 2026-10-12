@@ -1799,7 +1799,8 @@
     "screenshotDesc": "全局热键截屏，也能逐屏滚动拼长图，格式与保存目录共用",
     "keyRolloverDesc": "统计同时按下的键数，验证键盘无冲",
     "pinWindowDesc": "把任意窗口钉在最前面或取消置顶",
-    "clipboardHistoryDesc": "回看本次复制过的文本并一键取回"
+    "clipboardHistoryDesc": "回看本次复制过的文本并一键取回",
+    "dnsProbeDesc": "探测线路归属并批量测试 DNS 延迟与丢包，选出最稳的 DNS"
   },
   "contextMenu": {
     "guardTab": "右键菜单防护",
@@ -4123,5 +4124,35 @@
     "empty": "还没有读到进程数据，点重新统计",
     "instances": "{{n}} 个进程",
     "note": "统计的是各进程的工作集内存，同一程序的多个进程（如浏览器）合并后更能反映真实占用。结束进程请去任务管理器或游戏进程优化页，本页不提供结束操作。"
+  },
+  "dnsProbe": {
+    "title": "DNS 连通性测试",
+    "desc": "先看你在哪、走的是什么线路，再据此挑一批 DNS 测延迟和丢包，选出最稳的那个；也可以自己填一个 DNS 单独测它是否还活着。",
+    "linkProfile": "线路画像",
+    "profileLoading": "正在探测线路信息...",
+    "unknownLocation": "位置未知",
+    "publicIp": "公网 IP",
+    "source": "来源",
+    "recommendHint": "国内线路会优先推国内公共 DNS，海外机房反过来推国际公共 DNS；结论只按实测延迟排序，不代表绝对解析速度。",
+    "customTitle": "测试指定的 DNS",
+    "customPlaceholder": "输入 DNS 服务器 IP，如 223.5.5.5",
+    "testIt": "测一下",
+    "results": "探测结果",
+    "best": "最稳",
+    "probe": "开始探测",
+    "retestAll": "重新探测",
+    "probing": "探测中...",
+    "noResult": "还没有结果，点「开始探测」或「重新探测」",
+    "emptyResult": "没有拿到探测结果，请检查输入的 IP",
+    "ok": "可用",
+    "dead": "不可达",
+    "avg": "平均",
+    "min": "最低",
+    "loss": "丢包",
+    "rounds": "成功轮数",
+    "hijacked": "应答来自其它地址，疑似被本地代理或安全软件劫持",
+    "via": "经过网卡",
+    "note": "探测只发送标准 DNS 查询报文（查询根域 NS 记录），不改动系统 DNS 设置；结论受当时网络状况影响，建议多测两次取稳定值。",
+    "notInApp": "当前不在 Lunath Box 程序内运行，探测需要调用桌面端接口。请在客户端「内置工具 → DNS 连通性测试」里使用。"
   }
 }

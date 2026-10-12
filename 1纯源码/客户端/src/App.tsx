@@ -62,6 +62,7 @@ const ColorPickerPage = lazy(() => import("./pages/ColorPickerPage"));
 const MousePollingPage = lazy(() => import("./pages/MousePollingPage"));
 const AiImagePage = lazy(() => import("./pages/AiImagePage"));
 const DiskBenchmarkPage = lazy(() => import("./pages/DiskBenchmarkPage"));
+const DnsProbePage = lazy(() => import("./pages/DnsProbePage"));
 const PingMonitorPage = lazy(() => import("./pages/PingMonitorPage"));
 const SystemCheckupPage = lazy(() => import("./pages/SystemCheckupPage"));
 const RollbackCenterPage = lazy(() => import("./pages/RollbackCenterPage"));
@@ -535,6 +536,12 @@ function App() {
                     path="/disk-benchmark"
                     element={
                       <DiskBenchmarkPage />
+                    }
+                  />
+                  <Route
+                    path="/dns-probe"
+                    element={
+                      <DnsProbePage />
                     }
                   />
                   <Route

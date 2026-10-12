@@ -1954,7 +1954,8 @@
     "screenshotDesc": "Global hotkey capture, or scroll-stitch a long image; shared format and save folder",
     "keyRolloverDesc": "Count keys held at once to verify N-key rollover",
     "pinWindowDesc": "Pin any window on top, or release it",
-    "clipboardHistoryDesc": "Review this session's copied text and restore it"
+    "clipboardHistoryDesc": "Review this session's copied text and restore it",
+    "dnsProbeDesc": "Detect line type and probe DNS latency and packet loss to pick the steadiest DNS"
   },
   "contextMenu": {
     "guardTab": "Menu Guard",
@@ -4125,5 +4126,35 @@
     "empty": "No process data yet - press Re-scan",
     "instances": "{{n}} processes",
     "note": "Working-set memory per process. Grouping one application's many processes (a browser, for example) shows the real cost better. Ending processes is not offered here - use Task Manager or the game process page."
+  },
+  "dnsProbe": {
+    "title": "DNS Connectivity Test",
+    "desc": "Detects where you are and what kind of line you are on, then probes a batch of DNS servers for latency and packet loss to pick the steadiest one. You can also enter a single DNS server and check whether it is still alive.",
+    "linkProfile": "Link profile",
+    "profileLoading": "Detecting line info...",
+    "unknownLocation": "Location unknown",
+    "publicIp": "Public IP",
+    "source": "Source",
+    "recommendHint": "Domestic lines prefer domestic public DNS, overseas data centers prefer international public DNS. Results are ranked by measured latency only and do not guarantee absolute resolution speed.",
+    "customTitle": "Test a specific DNS",
+    "customPlaceholder": "Enter a DNS server IP, e.g. 223.5.5.5",
+    "testIt": "Test it",
+    "results": "Results",
+    "best": "Steadiest",
+    "probe": "Run probe",
+    "retestAll": "Re-probe",
+    "probing": "Probing...",
+    "noResult": "No results yet. Click Run probe or Re-probe.",
+    "emptyResult": "No result returned. Check the IP you entered.",
+    "ok": "Reachable",
+    "dead": "Unreachable",
+    "avg": "Avg",
+    "min": "Min",
+    "loss": "Loss",
+    "rounds": "OK rounds",
+    "hijacked": "The answer came from a different address, likely intercepted by a local proxy or security software",
+    "via": "Via adapter",
+    "note": "Probing only sends standard DNS query packets (an NS query for the root zone) and does not change system DNS settings. Results depend on network conditions at the time, so probe more than once for a stable value.",
+    "notInApp": "This page is not running inside the Lunath Box app; probing requires the desktop interface. Use it from Built-in tools → DNS Connectivity Test in the client."
   }
 }

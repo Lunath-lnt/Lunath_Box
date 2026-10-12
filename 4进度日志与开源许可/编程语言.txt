@@ -11,3 +11,4 @@ HTML、CSS 和 JavaScript 位于 1纯源码\管理端\admin。
 JavaScript 位于 1纯源码\管理端\server.cjs。
 接口配置位于 1纯源码\管理端\data\config，后端默认端口为 5216，仅监听本机地址 127.0.0.1。
 运行时数据位于 1纯源码\管理端\data（心声墙留言 mood_posts.json、反馈 feedback.json），由后端自动读写。
+Rust 位于 1纯源码\客户端\src-tauri\src\dns_probe.rs，负责线路画像、DNS 候选推荐与 DNS 健康探测。

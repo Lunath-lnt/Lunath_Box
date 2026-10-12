@@ -1293,3 +1293,58 @@ Chakra 的 Modal 默认 scrollBehavior="outside"，靠文档滚动；本程序 #
 2 确认第二个 P0 冲突：两份指令要求新版本完成后删除旧代码与旧发布版，但仓库 README 明确要求保留全部历史版本，2发布版还保存历史发行说明、截图与 12.0.0 安装包；本轮不删任何历史文件。另一个高风险条款是直接递归删除 bin、obj、vendor、dist、build、target 与任意重复文件，bin、vendor 可能是依赖，dist 可能是发布网页，同内容图标也可能服务不同发布路径，因此只允许清除经 git check-ignore 确认且可再生的精确缓存目录。
 3 识别出自动打包、自动 push、全局禁止文档出现服务器地址或端口、强制自制线条图标等条款的副作用：文档改动不应重编安装包；公开上传需要明确授权；应防的是密钥与口令而不是公开域名和源码路径；品牌图标属于必要识别资源，不能统一去色或重画。
 4 已执行的整理：README.md 当前版本从 10.7.1 修正到 12.0.1；新增 4进度日志与开源许可\整理规则_安全执行版.txt，记录两份桌面指令的 SHA256、负优化清单与本仓库安全落地规则；未移动、未重命名、未删除文件。本轮为纯文档整理，不生成安装包、不打标签、不创建发行版。
+
+十八 DNS 连通性测试内置工具（2026-10-12）
+1 需求来源：用户要求在「网络优化」那一块增加内置工具 DNS 连通性测试，能尝试定位地理位置和宽带类型，使用地理位置最稳定的 DNS，并可以输入特定 DNS 测试是否挂了；同时要求每个改动递增 0.0.1 版本。
+2 落点选择：没有塞进 NetworkOptimizerPage。理由是那一页的主职责是「改系统网络参数与切换 DNS」，而本次工具是「只读探测 + 给结论」，混在一起会让一页同时承担写操作和只读诊断两类语义。按项目现有惯例做成独立内置工具页 DnsProbePage（路由 /dns-probe，内置工具入口图标 Radar），与磁盘测速、Ping 监测等同级。
+3 Rust 侧新增 1纯源码\客户端\src-tauri\src\dns_probe.rs，三个命令：probe_link_profile 查线路画像（公网 IP、国家省市、ASN、组织、线路类型），suggest_dns_candidates 按线路类型给候选 DNS 列表，probe_dns_batch 对一批 DNS 并发探测。线路画像走 ip-api.com、api.ip.sb、ipinfo.io 三源 fallback，全部失败退到 4.ipw.cn / ip.3322.net 只取 IP；线路类型按 ASN 与组织名关键词分为家庭宽带、移动网络、机房线路、未能识别四类。
+4 候选 DNS 分国内与国际两组共 15 个：国内线路国内 DNS 在前、国际 DNS 仅作对照，机房线路反过来。不把海外 DNS 强推给国内家宽，这是本次排序的核心规则。探测对每个 DNS 发 4 轮标准 DNS 查询报文（查询根域 NS 记录，与既有 test_dns_latency 同一报文格式），单轮超时 1200ms，整体 7.2s 上限，汇总平均/最低延迟、丢包率、成功轮数、应答来源与实际经过网卡。应答来源与查询目标不一致即判定被本地代理或安全软件劫持。
+5 为复用既有能力，network_optimize.rs 的 route_interface_name 与 is_valid_ipv4 由私有改为 pub(crate)；lib.rs 增加 mod dns_probe 与三个命令注册。
+6 前端新增 src\pages\DnsProbePage.tsx：进入页面先拉线路画像，画像到手自动跑一轮批量探测，用户进来就能看到结论；结果按「可达优先、延迟升序、丢包升序」排序，最稳的那个高亮描边并在标题旁给出徽章。自定义 DNS 输入框回车即测，测完合并进结果列表并重新排序。六个语言（zh、zh-TW、en、ja、de、fr）的 dnsProbe 文案与 builtinTools.dnsProbeDesc 均已补齐。
+7 App.tsx 增加 /dns-probe 路由与懒加载；BuiltinToolsPage 的 defaultTools 在 disk-benchmark 之后插入 dns-probe 条目（图标 Radar，色值 #0EA5E9）。全局搜索与其它入口无需改动，已验证全仓无第二处登记内置工具列表。
+8 版本 12.0.1 → 12.0.2，package.json 单一真值，version:set 同步 11 个下游声明，version:check 输出「一致: 12.0.2（11 处）」。
+9 验证：cargo check 退出 0（本模块零 warning，仓库存量 6 条 unused import 警告均在 recommendations.rs、downloader.rs、sponsor.rs、contributor.rs、community_tools.rs，非本轮引入）；tsc --noEmit 退出 0；vite build 通过，产物含 DnsProbePage-aXgjxo5u.js chunk。
+10 未验证：Tauri release 安装包未在本次会话内产出（构建耗时超出单次工具时间上限，改为后台任务继续跑）；真机窗口内的页面点击与探测结果未实测，需装包后在「内置工具 → DNS 连通性测试」里人工确认。管理端与网站后端无改动，未重新构建。
+11 回滚方式：删除 dns_probe.rs、DnsProbePage.tsx、App.tsx 与 BuiltinToolsPage.tsx 的本轮新增行、六个 locale 的 dnsProbe 段，并把 package.json 版本改回 12.0.1 后执行 version:set；原整理目录 D:\Lunath_项目结果产品\DeepSeek_Harness\Lunath_Box_v12.0.0 未改动，可直接覆盖回滚。
+
+重启后续作交接（2026-10-12 中午）
+
+本次会话已完成的：
+1 桌面两份指令已加关联段落：AI指令v1.4.2_精简版.txt 追加第二十三、二十四条，AI源码整理v1.7.txt 追加第二十、二十一条。两份仍各自独立成文、可单独使用，只写明分工与「取件-改版本-覆盖回结果产品目录」这条链路。
+2 项目已从 D:\Lunath_项目结果产品\DeepSeek_Harness\Lunath_Box_v12.0.0 复制到工作目录 D:\Lunath_AI\DeepSeek_Harness\Lunath_Box_v12.0.0，原目录未动。
+3 新增内置工具 DNS 连通性测试（DnsProbePage + dns_probe.rs），版本 12.0.1 → 12.0.2，11 处清单已同步。
+4 验证已过：cargo check 退出 0、tsc --noEmit 退出 0、vite build 通过（产物含 DnsProbePage-aXgjxo5u.js）、Tauri release 主程序 lunathbox.exe 83,517,440 字节构建成功并真机启动过（窗口标题为 Lunath Box 12.0.2）。
+5 文档已更新：更新日志.txt 加 v12.0.2 段、编程语言.txt 加 dns_probe.rs 行、进度记录.txt 加第十八节。
+
+重启后要接着做的（按顺序）：
+A 复述并遵守两份桌面指令（AI指令v1.4.2_精简版.txt 与 AI源码整理v1.7.txt），本轮已在两文件里写好互相关联的条款。
+B 重新读 D:\Lunath_AI\DeepSeek_Harness\Lunath_Box_v12.0.0\4进度日志与开源许可\进度记录.txt 第十八节，掌握本轮改了什么。
+C 需要真机点一遍新页面：内置工具 → DNS 连通性测试（路由 /dns-probe）。重点看线路画像是否显示地区与宽带类型、DNS 结果列表是否按延迟排序并高亮最稳的那个、自定义 DNS 输入框回车是否生效。上次会话只做到程序启动成功，页面内点击未实测。
+D 打 NSIS 安装包：上次 tauri build 只产出了主程序 lunathbox.exe，bundle 目录没生成（后台构建时误删了批处理文件导致打包阶段中断）。重跑时要保留批处理文件直到构建结束。
+E 用户明确要求上传：完成后 push 到 GitCode 远端 https://gitcode.com/Lunath/Lunath_Box.git （当前 main 分支 HEAD 为 48f9324），开源内容不得含任何密钥。远端凭据若失效，问用户要，不要自己造。
+F 用户明确要求上传到服务器：服务器信息见桌面 服务器状况.txt。上传前先确认没有其它会话在改这台机，改动前备份到 /root/backups/ 并带日期后缀。管理端部署用 deploy.sh，改 nginx 必须 nginx -t 通过再 reload，禁 iptables -F，禁改任何密码。
+G 全部完成后，把整个主文件夹复制回 D:\Lunath_项目结果产品\DeepSeek_Harness\ 覆盖同名目录 Lunath_Box_v12.0.0（是复制覆盖，不是移动；原目录先留着当回滚点，验证通过再决定是否清理旧版）。
+
+本轮改动的文件清单（回滚用）：
+  1纯源码\客户端\src-tauri\src\dns_probe.rs（新增）
+  1纯源码\客户端\src\pages\DnsProbePage.tsx（新增）
+  1纯源码\客户端\src-tauri\src\lib.rs（mod 与命令注册）
+  1纯源码\客户端\src-tauri\src\network_optimize.rs（两个函数改 pub(crate)）
+  1纯源码\客户端\src\App.tsx（/dns-probe 路由）
+  1纯源码\客户端\src\pages\BuiltinToolsPage.tsx（工具入口）
+  1纯源码\客户端\src\locales\{zh,zh-TW,en,ja,de,fr}.json（dnsProbe 段）
+  11 处版本清单（package.json / tauri.conf.json / Cargo.toml / Cargo.lock）
+  4进度日志与开源许可\{更新日志.txt, 编程语言.txt, 进度记录.txt}
+
+环境备注：MSVC 链接器在 C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat，跑 cargo 前必须 call 它，否则报 linker link.exe not found。Node 在 C:\Program Files\nodejs\node.exe，工具进程 PATH 为空，所有命令要用绝对路径。
+
+十九 12.0.2 安装包产出、真机安装与非 Tauri 环境兜底（2026-10-12）
+1 安装包构建链路补全：客户端 bundle.active 为 false（项目约定安装包不走 Tauri 自动打包），正确链路是先 pack-payload.ps1 再 build-installer.ps1。上一轮只跑了 tauri build 所以没有安装包，本轮按项目自身流程走通。
+2 卸载器缺失处理：uninstaller 目录没有 node_modules，npm install 撞上 framer-motion@11.18.2 与 react@19.0.0 的 peer 冲突（peerOptional 要求 react ^18.0.0 || ^19.5.2）。改用 npm ci 按仓库里已有的 package-lock.json 安装，160 包成功，仅剩 peer 警告不阻塞。
+3 产物：uninstlunathbox.exe 11.09 MB；lunathbox.exe 79.65 MB；Lunath_Box_12.0.2.exe 62.44 MB（payload.zip 347 个文件 58.0 MB）。
+4 真机安装验证：静默 /S 安装退出码 0；注册表 DisplayVersion 12.0.2；安装目录 C:\Program Files\LunathBox；Program Files 里的主程序 SHA256 与构建产物一致（E3797A06D631C92608C78615378BACB5AE0E94E2B78A4B5216A4399EC606DF92）；卸载器、monitor、resources、aq_registry 等随包文件齐全。
+5 页面渲染验证（浏览器环境，vite preview 5199 端口 + chrome-devtools 读 DOM）：/dns-probe 路由可达，页面标题「DNS 连通性测试」，说明文案、线路画像区块、自定义 DNS 输入框、探测结果区块、底部注意事项全部渲染，React 正常挂载，无控制台报错。
+6 发现并修复一个真实缺陷：浏览器等非 Tauri 环境下 invoke 返回 null，原代码直接读 p.error 抛 TypeError，把整页打成白屏。已在 loadProfile、runProbe、probeCustom 三处补判空，并新增 dnsProbe.notInApp 文案（六种语言），提示「当前不在 Lunath Box 程序内运行，探测需要调用桌面端接口」。修复后复验：TypeError 消失，改为明确中文提示。
+7 因修改了源码，安装包已重新构建并重装，2发布版 下 Lunath_Box_12.0.2.exe 与 SHA256_12.0.2.txt 已同步为新构建结果（SHA256 3FD3AD23C92389883565D4F5F760C783B8CF10758D75C87E90C1EDC95DD828ED）。2发布版 同时保留 12.0.0 安装包作回滚点，验证通过后再决定是否清理。
+8 未验证：Tauri dev 模式下的真实探测结果（线路画像显示、DNS 延迟排序、自定义 DNS 回车测试）尚未实测，dev 首次编译需较长时间；仓库 README 记载该机历史上多次出现应用内浏览器视口 0x0 导致桌面坐标点击落不中的问题，本轮改计划用 DevTools 控制台直连 WebView 读取渲染结果来验证，避开坐标点击。
+9 回滚方式：删除本轮新增文件（dns_probe.rs、DnsProbePage.tsx、2发布版 下 12.0.2 两个文件、重启续作交接.txt、系统诊断记录_20261012.txt），还原 App.tsx、BuiltinToolsPage.tsx、lib.rs、network_optimize.rs、六个 locale 与 11 处版本清单，执行 version:set 12.0.1；卸载安装版并重装 2发布版\Lunath_Box_12.0.0.exe 即可回到旧版。

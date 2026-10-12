@@ -1320,14 +1320,15 @@
     "bsodLogDesc": "BSOD-Absturzereignisse und Dump-Dateien analysieren, um problematische Treiber und Hardware zu identifizieren",
     "keyboardTestDesc": "Leuchtet jede Taste auf, zählt Mausklicks und Doppelklick-Intervalle und findet defekte oder klemmende Tasten",
     "eyeRestDesc": "Geplante Pausen für die Augen nach der 20-20-20-Regel, mit einstellbarem Intervall und Dauer",
-    "colorPickerDesc": "Bildschirm aufnehmen und HEX / RGB / HSL eines beliebigen Pixels lesen",
+    "colorPickerDesc": "Bildschirm aufnehmen und HEX / RGB / HSL eines beliebigen Pixels lesen",
     "aiImageDesc": "Aus der integrierten Prompt-Bibliothek wählen oder selbst formulieren, gerendert von Agnes",
     "mousePollingDesc": "Mausbewegungen messen und die echte Abfragerate bestimmen",
     "diskBenchmarkDesc": "Sequentielle und 4K-Zufallsgeschwindigkeit eines Laufwerks messen",
     "screenshotDesc": "Screenshot per globalem Hotkey oder als Lang-Screenshot mit Scrollen; Format und Ordner gemeinsam",
     "keyRolloverDesc": "Gleichzeitig gedrückte Tasten zählen und Rollover prüfen",
     "pinWindowDesc": "Beliebiges Fenster im Vordergrund halten oder lösen",
-    "clipboardHistoryDesc": "Diese Sitzung kopierte Texte ansehen und zurückholen"
+    "clipboardHistoryDesc": "Diese Sitzung kopierte Texte ansehen und zurückholen",
+    "dnsProbeDesc": "Leitungstyp erkennen und DNS-Latenz sowie Paketverlust prüfen, um den stabilsten DNS zu wählen"
   },
   "timeSync": {
     "title": "Zeitsynchronisierung",
@@ -2513,5 +2514,35 @@
     "empty": "Noch keine Prozessdaten - neu erfassen drücken",
     "instances": "{{n}} Prozesse",
     "note": "Gezählt wird der Working Set je Prozess. Bei Anwendungen mit vielen Prozessen (etwa Browsern) zeigt die Zusammenfassung die echte Last. Prozesse beenden ist hier nicht vorgesehen - Task-Manager oder die Spielprozess-Seite nutzen."
+  },
+  "dnsProbe": {
+    "title": "DNS-Konnektivitätstest",
+    "desc": "Ermittelt zuerst Standort und Leitungstyp und prüft dann eine Reihe von DNS-Servern auf Latenz und Paketverlust, um den stabilsten zu finden. Ein einzelner DNS-Server kann ebenfalls direkt getestet werden.",
+    "linkProfile": "Leitungsprofil",
+    "profileLoading": "Leitungsinformationen werden ermittelt...",
+    "unknownLocation": "Standort unbekannt",
+    "publicIp": "Öffentliche IP",
+    "source": "Quelle",
+    "recommendHint": "Inlandleitungen bevorzugen inländische öffentliche DNS, Rechenzentren im Ausland internationale öffentliche DNS. Die Reihenfolge basiert nur auf gemessener Latenz und garantiert keine absolute Auflösungsgeschwindigkeit.",
+    "customTitle": "Bestimmten DNS testen",
+    "customPlaceholder": "DNS-Server-IP eingeben, z. B. 223.5.5.5",
+    "testIt": "Testen",
+    "results": "Ergebnisse",
+    "best": "Stabilster",
+    "probe": "Prüfung starten",
+    "retestAll": "Erneut prüfen",
+    "probing": "Prüfung läuft...",
+    "noResult": "Noch keine Ergebnisse. Auf Prüfung starten oder Erneut prüfen klicken.",
+    "emptyResult": "Kein Ergebnis erhalten. Eingegebene IP prüfen.",
+    "ok": "Erreichbar",
+    "dead": "Nicht erreichbar",
+    "avg": "Durchschnitt",
+    "min": "Minimum",
+    "loss": "Verlust",
+    "rounds": "Erfolgreiche Runden",
+    "hijacked": "Die Antwort kam von einer anderen Adresse, wahrscheinlich von einem lokalen Proxy oder einer Sicherheitssoftware abgefangen",
+    "via": "Über Adapter",
+    "note": "Die Prüfung sendet nur Standard-DNS-Abfragepakete (eine NS-Abfrage für die Root-Zone) und ändert die System-DNS-Einstellungen nicht. Die Ergebnisse hängen von den Netzwerkbedingungen ab, daher für einen stabilen Wert mehrfach prüfen.",
+    "notInApp": "Diese Seite läuft nicht in der Lunath Box-App; die Prüfung benötigt die Desktop-Schnittstelle. Bitte im Client unter Integrierte Tools → DNS-Konnektivitätstest verwenden."
   }
 }

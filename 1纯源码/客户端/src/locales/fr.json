@@ -1311,14 +1311,15 @@
     "bsodLogDesc": "Analyser les événements d'arrêt BSOD et les fichiers de vidage pour identifier le pilote ou le matériel en cause",
     "keyboardTestDesc": "Allume chaque touche, compte les clics de souris et les intervalles de double-clic pour détecter les touches mortes ou bloquées",
     "eyeRestDesc": "Pauses régulières pour les yeux selon la règle du 20-20-20, intervalle et durée personnalisables",
-    "colorPickerDesc": "Capturer l'écran et lire le HEX / RGB / HSL de n'importe quel pixel",
+    "colorPickerDesc": "Capturer l'écran et lire le HEX / RGB / HSL de n'importe quel pixel",
     "aiImageDesc": "Choisir dans la bibliothèque de prompts intégrée ou écrire le sien, rendu par Agnes",
     "mousePollingDesc": "Échantillonner les mouvements souris pour estimer le taux réel",
     "diskBenchmarkDesc": "Mesurer les débits séquentiels et aléatoires 4K d'une partition",
     "screenshotDesc": "Capture par raccourci global ou capture longue défilante ; format et dossier communs",
     "keyRolloverDesc": "Compter les touches simultanées pour vérifier le rollover",
     "pinWindowDesc": "Garder n'importe quelle fenêtre au premier plan",
-    "clipboardHistoryDesc": "Revoir les textes copiés et les restaurer"
+    "clipboardHistoryDesc": "Revoir les textes copiés et les restaurer",
+    "dnsProbeDesc": "Détecte le type de ligne et teste la latence et la perte des DNS pour choisir le plus stable"
   },
   "timeSync": {
     "title": "Synchronisation de l'heure",
@@ -2504,5 +2505,35 @@
     "empty": "Aucune donnée de processus - rescanner",
     "instances": "{{n}} processus",
     "note": "Le jeu de travail de chaque processus est mesuré. Regrouper les multiples processus d'une même application (un navigateur par exemple) reflète mieux la charge réelle. Ici on ne termine rien : passez par le Gestionnaire de tâches ou la page processus jeu."
+  },
+  "dnsProbe": {
+    "title": "Test de connectivité DNS",
+    "desc": "Détecte d'abord votre position et votre type de ligne, puis teste un lot de serveurs DNS pour la latence et la perte de paquets afin de choisir le plus stable. Vous pouvez aussi tester un serveur DNS spécifique.",
+    "linkProfile": "Profil de ligne",
+    "profileLoading": "Détection des informations de ligne...",
+    "unknownLocation": "Position inconnue",
+    "publicIp": "IP publique",
+    "source": "Source",
+    "recommendHint": "Les lignes nationales privilégient les DNS publics nationaux, les centres de données à l'étranger les DNS publics internationaux. Le classement repose uniquement sur la latence mesurée et ne garantit pas la vitesse de résolution absolue.",
+    "customTitle": "Tester un DNS spécifique",
+    "customPlaceholder": "Saisir une IP de serveur DNS, ex. 223.5.5.5",
+    "testIt": "Tester",
+    "results": "Résultats",
+    "best": "Le plus stable",
+    "probe": "Lancer le test",
+    "retestAll": "Relancer",
+    "probing": "Test en cours...",
+    "noResult": "Aucun résultat pour l'instant. Cliquez sur Lancer le test ou Relancer.",
+    "emptyResult": "Aucun résultat reçu. Vérifiez l'IP saisie.",
+    "ok": "Accessible",
+    "dead": "Inaccessible",
+    "avg": "Moyenne",
+    "min": "Minimum",
+    "loss": "Perte",
+    "rounds": "Tours réussis",
+    "hijacked": "La réponse provient d'une autre adresse, probablement interceptée par un proxy local ou un logiciel de sécurité",
+    "via": "Via l'adaptateur",
+    "note": "Le test envoie uniquement des paquets de requête DNS standard (une requête NS pour la zone racine) et ne modifie pas les paramètres DNS du système. Les résultats dépendent de l'état du réseau, testez plusieurs fois pour une valeur stable.",
+    "notInApp": "Cette page ne s'exécute pas dans l'application Lunath Box ; le test nécessite l'interface bureau. Utilisez Outils intégrés → Test de connectivité DNS dans le client."
   }
 }

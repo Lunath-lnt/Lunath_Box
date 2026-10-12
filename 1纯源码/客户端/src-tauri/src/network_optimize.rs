@@ -205,7 +205,7 @@ pub struct DnsProbeResult {
 
 /// 查询到达目标 IPv4 所走网卡的友好名称。
 #[cfg(windows)]
-fn route_interface_name(ip: std::net::Ipv4Addr) -> Option<String> {
+pub(crate) fn route_interface_name(ip: std::net::Ipv4Addr) -> Option<String> {
     use winapi::um::iphlpapi::{GetAdaptersAddresses, GetBestInterface};
     use winapi::um::iptypes::IP_ADAPTER_ADDRESSES;
 
@@ -736,7 +736,7 @@ const PUBLIC_IP_PROVIDERS: &[(&str, PublicIpProvider)] = &[
 ];
 
 /// 校验是否为合法的 IPv4 地址
-fn is_valid_ipv4(s: &str) -> bool {
+pub(crate) fn is_valid_ipv4(s: &str) -> bool {
     let parts: Vec<&str> = s.split('.').collect();
     parts.len() == 4
         && parts.iter().all(|p| {

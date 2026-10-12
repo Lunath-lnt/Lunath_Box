@@ -47,6 +47,7 @@ mod keyboard_probe;
 mod mouse_probe;
 mod music;
 mod network_optimize;
+mod dns_probe;
 #[allow(dead_code, unused_imports)]
 mod netease_lyrics;
 mod nvapi;
@@ -963,6 +964,9 @@ pub fn run() {
         network_optimize::batch_network_enable,
         network_optimize::batch_network_disable,
         network_optimize::get_public_ip,
+        dns_probe::probe_link_profile,
+        dns_probe::suggest_dns_candidates,
+        dns_probe::probe_dns_batch,
         startup_manager::scan_startup_items,
         startup_manager::disable_startup_item,
         startup_manager::enable_startup_item,

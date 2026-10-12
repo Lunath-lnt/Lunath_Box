@@ -38,7 +38,9 @@ import {
   ClipboardList,
   Wand2,
   Stethoscope,
-  Thermometer,} from "lucide-react";
+  Thermometer,
+  Radar,
+} from "lucide-react";
 import nvidiaLogoImg from "@/assets/nvidia.png";
 import csLogoImg from "@/assets/cs-logo.png";
 import { useTranslation } from "react-i18next";
@@ -298,6 +300,14 @@ const defaultTools: ViewItem[] = [
     titleKey: "sidebar.diskBenchmark",
     descriptionKey: "builtinTools.diskBenchmarkDesc",
     color: "#3182CE",
+  },
+  {
+    id: "dns-probe",
+    path: "/dns-probe",
+    icon: Radar,
+    titleKey: "dnsProbe.title",
+    descriptionKey: "builtinTools.dnsProbeDesc",
+    color: "#0EA5E9",
   },
   {
     id: "sysCheck",
