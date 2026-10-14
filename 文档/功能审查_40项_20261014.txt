@@ -1,0 +1,70 @@
+Lunath Box 40 项功能审查（对照 D:\Lunath_项目结果产品\Lunath_Box_v12.0.5，版本 12.0.5）
+审查时间 2026-10-14，方式为只读静态核查（grep + 逐文件阅读），未运行程序；工作副本 D:\Lunath_AI\ZCode\Lunath_Box_v12.0.5
+判定口径：存在=功能已可用；部分=有相邻实现但不满足条目要求；缺失=无任何实现
+
+序号 | 功能 | 判定 | 证据与缺口
+------------------------------------------------------------
+1 | 硬件 SMART 健康度监控（硬盘/电池/风扇） | 部分 | 硬盘：src-tauri/src/smart.rs:1 read_disk_smart + src/pages/DiskHealthPage.tsx；电池健康：syscheck.rs syscheck_battery；风扇转速：sensor.rs read_lhm_sensors（依赖 PawnIO/LHM）——三者未汇成一个健康度看板，无趋势与告警
+2 | 内存泄漏检测与自动重启 | 缺失 | 全仓 grep 内存泄漏/memory leak 只命中 3 条注释（src/stores/music-store.ts:659、src-tauri/src/bsod_bugcheck.rs:367），无实现
+3 | CPU/GPU 温度实时看板 | 存在 | src-tauri/src/sensor_monitor.rs + src/pages/SensorMonitorPage.tsx（get_all_sensors），guardkit.rs temp_view 另有温度守卫；缺历史
+4 | 磁盘 I/O 异常波动告警 | 缺失 | 仅有 disk_benchmark.rs（测速）与 disk_optimize.rs（整理），无实时 I/O 采样与告警
+5 | 开机自启项一键审计与精简 | 存在 | src-tauri/src/startup_manager.rs（scan/disable/enable/locate）+ src/pages/StartupManagerPage.tsx + syscheck.rs syscheck_startup
+6 | 服务与驱动更新提醒 | 部分 | service_manager.rs 只读/改启动类型，无「可更新」判定；驱动侧散在 peripheral_drivers.rs、nvidia_driver_download.rs、WindowsUpdatePage.tsx，未合并提醒
+7 | 蓝屏日志自动分析 | 存在 | src-tauri/src/bsod_log.rs、bsod_bugcheck.rs（规则知识库 + 依据/修复建议）+ src/pages/BsodLogPage.tsx；解读为离线规则，无大模型
+8 | 电池充电阈值保护 | 缺失 | power_settings.rs 无 charge/阈值/充电相关实现
+9 | 硬件占用排行榜 | 部分 | src/pages/MemoryRankPage.tsx 仅按程序名合并内存工作集；CPU/GPU/IO/网络维度无排行
+10 | 温度曲线历史记录与趋势图 | 缺失 | SensorMonitorPage 只显示当前值；仓库内曲线只用于 PingMonitorPage、SpeedTestPage，温度无历史落盘
+11 | 陌生进程实时捕获与拦截 | 缺失 | guardkit.rs 只有定时清理/温度守卫/局末倒计时，无新进程监控
+12 | 注册表启动项防篡改 | 缺失 | startup_manager.rs 只做启用/禁用，无基线快照与篡改比对
+13 | Hosts 文件异常监控 | 部分 | src-tauri/src/filekit.rs + src/pages/FileKitPage.tsx 有 hosts 体检（改动前备份），无定时监控与告警
+14 | 端口监听可视化 | 缺失 | 全仓无 GetExtendedTcpTable/netstat 实现
+15 | 计划任务与 WMI 后门扫描 | 缺失 | auto_start.rs 只操作自己的 LunathBox 计划任务；wmi_query.rs 是通用查询器，无持久化后门扫描
+16 | 浏览器扩展权限审计 | 缺失 | 无实现（winapp2.ini 命中的是清理规则，不是审计）
+17 | 敏感文件读写监控（凭据/密钥） | 缺失 | 无实现
+18 | 异常流量出口告警（疑似挖矿/后门） | 缺失 | 无实现
+19 | 一键全盘体检并生成证据链报告 | 存在 | syscheck.rs（20 项 syscheck_*）+ SysCheckPage.tsx + guardkit.rs export_syscheck_report + bsod_collect_evidence；报告为纯文本，缺统一证据链结构
+20 | AI 驱动的可疑行为评分与自动隔离 | 缺失 | 无实现
+21 | 一键游戏加速模式（杀后台+切网卡） | 部分 | game_mode.rs 三档压制后台（只降优先级，不强杀，无网卡切换）；network_optimize.rs 有 DNS/TCP，无「一键」合一入口
+22 | 延迟/丢包实时监控与告警 | 存在 | src-tauri/src/ping_monitor.rs（600ms/点，120 点，8 目标）+ src/pages/PingMonitorPage.tsx；有曲线无阈值告警
+23 | DNS 最优节点智能推荐 | 存在 | dns_probe.rs（线路画像/候选推荐/健康探测）+ DnsProbePage.tsx + network_optimize.rs recommend_dns_by_isp
+24 | 后台偷跑带宽进程击杀 | 缺失 | 无实现
+25 | 显卡驱动版本性能对比 | 部分 | NvidiaDriverPage.tsx 显示驱动版本/电源与性能项、nvidia_driver_download.rs 管下载，无版本间性能对比
+26 | 帧时间（Frame Time）曲线采集 | 存在 | src-tauri/src/game_fps.rs（ETW Present 事件、FrameTimeBuffer、1%/0.1% Low）
+27 | 散热风扇自定义曲线 | 缺失 | 无实现；且通用机上写风扇曲线需厂商 SDK/EC 访问，先做只读监控与告警
+28 | CPU 核心调度策略优化 | 存在 | src-tauri/src/cpu_scheduler.rs + CpuSchedulerPage.tsx + CpuIsolationPanel.tsx
+29 | 网络重传率与 TCP 参数调优 | 部分 | network_optimize.rs 有 TCP 拥塞算法/chimney/Nagle/网卡省电调优与还原；无重传率采集
+30 | 游戏启动前后性能对比报告 | 部分 | game_fps.rs 有帧率与帧时间采集、game_launcher.rs 只管拉起，无自动前后对比报告
+31 | AI 日志解读（崩溃日志说人话） | 部分 | bsod_bugcheck.rs 用规则库把 bugcheck 翻译成人话；大模型解读未接入（全仓 LLM 调用只有图像生成的 agnes.rs 与 uapi.rs 随机图片）
+32 | 定时任务失败自动重试与通知 | 缺失 | 无实现
+33 | TG Bot 远程指令控制 | 缺失 | 无实现；最接近的是 remote_monitor.rs 局域网手机实时面板
+34 | AI 代码审查（提交前预检） | 缺失 | 无实现
+35 | 每日系统体检简报生成 | 缺失 | 无实现（只有手动导出体检报告）
+36 | 智能备份策略（增量/全量自动决策） | 缺失 | 无实现
+37 | 开机自检并推送摘要到手机 | 部分 | remote_monitor.rs 可让手机看实时数值，auto_start.rs 管开机自启；无开机自检与主动推送
+38 | 异常时自动拉起关键服务 | 缺失 | service_manager.rs 只能改启动类型，无健康检查与自动拉起
+39 | AI 性能诊断报告（按跑分建议调参） | 部分 | syscheck_summary 给分项结论、recommendations.rs 是官方推荐列表（非性能诊断），无跑分联动报告
+40 | 自动化脚本生成器（自然语言转脚本） | 缺失 | 无实现；vac_repair.rs:99 的「脚本生成」是 VAC 修复用脚本，不是自然语言生成器
+------------------------------------------------------------
+统计：存在 8 项，部分 11 项，缺失 21 项；需要动手的是 部分+缺失 共 32 项。
+
+实施批次（每批完成即构建验证，逐批递增版本号）
+批次一 监控引擎与趋势：2 内存泄漏检测、4 磁盘 I/O 异常告警、9 硬件占用排行榜、10 温度曲线历史、3 温度看板接历史、1 SMART 健康度汇总
+批次二 网络与安全：11 陌生进程、12 启动项防篡改、13 Hosts 监控、14 端口可视化、15 计划任务与 WMI 后门、16 浏览器扩展、17 敏感文件、18 异常流量出口、24 带宽偷跑
+批次三 硬件与网络优化：6 服务与驱动更新提醒、8 电池充电阈值、25 驱动版本性能对比、27 风扇监控与告警、29 重传率、22 丢包告警、23 DNS 增强、21 一键加速、30 前后对比报告
+批次四 AI 与自动化：31 日志解读、20 行为评分与隔离、34 代码审查、35 每日简报、39 性能诊断、32 定时任务重试、33 TG Bot、36 备份策略、37 开机自检推送、38 服务自动拉起、40 脚本生成器
+批次五 收尾：7 蓝屏解读增强、19 证据链报告、5 启动项审计精简、26 帧时间、28 CPU 调度、40 项全量回归与交付
+
+实施进度
+12.1.0（2026-10-14）批次一 监控引擎与趋势：已交付 2 内存泄漏检测、4 磁盘 I/O 异常告警、9 硬件占用排行榜、10 温度曲线历史，并把 3 CPU/GPU 温度看板接上历史曲线、新增网络出口与温度/内存/磁盘空间告警与阈值面板。
+  新增文件：前端源码/客户端/src-tauri/src/monitor_center.rs、前端源码/客户端/src/pages/MonitorCenterPage.tsx
+  改动文件：src-tauri/src/lib.rs（模块注册、采样线程启动、9 条命令、退出清理）、src/App.tsx（/monitor-center 路由）、src/config/search-index.ts、src/pages/BuiltinToolsPage.tsx、src/hooks/use-esc-back.ts、src/locales 六份语言文件、11 处版本清单
+  口径与边界：只读系统数据；唯一的写操作是自己的配置与历史文件（%LOCALAPPDATA%/LunathBox/monitor）；不自动结束任何进程，自动重启只对用户逐项加入白名单的进程生效，且拒绝系统目录下的进程；网络按进程归属需要 ETW 内核会话，本批不做，界面已标注
+12.1.7（2026-10-14）批次二 网络与安全：已交付 14 端口监听可视化、12 注册表启动项防篡改、13 Hosts 异常监控、15 计划任务与 WMI 后门扫描、16 浏览器扩展权限审计、17 敏感文件读写基线、11 陌生进程实时捕获。
+  新增文件：前端源码/客户端/src-tauri/src/security_center.rs、前端源码/客户端/src-tauri/src/threat_scan.rs、前端源码/客户端/src/pages/SecurityCenterPage.tsx
+  改动文件：src-tauri/src/monitor_center.rs（新进程捕获、父进程字段、认可与结束进程命令）、src-tauri/src/lib.rs（两个模块注册、巡检线程、12 条命令）、src/App.tsx、src/config/search-index.ts、src/pages/BuiltinToolsPage.tsx、src/hooks/use-esc-back.ts、六份语言文件、11 处版本清单
+  口径与边界：端口用 GetExtendedTcpTable/GetExtendedUdpTable（IPv4 与 IPv6）；启动项读六个 Run/RunOnce 键，Hosts 读 system32\drivers\etc\hosts；后门扫描读任务目录 XML 与 root\subscription；扩展只读各浏览器 manifest.json；敏感文件只覆盖密钥、凭据、钱包与浏览器凭据类文件。全部只读，处置动作（结束进程、重建基线）都要用户在界面确认
+12.2.1（2026-10-14）批次三 硬件与网络监控增强：已交付 29 TCP 重传率采集与告警（原只有 TCP 参数调优）、22 延迟与丢包阈值告警（原有曲线无告警）、8 电池健康与充电保护（原缺失，写入充电阈值需厂商 SDK，本机未探测到接口）、27 风扇读数与走势（原缺失，写风扇曲线需厂商 SDK，不做）。
+  新增文件：前端源码/客户端/src-tauri/src/battery_guard.rs
+  改动文件：src-tauri/src/monitor_center.rs（TCP/IP 统计采样、重传与延迟丢包判定、风扇读数命令、看板字段）、src-tauri/src/lib.rs（模块与 3 条命令）、src/pages/MonitorCenterPage.tsx（新增重传与丢弃卡片、风扇卡片、电池分页、四项阈值）、六份语言文件、11 处版本清单
+  构建方式变更：工作副本改名会让 src-tauri/target 的相对指纹失效，本版起统一用 CARGO_TARGET_DIR=C:\lunathbox-target 编译，改名不再触发全量重编（该目录属编译环境，交付时不包含）
+  批次二与批次三共同遗留：18 异常流量出口的按进程归属、24 后台偷跑带宽进程击杀需要 ETW 内核网络会话，留到后续批次

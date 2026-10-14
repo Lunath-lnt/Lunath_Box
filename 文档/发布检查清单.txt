@@ -1,0 +1,61 @@
+Lunath Box 发布上线检查清单
+每次出包完成后，按以下顺序逐项打勾。全部通过才算本次发布完成。
+最后更新：2026-10-03 03:10 适用于 v11.0.0
+
+一 代码开源（GitCode）
+  [x] git push origin main        e91d503..7f1f2ca  Git Hooks Checking [PASSED]  推送最新代码
+  [x] git tag v11.0.0             标签指向提交 7f1f2caaf9c3991729863e68ee9d4461d4d91325
+  [x] git push origin v11.0.0     Git Hooks Checking [PASSED]，发行版页面按标签创建时回读到该提交
+  [x] 发行版页面已创建            https://gitcode.com/Lunath/Lunath_Box/releases/v11.0.0
+                                  标题 Lunath Box v11.0.0，正文 1693 字符，与 发行版正文_v11.0.0.md 逐字符同哈希
+  [x] 安装包 exe 已作为附件上传   页面显示 Lunath_Box_11.0.0.exe 61.9MB；本轮匿名直链可用：
+                                  https://gitcode.com/Lunath/Lunath_Box/releases/download/v11.0.0/Lunath_Box_11.0.0.exe
+                                  返回 200，64,898,560 字节，SHA256 b9f36dd4…2d2f82e0 与本地发布物逐字节一致
+  [x] release_status = latest     发行版列表页只有 v11.0.0 带「最新版本」徽章，v10.7.3 已降级
+  [x] 仓库简介版本号已更新        当前版本 11.0.0（项目接口 PUT 200 后回读确认）
+
+二 服务器优化
+  [x] nginx /downloads/ 直发块    沿用 10.7.0 起的配置，本轮未改 nginx
+  [x] 下载速度实测                64,898,560 字节安装包公网 GET 200，走 nginx sendfile 静态直发
+  [x] 管理端 /api/uploads/list    本轮未改上传目录；收款码两张图公网 200 且为裁剪图
+  [x] server.cjs 语法无错         node --check 通过；改动只在更新检查接口的兜底正文，重启后 /api/releases/latest 回 11 行分组正文
+  [x] 被替换文件已备份            /root/backups/1100-live-20261003/ 存两份配置、三个公开页与 server.cjs
+
+三 更新日志
+  [x] 本地 changelog.json          80 条，首条 v11.0.0，latest 唯一，v10.7.3 徽章已摘
+  [x] 本地下载页/日志页/首页文案   三页 v11.0.0 版本号已 bump，首页两处 chip 同步
+  [x] 公开 更新日志.txt            顶部已插 v11.0.0 条目（BOM+CRLF，纯文本无 Markdown 标记）
+  [x] 以上全部上传到服务器          线上六个文件 md5 与仓库工作树六个文件逐一相同
+  [x] 公网二十一项校验             1 安装包 GET 200  2 MZ 头  3 changelog 首条 v11.0.0  4 latest 唯一
+                                   5 三段分组 新增2/优化2/修复2  6 每条各自成行  7 changelog asset 指向本包
+                                   8 旧版徽章已摘  9 downloads.exe_url 指向本包  10 收款码 URL 带破缓存参数
+                                   11-12 微信与支付宝码 200 且为裁剪图  13-14 首页两处 v11.0.0 且无 10.7.3 残留
+                                   15-16 下载页两处  17 日志页 meta  18 /api/releases/latest = v11.0.0
+                                   19 接口正文按行分组  20 接口附件直链指向本包  21 历史包 10.7.3 仍可下载
+
+四 文档
+  [x] 进度记录.txt 已更新（本轮 12 条，含真机验证口径、一条上轮结论更正与未验证项）
+  [x] 实时进度日志.md 已更新
+  [x] 发布版运行截图_11.0.0.png 已存（已装 11.0.0 的主页，1543x965）
+  [x] 发布版真机窗口_11.0.0.png 已存（已装 11.0.0 的关于页，三分组逐条成行可见）
+  [x] 发布版真机外观_11.0.0.png 已存（已装 11.0.0 的外观页界面风格网格与界面质感区块）
+  [x] 发行版正文_v11.0.0.md 已写
+  [x] 发布版 目录只放安装包与源码快照，不放任何说明文档
+  [x] 源码打包快照                  git archive 按标签导出 发布版/源码快照_v11.0.0.zip 53,688,555 字节，
+                                  1251 个跟踪文件与标签提交一致；*.zip 被 .gitignore 拦住，不进公开仓库
+  [x] 不留旧发布版                  10.7.2 与 10.7.3 安装包、源码快照_v10.7.3.zip 已移出 发布版
+
+五 发布后复核（不 +0.0.1，不动标签）
+  [x] 重跑发布前检查脚本            凭据形态、协作痕迹、本机绝对路径、第三方专有二进制四类阻断级全部无命中，
+                                  仅剩 2 类已知误报（清理规则库软件名、各家接口 User-Agent）
+  [x] 站外整包重下回验              官网与 GitCode 两条通道各重下一次，均 64,898,560 字节，
+                                  SHA256 b9f36dd4e75acfc24964aff6f832ccf64202838ff205d5f5fbbb14842d2f82e0
+                                  与本地构建产物、装机目录 exe 三方逐字节一致
+  [x] 线上 changelog 复核            80 条、首条 v11.0.0、分组 新增2/优化2/修复2、无 U+FFFD 乱码
+  [x] 官网页面版本号巡查             index/download/changelog 三页只出现 11.0.0；docs.html 不含版本号，无跟版遗漏
+  [x] GitCode 发行版与仓库简介复扫    列表页唯一「最新版本」在 v11.0.0、附件在列、仓库简介为 11.0.0
+
+六 需用户本人处理（AI 不碰凭据）
+  [ ] GitCode OAuth 明文常量轮换     community_tools.rs 里 CLIENT_ID 与 CLIENT_SECRET 为明文，自 10.7.2 起已在公开仓库，
+                                  需到 GitCode 应用后台重建或轮换；按规则 AI 不修改任何登录与连接凭据
+  [ ] 历史提交里的专有二进制与工作区路径  只能删库重建，重建后需重新打标签与重发发行版

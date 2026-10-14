@@ -1,0 +1,299 @@
+//! 电池保护：健康度、损耗、循环次数、温度、满电插电提醒与厂商充电阈值接口探测。
+//!
+//! 只读系统数据。写入充电阈值需要厂商 SDK 或 EC 访问，本机探测不到接口就不提供写入口，
+//! 界面会直说原因，不假装能改。历史采样（每小时一条）存在
+//! %LOCALAPPDATA%/LunathBox/battery/history.json，用于看损耗趋势。
+
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+fn data_dir() -> PathBuf {
+    dirs::data_local_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("LunathBox")
+        .join("battery")
+}
+
+fn history_path() -> PathBuf {
+    data_dir().join("history.json")
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BatteryPoint {
+    pub t: i64,
+    pub charge: Option<u32>,
+    pub health_pct: Option<f64>,
+    pub cycles: Option<u32>,
+    pub on_ac: bool,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BatteryInfo {
+    pub present: bool,
+    pub name: String,
+    pub manufacturer: String,
+    pub device_id: String,
+    pub charge_pct: Option<u32>,
+    /// 放电中 / 交流供电 / 已充满 / 充电中 等
+    pub status: String,
+    pub on_ac: bool,
+    pub design_mwh: Option<u64>,
+    pub full_mwh: Option<u64>,
+    /// 满充容量占设计容量的百分比
+    pub health_pct: Option<f64>,
+    /// 100 减去健康度
+    pub wear_pct: Option<f64>,
+    pub cycles: Option<u32>,
+    pub temperature_c: Option<f64>,
+    /// 是否探测到厂商充电阈值接口
+    pub threshold_supported: bool,
+    pub threshold_note: String,
+    /// 探测到接口时列出可读属性名，供用户判断
+    pub vendor_properties: Vec<String>,
+    /// 本机感受到的保养建议
+    pub advisories: Vec<String>,
+}
+
+/// 厂商充电阈值接口候选。命中就把可读属性列出来，命中不了就直说。
+const THRESHOLD_CANDIDATES: [(&str, &str); 6] = [
+    ("root\\wmi", "Lenovo_BatteryChargeThreshold"),
+    ("root\\wmi", "Lenovo_BatteryInformation"),
+    ("root\\wmi", "ASUSWMI"),
+    ("root\\wmi", "HP_BIOSSettingInterface"),
+    ("root\\dcim\\sysman\\biosattributes", "EnumerationAttribute"),
+    ("root\\wmi", "MSBatteryClass"),
+];
+
+fn status_text(code: u32) -> &'static str {
+    match code {
+        1 => "放电中",
+        2 => "交流供电",
+        3 => "已充满",
+        4 => "电量低",
+        5 => "电量临界",
+        6 => "充电中",
+        7 => "充电中（电量高）",
+        8 => "充电中（电量低）",
+        9 => "充电中（电量临界）",
+        11 => "部分充电",
+        _ => "未知",
+    }
+}
+
+fn query_one(ns: &str, wql: &str) -> Option<std::collections::HashMap<String, wmi::Variant>> {
+    let list = crate::wmi_query::wmi_query_ns(ns, wql).ok()?;
+    list.into_iter().next()
+}
+
+fn collect_advisories(info: &BatteryInfo) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    if !info.present {
+        return out;
+    }
+    if info.on_ac {
+        if let Some(charge) = info.charge_pct {
+            if charge >= 98 {
+                out.push("长时间满电接着电源会加速电芯老化，厂商的养护模式或充电上限（常见 60% 与 80%）就是为这个场景准备的；出差前再充到 100% 更划算".into());
+            }
+        }
+    }
+    if let Some(wear) = info.wear_pct {
+        if wear >= 40.0 {
+            out.push(format!("设计容量已损耗 {:.0}%，续航下降明显，换电池通常比继续用更划算", wear));
+        } else if wear >= 25.0 {
+            out.push(format!("设计容量已损耗 {:.0}%，属于正常使用区间，注意别长期高温与满电存放", wear));
+        }
+    }
+    if let Some(t) = info.temperature_c {
+        if t >= 45.0 {
+            out.push(format!("电池温度 {:.0} 摄氏度偏高，充电时发热会明显加快老化，先改善散热", t));
+        }
+    }
+    if let Some(c) = info.cycles {
+        if c >= 800 {
+            out.push(format!("循环次数 {c} 已偏高，容量衰减会变快"));
+        }
+    }
+    if !info.threshold_supported {
+        out.push("本机没有探测到厂商的充电阈值接口，写充电上限需要厂商工具或厂商 SDK；这里只能做只读监控与提醒".into());
+    }
+    out
+}
+
+fn append_history(info: &BatteryInfo) {
+    let dir = data_dir();
+    if std::fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    let mut list: Vec<BatteryPoint> = std::fs::read_to_string(history_path())
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
+    let now = now_ms();
+    let need = match list.last() {
+        Some(last) => now - last.t >= 60 * 60 * 1000,
+        None => true,
+    };
+    if !need {
+        return;
+    }
+    list.push(BatteryPoint {
+        t: now,
+        charge: info.charge_pct,
+        health_pct: info.health_pct,
+        cycles: info.cycles,
+        on_ac: info.on_ac,
+    });
+    // 只留最近 90 天
+    let cutoff = now - 90 * 24 * 60 * 60 * 1000;
+    list.retain(|p| p.t >= cutoff);
+    if let Ok(text) = serde_json::to_string(&list) {
+        let tmp = dir.join("history.json.tmp");
+        if std::fs::write(&tmp, text).is_ok() {
+            let _ = std::fs::rename(&tmp, history_path());
+        }
+    }
+}
+
+fn read_info() -> BatteryInfo {
+    let mut info = BatteryInfo {
+        present: false,
+        name: String::new(),
+        manufacturer: String::new(),
+        device_id: String::new(),
+        charge_pct: None,
+        status: String::new(),
+        on_ac: false,
+        design_mwh: None,
+        full_mwh: None,
+        health_pct: None,
+        wear_pct: None,
+        cycles: None,
+        temperature_c: None,
+        threshold_supported: false,
+        threshold_note: String::new(),
+        vendor_properties: Vec::new(),
+        advisories: Vec::new(),
+    };
+
+    if let Some(row) = query_one("root\\cimv2", "SELECT * FROM Win32_Battery") {
+        info.present = true;
+        info.name = row.get("Name").and_then(crate::wmi_query::v_str).unwrap_or_default();
+        info.device_id = row.get("DeviceID").and_then(crate::wmi_query::v_str).unwrap_or_default();
+        info.charge_pct = row.get("EstimatedChargeRemaining").and_then(crate::wmi_query::v_u32);
+        if let Some(code) = row.get("BatteryStatus").and_then(crate::wmi_query::v_u32) {
+            info.status = status_text(code).to_string();
+            // 2 交流供电、3 已充满、6/7/8/9 充电中 都算接着电源
+            info.on_ac = matches!(code, 2 | 3 | 6 | 7 | 8 | 9);
+        }
+    }
+    if !info.present {
+        info.threshold_note = "没有检测到电池，台式机不需要充电保护".into();
+        return info;
+    }
+
+    // 静态数据：设计容量与厂商
+    if let Some(row) = query_one("root\\wmi", "SELECT * FROM BatteryStaticData") {
+        info.design_mwh = row.get("DesignedCapacity").and_then(crate::wmi_query::v_u64);
+        if let Some(m) = row.get("ManufactureName").and_then(crate::wmi_query::v_str) {
+            info.manufacturer = m;
+        }
+    }
+    if let Some(row) = query_one("root\\wmi", "SELECT * FROM BatteryFullChargedCapacity") {
+        info.full_mwh = row.get("FullChargedCapacity").and_then(crate::wmi_query::v_u64);
+    }
+    if info.full_mwh.is_none() {
+        if let Some(row) = query_one("root\\cimv2", "SELECT * FROM Win32_Battery") {
+            info.full_mwh = row.get("DesignCapacity").and_then(crate::wmi_query::v_u64);
+        }
+    }
+    if let (Some(design), Some(full)) = (info.design_mwh, info.full_mwh) {
+        if design > 0 {
+            let health = full as f64 * 100.0 / design as f64;
+            info.health_pct = Some(health.min(100.0));
+            info.wear_pct = Some((100.0 - health).max(0.0));
+        }
+    }
+    if let Some(row) = query_one("root\\wmi", "SELECT * FROM BatteryCycleCount") {
+        info.cycles = row.get("CycleCount").and_then(crate::wmi_query::v_u32);
+    }
+    if let Some(row) = query_one("root\\wmi", "SELECT * FROM BatteryTemperature") {
+        if let Some(raw) = row.get("Temperature").and_then(crate::wmi_query::v_u32) {
+            // WMI 给的是开尔文的十倍，换算成摄氏度
+            let c = raw as f64 / 10.0 - 273.15;
+            if c > -40.0 && c < 120.0 {
+                info.temperature_c = Some(c);
+            }
+        }
+    }
+
+    // 厂商充电阈值接口探测：只读，能读到什么就报什么
+    for (ns, class) in THRESHOLD_CANDIDATES {
+        let wql = format!("SELECT * FROM {class}");
+        if let Ok(rows) = crate::wmi_query::wmi_query_ns(ns, &wql) {
+            if rows.is_empty() {
+                continue;
+            }
+            info.threshold_supported = true;
+            let mut props: Vec<String> = Vec::new();
+            for (k, v) in rows[0].iter() {
+                if let Some(text) = crate::wmi_query::v_str(v) {
+                    props.push(format!("{k}={text}"));
+                }
+            }
+            props.sort();
+            props.truncate(12);
+            info.vendor_properties = props;
+            let text = info
+                .vendor_properties
+                .iter()
+                .find(|p| {
+                    let lower = p.to_ascii_lowercase();
+                    lower.contains("threshold")
+                        || lower.contains("chargelimit")
+                        || lower.contains("chargebehavior")
+                        || lower.contains("conservation")
+                })
+                .cloned()
+                .unwrap_or_else(|| "（属性里没有明显的阈值字段，可能要通过厂商方法调用）".to_string());
+            info.threshold_note = format!("在 {ns} 的 {class} 里探测到厂商接口；可读字段：{text}");
+            break;
+        }
+    }
+    if info.threshold_note.is_empty() {
+        info.threshold_supported = false;
+        info.threshold_note =
+            "没有探测到联想、华硕、惠普、戴尔这几类厂商充电阈值接口，本机不能用标准方式设置充电上限".into();
+    }
+    info.advisories = collect_advisories(&info);
+    info
+}
+
+/// 读电池健康与厂商接口探测结果（顺带按小时记一条历史）。
+#[tauri::command]
+pub fn battery_info() -> BatteryInfo {
+    let info = read_info();
+    if info.present {
+        append_history(&info);
+    }
+    info
+}
+
+/// 电池历史采样，用于看损耗趋势。
+#[tauri::command]
+pub fn battery_history() -> Vec<BatteryPoint> {
+    std::fs::read_to_string(history_path())
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
+}

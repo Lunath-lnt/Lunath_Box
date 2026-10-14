@@ -1,0 +1,23 @@
+系统诊断记录（2026-10-12 重启后）
+
+用户反馈：程序启动了不出窗口；有文件删不掉，占用它的程序在任务管理器找不到，疑为僵尸进程。
+
+一、查到的实况（都有证据，未改任何系统设置）
+1 硬件与磁盘健康：7 天内无 WHEA-Logger 事件，24 小时无 disk/Ntfs/volmgr 错误，无事件 ID 41（意外关机）。C 盘剩 151.2 GB，D 盘剩 45.8 GB，物理内存空闲 8.1 GB / 共 15.9 GB。CPU 为 AMD Ryzen 7 5800H，16 核。
+2 当前无挂起进程：Get-Process 里 Responding -eq $false 的结果为空。
+3 文件占用问题已消失：重启后 C:\超自然行动组 下已无相关进程持有句柄，之前删不掉的路径现已不存在。僵尸句柄随重启释放，无需额外处理。
+
+二、事件日志里的噪音源（均不影响游戏，属可选项）
+1 UPnP Device Host（upnphost）依赖的 SSDPSrv 被设为 Disabled（注册表 Start=4），导致 upnphost 起不来，DCOM 每秒报 1068 与 7000/7009。这是事件日志刷屏的主因。
+2 CodexSandboxService（OpenAI.Codex，微软商店版）一天内 3 次报错，同一时刻伴随 luafv（UAC File Virtualization 驱动，当前 Stopped）启动失败。属 Codex 沙盒自身行为，与本机无关。
+3 wetype_update.exe（腾讯 WeType 输入法更新程序）11:28 曾挂起一次，属第三方输入法缺陷。
+4 NetworkDaemon 昨天多次启动超时（7000/7009），现无复发。
+
+三、可选修复（均需用户同意后再动，未擅自修改）
+方案 A（治 UPnP 刷屏）：把 SSDPSrv 的启动类型从 Disabled 改回 Manual。命令 sc.exe config SSDPSrv start= demand，回滚 sc.exe config SSDPSrv start= disabled。影响：恢复 UPnP 设备发现能力；对本机无负面作用。
+方案 B（治输入法挂起）：结束 wetype_update.exe 进程并在其目录外保留一份日志；或在腾讯输入法设置里关掉自动更新。影响：不再自动升级输入法。
+方案 C（治 Codex 报错）：卸载或更新商店版 OpenAI.Codex。影响：失去 Codex 命令行工具。
+三项都不影响游戏性能，用户未要求处理，本轮只记录不动手。
+
+四、对「启动不出窗口」的通用排查结论
+本机实例（wetype_update）与日志中的 PushNotificationsLongRunningTask 都属于 Windows 应用挂起（Quiesce）类别，特征是进程存在、MainWindowHandle 为 0、Responding 为 True 但不出界面。根因是应用自身初始化阻塞，不是系统故障。重启可清，重装对应程序可根治。
