@@ -1,10 +1,10 @@
 {
-  "update_time": "2026-10-12",
+  "update_time": "2026-10-15",
   "follow_latest": true,
-  "exe_url": "https://box.lunath.cn/downloads/Lunath_Box_12.0.2.exe",
+  "exe_url": "https://box.lunath.cn/downloads/Lunath_Box_12.5.0.exe",
   "zip_url": "",
-  "version": "12.0.2",
-  "date": "2026-10-12",
+  "version": "12.5.0",
+  "date": "2026-10-15",
   "req": "Windows 10 / 11 · x86_64",
   "clone_cmd": "git clone https://gitcode.com/Lunath/Lunath_Box.git\ncd Lunath_Box",
   "repos": [

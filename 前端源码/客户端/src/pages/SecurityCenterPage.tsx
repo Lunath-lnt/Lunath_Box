@@ -159,6 +159,24 @@ interface NewProc {
   reasons: string[];
 }
 
+interface ServiceWatch { name: string; autoStart: boolean }
+interface AutoConfig {
+  enabled: boolean;
+  retryMax: number;
+  retryIntervalSec: number;
+  watchAutoclean: boolean;
+  autocleanEveryMin: number;
+  watchServices: boolean;
+  serviceEverySec: number;
+  serviceWatch: ServiceWatch[];
+}
+interface JobRun { job: string; t: number; ok: boolean; attempts: number; detail: string }
+interface ServiceStatus { name: string; displayName: string; running: boolean; disabled: boolean; watched: boolean; autoStart: boolean }
+interface AutoState { config: AutoConfig; logs: JobRun[]; services: ServiceStatus[]; lastAutocleanAt: number; lastServiceCheckAt: number }
+interface ScriptParam { key: string; label: string; placeholder: string; required: boolean; kind: string; defaultValue: string }
+interface ScriptTemplate { id: string; title: string; desc: string; params: ScriptParam[]; warnings: string[] }
+interface GeneratedScript { id: string; title: string; script: string; warnings: string[] }
+
 const RISK_COLOR: Record<string, string> = { high: "red", medium: "orange", low: "gray" };
 const VERDICT_COLOR: Record<string, string> = { suspect: "orange", unknown: "gray", known: "green" };
 
@@ -326,6 +344,99 @@ export default function SecurityCenterPage() {
     }
   }, [pendingProc, t, toast, loadNewProcs]);
 
+  const [auto, setAuto] = useState<AutoState | null>(null);
+  const [svcDraft, setSvcDraft] = useState("");
+  const [templates, setTemplates] = useState<ScriptTemplate[]>([]);
+  const [tplId, setTplId] = useState("");
+  const [tplParams, setTplParams] = useState<Record<string, string>>({});
+  const [made, setMade] = useState<GeneratedScript | null>(null);
+  const [savePath, setSavePath] = useState("");
+
+  const loadAuto = useCallback(async () => {
+    try {
+      const s = await invoke<AutoState>("auto_get_state");
+      setAuto(s);
+      if (!tplId && s) {
+        const list = await invoke<ScriptTemplate[]>("script_gen_templates");
+        setTemplates(list);
+        if (list.length) setTplId((prev) => prev || list[0].id);
+      }
+    } catch {
+      /* 忽略 */
+    }
+  }, [tplId]);
+
+  useEffect(() => {
+    loadAuto();
+    const id = window.setInterval(loadAuto, 15000);
+    return () => window.clearInterval(id);
+  }, [loadAuto]);
+
+  const patchCfg = useCallback((patch: Partial<AutoConfig>) => {
+    setAuto((prev) => (prev ? { ...prev, config: { ...prev.config, ...patch } } : prev));
+  }, []);
+
+  const saveAuto = useCallback(async () => {
+    if (!auto) return;
+    try {
+      await invoke<AutoConfig>("auto_set_config", { cfg: auto.config });
+      toast({ title: t("securityCenter.saved"), status: "success", duration: 2000, isClosable: true });
+      loadAuto();
+    } catch (e) {
+      toast({ title: t("securityCenter.scanFail"), description: String(e), status: "error", duration: 4000, isClosable: true });
+    }
+  }, [auto, t, toast, loadAuto]);
+
+  const runJob = useCallback(
+    async (job: string) => {
+      try {
+        const msg = await invoke<string>("auto_run_job", { job });
+        toast({ title: msg, status: "success", duration: 3000, isClosable: true });
+      } catch (e) {
+        toast({ title: t("securityCenter.jobFailed"), description: String(e), status: "error", duration: 5000, isClosable: true });
+      } finally {
+        loadAuto();
+      }
+    },
+    [t, toast, loadAuto],
+  );
+
+  const startSvc = useCallback(
+    async (name: string) => {
+      try {
+        const msg = await invoke<string>("auto_start_service", { name });
+        toast({ title: msg, status: "success", duration: 3000, isClosable: true });
+      } catch (e) {
+        toast({ title: t("securityCenter.jobFailed"), description: String(e), status: "error", duration: 5000, isClosable: true });
+      } finally {
+        loadAuto();
+      }
+    },
+    [t, toast, loadAuto],
+  );
+
+  const makeScript = useCallback(async () => {
+    try {
+      const res = await invoke<GeneratedScript>("script_gen_make", { id: tplId, params: tplParams });
+      setMade(res);
+    } catch (e) {
+      toast({ title: t("securityCenter.scriptFail"), description: String(e), status: "error", duration: 4000, isClosable: true });
+    }
+  }, [tplId, tplParams, t, toast]);
+
+  const saveScript = useCallback(async () => {
+    if (!made || !savePath.trim()) {
+      toast({ title: t("securityCenter.scriptNeedPath"), status: "warning", duration: 3000, isClosable: true });
+      return;
+    }
+    try {
+      const saved = await invoke<string>("script_gen_save", { path: savePath.trim(), content: made.script });
+      toast({ title: t("securityCenter.scriptSaved"), description: saved, status: "success", duration: 4000, isClosable: true });
+    } catch (e) {
+      toast({ title: t("securityCenter.scriptFail"), description: String(e), status: "error", duration: 4000, isClosable: true });
+    }
+  }, [made, savePath, t, toast]);
+
   const shownPorts = useMemo(() => {
     const key = portFilter.trim().toLowerCase();
     return ports.filter((p) => {
@@ -392,6 +503,7 @@ export default function SecurityCenterPage() {
             <Tab fontSize="sm">{t("securityCenter.tabNewProc")}</Tab>
             <Tab fontSize="sm">{t("securityCenter.tabExt")}</Tab>
             <Tab fontSize="sm">{t("securityCenter.tabSensitive")}</Tab>
+            <Tab fontSize="sm">{t("securityCenter.tabGuard")}</Tab>
           </TabList>
           <TabPanels>
             <TabPanel px={0}>
@@ -810,6 +922,265 @@ export default function SecurityCenterPage() {
                       ))}
                     </Tbody>
                   </Table>
+                </LiquidGlassCard>
+              </VStack>
+            </TabPanel>
+            <TabPanel px={0}>
+              <VStack align="stretch" spacing={4}>
+                <HStack spacing={3} flexWrap="wrap">
+                  <HStack spacing={2}>
+                    <Switch isChecked={auto?.config.enabled ?? false} onChange={(e) => patchCfg({ enabled: e.target.checked })} />
+                    <Text fontSize="sm">{t("securityCenter.guardEnabled")}</Text>
+                  </HStack>
+                  <Button size="sm" leftIcon={<ShieldCheck size={14} />} onClick={saveAuto}>
+                    {t("securityCenter.save")}
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => runJob("autoclean")}>
+                    {t("securityCenter.runAutoclean")}
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => runJob("service_check")}>
+                    {t("securityCenter.runServiceCheck")}
+                  </Button>
+                  <Text fontSize="xs" color={sub}>
+                    {t("securityCenter.lastRun")}: {auto ? fmtTime(Math.max(auto.lastAutocleanAt, auto.lastServiceCheckAt)) : "--"}
+                  </Text>
+                </HStack>
+                <Text fontSize="xs" color={sub}>
+                  {t("securityCenter.guardNote")}
+                </Text>
+
+                <LiquidGlassCard p={4}>
+                  <VStack align="stretch" spacing={2}>
+                    <Text fontSize="sm" fontWeight="600">
+                      {t("securityCenter.jobs")}
+                    </Text>
+                    <HStack spacing={4} flexWrap="wrap">
+                      <HStack spacing={2}>
+                        <Switch isChecked={auto?.config.watchAutoclean ?? false} onChange={(e) => patchCfg({ watchAutoclean: e.target.checked })} />
+                        <Text fontSize="sm">{t("securityCenter.jobAutoclean")}</Text>
+                        <Input
+                          size="xs"
+                          w="80px"
+                          value={String(auto?.config.autocleanEveryMin ?? 360)}
+                          onChange={(e) => patchCfg({ autocleanEveryMin: Number(e.target.value) || 0 })}
+                        />
+                        <Text fontSize="xs" color={sub}>
+                          {t("securityCenter.minutes")}
+                        </Text>
+                      </HStack>
+                      <HStack spacing={2}>
+                        <Switch isChecked={auto?.config.watchServices ?? false} onChange={(e) => patchCfg({ watchServices: e.target.checked })} />
+                        <Text fontSize="sm">{t("securityCenter.jobServiceCheck")}</Text>
+                        <Input
+                          size="xs"
+                          w="80px"
+                          value={String(auto?.config.serviceEverySec ?? 120)}
+                          onChange={(e) => patchCfg({ serviceEverySec: Number(e.target.value) || 0 })}
+                        />
+                        <Text fontSize="xs" color={sub}>
+                          {t("securityCenter.seconds")}
+                        </Text>
+                      </HStack>
+                      <HStack spacing={2}>
+                        <Text fontSize="sm">{t("securityCenter.retry")}</Text>
+                        <Input
+                          size="xs"
+                          w="60px"
+                          value={String(auto?.config.retryMax ?? 2)}
+                          onChange={(e) => patchCfg({ retryMax: Number(e.target.value) || 0 })}
+                        />
+                        <Text fontSize="xs" color={sub}>
+                          {t("securityCenter.times")}
+                        </Text>
+                      </HStack>
+                    </HStack>
+                  </VStack>
+                </LiquidGlassCard>
+
+                <LiquidGlassCard p={4}>
+                  <VStack align="stretch" spacing={2}>
+                    <Text fontSize="sm" fontWeight="600">
+                      {t("securityCenter.serviceWatch")}
+                    </Text>
+                    <HStack spacing={2}>
+                      <Input
+                        size="sm"
+                        maxW="260px"
+                        placeholder={t("securityCenter.servicePlaceholder")}
+                        value={svcDraft}
+                        onChange={(e) => setSvcDraft(e.target.value)}
+                      />
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          const name = svcDraft.trim();
+                          if (!name || !auto) return;
+                          if (auto.config.serviceWatch.some((w) => w.name.toLowerCase() === name.toLowerCase())) {
+                            setSvcDraft("");
+                            return;
+                          }
+                          patchCfg({ serviceWatch: [...auto.config.serviceWatch, { name, autoStart: true }] });
+                          setSvcDraft("");
+                        }}
+                      >
+                        {t("securityCenter.add")}
+                      </Button>
+                    </HStack>
+                    {(auto?.config.serviceWatch ?? []).map((w) => {
+                      const st = auto?.services.find((s) => s.name.toLowerCase() === w.name.toLowerCase());
+                      return (
+                        <HStack key={w.name} spacing={3} flexWrap="wrap">
+                          <Badge colorScheme={st?.running ? "green" : "orange"}>{st?.running ? t("securityCenter.svcRunning") : t("securityCenter.svcStopped")}</Badge>
+                          <Text fontSize="sm" minW="180px">
+                            {w.name}
+                          </Text>
+                          <HStack spacing={2}>
+                            <Switch
+                              size="sm"
+                              isChecked={w.autoStart}
+                              onChange={(e) =>
+                                patchCfg({
+                                  serviceWatch: (auto?.config.serviceWatch ?? []).map((x) =>
+                                    x.name === w.name ? { ...x, autoStart: e.target.checked } : x,
+                                  ),
+                                })
+                              }
+                            />
+                            <Text fontSize="xs" color={sub}>
+                              {t("securityCenter.autoStart")}
+                            </Text>
+                          </HStack>
+                          <Button size="xs" variant="outline" onClick={() => startSvc(w.name)}>
+                            {t("securityCenter.startNow")}
+                          </Button>
+                          <Button
+                            size="xs"
+                            variant="ghost"
+                            onClick={() => patchCfg({ serviceWatch: (auto?.config.serviceWatch ?? []).filter((x) => x.name !== w.name) })}
+                          >
+                            {t("securityCenter.remove")}
+                          </Button>
+                        </HStack>
+                      );
+                    })}
+                    {(auto?.config.serviceWatch ?? []).length === 0 ? (
+                      <Text fontSize="sm" color={sub}>
+                        {t("securityCenter.serviceEmpty")}
+                      </Text>
+                    ) : null}
+                  </VStack>
+                </LiquidGlassCard>
+
+                <LiquidGlassCard p={0} overflow="hidden">
+                  <Table size="sm" variant="simple">
+                    <Thead>
+                      <Tr>
+                        <Th>{t("securityCenter.job")}</Th>
+                        <Th>{t("securityCenter.time")}</Th>
+                        <Th>{t("securityCenter.result")}</Th>
+                        <Th isNumeric>{t("securityCenter.attempts")}</Th>
+                        <Th>{t("securityCenter.detail")}</Th>
+                      </Tr>
+                    </Thead>
+                    <Tbody>
+                      {(auto?.logs ?? []).slice(0, 20).map((l, i) => (
+                        <Tr key={l.t + "-" + i}>
+                          <Td fontSize="xs">{l.job}</Td>
+                          <Td fontSize="xs">{fmtTime(l.t)}</Td>
+                          <Td>
+                            <Badge colorScheme={l.ok ? "green" : "red"}>{l.ok ? t("securityCenter.ok") : t("securityCenter.failed")}</Badge>
+                          </Td>
+                          <Td isNumeric fontSize="xs">
+                            {l.attempts}
+                          </Td>
+                          <Td fontSize="xs" wordBreak="break-all">
+                            {l.detail}
+                          </Td>
+                        </Tr>
+                      ))}
+                    </Tbody>
+                  </Table>
+                  {(auto?.logs ?? []).length === 0 ? (
+                    <Text fontSize="sm" color={sub} p={4}>
+                      {t("securityCenter.noData")}
+                    </Text>
+                  ) : null}
+                </LiquidGlassCard>
+
+                <LiquidGlassCard p={4}>
+                  <VStack align="stretch" spacing={3}>
+                    <Text fontSize="sm" fontWeight="600">
+                      {t("securityCenter.scriptTitle")}
+                    </Text>
+                    <Text fontSize="xs" color={sub}>
+                      {t("securityCenter.scriptNote")}
+                    </Text>
+                    <HStack spacing={2} flexWrap="wrap">
+                      {templates.map((tp) => (
+                        <Button
+                          key={tp.id}
+                          size="xs"
+                          variant={tplId === tp.id ? "solid" : "outline"}
+                          onClick={() => {
+                            setTplId(tp.id);
+                            setMade(null);
+                            const next: Record<string, string> = {};
+                            tp.params.forEach((pa) => (next[pa.key] = pa.defaultValue));
+                            setTplParams(next);
+                          }}
+                        >
+                          {tp.title}
+                        </Button>
+                      ))}
+                    </HStack>
+                    {templates
+                      .filter((tp) => tp.id === tplId)
+                      .map((tp) =>
+                        tp.params.map((pa) => (
+                          <HStack key={pa.key} spacing={2}>
+                            <Text fontSize="sm" minW="90px">
+                              {pa.label}
+                            </Text>
+                            <Input
+                              size="sm"
+                              maxW="360px"
+                              placeholder={pa.placeholder}
+                              value={tplParams[pa.key] ?? ""}
+                              onChange={(e) => setTplParams((prev) => ({ ...prev, [pa.key]: e.target.value }))}
+                            />
+                          </HStack>
+                        )),
+                      )}
+                    <HStack spacing={2}>
+                      <Button size="sm" colorScheme="blue" onClick={makeScript}>
+                        {t("securityCenter.scriptMake")}
+                      </Button>
+                      <Input
+                        size="sm"
+                        maxW="360px"
+                        placeholder={t("securityCenter.scriptPathPlaceholder")}
+                        value={savePath}
+                        onChange={(e) => setSavePath(e.target.value)}
+                      />
+                      <Button size="sm" variant="outline" onClick={saveScript}>
+                        {t("securityCenter.scriptSave")}
+                      </Button>
+                    </HStack>
+                    {made ? (
+                      <VStack align="stretch" spacing={2}>
+                        {made.warnings.map((w, i) => (
+                          <HStack key={i} spacing={2} color="orange.400">
+                            <AlertTriangle size={13} />
+                            <Text fontSize="xs">{w}</Text>
+                          </HStack>
+                        ))}
+                        <Box as="pre" fontSize="xs" p={3} borderRadius="md" bg="blackAlpha.300" overflowX="auto" whiteSpace="pre-wrap">
+                          {made.script}
+                        </Box>
+                      </VStack>
+                    ) : null}
+                  </VStack>
                 </LiquidGlassCard>
               </VStack>
             </TabPanel>

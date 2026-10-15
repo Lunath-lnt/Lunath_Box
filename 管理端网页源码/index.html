@@ -242,8 +242,15 @@ details.adv .advbody{padding:16px 0 6px}
           <div><div class="hint">版本号（显示在下载页顶部）</div><input id="dl-version" placeholder="如 v10.7.1" style="margin-top:4px"></div>
           <div><div class="hint">日期</div><input id="dl-date" placeholder="如 2026-09-29" style="margin-top:4px"></div>
         </div>
-        <div class="hint" style="margin:14px 0 5px">安装包下载链接（留空 = 自动使用「更新日志」里最新版的安装包）</div>
-        <input id="dl-exe" placeholder="https://box.lunath.cn/downloads/Lunath_Box_10.7.1.exe">
+        <div class="hint" style="margin:14px 0 5px">安装包下载链接 · 这里填什么，官网「立即下载」就指向什么，<b>不会改动「更新日志」里的任何内容</b>；留空则自动跟随「更新日志」最新版的安装包</div>
+        <input id="dl-exe" placeholder="https://gitcode.com/Lunath/Lunath_Box/releases/download/v12.0.0/Lunath_Box_12.2.1.exe">
+        <div class="row" style="margin-top:8px;margin-bottom:0">
+          <button class="btn g sm" type="button" onclick="dlUseLatest()">用更新日志最新版填进来</button>
+          <button class="btn g sm" type="button" onclick="dlTestLink()">实测此链接</button>
+          <button class="btn g sm" type="button" onclick="dlCopyEffective()">复制生效链接</button>
+          <button class="btn g sm" type="button" onclick="dlUseAuto()">清空改回自动跟随</button>
+        </div>
+        <div id="dl-link" class="hint"></div>
         <div id="dl-current" class="hint" style="margin-top:12px">加载中…</div>
         <div class="row" style="margin-top:18px;margin-bottom:0">
           <button class="btn" type="button" onclick="dlSave()">保存下载配置</button>
@@ -618,14 +625,16 @@ function cgAdd(){
 }
 function cgDel(i){if(!confirm("删除 "+window.__cg[i].version+" ？"))return;window.__cg.splice(i,1);if(window.__cg[0])window.__cg[0].latest=true;cgSave()}
 function cgSave(){fetch("/api/config/changelog",{method:"POST",headers:hd(),body:JSON.stringify(window.__cg)}).then(r=>{if(!guard(r))return failTip();cgRender();toast("更新日志已保存")}).catch(()=>toast("保存失败: 网络异常",1))}
+function dlManual(){const e=$("#dl-exe");return e?e.value.trim():"";}
+function dlLatestAsset(){const c=window.__cg&&window.__cg[0];return c&&c.asset&&c.asset.url?c.asset:null;}
 function dlRender(){
   const c=window.__cg&&window.__cg[0];
   const latestAsset=c&&c.asset?c.asset:null;
-  const manual=(typeof DLCFG!=="undefined"&&DLCFG&&DLCFG.exe_url)||"";
+  const manual=dlManual();
   const exe=manual||(latestAsset?latestAsset.url:"");
   $("#dl-current").innerHTML=
     "当前生效: "+(exe?('<span class="nolink">'+esc(exe)+"</span>"):"（还没设置，下载页的下载按钮会隐藏）")+
-    "<br>来源: "+(manual?"你填写的链接":"自动跟随更新日志"+(c?("最新版 "+c.version):"")+"的安装包");
+    "<br>来源: "+(manual?"你填写的链接（保存后官网立即指向它，更新日志不动）":"自动跟随更新日志"+(c?("最新版 "+c.version):"")+"的安装包");
 }
 
 /* ---- 下载管理 (downloads.json 可视化) ---- */
@@ -639,6 +648,7 @@ async function dlCfgLoad(){
   const fk=$("#dl-follow");if(fk)fk.checked=DLCFG.follow_latest!==false;
   DLR=(DLCFG.repos||[]).slice();
   dlRenderRows();dlRender();
+  const ex=$("#dl-exe");if(ex&&!ex.__dlBound){ex.__dlBound=1;ex.addEventListener("input",dlRender);}
 }
 function dlRenderRows(){ renderRowList("dl-repos",DLR); }
 function renderRowList(id,arr){
@@ -691,6 +701,40 @@ function dlTestLinks(){
       .catch(()=>({n,u,ok:false,status:"不可达"}));
   }))
     .then(rs=>{box.textContent=rs.map(r=>(r.ok?"✓ ":"✗ ")+r.n+"  "+r.status+"  "+r.u.replace(/^https?:\/\//,"")).join("\n");});
+}
+
+/* ---- 下载链接直改: 填链接即改官网按钮, 全程不碰更新日志 ---- */
+function dlUseLatest(){
+  const a=dlLatestAsset();
+  if(!a)return toast("更新日志里最新版还没有安装包地址",1);
+  $("#dl-exe").value=a.url;dlRender();
+  const box=document.getElementById("dl-link");
+  if(box)box.textContent="已把更新日志最新版的安装包地址填进输入框，可以直接改成别的直链（例如 GitCode 发行版附件），改完点「保存下载配置」。";
+}
+function fallbackCopy(t){const i=document.createElement("textarea");i.value=t;i.style.position="fixed";i.style.opacity="0";document.body.appendChild(i);i.select();try{document.execCommand("copy")}catch(e){}document.body.removeChild(i);}
+function dlCopyEffective(){
+  const v=dlManual()||((dlLatestAsset()||{}).url||"");
+  if(!v)return toast("当前没有生效链接",1);
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(v).then(()=>toast("已复制生效链接")).catch(()=>{fallbackCopy(v);toast("已复制生效链接");});}
+  else {fallbackCopy(v);toast("已复制生效链接");}
+}
+function dlUseAuto(){
+  $("#dl-exe").value="";dlRender();
+  const box=document.getElementById("dl-link");
+  if(box)box.textContent="输入框已清空：官网按钮将自动跟随「更新日志」最新版的安装包。点「保存下载配置」生效。";
+}
+async function dlTestLink(){
+  const u=dlManual()||((dlLatestAsset()||{}).url||"");
+  const box=document.getElementById("dl-link");
+  if(!u){if(box)box.textContent="没有可测的链接。";return;}
+  if(box)box.textContent="服务端实测中… "+u;
+  let j=null;
+  try{const r=await fetch("/api/admin/link-test?url="+encodeURIComponent(u),{headers:hd()});if(!guard(r))return;j=await r.json();}
+  catch(e){if(box)box.textContent="实测失败：网络异常";return;}
+  if(!j||j.ok===undefined){if(box)box.textContent="实测失败：无返回";return;}
+  const size=j.size?(" · "+(j.size/1048576).toFixed(1)+" MB"):"";
+  const type=j.type?(" · "+j.type):"";
+  if(box)box.textContent=(j.ok?"✓ 可下载":"✗ 不可用")+" · HTTP "+j.status+(j.error?(" · "+j.error):"")+size+type+" · "+j.ms+"ms · 最终地址 "+j.finalUrl;
 }
 
 /* ---- 配装 ---- */

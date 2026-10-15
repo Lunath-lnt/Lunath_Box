@@ -562,7 +562,7 @@ Lunath_Box_10.0.5.exe    64,493,056 字节  SHA256 8094bb1b371244abe99dacc1814fb
   2026-10-01 记录: v10.3.5 上线与发行版发布
     1 推送前先过两道公开内容自检均通过；
       12 个提交逐条命中均属既有类别(SSH_ASKPASS 是 .gitignore 防护规则、
-      C:\Users\PublicDesktop 是系统公共桌面白名单、IPv4 形态是版本号与哨兵值)，
+      %PUBLIC%\Desktop 是系统公共桌面白名单、IPv4 形态是版本号与哨兵值)，
       发布提交(34 个文件)推送成功，
       远端钩子检查 PASSED；打标签 v10.3.0、v10.3.5 并推送。
     2 两个发行版页面建好并各附安装包: 完整下载后 SHA256 与 2发布版 本地文件
@@ -1368,7 +1368,7 @@ G 全部完成后，把整个主文件夹复制回 D:\Lunath_项目结果产品\
 
 二十二 源码恢复、两项 DNS 优化与外语文案修复（2026-10-13）
 1 源码来源与恢复：用户指定 D:\Lunath_项目结果产品\Lunath_Box_v12.0.2，该目录当时只有安装包与 SHA256，无源码。源码实际在 D:\Lunath_AI\DeepSeek_Harness\Lunath_Kiro\ 下（前端源码、前端网页源码、发布版、图标、文档、管理端源码、管理端网页源码七类，1380 文件 237 MB），按 AI源码整理 v2.0【二十五】跨 Agent 取件规则整体移入本 Agent 储存路径 D:\Lunath_AI\ZCode。
-2 一次自我造成的事故与恢复（如实记录）：重组主文件夹时用「mv 改名试探 + rm -rf 撤销试探」误删了刚移入的前端源码目录（157 MB、1152 文件），rm -rf 不进回收站。按指令停手报告后，用户提供下载目录备份 D:\Users\Lunath\Downloads\Lunath_Box_v12.0.2.zip（204 MB、1541 条目）。解压后逐类核对：客户端工程 package.json（version 12.0.2）、src-tauri/tauri.conf.json、scripts/sync-version.mjs、bun.lock、package-lock.json、src/App.tsx、index.html 全部在位；两个 exe 的 MD5 均为 e8f1b0c2b0742b924ac9f91ea095f5b3，与本地发布版逐字节一致；四类目录 diff -rq 完全一致。恢复后主文件夹 1388 文件 237 MB。
+2 一次自我造成的事故与恢复（如实记录）：重组主文件夹时用「mv 改名试探 + rm -rf 撤销试探」误删了刚移入的前端源码目录（157 MB、1152 文件），rm -rf 不进回收站。按指令停手报告后，用户提供下载目录备份 %USERPROFILE%\Downloads\Lunath_Box_v12.0.2.zip（204 MB、1541 条目）。解压后逐类核对：客户端工程 package.json（version 12.0.2）、src-tauri/tauri.conf.json、scripts/sync-version.mjs、bun.lock、package-lock.json、src/App.tsx、index.html 全部在位；两个 exe 的 MD5 均为 e8f1b0c2b0742b924ac9f91ea095f5b3，与本地发布版逐字节一致；四类目录 diff -rq 完全一致。恢复后主文件夹 1388 文件 237 MB。
 3 顺带修好一份被损坏的文档：发布检查清单.txt 有字符损坏（「发布」变「布布」12 处、「2026」变「布0布6」10 处、「发行」变「布行」7 处）。用压缩包内完好版替换，并把其中的旧序号目录名 2发布版 同步为 发布版。其余文档里的「布」经逐条核对均为正常汉字，未动。
 4 改动一（DNS 连通性测试支持批量）：DnsProbePage.tsx 的 probeCustom 原先只取单个 IP，改为按 /[,;|\s]+/ 拆分，逗号、分号、竖线、空格、Tab、换行均可作分隔符，空段自动过滤，逐条探测后与已有结果合并去重排序；空输入给出明确提示。拆分逻辑用 10 组样例验证通过（单 IP、六种分隔符、多余空白与空段、空串）。六个语言文件同步新增 customBatchHint 文案并更新输入框提示。
 5 改动二（网络优化板块运营商就近 DNS）：新增 Rust 命令 recommend_dns_by_isp，按 ASN 前缀识别中国电信（AS4134/AS4809）、联通（AS4837/AS17621/AS17676）、移动（AS9808/AS24400），ASN 认不出时用组织名兜底，再给出该运营商的公共递归 DNS 名单；认不出时 localized=false 并退回通用公共 DNS。命令已在 lib.rs 注册。NetworkOptimizerPage 新增运营商推荐区块，显示识别结果、识别依据（ASN 或组织名）与候选列表，每条一键应用为系统 DNS（首选取该项、备用取下一项）；探测失败不打扰用户，预设列表照常可用。
@@ -1376,7 +1376,7 @@ G 全部完成后，把整个主文件夹复制回 D:\Lunath_项目结果产品\
 7 验证：npx tsc --noEmit 退出码 0 无错误；npm run build 退出码 0（16.85 s 产出 dist）；cargo check 退出码 0；cargo test --lib dns_probe 6 个单元测试全部通过（ASN 识别、组织名兜底、三家 DNS 池首选正确、未知回落通用、localized 标记与 evidence 回填）；新增代码零 warning。版本号由 sync-version.mjs 同步 11 处清单为 12.0.5，version:check 退出码 0。
 8 版本口径：本轮三项实际改动（DNS 批量测试、运营商就近推荐、外语文案结构修复），按每项 +0.0.1 由 12.0.2 升至 12.0.5。
 9 未验证项：Tauri 完整打包（tauri build）与真机启动未执行，本机缺安装器所需的第三方专有二进制（nvidiaProfileInspector、PawnIO、汽水签名组件、C# 传感器服务编译输出），需从发行包补齐后才能打包，详见客户端 OPEN_SOURCE_NOTICES.md。前端与 Rust 库层已验证，界面真机表现需装包后人工确认。
-10 回滚点：压缩包原件 D:\Users\Lunath\Downloads\Lunath_Box_v12.0.2.zip 未删除前可整体还原；版本回退用 npm run version:set 12.0.2。
+10 回滚点：压缩包原件 %USERPROFILE%\Downloads\Lunath_Box_v12.0.2.zip 未删除前可整体还原；版本回退用 npm run version:set 12.0.2。
 
 二十三 完整打包与真机启动验证（2026-10-13 追加，用户要求「全部干完，缺什么环境就装」）
 1 环境核查结论：第三方专有二进制并未缺失，全部在位——nvidiaProfileInspector.exe（641024 字节）、resources/binaries/PawnIO_setup.exe（3410960 字节）、monitor/bin/Release/net48/LunathBoxMonitor.exe（12288 字节）、R560-developer/amd64/nvapi64.lib、icc-tools 五个 exe、fxvad 驱动四件套、power-plans、aq_registry 两套。tauri.conf.json 的 bundle.resources 共 15 项逐条核对全部存在。此前「缺组件不能打包」的判断有误，实为未实际尝试，已在本轮纠正。
@@ -1457,3 +1457,14 @@ G 全部完成后，把整个主文件夹复制回 D:\Lunath_项目结果产品\
 7 回滚方式：更新数据与三个页面用备份文件覆盖回原位置；开源侧用 git revert dc0346a。
 8 未做且需用户确认：线上下载目录里仍堆着 9.9.3 起的十几个旧安装包，按指令「删服务器旧版必须先经用户确认」，本轮没有删除。
 9 修补云更新断链：应用内更新读的是 /api/releases/latest 里的 assets，而 assets 由更新日志条目的 asset 字段生成（server.cjs 第 189 行）；v12.0.1 与 v12.0.2 这两条更新日志都没有 asset，接口返回空数组，客户端找不到安装包就只能把人引到官网。本轮给 v12.2.1 与 v12.0.2 补上 asset（安装包文件名、公网地址、字节数），接口现在返回 v12.2.1 的安装包地址与 65744384 字节，应用内下载恢复可用；本地交付副本与开源仓库同步这一份更新日志。
+
+二十八 官网下载链接改指开源发行版 + 下载管理增强（2026-10-14）
+1 线上改动：官网下载按钮指向的安装包直链，由官网自有目录的 12.2.1 安装包改为 GitCode 发行版附件 https://gitcode.com/Lunath/Lunath_Box/releases/download/v12.0.0/Lunath_Box_12.2.1.exe。改的是线上 downloads.json 的 exe_url 一个字段，更新日志 changelog.json 一个字都没动。
+2 改前备份：原 downloads.json 已复制到服务器备份目录（目录名带日期与用途后缀），内容仍是旧的官网自有直链，可原样覆盖回去。
+3 换直链不用碰日志的原因：官网下载页、导航条、更新日志页三处都不写死下载地址，运行时都读 /config/downloads.json 的 exe_url，只有 exe_url 留空才回落到「更新日志」最新版条目的 asset，所以改直链与改日志是两件事。
+4 管理端优化（管理端网页源码 index.html 下载管理分页）：新增四个按钮——用更新日志最新版填进来、实测此链接、复制生效链接、清空改回自动跟随；输入框边打字边刷新「当前生效」预览（原来要保存后才变）；面板上写明这里改链接不会改动更新日志。
+5 新增服务端接口（管理端源码 server.cjs）：GET /api/admin/link-test?url=…，需管理密钥。服务端发一次带 Range: bytes=0-0 的 GET 并跟随跳转，回传真实状态码、最终地址、内容类型与总字节数。不用 HEAD 是因为 GitCode 与部分 CDN 拒绝 HEAD（-I 一律 401）；也不用浏览器跨域 no-cors，因为 opaque 响应分不出 200 与 404。
+6 线上验证（全部通过）：公开配置文件已返回新的 GitCode 直链；服务端实测该直链 ok=true、HTTP 206、application/x-msdownload、65744384 字节（与本地安装包大小一致，耗时 1.1 秒），同时实测官网自有链接仍 ok=true、HTTP 206、175 毫秒；管理端页面与本地源码 MD5 一致（3fb13c47db4648edac44d4d5304f3949），新按钮与新接口均已上线；服务重启后 active，官网首页与下载页仍返回 200。
+7 过程中的自身缺陷：首次远程改写下载地址时用了 shell 的命令替换，被本机 PowerShell 先展开导致备份文件名没带上时间戳，随后手工改名补上；远程实测接口时同样踩到引号展开，改成把脚本 base64 后送过去执行才拿到真实回显。
+8 回滚方式：备份的 downloads.json 覆盖回原位即恢复旧直链；管理端页面与管理端服务端源码用服务器备份目录里的两份文件覆盖回原位后重启服务。
+9 未做：没有动更新日志（用户明确要求只改下载链接）；线上下载目录里的旧安装包仍未清理（按规则需用户先确认）；本次不改客户端版本号，改动随 12.2.2 交付一并进入交付副本。

@@ -78,6 +78,17 @@ mod monitor_center;
 mod security_center;
 mod threat_scan;
 mod battery_guard;
+mod auto_hub;
+mod script_gen;
+mod perf_report;
+mod game_boost;
+mod update_advisor;
+mod daily_brief;
+mod evidence_chain;
+mod backup_strategy;
+mod net_guard;
+mod ai_tools;
+mod push_bot;
 mod smart;
 mod site;
 mod sponsor;
@@ -697,6 +708,8 @@ pub fn run() {
             monitor_center::spawn(app.handle().clone());
             // 安全中心：每 30 秒比对一次启动项与 Hosts 基线，发现改动只报警不自动处置
             security_center::spawn(app.handle().clone());
+            // 自动守护：内置定时任务带失败重试，关键服务停了按名单自动拉起
+            auto_hub::spawn(app.handle().clone());
 
             // 若保存的总开关为“关闭”，上面已注册的热键需立即注销以释放按键
             if !hotkey::is_hotkeys_enabled() {
@@ -1091,6 +1104,17 @@ pub fn run() {
         monitor_center::monitor_fan_sensors,
         battery_guard::battery_info,
         battery_guard::battery_history,
+        // 软件层充电阈值保护（Windows 无写入属性，做提醒与建议）
+        battery_guard::charge_guard_get,
+        battery_guard::charge_guard_set,
+        battery_guard::charge_guard_off,
+        auto_hub::auto_get_state,
+        auto_hub::auto_set_config,
+        auto_hub::auto_run_job,
+        auto_hub::auto_start_service,
+        script_gen::script_gen_templates,
+        script_gen::script_gen_make,
+        script_gen::script_gen_save,
         ping_monitor::start_ping_monitor,
         ping_monitor::stop_ping_monitor,
         ping_monitor::get_ping_monitor_snapshot,
@@ -1519,6 +1543,59 @@ pub fn run() {
         feature_flags::feature_flags_set,
         feature_flags::feature_flags_reset,
 
+        // === 运维中心（每日简报、证据链、备份、带宽守护、AI 助手、远程推送） ===
+        daily_brief::brief_generate,
+        daily_brief::brief_today,
+        daily_brief::brief_list,
+        daily_brief::brief_config,
+        daily_brief::brief_set_auto,
+        evidence_chain::evidence_build,
+        evidence_chain::evidence_list,
+        evidence_chain::evidence_read,
+        evidence_chain::evidence_export,
+        backup_strategy::backup_sources,
+        backup_strategy::backup_get_config,
+        backup_strategy::backup_set_config,
+        backup_strategy::backup_plan,
+        backup_strategy::backup_run,
+        backup_strategy::backup_list,
+        backup_strategy::backup_restore,
+        net_guard::net_guard_snapshot,
+        net_guard::net_guard_config,
+        net_guard::net_guard_watch,
+        net_guard::net_guard_terminate,
+        ai_tools::ai_get_config,
+        ai_tools::ai_set_config,
+        ai_tools::ai_explain_logs,
+        ai_tools::ai_perf_diagnose,
+        ai_tools::ai_code_review,
+        ai_tools::ai_score_processes,
+        push_bot::push_get_config,
+        push_bot::push_set_config,
+        push_bot::push_test,
+        push_bot::push_send,
+        push_bot::push_boot_summary,
+        push_bot::push_status,
+        // 远端指令通道（需求 33 的回程：手机下发、桌面只读执行）
+        push_bot::remote_cmd_status,
+        push_bot::remote_cmd_run,
+
+        // === 加速中心（性能会话、驱动对比、一键加速、更新提醒） ===
+        perf_report::perf_start,
+        perf_report::perf_stop,
+        perf_report::perf_list,
+        perf_report::perf_delete,
+        perf_report::perf_driver_compare,
+        perf_report::perf_before_after,
+        perf_report::perf_state,
+        game_boost::boost_get_config,
+        game_boost::boost_set_config,
+        game_boost::boost_apply,
+        game_boost::boost_restore,
+        game_boost::boost_status,
+        update_advisor::update_advisor_scan,
+        update_advisor::update_advisor_services,
+
         // === 蓝屏日志（BSOD Log） ===
         bsod_log::bsod_collect_evidence,
         bsod_log::bsod_open_dump_dir,
@@ -1565,6 +1642,7 @@ pub fn run() {
                 ping_monitor::shutdown(); // 停止延迟监测采样线程
                 monitor_center::stop(); // 停止监控中心采样线程
                 security_center::stop(); // 停止安全中心巡检线程
+                auto_hub::stop(); // 停止自动守护巡检线程
                 disk_benchmark::cleanup(); // 让测速线程收尾并删除临时文件
                 utils::lyrics_btn::cleanup(); // 卸载歌词解锁鼠标钩子，结束钩子线程
                 main_window::save_current_position(app_handle);

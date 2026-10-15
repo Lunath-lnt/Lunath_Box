@@ -1,8 +1,20 @@
-工作目录说明.txt
+此项目当前版本完成时处于工作目录 D:\Lunath_AI\DeepSeek_Harness\Lunath_Box_v12.2.1
 
-此项目在当前版本完成时处于工作目录：D:\Lunath_AI\DeepSeek_Harness\Lunath_Box_v12.2.1
+一、本版本工作目录与运行环境位置
+1 工作目录就是上面这一份，位于本 Agent 文件夹 D:\Lunath_AI\DeepSeek_Harness 内；工作目录只放纯源码。
+2 编译环境一律装在 C 盘，不放进工作目录：
+  Rust 编译产物 C:\lunathbox-target（由 CARGO_TARGET_DIR 指定，交付时不复制）
+  Android 工具链 C:\dev\jdk17 与 C:\android-sdk（手机版用）
+  签名密钥 C:\dev\keys（手机版用；不进源码、不进交付）
+  MSVC 构建工具在 C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools
+3 结果产品目录为 D:\Lunath_项目结果产品，交付主文件夹直接放在它的根目录下。
 
-根据指令要求，你可以移动到你的工作目录内
+二、移动与复制规则
+1 别处送来的同一项目文件，先整个移动进本 Agent 文件夹，再复制进本版本工作目录。
+2 工作目录内部可以互相移动；改名必须同步改引用，否则编译指纹与脚本里的写死路径会失效。
+3 只有成品才复制到结果产品目录：整个主文件夹是复制不是移动，复制前先做六项自检。
 
-工作目录内部互相移动，成品才复制：
-源码在工作目录内各分类目录之间调整位置，用「移动」；从本 Agent 储存路径取件、从工作目录交付到 D:\Lunath_项目结果产品\ 根目录，一律用「复制」，原处保留。
+三、上一版旧路径与处置
+1 上一版工作目录为 D:\Lunath_AI\DeepSeek_Harness\Lunath_Box_v12.2.1（本目录由 12.1.0 与 12.1.7 两次改名而来），旧名已不存在。
+2 上一版交付目录 D:\Lunath_项目结果产品\Lunath_Box_v12.2.1 在 12.5.0 交付完成后删除，删除前列全清单并核对路径与命名。
+3 版本真值取前端源码\客户端\package.json，其余 10 处清单由 scripts\sync-version.mjs 同步。

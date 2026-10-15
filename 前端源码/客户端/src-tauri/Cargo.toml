@@ -1,6 +1,6 @@
 [package]
 name = "lunathbox"
-version = "12.2.1"
+version = "12.5.0"
 description = "LunathBox - 为现代玩家打造的游戏工具箱"
 authors = ["Lunath"]
 license = "GPL-3.0"

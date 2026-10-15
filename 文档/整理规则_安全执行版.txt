@@ -2,9 +2,9 @@ AI指令与源码整理审查（安全执行版）
 
 审查日期：2026-10-11
 审查对象：
-C:\Users\Lunath\Desktop\AI指令v1.4.0_精简版.txt
+%USERPROFILE%\Desktop\AI指令v1.4.0_精简版.txt
 SHA256 6F104E2BD0D0AAB0EA7068C6F648076C5B48E7244325B81C008C73CCD8165757
-C:\Users\Lunath\Desktop\AI源码整理v1.3.txt
+%USERPROFILE%\Desktop\AI源码整理v1.3.txt
 SHA256 7B20345F9B0223967EA7F0EB625EAD1E1238EACDEA9B0039895357ACCB90252D
 
 结论：两份文件里值得保留的是先验证、最小改动、操作前备份、凭据保护、真实测试、失败止损和回滚说明。以下条款不能按字面机械执行，否则会破坏当前仓库、发行历史和构建链路。

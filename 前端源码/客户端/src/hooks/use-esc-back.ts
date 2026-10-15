@@ -42,6 +42,8 @@ const PAGE_PARENT: Record<string, string> = {
   "/guard-kit": "/builtin-tools",
   "/monitor-center": "/builtin-tools",
   "/security-center": "/builtin-tools",
+  "/boost-center": "/builtin-tools",
+  "/ops-center": "/builtin-tools",
   "/screenshot": "/builtin-tools",
   "/key-rollover": "/builtin-tools",
   "/pin-window": "/builtin-tools",

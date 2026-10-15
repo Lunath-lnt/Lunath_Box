@@ -566,6 +566,22 @@ export const searchIndex: SearchItem[] = [
     keywords: ["监控中心", "温度曲线", "温度历史", "风扇转速", "内存泄漏", "泄漏检测", "磁盘 I/O 异常", "占用排行", "资源占用", "告警", "阈值", "monitor", "temperature history", "memory leak", "fan speed"],
   },
   {
+    id: "ops-center",
+    nameKey: "sidebar.opsCenter",
+    path: "/ops-center",
+    icon: ListChecks,
+    category: "builtin-tool",
+    keywords: ["运维中心", "每日简报", "证据链", "智能备份", "带宽守护", "AI 助手", "远程推送", "日志解读", "代码审查", "ops", "daily brief", "evidence", "backup", "net guard", "ai", "telegram"],
+  },
+  {
+    id: "boost-center",
+    nameKey: "sidebar.boostCenter",
+    path: "/boost-center",
+    icon: Zap,
+    category: "builtin-tool",
+    keywords: ["加速中心", "一键加速", "游戏加速", "性能报告", "帧率记录", "驱动对比", "更新提醒", "服务建议", "boost", "game boost", "performance report", "driver compare"],
+  },
+  {
     id: "security-center",
     nameKey: "sidebar.securityCenter",
     path: "/security-center",

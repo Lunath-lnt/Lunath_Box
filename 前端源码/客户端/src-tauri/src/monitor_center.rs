@@ -1473,3 +1473,7 @@ pub async fn monitor_restart_process(pid: u32) -> Result<String, String> {
         .await
         .map_err(|e| e.to_string())?
 }
+/// 给远端指令用的单行状态：只报采样点数量与最近一次时间
+pub fn monitor_remote_status_line() -> Result<String, String> {
+    Ok(format!("监控中心已就绪，历史采样 {} 条", load_history().len()))
+}

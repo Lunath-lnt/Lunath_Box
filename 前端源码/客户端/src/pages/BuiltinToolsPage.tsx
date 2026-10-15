@@ -342,6 +342,22 @@ const defaultTools: ViewItem[] = [
     color: "#0EA5E9",
   },
   {
+    id: "opsCenter",
+    path: "/ops-center",
+    icon: ListChecks,
+    titleKey: "sidebar.opsCenter",
+    descriptionKey: "builtinTools.opsCenterDesc",
+    color: "#8B5CF6",
+  },
+  {
+    id: "boostCenter",
+    path: "/boost-center",
+    icon: Zap,
+    titleKey: "sidebar.boostCenter",
+    descriptionKey: "builtinTools.boostCenterDesc",
+    color: "#14B8A6",
+  },
+  {
     id: "securityCenter",
     path: "/security-center",
     icon: ShieldCheck,

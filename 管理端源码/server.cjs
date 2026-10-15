@@ -8,6 +8,7 @@
  * - /downloads/* 安装包/icc-tools 等静态下载
  */
 const http = require("http");
+const https = require("https");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
@@ -650,6 +651,48 @@ const server = http.createServer(async (req, res) => {
     // 写 data/releases.json，但 releasesFromChangelog() 在 changelog 非空时根本不读
     // 那个文件，管理端"发布版本"看起来成功（返回 200）实际什么都没发生。
     // 全站无任何调用方，故删除这两个死接口；需要改版本请走 /api/config/changelog。
+
+    // ===== 下载链接实测(管理端, 需 key) =====
+    // 「下载管理」可以填任意直链(如 GitCode 发行版附件)。浏览器跨域只能拿到 opaque 响应,
+    // 401/404 与 200 在前端看起来一模一样, 所以由服务端实测一次: 带 Range 的 GET 既省流量
+    // 又能拿到真实状态码与总大小(部分 CDN 拒绝 HEAD, -I 会一律返回 401, 不能用 HEAD 判活)。
+    if (m === "GET" && p === "/api/admin/link-test") {
+      if (!needAdmin(req, res)) return;
+      const raw = String(url.searchParams.get("url") || "").trim();
+      let parsed;
+      try { parsed = new URL(raw); } catch { return sendText(res, 400, "bad url"); }
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return sendText(res, 400, "bad protocol");
+      const probe = (target, hop) => new Promise((resolve) => {
+        const lib = target.startsWith("https:") ? https : http;
+        const req2 = lib.request(target, {
+          method: "GET",
+          headers: { "user-agent": "LunathBox-LinkTest/1.0", range: "bytes=0-0", accept: "*/*" },
+          timeout: 15000,
+        }, (r) => {
+          const status = r.statusCode || 0;
+          const loc = r.headers.location;
+          r.resume();
+          if (loc && status >= 300 && status < 400 && hop < 5) {
+            return resolve(probe(new URL(loc, target).toString(), hop + 1));
+          }
+          const cr = String(r.headers["content-range"] || "");
+          const total = cr.includes("/") ? Number(cr.split("/").pop()) : Number(r.headers["content-length"] || 0);
+          resolve({
+            ok: status >= 200 && status < 400,
+            status,
+            finalUrl: target,
+            type: String(r.headers["content-type"] || ""),
+            size: Number.isFinite(total) ? total : 0,
+          });
+        });
+        req2.on("timeout", () => req2.destroy(new Error("timeout")));
+        req2.on("error", (e) => resolve({ ok: false, status: 0, error: String((e && e.message) || e) }));
+        req2.end();
+      });
+      const t0 = Date.now();
+      const info = await probe(raw, 0);
+      return sendJSON(req, res, 200, Object.assign({ url: raw, ms: Date.now() - t0 }, info));
+    }
 
     // ===== config 读写 =====
     if (m === "POST" && p.startsWith("/api/config/")) {

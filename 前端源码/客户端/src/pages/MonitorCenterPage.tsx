@@ -195,6 +195,22 @@ interface BatteryInfo {
   advisories: string[];
 }
 
+interface ChargeGuardConfig {
+  enabled: boolean;
+  warnLow: number;
+  stopHigh: number;
+  lastNotice: string;
+  lastAt: number;
+}
+
+interface ChargeGuardState {
+  config: ChargeGuardConfig;
+  chargePct: number | null;
+  onAc: boolean;
+  notice: string;
+  writeNote: string;
+}
+
 interface BatteryPoint {
   t: number;
   charge: number | null;
@@ -204,6 +220,7 @@ interface BatteryPoint {
 }
 
 const POLL_MS = 2000;
+const guardDivider = useColorModeValue("blackAlpha.200", "whiteAlpha.200");
 const EMPTY_SAMPLE: Sample = {
   t: 0,
   cpu: null,
@@ -398,6 +415,7 @@ export default function MonitorCenterPage() {
   const [restarting, setRestarting] = useState(false);
   const [fans, setFans] = useState<FanRow[]>([]);
   const [battery, setBattery] = useState<BatteryInfo | null>(null);
+  const [chargeGuard, setChargeGuard] = useState<ChargeGuardState | null>(null);
   const [batteryHistory, setBatteryHistory] = useState<BatteryPoint[]>([]);
   const alive = useRef(true);
 
@@ -491,9 +509,29 @@ export default function MonitorCenterPage() {
     }
   }, []);
 
+  const saveChargeGuard = async (patch: { warnLow?: number; stopHigh?: number }) => {
+    if (!chargeGuard) return;
+    const warnLow = patch.warnLow ?? chargeGuard.config.warnLow;
+    const stopHigh = patch.stopHigh ?? chargeGuard.config.stopHigh;
+    try {
+      setChargeGuard(await invoke<ChargeGuardState>("charge_guard_set", { warnLow, stopHigh }));
+    } catch (e) {
+      toast({ title: String(e), status: "error", duration: 5000 });
+    }
+  };
+
+  const turnOffChargeGuard = async () => {
+    try {
+      setChargeGuard(await invoke<ChargeGuardState>("charge_guard_off"));
+    } catch (e) {
+      toast({ title: String(e), status: "error", duration: 5000 });
+    }
+  };
+
   const loadBattery = useCallback(async () => {
     try {
-      setBattery(await invoke<BatteryInfo>("battery_info"));
+      setChargeGuard(await invoke<ChargeGuardState>("charge_guard_get").catch(() => null));
+    setBattery(await invoke<BatteryInfo>("battery_info"));
       setBatteryHistory(await invoke<BatteryPoint[]>("battery_history"));
     } catch {
       /* 无电池或 WMI 不可用时忽略 */
@@ -1228,6 +1266,42 @@ export default function MonitorCenterPage() {
                           {t("monitorCenter.batteryHistoryNote")} {batteryHistory.length}
                         </Text>
                       </VStack>
+
+                    {chargeGuard ? (
+                      <VStack align="stretch" spacing={3} borderTopWidth="1px" borderColor={guardDivider} pt={4}>
+                        <HStack spacing={3} align="center">
+                          <Text fontWeight="600" fontSize="sm">{t("monitorCenter.chargeGuardTitle")}</Text>
+                          <Badge colorScheme={chargeGuard.config.enabled ? "green" : "gray"}>
+                            {chargeGuard.config.enabled ? t("monitorCenter.chargeGuardOn") : t("monitorCenter.chargeGuardOff")}
+                          </Badge>
+                        </HStack>
+                        <Text fontSize="xs" color={sub}>{t("monitorCenter.chargeGuardNote")}</Text>
+                        <HStack spacing={4} align="flex-end" flexWrap="wrap">
+                          <VStack spacing={1}>
+                            <Text fontSize="xs" color={sub}>{t("monitorCenter.chargeGuardLow")}</Text>
+                            <NumberInput
+                              size="sm" w="110px" min={20} max={95} step={1}
+                              value={chargeGuard.config.warnLow}
+                              onChange={(_, v) => void saveChargeGuard({ warnLow: Number.isNaN(v) ? undefined : v })}
+                            />
+                          </VStack>
+                          <VStack spacing={1}>
+                            <Text fontSize="xs" color={sub}>{t("monitorCenter.chargeGuardHigh")}</Text>
+                            <NumberInput
+                              size="sm" w="110px" min={21} max={100} step={1}
+                              value={chargeGuard.config.stopHigh}
+                              onChange={(_, v) => void saveChargeGuard({ stopHigh: Number.isNaN(v) ? undefined : v })}
+                            />
+                          </VStack>
+                          <Button size="sm" variant="ghost" onClick={() => void turnOffChargeGuard()}>
+                            {t("monitorCenter.chargeGuardDisable")}
+                          </Button>
+                        </HStack>
+                        {chargeGuard.notice ? (
+                          <Text fontSize="sm" color="orange.400">{chargeGuard.notice}</Text>
+                        ) : null}
+                      </VStack>
+                    ) : null}
                     </LiquidGlassCard>
                   </>
                 ) : null}

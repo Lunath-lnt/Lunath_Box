@@ -297,3 +297,183 @@ pub fn battery_history() -> Vec<BatteryPoint> {
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or_default()
 }
+
+
+// ====================== 软件层充电阈值保护 ======================
+//
+// 实测结论（本机 Win32_Battery 属性列表核对过）：Windows 没有 ChargeRateThreshold /
+// ChargeStopThreshold 这类可写属性，写充电上下限必须走厂商 SDK 或 EC 寄存器，各家不通用。
+// 所以这里的「阈值保护」是软件层的：用户设上下限，程序实时判定电量是否越界，
+// 越界时给出该做什么的明确建议并在通知里点出来。不假装能改硬件参数。
+
+/// 阈值配置；上下限都夹在 20..=100，避免用户填出没意义的值
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ChargeGuard {
+    pub enabled: bool,
+    /// 低于此值提醒（避免长期亏电）
+    pub warn_low: u32,
+    /// 高于此值提醒（避免长期满电）
+    pub stop_high: u32,
+    /// 最近一次越界的说明，用于界面显示
+    pub last_notice: String,
+    pub last_at: i64,
+}
+
+impl Default for ChargeGuard {
+    fn default() -> Self {
+        Self { enabled: false, warn_low: 20, stop_high: 80, last_notice: String::new(), last_at: 0 }
+    }
+}
+
+fn guard_path() -> PathBuf {
+    data_dir().join("charge_guard.json")
+}
+
+fn load_guard() -> ChargeGuard {
+    std::fs::read_to_string(guard_path())
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
+}
+
+fn save_guard(g: &ChargeGuard) -> Result<(), String> {
+    let dir = data_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| format!("创建电池目录失败：{e}"))?;
+    let tmp = dir.join("charge_guard.json.tmp");
+    std::fs::write(&tmp, serde_json::to_string_pretty(g).map_err(|e| format!("序列化阈值配置失败：{e}"))?)
+        .map_err(|e| format!("写入阈值配置失败：{e}"))?;
+    std::fs::rename(&tmp, guard_path()).map_err(|e| format!("保存阈值配置失败：{e}"))
+}
+
+/// 判定当前是否越界。返回中文说明；未越界返回空串。
+fn judge_charge(info: &BatteryInfo, g: &ChargeGuard) -> String {
+    if !g.enabled || !info.present || info.on_ac == false {
+        return String::new();
+    }
+    let pct = match info.charge_pct {
+        Some(p) => p,
+        None => return String::new(),
+    };
+    if pct >= g.stop_high {
+        format!(
+            "已充到 {pct}%，超过你设的 {}% 上限。长期满电接着电源会加速老化，拔掉电源或等降到 {}% 再充",
+            g.stop_high, g.stop_high
+        )
+    } else if pct <= g.warn_low {
+        format!("只剩 {pct}%，已低于你设的 {}% 下限，建议尽快插上电源", g.warn_low)
+    } else {
+        String::new()
+    }
+}
+
+/// 读取当前阈值配置与实时判定结果
+#[tauri::command]
+pub fn charge_guard_get() -> Result<serde_json::Value, String> {
+    let g = load_guard();
+    let info = read_info();
+    Ok(serde_json::json!({
+        "config": g,
+        "chargePct": info.charge_pct,
+        "onAc": info.on_ac,
+        "notice": judge_charge(&info, &g),
+        "writeNote": "Windows 未提供充电阈值写入属性（Win32_Battery 无 ChargeRateThreshold），因此本项只做提醒与建议，不改硬件参数"
+    }))
+}
+
+/// 写入阈值配置；上下限会被夹到 20..=100，且下限必须小于上限。
+#[tauri::command]
+pub fn charge_guard_set(warn_low: u32, stop_high: u32) -> Result<serde_json::Value, String> {
+    let lo = warn_low.clamp(20, 95);
+    let hi = stop_high.clamp(lo + 1, 100);
+    let mut g = load_guard();
+    g.warn_low = lo;
+    g.stop_high = hi;
+    g.enabled = true;
+    save_guard(&g)?;
+    let info = read_info();
+    g.last_notice = judge_charge(&info, &g);
+    g.last_at = now_ms();
+    let _ = save_guard(&g);
+    Ok(serde_json::json!({ "config": g, "notice": judge_charge(&info, &g) }))
+}
+
+/// 关闭阈值保护
+#[tauri::command]
+pub fn charge_guard_off() -> Result<serde_json::Value, String> {
+    let mut g = load_guard();
+    g.enabled = false;
+    g.last_notice.clear();
+    save_guard(&g)?;
+    Ok(serde_json::json!({ "config": g }))
+}
+
+
+// ====================== 充电阈值判定自检 ======================
+
+#[cfg(test)]
+mod guard_tests {
+    use super::*;
+
+    fn info(pct: u32, on_ac: bool) -> BatteryInfo {
+        BatteryInfo {
+            present: true,
+            name: "test".into(),
+            manufacturer: String::new(),
+            device_id: String::new(),
+            charge_pct: Some(pct),
+            status: String::new(),
+            on_ac,
+            design_mwh: None,
+            full_mwh: None,
+            health_pct: None,
+            wear_pct: None,
+            cycles: None,
+            temperature_c: None,
+            threshold_supported: false,
+            threshold_note: String::new(),
+            vendor_properties: Vec::new(),
+            advisories: Vec::new(),
+        }
+    }
+
+    /// 关掉开关或没接电源时不越界，不该打扰用户。
+    #[test]
+    fn quiet_when_disabled_or_on_battery() {
+        let off = ChargeGuard { enabled: false, warn_low: 20, stop_high: 80, last_notice: String::new(), last_at: 0 };
+        assert_eq!(judge_charge(&info(95, true), &off), "", "关闭时不该提醒");
+        let on = ChargeGuard { enabled: true, warn_low: 20, stop_high: 80, last_notice: String::new(), last_at: 0 };
+        assert_eq!(judge_charge(&info(95, false), &on), "", "放电时不该提醒");
+        assert_eq!(judge_charge(&info(50, true), &on), "", "区间内不该提醒");
+    }
+
+    /// 越界要说清当前值、阈值和该做什么。
+    #[test]
+    fn notice_explains_action() {
+        let g = ChargeGuard { enabled: true, warn_low: 20, stop_high: 80, last_notice: String::new(), last_at: 0 };
+        let high = judge_charge(&info(92, true), &g);
+        assert!(high.contains("92") && high.contains("80"), "要带上当前值与上限：{high}");
+        assert!(high.contains("拔掉电源"), "要给出可执行动作：{high}");
+        let low = judge_charge(&info(12, true), &g);
+        assert!(low.contains("12") && low.contains("20"), "要带上当前值与下限：{low}");
+        assert!(low.contains("插上电源"), "要给出可执行动作：{low}");
+    }
+
+    /// 阈值越界输入要被夹住，且下限不能大于等于上限。
+    #[test]
+    fn thresholds_clamped_on_set() {
+        let path = guard_path();
+        let existed = path.exists();
+        let backup = if existed { std::fs::read(&path).ok() } else { None };
+
+        let r = charge_guard_set(999, 5).expect("写入应成功");
+        let g: ChargeGuard = serde_json::from_value(r["config"].clone()).expect("配置应可反序列化");
+        let cfg = g.warn_low as u64;
+        let hi = g.stop_high as u64;
+        assert!((20..=100).contains(&cfg), "下限必须夹在 20..100，实际 {cfg}");
+        assert!((20..=100).contains(&hi), "上限必须夹在 20..100，实际 {hi}");
+        assert!(cfg < hi, "下限必须严格小于上限");
+
+        if let Some(prev) = backup { let _ = std::fs::write(&path, prev); } else { let _ = std::fs::remove_file(&path); }
+    }
+}

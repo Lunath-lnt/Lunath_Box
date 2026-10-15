@@ -72,6 +72,8 @@ const FileKitPage = lazy(() => import("./pages/FileKitPage"));
 const SysCheckPage = lazy(() => import("./pages/SysCheckPage"));
 const MonitorCenterPage = lazy(() => import("./pages/MonitorCenterPage"));
 const SecurityCenterPage = lazy(() => import("./pages/SecurityCenterPage"));
+const BoostCenterPage = lazy(() => import("./pages/BoostCenterPage"));
+const OpsCenterPage = lazy(() => import("./pages/OpsCenterPage"));
 const KeyRolloverPage = lazy(() => import("./pages/KeyRolloverPage"));
 const PinWindowPage = lazy(() => import("./pages/PinWindowPage"));
 const ClipboardHistoryPage = lazy(() => import("./pages/ClipboardHistoryPage"));
@@ -592,6 +594,18 @@ function App() {
                     path="/security-center"
                     element={
                       <SecurityCenterPage />
+                    }
+                  />
+                  <Route
+                    path="/boost-center"
+                    element={
+                      <BoostCenterPage />
+                    }
+                  />
+                  <Route
+                    path="/ops-center"
+                    element={
+                      <OpsCenterPage />
                     }
                   />
                   <Route

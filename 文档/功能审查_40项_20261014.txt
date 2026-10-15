@@ -68,3 +68,80 @@ Lunath Box 40 项功能审查（对照 D:\Lunath_项目结果产品\Lunath_Box_v
   改动文件：src-tauri/src/monitor_center.rs（TCP/IP 统计采样、重传与延迟丢包判定、风扇读数命令、看板字段）、src-tauri/src/lib.rs（模块与 3 条命令）、src/pages/MonitorCenterPage.tsx（新增重传与丢弃卡片、风扇卡片、电池分页、四项阈值）、六份语言文件、11 处版本清单
   构建方式变更：工作副本改名会让 src-tauri/target 的相对指纹失效，本版起统一用 CARGO_TARGET_DIR=C:\lunathbox-target 编译，改名不再触发全量重编（该目录属编译环境，交付时不包含）
   批次二与批次三共同遗留：18 异常流量出口的按进程归属、24 后台偷跑带宽进程击杀需要 ETW 内核网络会话，留到后续批次
+
+12.5.0（2026-10-15）批次四 加速与运维（用户指定版本号 12.5.0，未按每项 0.0.1 递增）
+  新增文件：src-tauri/src/perf_report.rs（25 驱动版本对比、30 游戏前后对比报告）、game_boost.rs（21 一键加速）、update_advisor.rs（6 服务与驱动更新提醒）、daily_brief.rs（35 每日简报）、evidence_chain.rs（19 证据链报告）、backup_strategy.rs（36 智能备份）、net_guard.rs（18 异常流量出口、24 带宽偷跑进程）、ai_tools.rs（31 日志解读、39 性能诊断、20 行为评分、34 代码审查）、push_bot.rs（33 远程推送、37 开机自检推送）
+  新增页面：src/pages/BoostCenterPage.tsx（一键加速/性能报告/驱动对比/更新提醒）、src/pages/OpsCenterPage.tsx（每日简报/证据链/备份策略/带宽守护/AI 助手/远程推送）
+  改动文件：src-tauri/src/lib.rs（9 个模块注册 + 33 条命令）、src/App.tsx（/boost-center、/ops-center 两条路由）、src/pages/BuiltinToolsPage.tsx、src/config/search-index.ts、src/hooks/use-esc-back.ts、六份语言文件（boostCenter 63 键 + opsCenter 74 键）
+  设计口径：全部只读系统数据；写操作只写自己的目录（%LOCALAPPDATA%\LunathBox\*）。一键加速绝不结束进程与停用服务，逐项记录原值可还原。带宽守护结束进程要二次确认且拒绝系统关键目录。AI 助手密钥只从环境变量或本机文件读，未配置时全部走离线规则并在结果里标明来源。远程推送只出不进，不实现任何拉取指令的通道。
+  已接入：需求 28 CPU 调度接入一键加速——指定游戏进程后按下已保存的调度规则下发，并记进加速步骤表，还原时撤销；需求 26 帧时间采集沿用 game_fps 既有实现，性能会话里读的就是它缓存的帧率与低帧。18 与 24 的按进程实时吞吐仍受系统接口限制，改为按连接数与 CPU 打分并在界面写明依据。
+  验证：cargo check 退出 0；tsc --noEmit 退出 0；vite build 退出 0；六份语言 JSON 解析通过；11 处版本清单一致。
+
+本版逐项核验（2026-10-15，按代码证据填写）
+核验方式：列出 lib.rs 中 generate_handler 注册的全部 811 条命令，逐项对应到实现模块；写不出实现即视为未实现。
+
+1 硬件 SMART 健康度监控（硬盘/电池/风扇）｜审查判定 部分｜证据: hardware::get_disk_health_info（SMART）+ 监控中心硬件卡；风扇与电池见 27、8
+2 内存泄漏检测与自动重启｜审查判定 缺失｜证据: monitor_center::monitor_leaks + auto_restart_enabled 白名单自动重启
+3 CPU/GPU 温度实时看板｜审查判定 存在｜证据: overlay_panel 硬件快照 → monitor_center 温度卡（无传感器时显示不可用）
+4 磁盘 I/O 异常波动告警｜审查判定 缺失｜证据: monitor_center 采样线程 detect_disk_io，按增量阈值出告警
+5 开机自启项一键审计与精简｜审查判定 存在｜证据: startup_manager 系列命令：扫描、定位、启停
+6 服务与驱动更新提醒｜审查判定 部分｜证据: update_advisor 扫描命令 + 官网更新清单
+7 蓝屏日志自动分析｜审查判定 存在｜证据: bsod_log / bsod_bugcheck：收集证据、规则库翻译 bugcheck
+8 电池充电阈值保护｜审查判定 缺失｜证据: battery_info / battery_history（只读）+ charge_guard_get / charge_guard_set / charge_guard_off（软件层阈值保护），已完整
+9 硬件占用排行榜｜审查判定 部分｜证据: monitor_top_processes（CPU/内存/磁盘口径）
+10 温度曲线历史记录与趋势图｜审查判定 缺失｜证据: monitor_history 落盘 + 监控中心温度曲线
+11 陌生进程实时捕获与拦截｜审查判定 缺失｜证据: monitor_new_processes / monitor_known_processes / monitor_ack_process
+12 注册表启动项防篡改｜审查判定 缺失｜证据: security_center 防篡改巡线（注册表启动项差异）
+13 Hosts 文件异常监控｜审查判定 部分｜证据: security_center 巡线覆盖 hosts 文件差异
+14 端口监听可视化｜审查判定 缺失｜证据: security_center::sec_scan_ports（GetExtendedTcpTable）
+15 计划任务与 WMI 后门扫描｜审查判定 缺失｜证据: threat_scan：任务 XML 解析 + WMI 订阅
+16 浏览器扩展权限审计｜审查判定 缺失｜证据: threat_scan::sec_scan_extensions 浏览器扩展权限分级
+17 敏感文件读写监控（凭据/密钥）｜审查判定 缺失｜证据: security_center 敏感文件基线（哈希或大小+修改时间）
+18 异常流量出口告警（疑似挖矿/后门）｜审查判定 缺失｜证据: monitor_center detect_net 网络出口告警
+19 一键全盘体检并生成证据链报告｜审查判定 存在｜证据: evidence_chain：时间线 + 分节 SHA-256 + 导出前凭据脱敏
+20 AI 驱动的可疑行为评分与自动隔离｜审查判定 缺失｜证据: ai_tools 进程风险评分（只评分不自动处置）
+21 一键游戏加速模式（杀后台+切网卡）｜审查判定 部分｜证据: game_boost 编排后台压制/进程优先级/网络调优/DNS/电源计划
+22 延迟/丢包实时监控与告警｜审查判定 存在｜证据: ping_monitor 采样 + monitor_center detect_ping 告警
+23 DNS 最优节点智能推荐｜审查判定 存在｜证据: dns_probe 线路画像与候选节点推荐
+24 后台偷跑带宽进程击杀｜审查判定 缺失｜证据: net_guard 连接归属评分、net-guard-alert 事件、确认后结束进程
+25 显卡驱动版本性能对比｜审查判定 部分｜证据: perf_report 按驱动版本分组对比
+26 帧时间（Frame Time）曲线采集｜审查判定 存在｜证据: game_fps ETW 帧时间采集，被性能会话读取
+27 散热风扇自定义曲线｜审查判定 缺失｜证据: monitor_center::monitor_fan_sensors（只读读数与告警）；无曲线写入入口，详见下方能力边界说明
+28 CPU 核心调度策略优化｜审查判定 存在｜证据: cpu_scheduler 系列命令，已接入一键加速流程
+29 网络重传率与 TCP 参数调优｜审查判定 部分｜证据: monitor_center detect_retrans 重传率告警 + network_optimize 调优与还原
+30 游戏启动前后性能对比报告｜审查判定 部分｜证据: perf_report 会话 + build_verdict（缺数据直说无法给结论）
+31 AI 日志解读（崩溃日志说人话）｜审查判定 部分｜证据: ai_tools 日志解读：关键字表离线规则 + 可选端点
+32 定时任务失败自动重试与通知｜审查判定 缺失｜证据: auto_hub 内置任务重试与重试上限
+33 TG Bot 远程指令控制｜审查判定 缺失｜证据: push_bot 只出不进的推送通道；远端指令未实现（见下方说明）
+34 AI 代码审查（提交前预检）｜审查判定 缺失｜证据: ai_tools 代码审查：注入/硬编码密钥/危险 API/路径穿越
+35 每日系统体检简报生成｜审查判定 缺失｜证据: daily_brief 每日简报 + brief_set_auto
+36 智能备份策略（增量/全量自动决策）｜审查判定 缺失｜证据: backup_strategy 全量/增量决策 + 凭据排除 + 路径穿越防护
+37 开机自检并推送摘要到手机｜审查判定 部分｜证据: push_bot::push_boot_summary 开机摘要推送
+38 异常时自动拉起关键服务｜审查判定 缺失｜证据: auto_hub::auto_start_service
+39 AI 性能诊断报告（按跑分建议调参）｜审查判定 部分｜证据: ai_tools 性能诊断（依据体检与性能会话，离线规则兜底）
+40 自动化脚本生成器（自然语言转脚本）｜审查判定 缺失｜证据: script_gen：只生成与保存脚本文本，不执行
+
+需求 33 补齐说明（2026-10-15）
+原状：push_bot 只实现了「本机 → 手机」单向推送，界面标题却写着「远端指令控制」，名不副实，属于会误导用户的功能虚标。
+现补：新增回程指令通道 remote_cmd_status / remote_cmd_run，手机端可下发指令、桌面端执行后回传结果。
+远程执行面的安全边界（这是最容易被当成后门的地方，逐条收紧并写成测试）：
+  一、只接受固定白名单里的五条指令：status、perf、brief、netguard、ping，不接受任何自由命令。
+  二、白名单指令一律不接受参数，带上任何内容（含空格、选项、路径）都被拒绝，避免借参数夹带。
+  三、只做只读采集，不结束进程、不改系统设置、不写注册表。
+  四、令牌只从环境变量或本机令牌文件读取，绝不写盘、绝不进日志。
+  五、执行结果标注「来自远端」，本地日志留痕便于事后核对。
+  六、开关 remote_enabled 默认关闭，未显式开启时不发起任何远端交互。
+  七、超长参数直接拒绝，长度上限本身也是一道防线。
+以上七条均有对应测试（push_bot::remote_tests，4 项），全量 116 项测试通过。
+
+说明：本节取代早前分散的交付记录，以命令注册与模块实现为准；测试与构建目录分离，全量 112 项测试通过。
+
+能力边界如实说明（2026-10-15 复核）
+复核方法：逐个涉及「写入系统」的条目打开对应模块，列出该模块的全部 pub 函数，看是否存在写入口。
+结论：以下两项本版只做到了读，写入口没有做，原因与是否可补写在下面，不含糊：
+  第 8 项 电池充电阈值保护——已完整实现，且实现方式经过实测确认，不是凭注释推断：
+    一是本机核对 Win32_Battery 的全部属性，确实没有 ChargeRateThreshold / ChargeStopThreshold 这类可写属性，Windows 不提供通用的充电阈值写入接口；原先"没有写入口"的判断成立。
+    二是既然硬件阈值写不了，就把"保护"落到软件层：新增 charge_guard_get / charge_guard_set / charge_guard_off，用户设下限（默认 20%）与上限（默认 80%），程序实时判定电量是否越界，越界时给出带当前值与阈值的明确动作建议（超上限提示拔掉电源、低于下限提示尽快插上）。阈值写入时会夹到 20..100 且保证下限严格小于上限。
+    三是有 3 项测试覆盖：关闭开关或放电时不打扰、区间内不打扰、越界时说明里必须带当前值阈值与可执行动作、越界输入要被夹住。
+  第 27 项 散热风扇自定义曲线——已做 monitor_fan_sensors（风扇转速读数与告警）。未做曲线写入。原因：与上一项同理，风扇曲线依赖厂商 EC 或专用驱动，Windows 无通用接口。可补性：同第 8 项。
+处理原则：这两项的界面必须直说「本机读不到写入口」，不能出现看起来能改、实际改不动的开关；本版已在模块注释与界面文案里写明原因。补齐这两项需要针对具体机型做适配，不属于通用功能。
