@@ -79,7 +79,8 @@
     "pinWindow": "視窗置頂",
     "clipboardHistory": "剪貼簿歷史",
     "boostCenter": "加速中心",
-    "opsCenter": "維運中心"
+    "opsCenter": "維運中心",
+    "macro": "巨集"
   },
   "customPage": {
     "title": "自訂頁面",
@@ -1263,7 +1264,8 @@
     "clipboardHistoryDesc": "回看本次複製過的文字並一鍵取回",
     "dnsProbeDesc": "探測線路歸屬並批次測試 DNS 延遲與丢包，選出最穩的 DNS",
     "boostCenterDesc": "一鍵遊戲加速與還原、效能工作階段與前後對比、驅動版本對比、服務與驅動更新提醒",
-    "opsCenterDesc": "每日健檢簡報、證據鏈報告、智慧備份、頻寬守護、AI 助手與遠端推送"
+    "opsCenterDesc": "每日健檢簡報、證據鏈報告、智慧備份、頻寬守護、AI 助手與遠端推送",
+    "macroDesc": "把點擊、按鍵、等待、識圖與找色編成腳本依序執行，支援迴圈"
   },
   "timeSync": {
     "title": "時間校正",
@@ -2932,5 +2934,57 @@
     "remoteOff": "預設關閉",
     "remoteHint": "手機端下發指令、桌面端唯讀執行並回傳結果。僅接受下方白名單指令，一律不帶參數，不結束行程也不改系統設定。",
     "remoteAllowed": "可用指令"
+  },
+  "macro": {
+    "listTitle": "巨集清單",
+    "newMacro": "新增巨集",
+    "untitled": "未命名巨集",
+    "namePlaceholder": "巨集名稱",
+    "repeat": "重複輪數",
+    "interval": "步間隔(ms)",
+    "run": "執行",
+    "stop": "停止",
+    "deleteMacro": "刪除此巨集",
+    "stepsTitle": "步驟",
+    "addStep": "新增步驟…",
+    "emptySteps": "還沒有步驟，從右上角新增。",
+    "stepDetail": "步驟",
+    "runningStep": "執行中",
+    "commentPlaceholder": "備註（可選）",
+    "kind": {
+      "click": "點擊",
+      "move": "移動滑鼠",
+      "key": "按鍵",
+      "text": "輸入文字",
+      "delay": "等待",
+      "scroll": "滾輪",
+      "loopStart": "迴圈開始",
+      "loopEnd": "迴圈結束",
+      "findImage": "識圖點擊",
+      "findColor": "找色點擊",
+      "drag": "拖曳",
+      "waitImage": "等待識圖",
+      "waitColor": "等待找色"
+    },
+    "delayRun": "延遲啟動",
+    "delayStart": "開始延遲",
+    "delayStarted": "已排入延遲啟動：",
+    "templateSaved": "範本已儲存到",
+    "exported": "已匯出到",
+    "imported": "已匯入巨集數量：",
+    "shareTitle": "匯出與匯入",
+    "exportPlaceholder": "匯出路徑（留空＝預設目錄）；匯入時填檔案路徑",
+    "exportAll": "匯出全部巨集",
+    "importFile": "從檔案匯入",
+    "exportHint": "留空匯出會落到本機 LunathBox 的 macro 目錄下 exports 資料夾",
+    "encodeCurrent": "產生目前巨集分享碼",
+    "decodeImport": "從分享碼匯入",
+    "sharePlaceholder": "把分享碼貼到這裡，再點左邊的按鈕匯入",
+    "shareImported": "分享碼匯入成功",
+    "runsTitle": "執行記錄",
+    "runsClear": "清空記錄",
+    "runsEmpty": "還沒有執行記錄。",
+    "runOk": "成功",
+    "runFail": "失敗"
   }
 }

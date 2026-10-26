@@ -25,3 +25,7 @@ TypeScript 位于 前端源码\客户端\src\pages\SecurityCenterPage.tsx（安�
 硬件与网络（v12.2.1 起）
 Rust 位于 前端源码\客户端\src-tauri\src\battery_guard.rs，负责电池健康、损耗、循环、温度、满电插电提醒与厂商充电阈值接口探测。
 Rust 位于 前端源码\客户端\src-tauri\src\monitor_center.rs，本版新增 TCP 重传率与 IP 丢弃包采样、重传与延迟丢包告警判定、风扇读数命令。
+宏引擎（v12.5.2 起）
+Rust 位于 前端源码\客户端\src-tauri\src\macro_engine.rs，负责宏的定义与存取、步骤执行（点击 移动 按键 输入文本 等待 滚轮 循环）、识图与找色、进度事件与停止控制。
+TypeScript 位于 前端源码\客户端\src\pages\MacroPage.tsx（宏编辑页，含宏列表、步骤编排、单步参数编辑、单步试跑、光标坐标与颜色拾取、延迟启动、导出导入、分享码与运行日志）。
+宏引擎 v12.6.2 起支持 13 种步骤：点击 移动 拖拽 按键 输入文本 等待 滚轮 循环开始 循环结束 识图点击 等待识图 找色点击 等待找色，每一步可单独停用。

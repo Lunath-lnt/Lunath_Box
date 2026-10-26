@@ -1468,3 +1468,25 @@ G 全部完成后，把整个主文件夹复制回 D:\Lunath_项目结果产品\
 7 过程中的自身缺陷：首次远程改写下载地址时用了 shell 的命令替换，被本机 PowerShell 先展开导致备份文件名没带上时间戳，随后手工改名补上；远程实测接口时同样踩到引号展开，改成把脚本 base64 后送过去执行才拿到真实回显。
 8 回滚方式：备份的 downloads.json 覆盖回原位即恢复旧直链；管理端页面与管理端服务端源码用服务器备份目录里的两份文件覆盖回原位后重启服务。
 9 未做：没有动更新日志（用户明确要求只改下载链接）；线上下载目录里的旧安装包仍未清理（按规则需用户先确认）；本次不改客户端版本号，改动随 12.2.2 交付一并进入交付副本。
+
+二十九 宏引擎与背景统一（2026-10-26，版本 12.5.2）
+1 背景统一（修复）：主程序首页此前强制使用管理端下发的壁纸，其他页面才用用户自己选的背景，表现为同一台机器上首页与其余页面背景不一致。改动 src/components/ui/main-layout.tsx 的 showManagedBg 判定，去掉 location.pathname === "/" 这条首页特例，改为全站统一：用户主动选过背景则所有页面都用它，没选过才回落到管理端壁纸。版本 12.5.0 到 12.5.1。
+2 宏引擎（新增）：新增 src-tauri/src/macro_engine.rs 与 src/pages/MacroPage.tsx，新增内置工具「宏」（路由 /macro）。步骤十种：点击、移动鼠标、按键、输入文本、等待、滚轮、循环开始、循环结束、识图点击、找色点击；宏级支持整轮重复与步间隔。识图复用 screen_pick::grab_rect_rgba 抓主屏，做灰度模板匹配，先 4 像素步长粗扫、再在命中点正负 4 像素内逐像素精扫；找不到时按上限轮询，超时报错停下。循环用成对步骤加栈实现，支持最多 8 层嵌套与无限循环。宏存 %LOCALAPPDATA%\LunathBox\macro\macros.json，改动 600 毫秒防抖自动落盘。版本 12.5.1 到 12.5.2。
+3 安全口径：只做模拟输入（键盘 SendInput、鼠标 mouse_event）与读屏，不注入其他进程、不读写其他进程内存、不结束进程、不改系统设置；落盘只在自己的数据目录。
+4 接入：lib.rs 注册 1 个模块、7 条命令与退出清理；App.tsx 加懒加载与 /macro 路由；BuiltinToolsPage 加入口；search-index.ts 加索引；use-esc-back.ts 加返回；6 份语言文件加 sidebar.macro、builtinTools.macroDesc 与 macro 段共 26 个键。
+5 版本：真值 package.json 由 12.5.0 改为 12.5.2，sync-version.mjs 同步 11 处清单并复核一致；工作目录由 Lunath_Box_v12.5.0 改名为 Lunath_Box_v12.5.2。
+6 未验证：cargo check 与 tsc、vite build 结果、界面真机点击、安装包重打，见交付说明；发布版里仍是 12.5.0 的安装包。
+7 未做：任务里的「完成度不好的功能重构（例如安全性扫描）」本次没有动；宏的浏览器测试与元素框选、录制回放、条件分支、子宏调用也未做。
+
+三十 宏引擎十项增强（2026-10-26，版本 12.6.2）
+1 新增步骤类型：拖拽（起点按下、分 20 段移动到终点、松开）、等待识图与等待找色（与识图/找色同一条匹配路径，只等出现不点击）。执行器把 waitImage / waitColor 与 findImage / findColor 合并成两条臂，用一个 want_click 变量决定是否点击。
+2 每一步新增 enabled 字段，禁用的步骤整段跳过；旧数据缺这个字段时按启用处理，避免升级后整份宏被静默跳过。成对的循环步骤要一起禁，否则循环配对会错位。
+3 新增 10 条命令并注册进 lib.rs：macro_runs、macro_runs_clear、macro_get_cursor、macro_pick_color_at_cursor、macro_test_step、macro_run_delayed、macro_encode、macro_decode、macro_export_file、macro_import_file。加上 12.5.2 的 7 条，宏引擎共 17 条命令。
+4 运行日志落在 %LOCALAPPDATA%\LunathBox\macro\runs.json，保留最近 100 条，记宏名、起止时间、轮数、步数、成败与结果文字；导出走 exports 子目录；模板图走 templates 子目录。
+5 分享码用 Base64 包整份宏的 JSON；导入一律换新 id，不覆盖本机同名宏。导出与导入同样换新 id，避免 id 冲突。
+6 版本：真值由 12.5.2 逐项加十次到 12.6.2（补丁位 2 加到 9 后进位，次位 5 到 6），11 处清单一致；工作目录改名为 Lunath_Box_v12.6.2。
+7 验证：cargo check 退出 0；tsc --noEmit 退出 0；vite build 退出 0；6 份语言文件各加 20 个键与 3 个步骤名。
+8 未做：安全中心重构、安装包之外的浏览器元素框选与录制回放。
+9 出包与交付：主程序 release 构建 14 分 43 秒产出 lunathbox.exe 87,432,704 字节；卸载器 release 2 分 53 秒产出 uninstlunathbox.exe；payload 348 文件 59.1 MB；安装器 release 3 分 11 秒产出 Lunath_Box_12.6.2.exe 66,589,184 字节，SHA256 D4A2D2B946690E8D6936B29198B2B52A583B87606D9DB62235D9332ADD1429A9，已放入发布版并写出 SHA256_12.6.2.txt，旧包 12.5.0 已删。
+10 交付：六项自检全过后 robocopy 复制到 D:\Lunath_Deliver\Lunath_Box_12.6.2，两边 1407 文件 173.06 MB、安装包哈希一致。
+11 编译资源：16 逻辑核、可用内存 5.88 GB，编译统一限 8 并发（CARGO_BUILD_JOBS=8），编译目录固定 C:\lunathbox-target；本次清理了 node_modules（3 处）、dist（3 处）、payload.zip、monitor\obj 与 2 个临时文件。

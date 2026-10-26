@@ -156,6 +156,14 @@ const defaultTools: ViewItem[] = [
     color: "#FF8C00",
   },
   {
+    id: "macro",
+    path: "/macro",
+    icon: MousePointerClick,
+    titleKey: "sidebar.macro",
+    descriptionKey: "builtinTools.macroDesc",
+    color: "#7C5CFF",
+  },
+  {
     id: "keyboard-test",
     path: "/keyboard-test",
     icon: Keyboard,

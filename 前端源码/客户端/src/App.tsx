@@ -49,6 +49,7 @@ const VtxVirtualizationPage = lazy(() => import("./pages/VtxVirtualizationPage")
 const HiddenFeaturesPage = lazy(() => import("./pages/HiddenFeaturesPage"));
 const AudioEqPage = lazy(() => import("./pages/AudioEqPage"));
 const AutoClickerPage = lazy(() => import("./pages/AutoClickerPage"));
+const MacroPage = lazy(() => import("./pages/MacroPage"));
 const StartupProcessOptimizePage = lazy(() => import("./pages/GameProcessOptimizePage"));
 const CpuSchedulerPage = lazy(() => import("./pages/CpuSchedulerPage"));
 const SpeedTestPage = lazy(() => import("./pages/SpeedTestPage"));
@@ -278,6 +279,12 @@ function App() {
                     path="/autoclicker"
                     element={
                       <AutoClickerPage />
+                    }
+                  />
+                  <Route
+                    path="/macro"
+                    element={
+                      <MacroPage />
                     }
                   />
                   <Route

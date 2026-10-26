@@ -291,7 +291,8 @@
     "pinWindow": "窗口置顶",
     "clipboardHistory": "剪贴板历史",
     "boostCenter": "加速中心",
-    "opsCenter": "运维中心"
+    "opsCenter": "运维中心",
+    "macro": "宏"
   },
   "customPage": {
     "title": "自定义页面",
@@ -1809,7 +1810,8 @@
     "clipboardHistoryDesc": "回看本次复制过的文本并一键取回",
     "dnsProbeDesc": "探测线路归属并批量测试 DNS 延迟与丢包，选出最稳的 DNS",
     "boostCenterDesc": "一键游戏加速与还原、性能会话与前后对比、驱动版本对比、服务与驱动更新提醒",
-    "opsCenterDesc": "每日体检简报、证据链报告、智能备份、带宽守护、AI 助手与远程推送"
+    "opsCenterDesc": "每日体检简报、证据链报告、智能备份、带宽守护、AI 助手与远程推送",
+    "macroDesc": "把点击、按键、等待、识图与找色编成脚本按顺序执行，支持循环"
   },
   "contextMenu": {
     "guardTab": "右键菜单防护",
@@ -4557,5 +4559,57 @@
     "remoteOff": "默认关闭",
     "remoteHint": "手机端下发指令、桌面端只读执行并回传结果。仅接受下方白名单指令，一律不带参数，不结束进程也不改系统设置。",
     "remoteAllowed": "可用指令"
+  },
+  "macro": {
+    "listTitle": "宏列表",
+    "newMacro": "新建宏",
+    "untitled": "未命名宏",
+    "namePlaceholder": "宏名称",
+    "repeat": "重复轮数",
+    "interval": "步间隔(ms)",
+    "run": "运行",
+    "stop": "停止",
+    "deleteMacro": "删除此宏",
+    "stepsTitle": "步骤",
+    "addStep": "添加步骤…",
+    "emptySteps": "还没有步骤，从右上角添加。",
+    "stepDetail": "步骤",
+    "runningStep": "运行中",
+    "commentPlaceholder": "备注（可选）",
+    "kind": {
+      "click": "点击",
+      "move": "移动鼠标",
+      "key": "按键",
+      "text": "输入文本",
+      "delay": "等待",
+      "scroll": "滚轮",
+      "loopStart": "循环开始",
+      "loopEnd": "循环结束",
+      "findImage": "识图点击",
+      "findColor": "找色点击",
+      "drag": "拖拽",
+      "waitImage": "等待识图",
+      "waitColor": "等待找色"
+    },
+    "delayRun": "延迟启动",
+    "delayStart": "开始延迟",
+    "delayStarted": "已排入延迟启动：",
+    "templateSaved": "模板已保存到",
+    "exported": "已导出到",
+    "imported": "已导入宏数量：",
+    "shareTitle": "导出与导入",
+    "exportPlaceholder": "导出路径（留空＝默认目录）；导入时填文件路径",
+    "exportAll": "导出全部宏",
+    "importFile": "从文件导入",
+    "exportHint": "留空导出会落到本机 LunathBox 的 macro 目录下 exports 文件夹",
+    "encodeCurrent": "生成当前宏分享码",
+    "decodeImport": "从分享码导入",
+    "sharePlaceholder": "把分享码粘到这里，再点左边的按钮导入",
+    "shareImported": "分享码导入成功",
+    "runsTitle": "运行日志",
+    "runsClear": "清空日志",
+    "runsEmpty": "还没有运行记录。",
+    "runOk": "成功",
+    "runFail": "失败"
   }
 }

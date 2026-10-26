@@ -6,6 +6,7 @@ mod audio_engine;
 mod audio_eq;
 mod auto_start;
 mod autoclicker;
+mod macro_engine;
 mod bsod_bugcheck;
 mod bsod_log;
 mod music_api;
@@ -1352,6 +1353,23 @@ pub fn run() {
         autoclicker::autoclicker_toggle,
         autoclicker::autoclicker_update,
         autoclicker::autoclicker_get_status,
+        macro_engine::macro_list,
+        macro_engine::macro_save,
+        macro_engine::macro_status,
+        macro_engine::macro_run,
+        macro_engine::macro_stop,
+        macro_engine::macro_capture_template,
+        macro_engine::macro_pick_color,
+        macro_engine::macro_runs,
+        macro_engine::macro_runs_clear,
+        macro_engine::macro_get_cursor,
+        macro_engine::macro_pick_color_at_cursor,
+        macro_engine::macro_test_step,
+        macro_engine::macro_run_delayed,
+        macro_engine::macro_encode,
+        macro_engine::macro_decode,
+        macro_engine::macro_export_file,
+        macro_engine::macro_import_file,
         crosshair::toggle_crosshair,
         crosshair::get_crosshair_status,
         crosshair::update_crosshair_settings,
@@ -1660,6 +1678,7 @@ pub fn run() {
                 crosshair::cleanup();
                 crosshair_hold::cleanup();
                 autoclicker::cleanup();
+                macro_engine::cleanup();
                 audio_eq::cleanup();
                 tray::cleanup();
                 hotkey::cleanup(app_handle);

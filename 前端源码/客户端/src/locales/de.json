@@ -79,7 +79,8 @@
     "pinWindow": "Fenster fixieren",
     "clipboardHistory": "Zwischenablage-Verlauf",
     "boostCenter": "Boost-Center",
-    "opsCenter": "Ops-Center"
+    "opsCenter": "Ops-Center",
+    "macro": "Makro"
   },
   "customPage": {
     "title": "Benutzerdefinierte Seite",
@@ -1278,7 +1279,8 @@
     "clipboardHistoryDesc": "Diese Sitzung kopierte Texte ansehen und zurückholen",
     "dnsProbeDesc": "Leitungstyp erkennen und DNS-Latenz sowie Paketverlust prüfen, um den stabilsten DNS zu wählen",
     "boostCenterDesc": "Ein-Klick-Boost mit Wiederherstellung, Leistungsmessung und Vorher/Nachher-Bericht, Treibervergleich, Dienst- und Treiber-Updates",
-    "opsCenterDesc": "Tagesbericht, Beweiskette, intelligente Sicherung, Bandbreiten-Wächter, KI-Assistent und Push"
+    "opsCenterDesc": "Tagesbericht, Beweiskette, intelligente Sicherung, Bandbreiten-Wächter, KI-Assistent und Push",
+    "macroDesc": "Klicks, Tasten, Wartezeiten, Bild- und Farbsuche zu einem Skript verketten und der Reihe nach ausführen"
   },
   "timeSync": {
     "title": "Zeitsynchronisierung",
@@ -2947,5 +2949,57 @@
     "remoteOff": "Standardmäßig aus",
     "remoteHint": "Das Telefon sendet einen Befehl, der Desktop führt ihn schreibgeschützt aus und gibt das Ergebnis zurück. Es wird nur die untenstehende Positivliste akzeptiert, stets ohne Argumente; es beendet keine Prozesse und ändert keine Systemeinstellungen.",
     "remoteAllowed": "Erlaubte Befehle"
+  },
+  "macro": {
+    "listTitle": "Makros",
+    "newMacro": "Neues Makro",
+    "untitled": "Unbenanntes Makro",
+    "namePlaceholder": "Makroname",
+    "repeat": "Durchläufe",
+    "interval": "Schritt-Abstand (ms)",
+    "run": "Starten",
+    "stop": "Stoppen",
+    "deleteMacro": "Makro löschen",
+    "stepsTitle": "Schritte",
+    "addStep": "Schritt hinzufügen…",
+    "emptySteps": "Noch keine Schritte – rechts oben hinzufügen.",
+    "stepDetail": "Schritt",
+    "runningStep": "Läuft",
+    "commentPlaceholder": "Notiz (optional)",
+    "kind": {
+      "click": "Klick",
+      "move": "Maus bewegen",
+      "key": "Tastendruck",
+      "text": "Text eingeben",
+      "delay": "Warten",
+      "scroll": "Scrollen",
+      "loopStart": "Schleife Anfang",
+      "loopEnd": "Schleife Ende",
+      "findImage": "Bild suchen & klicken",
+      "findColor": "Farbe suchen & klicken",
+      "drag": "Ziehen",
+      "waitImage": "Auf Bild warten",
+      "waitColor": "Auf Farbe warten"
+    },
+    "delayRun": "Verzögerter Start",
+    "delayStart": "Verzögert starten",
+    "delayStarted": "Verzögert eingeplant: ",
+    "templateSaved": "Vorlage gespeichert unter",
+    "exported": "Exportiert nach",
+    "imported": "Importierte Makros: ",
+    "shareTitle": "Export & Import",
+    "exportPlaceholder": "Exportpfad (leer = Standardordner), beim Import der Dateipfad",
+    "exportAll": "Alle Makros exportieren",
+    "importFile": "Aus Datei importieren",
+    "exportHint": "Leerer Pfad schreibt in den exports-Ordner unter dem LunathBox-macro-Verzeichnis",
+    "encodeCurrent": "Teilungscode erzeugen",
+    "decodeImport": "Teilungscode importieren",
+    "sharePlaceholder": "Teilungscode hier einfügen, dann links importieren",
+    "shareImported": "Teilungscode importiert",
+    "runsTitle": "Ausführungsprotokoll",
+    "runsClear": "Protokoll leeren",
+    "runsEmpty": "Noch keine Ausführungen.",
+    "runOk": "OK",
+    "runFail": "Fehlgeschlagen"
   }
 }

@@ -137,15 +137,13 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
   const showPresetBg = backgroundMode === "preset" && activePreset;
   const showMrBg = backgroundMode === "mr";
   // 托管背景出现条件：用户没主动挑过背景时全站兜底（首启自动写入的默认渐变不算主动挑）；
-  // 用户自己选的图片/视频背景优先，首页仍由管理端说了算（动态视频例外，
-  // 不能让静态图盖住用户自己选的壁纸视频）。
+  // 用户自己选的图片/视频背景优先。全站统一，不再给首页开特例——
+  // 首页与其余页面必须用同一个背景，否则会出现「首页一套、其他页另一套」。
   const userChoseOwnBg =
     backgroundMode === "image" ||
     backgroundMode === "dynamic" ||
     ((backgroundMode === "mr" || backgroundMode === "preset") && backgroundModeUserChosen);
-  const showManagedBg =
-    managedUrls.length > 0 &&
-    (!userChoseOwnBg || (location.pathname === "/" && backgroundMode !== "dynamic"));
+  const showManagedBg = managedUrls.length > 0 && !userChoseOwnBg;
   // 始终保存最新的"是否显示动态背景"，供窗口可见性监听使用（避免 effect 反复重订阅）
   const showDynamicBgRef = useRef(showDynamicBg);
   useEffect(() => {

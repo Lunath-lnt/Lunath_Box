@@ -80,7 +80,8 @@
     "pinWindow": "ウィンドウ最前面固定",
     "clipboardHistory": "クリップボード履歴",
     "boostCenter": "加速センター",
-    "opsCenter": "運用センター"
+    "opsCenter": "運用センター",
+    "macro": "マクロ"
   },
   "customPage": {
     "title": "カスタムページ",
@@ -1327,7 +1328,8 @@
     "clipboardHistoryDesc": "今回コピーしたテキストを見直して戻す",
     "dnsProbeDesc": "回線種別を判別し、DNS の遅延と丢包をまとめて測定して最も安定した DNS を選ぶ",
     "boostCenterDesc": "ワンクリック加速と復元、パフォーマンス計測と前後比較、ドライバー比較、サービスとドライバーの更新通知",
-    "opsCenterDesc": "日次レポート、証跡チェーン、スマートバックアップ、帯域ガード、AI アシスタント、プッシュ通知"
+    "opsCenterDesc": "日次レポート、証跡チェーン、スマートバックアップ、帯域ガード、AI アシスタント、プッシュ通知",
+    "macroDesc": "クリック・キー・待機・画像検索・色検索を台本にして順番に実行。ループ対応"
   },
   "timeSync": {
     "title": "時刻校正",
@@ -3479,5 +3481,57 @@
     "remoteOff": "既定でオフ",
     "remoteHint": "スマホからコマンドを送り、デスクトップが読み取り専用で実行して結果を返します。下記の許可リストにあるコマンドのみ受け付け、常に引数なしです。プロセスを終了したりシステム設定を変更したりはしません。",
     "remoteAllowed": "使用できるコマンド"
+  },
+  "macro": {
+    "listTitle": "マクロ一覧",
+    "newMacro": "新規マクロ",
+    "untitled": "名称未設定",
+    "namePlaceholder": "マクロ名",
+    "repeat": "繰り返し回数",
+    "interval": "ステップ間隔(ms)",
+    "run": "実行",
+    "stop": "停止",
+    "deleteMacro": "このマクロを削除",
+    "stepsTitle": "ステップ",
+    "addStep": "ステップを追加…",
+    "emptySteps": "まだステップがありません。右上から追加してください。",
+    "stepDetail": "ステップ",
+    "runningStep": "実行中",
+    "commentPlaceholder": "メモ（任意）",
+    "kind": {
+      "click": "クリック",
+      "move": "カーソル移動",
+      "key": "キー押下",
+      "text": "テキスト入力",
+      "delay": "待機",
+      "scroll": "スクロール",
+      "loopStart": "ループ開始",
+      "loopEnd": "ループ終了",
+      "findImage": "画像検索クリック",
+      "findColor": "色検索クリック",
+      "drag": "ドラッグ",
+      "waitImage": "画像待ち",
+      "waitColor": "色待ち"
+    },
+    "delayRun": "遅延実行",
+    "delayStart": "遅延で開始",
+    "delayStarted": "遅延実行に登録：",
+    "templateSaved": "テンプレート保存先",
+    "exported": "書き出し先",
+    "imported": "取り込んだマクロ数：",
+    "shareTitle": "書き出しと取り込み",
+    "exportPlaceholder": "書き出し先（空＝既定フォルダ）、取り込み時はファイルパス",
+    "exportAll": "すべて書き出す",
+    "importFile": "ファイルから取り込み",
+    "exportHint": "空の場合は LunathBox の macro フォルダ内 exports に書き出します",
+    "encodeCurrent": "共有コードを作成",
+    "decodeImport": "共有コードを取り込み",
+    "sharePlaceholder": "共有コードをここに貼り、左のボタンで取り込みます",
+    "shareImported": "共有コードを取り込みました",
+    "runsTitle": "実行ログ",
+    "runsClear": "ログを消す",
+    "runsEmpty": "まだ実行記録がありません。",
+    "runOk": "成功",
+    "runFail": "失敗"
   }
 }

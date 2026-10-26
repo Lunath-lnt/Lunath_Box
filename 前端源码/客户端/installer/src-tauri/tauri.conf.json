@@ -1,7 +1,9 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Lunath Box 安装程序",
-  "version": "12.5.0",
+  "version": "12.6.2",
+
+
 
 
 

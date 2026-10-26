@@ -79,7 +79,8 @@
     "pinWindow": "Épingler une fenêtre",
     "clipboardHistory": "Historique du presse-papiers",
     "boostCenter": "Centre de boost",
-    "opsCenter": "Centre d'exploitation"
+    "opsCenter": "Centre d'exploitation",
+    "macro": "Macro"
   },
   "customPage": {
     "title": "Page Personnalisée",
@@ -1269,7 +1270,8 @@
     "clipboardHistoryDesc": "Revoir les textes copiés et les restaurer",
     "dnsProbeDesc": "Détecte le type de ligne et teste la latence et la perte des DNS pour choisir le plus stable",
     "boostCenterDesc": "Boost de jeu en un clic avec restauration, sessions de performance et rapport avant/après, comparaison de pilotes, avis de mise à jour",
-    "opsCenterDesc": "Rapport quotidien, chaîne de preuves, sauvegarde intelligente, garde bande passante, assistant IA et notification"
+    "opsCenterDesc": "Rapport quotidien, chaîne de preuves, sauvegarde intelligente, garde bande passante, assistant IA et notification",
+    "macroDesc": "Enchaîner clics, touches, attentes, recherche d'image et de couleur dans un script exécuté dans l'ordre"
   },
   "timeSync": {
     "title": "Synchronisation de l'heure",
@@ -2938,5 +2940,57 @@
     "remoteOff": "Désactivé par défaut",
     "remoteHint": "Le téléphone envoie une commande, le bureau l'exécute en lecture seule et renvoie le résultat. Seule la liste ci-dessous est acceptée, toujours sans argument ; aucun processus n'est arrêté et aucun paramètre système n'est modifié.",
     "remoteAllowed": "Commandes autorisées"
+  },
+  "macro": {
+    "listTitle": "Macros",
+    "newMacro": "Nouvelle macro",
+    "untitled": "Macro sans nom",
+    "namePlaceholder": "Nom de la macro",
+    "repeat": "Répétitions",
+    "interval": "Écart entre étapes (ms)",
+    "run": "Exécuter",
+    "stop": "Arrêter",
+    "deleteMacro": "Supprimer cette macro",
+    "stepsTitle": "Étapes",
+    "addStep": "Ajouter une étape…",
+    "emptySteps": "Aucune étape — ajoutez-en en haut à droite.",
+    "stepDetail": "Étape",
+    "runningStep": "En cours",
+    "commentPlaceholder": "Note (facultatif)",
+    "kind": {
+      "click": "Clic",
+      "move": "Déplacer le curseur",
+      "key": "Touche",
+      "text": "Saisir du texte",
+      "delay": "Attendre",
+      "scroll": "Défilement",
+      "loopStart": "Début de boucle",
+      "loopEnd": "Fin de boucle",
+      "findImage": "Chercher une image et cliquer",
+      "findColor": "Chercher une couleur et cliquer",
+      "drag": "Glisser",
+      "waitImage": "Attendre une image",
+      "waitColor": "Attendre une couleur"
+    },
+    "delayRun": "Démarrage différé",
+    "delayStart": "Démarrer différé",
+    "delayStarted": "Programmé en différé : ",
+    "templateSaved": "Modèle enregistré dans",
+    "exported": "Exporté vers",
+    "imported": "Macros importées : ",
+    "shareTitle": "Exporter et importer",
+    "exportPlaceholder": "Chemin d'export (vide = dossier par défaut) ; à l'import, le fichier",
+    "exportAll": "Exporter toutes les macros",
+    "importFile": "Importer d'un fichier",
+    "exportHint": "Un chemin vide écrit dans le dossier exports du répertoire macro de LunathBox",
+    "encodeCurrent": "Générer un code de partage",
+    "decodeImport": "Importer un code de partage",
+    "sharePlaceholder": "Collez un code de partage ici, puis le bouton à gauche",
+    "shareImported": "Code de partage importé",
+    "runsTitle": "Journal d'exécution",
+    "runsClear": "Vider le journal",
+    "runsEmpty": "Aucune exécution pour l'instant.",
+    "runOk": "OK",
+    "runFail": "Échec"
   }
 }

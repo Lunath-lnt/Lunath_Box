@@ -214,3 +214,46 @@ Lunath Box 12.5.0 计划与进度（2026-10-15 起）
 4 重要：这批界面代码尚未进入发布安装包。构建连试两次都因内存压力失败（第一次 STATUS_STACK_BUFFER_OVERRUN，第二次静默中断），当前内存不足以支撑十分钟级 release 构建，已停止尝试，不硬撑。
 5 因此交付目录里的安装包仍是 00:12 那一版：包含充电阈值保护的后端接口、远端指令全链路、系统进程评分修正、备份凭据排除加固，校验一致、功能完整；缺的只是充电阈值保护的界面入口。后端命令可用但界面上暂时看不到，需要用户自行写入阈值或等下次构建。
 6 下次继续第一件事：内存充足时重新构建并重打安装包（命令：cmd /c C:\dev\tmp\build-122.cmd 然后 cmd /c C:\dev\tmp\pack-125.cmd），构建前先停掉 lunathbox.exe 避免锁文件。
+
+二十七、2026-10-16 凌晨（开源推送受阻，如实记录）
+1 已完成：仓库准备、提交、打标签、隐私扫描。
+   仓库目录 C:\dev\repos\Lunath_Box，1369 个文件，.gitignore 排除依赖、构建产物、密钥与安装包。
+   提交 2d6cfbb 基于远程 main（历史保留，未覆盖），标签 v12.5.0。
+   隐私扫描：1370 个文件逐个查过，无真实邮箱、无令牌、无私钥；仅两处误报（代理配置示例值与通配示例路径）。文档里的 C:\Users\Lunath 真实路径已脱敏为 %USERPROFILE%。
+2 未完成：git push 卡在传输层。已试过普通推送、加大 postBuffer、限速超时、强制 HTTP/1.1、分批推送，均在 2 分钟到 40 分钟不等的时间内无响应、无报错、CPU 闲置。远端 main 仍停在 1b2fde01。
+   但同一台机器上 git ls-remote 正常、api.gitcode.com 正常，说明令牌有效、网络可达，问题出在 git 的 HTTP 传输通道（可能是大文件分片上传被中间设备阻断）。
+3 下次继续时的做法：换个网络环境或改用 SSH 推送；命令已备好：
+   cd /d C:\dev\repos\Lunath_Box
+   git remote set-url origin https://<令牌>@gitcode.com/Lunath/Lunath_Box.git
+   git push origin main:main
+   git push origin v12.5.0:v12.5.0
+   推送成功后记得把 remote 复位为不含令牌的地址。
+4 令牌已按用户要求从桌面读入并只用于推送，未写入任何仓库文件、未打印到对话。
+
+二十八、2026-10-16 12:20（推送受阻的真因查清了：不是网络）
+1 昨晚判断"这台机器的 git 上传通道被阻断"，结论下得太早，漏查了 git 自身配置。这轮按用户"我网络没问题"的提示重查，找到真因。
+2 证据链：
+   一是直接请求 GitCode 的 git 端点 info/refs，HTTP 200、1306 ms、2946 字节，网络完全正常。
+   二是查看 git 全局配置，发现 credential.helper 指向 PortableGit 1.2.0 的 wincred 凭据助手。
+   三是禁用它后，ls-remote 立刻在 699 ms 内返回；不禁用时 push 会无输出、无报错、CPU 闲置地挂住长达 40 分钟。
+   四是挂起现象与 exit 128 的对比：禁用后认证失败会立刻返回错误，不再静默等待。
+3 结论：推送卡住是 wincred 凭据助手在推送认证环节挂起，与网络无关。ls-remote 之所以正常，是因为它能用 URL 里的令牌完成认证，不触发 wincred。
+4 已做的修复：
+   仓库 C:\dev\repos\Lunath_Box 已设 credential.helper 为空、core.longpaths=true、http.postBuffer=524288000，避免再次挂起。
+   推送命令统一带 -c credential.helper= 与 GIT_TERMINAL_PROMPT=0。
+5 还差一步：令牌文件昨晚按用户要求已删除，推送需要重新提供。
+   拿到令牌后执行：
+   cd /d C:\dev\repos\Lunath_Box
+   set GIT_TERMINAL_PROMPT=0
+   git -c credential.helper= push origin main:main
+   git -c credential.helper= push origin v12.5.0:v12.5.0
+   git remote set-url origin https://gitcode.com/Lunath/Lunath_Box.git
+6 教训：昨晚把"ls-remote 正常、push 挂起"直接归因为网络，是没有排除本机配置就下的结论。下次遇到推送异常，第一步应当查 git 自身配置与凭据助手，而不是先怀疑网络。
+
+二十九、2026-10-16 12:36（开源推送成功）
+1 已推送：远端 main 从 1b2fde0 更新到 2d6cfbb，标签 v12.5.0 已建立并指向同一提交。远端与本地一致，服务器端钩子检查通过。
+2 真正让推送卡住的不是网络，是两处配置：
+   一是全局 credential.helper 指向 wincred，推送时它会弹出凭据窗口等待输入，命令行就永远等下去，看起来像网络卡死。禁用它后同样操作 699 毫秒返回。
+   二是令牌不能直接塞进 URL 当用户名。GitCode 私有令牌的正确用法是用户名 oauth2、令牌作密码，用 store 助手按这个格式提供。塞错位置会报 could not read Password。
+3 隐私核查：推送前扫过 1370 个文件，无邮箱、无令牌、无私钥；文档里的真实用户路径已脱敏为 %USERPROFILE%。.gitignore 已排除依赖、构建产物、密钥与安装包。
+4 令牌清理已完成并复验：桌面两个令牌文件、C:\dev\keys\gc-cred、用户目录 .git-credentials、仓库 .git\config 全部删除或复位，复查确认无残留。

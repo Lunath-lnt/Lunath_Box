@@ -288,7 +288,8 @@
     "pinWindow": "Pin Window",
     "clipboardHistory": "Clipboard History",
     "boostCenter": "Boost Center",
-    "opsCenter": "Ops Center"
+    "opsCenter": "Ops Center",
+    "macro": "Macro"
   },
   "customPage": {
     "title": "Custom Dashboard",
@@ -1873,7 +1874,8 @@
     "clipboardHistoryDesc": "Review this session's copied text and restore it",
     "dnsProbeDesc": "Detect line type and probe DNS latency and packet loss to pick the steadiest DNS",
     "boostCenterDesc": "One-click game boost with restore, performance sessions and before/after report, driver comparison, service and driver update advice",
-    "opsCenterDesc": "Daily health brief, evidence chain report, smart backup, bandwidth guard, AI assistant and remote push"
+    "opsCenterDesc": "Daily health brief, evidence chain report, smart backup, bandwidth guard, AI assistant and remote push",
+    "macroDesc": "Chain clicks, keys, waits, image and colour matching into a script and run it in order, with loops"
   },
   "contextMenu": {
     "guardTab": "Menu Guard",
@@ -4559,5 +4561,57 @@
     "remoteOff": "Off by default",
     "remoteHint": "Phone sends a command, the desktop runs it read-only and returns the result. Only the allowlist below is accepted, always without arguments; it never kills a process or changes system settings.",
     "remoteAllowed": "Allowed commands"
+  },
+  "macro": {
+    "listTitle": "Macros",
+    "newMacro": "New macro",
+    "untitled": "Untitled macro",
+    "namePlaceholder": "Macro name",
+    "repeat": "Rounds",
+    "interval": "Step gap (ms)",
+    "run": "Run",
+    "stop": "Stop",
+    "deleteMacro": "Delete macro",
+    "stepsTitle": "Steps",
+    "addStep": "Add step…",
+    "emptySteps": "No steps yet — add one from the top right.",
+    "stepDetail": "Step",
+    "runningStep": "Running",
+    "commentPlaceholder": "Note (optional)",
+    "kind": {
+      "click": "Click",
+      "move": "Move cursor",
+      "key": "Key press",
+      "text": "Type text",
+      "delay": "Wait",
+      "scroll": "Scroll",
+      "loopStart": "Loop start",
+      "loopEnd": "Loop end",
+      "findImage": "Find image & click",
+      "findColor": "Find colour & click",
+      "drag": "Drag",
+      "waitImage": "Wait for image",
+      "waitColor": "Wait for colour"
+    },
+    "delayRun": "Delayed start",
+    "delayStart": "Start delayed",
+    "delayStarted": "Queued for delayed start: ",
+    "templateSaved": "Template saved to",
+    "exported": "Exported to",
+    "imported": "Imported macros: ",
+    "shareTitle": "Export & import",
+    "exportPlaceholder": "Export path (blank = default folder); for import, the file path",
+    "exportAll": "Export all macros",
+    "importFile": "Import from file",
+    "exportHint": "Blank path exports into the exports folder under this machine's LunathBox macro directory",
+    "encodeCurrent": "Generate share code",
+    "decodeImport": "Import share code",
+    "sharePlaceholder": "Paste a share code here, then press the button on the left",
+    "shareImported": "Share code imported",
+    "runsTitle": "Run log",
+    "runsClear": "Clear log",
+    "runsEmpty": "No runs yet.",
+    "runOk": "OK",
+    "runFail": "Failed"
   }
 }

@@ -198,6 +198,14 @@ export const searchIndex: SearchItem[] = [
     keywords: ["连点器", "连点", "自动点击", "鼠标", "点击", "autoclicker", "clicker", "连发", "cps"],
   },
   {
+    id: "macro",
+    nameKey: "sidebar.macro",
+    path: "/macro",
+    icon: MousePointerClick,
+    category: "builtin-tool",
+    keywords: ["宏", "脚本", "自动化", "识图", "找色", "连招", "序列", "循环", "macro", "script", "automation"],
+  },
+  {
     id: "keyboard-test",
     nameKey: "sidebar.keyboardTest",
     path: "/keyboard-test",

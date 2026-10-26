@@ -25,6 +25,7 @@ const PAGE_PARENT: Record<string, string> = {
   "/nvidia-driver": "/builtin-tools",
   "/audio-eq": "/builtin-tools",
   "/autoclicker": "/builtin-tools",
+  "/macro": "/builtin-tools",
   "/speedtest": "/builtin-tools",
   "/runtime-repair": "/builtin-tools",
   "/vtx-virtualization": "/builtin-tools",
