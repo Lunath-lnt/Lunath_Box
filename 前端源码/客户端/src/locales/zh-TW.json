@@ -80,7 +80,8 @@
     "clipboardHistory": "剪貼簿歷史",
     "boostCenter": "加速中心",
     "opsCenter": "維運中心",
-    "macro": "巨集"
+    "macro": "巨集",
+    "ocr": "截圖識字"
   },
   "customPage": {
     "title": "自訂頁面",
@@ -1265,7 +1266,8 @@
     "dnsProbeDesc": "探測線路歸屬並批次測試 DNS 延遲與丢包，選出最穩的 DNS",
     "boostCenterDesc": "一鍵遊戲加速與還原、效能工作階段與前後對比、驅動版本對比、服務與驅動更新提醒",
     "opsCenterDesc": "每日健檢簡報、證據鏈報告、智慧備份、頻寬守護、AI 助手與遠端推送",
-    "macroDesc": "把點擊、按鍵、等待、識圖與找色編成腳本依序執行，支援迴圈"
+    "macroDesc": "把點擊、按鍵、等待、識圖與找色編成腳本依序執行，支援迴圈",
+    "ocrDesc": "截一塊螢幕區域，用系統內建 OCR 引擎辨識成文字"
   },
   "timeSync": {
     "title": "時間校正",
@@ -2990,5 +2992,23 @@
     "runsEmpty": "還沒有執行記錄。",
     "runOk": "成功",
     "runFail": "失敗"
+  },
+  "ocr": {
+    "title": "截圖識字",
+    "capture": "擷取螢幕",
+    "recapture": "重新擷取",
+    "clear": "清除",
+    "capturing": "擷取中…",
+    "recognize": "辨識文字",
+    "recognizing": "辨識中…",
+    "copied": "已複製",
+    "decodeFailed": "截圖解碼失敗",
+    "tooSmall": "框太小了，圈大一點再辨識",
+    "hint": "在截圖上按住滑鼠拖一個框，鬆開後點「辨識文字」；不拉框就辨識整張圖",
+    "emptyTip": "先擷取螢幕，再框選要辨識的區域",
+    "resultTitle": "辨識結果",
+    "langLabel": "語言：",
+    "resultPlaceholder": "辨識出的文字會顯示在這裡",
+    "copy": "複製"
   }
 }

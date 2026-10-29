@@ -1493,3 +1493,15 @@ G 全部完成后，把整个主文件夹复制回 D:\Lunath_项目结果产品\
 12 开源：仓库 C:\dev\repos\Lunath_Box 同步 12.6.2 源码，40 文件 +2698/-120，提交 6f09e4c，标签 v12.6.2，推送到 gitcode.com/Lunath/Lunath_Box 的 master 与 main；回读远端两分支与标签均指向 6f09e4c。推送前做过密钥扫描，命中的只有代码里的检测字面量与文档里的路径。之前 push 卡住的真因是 git 全局配置里挂着失效代理 127.0.0.1:65532，本次用 -c http.proxy= 显式绕过。
 13 官网同步：线上 /opt/box-backend 更新为 12.6.2。安装包落到 downloads/Lunath_Box_12.6.2.exe（66,589,184 字节，755）；data/config 的 changelog.json（新增 v12.6.2 与 v12.5.2，共 99 条）、downloads.json（version 12.6.2、exe_url 指向自家 downloads）、site.json（update_time 2026-10-26）；public 首页、下载页、更新日志页的版本字样由 12.5.0 改为 12.6.2。改前备份到 /root/backups/box-20261026-153039。实测：/api/releases/latest 返回 tag_name v12.6.2、/api/status ok、安装包 HTTP 200 且 66589184 字节、首页显示 v12.6.2。回滚：把备份里的 config 与 public 覆盖回去，再删掉新安装包即可。
 14 未做（需用户确认）：服务器 downloads 目录里还堆着 10.4.0 起到 12.0.0 的十几个旧安装包（约 1.2G），按规则删服务器旧版要先经用户确认，本轮没动。
+
+
+三十一 宏录制、截图识字与旧账清理（2026-10-30，版本 12.6.8 到 12.7.0）
+1 宏录制（12.6.7）：新增 src-tauri\src\macro_engine.rs 录制段（WH_MOUSE_LL 与 WH_KEYBOARD_LL 低级钩子、事件抽稀、注入过滤 LLMHF_INJECTED/LLKHF_INJECTED、事件上限 4000 或 10 分钟、尾部 700 毫秒裁剪），新增 macro_record_start/macro_record_status/macro_record_stop 三条命令；MacroPage 加开始/停止录制按钮；六语言各加 4 键。真机实测：开关状态翻转正确，程序注入的自动化输入全部被过滤（追加 0 步），真实人手输入的捕获留给用户手动验证。
+2 更新日志补记（12.6.8）：文档\更新日志.txt 缺 12.6.3 到 12.6.6 四条，按发行版正文与夜间报告据实补齐。
+3 截图识字（12.6.9）：新增 src-tauri\src\ocr_text.rs（base64 解码、裁剪、临时 PNG、PowerShell 编码命令桥接 Windows.Media.Ocr、TryCreateFromUserProfileLanguages 失败回退 en-US、30 秒超时杀进程、输出落临时文件防管道阻塞）与 src\pages\OcrPage.tsx（截屏、拉框、识别、复制，交互口径与取色器一致）；App.tsx 加 /ocr 路由，BuiltinToolsPage 与 search-index 各加入口，六语言加键；lib.rs 注册 1 模块 1 命令。未真机验证，见交付说明。
+4 测试修复（12.7.0）：src\libpp-version.test.ts 把版本写死成 12.6.5，从 12.6.6 起每次升版本必挂；改为只校验来源与格式。修复后 vitest 172 项全过。
+5 验证：tsc 退出 0；cargo check 退出 0；vitest 21 文件 172 用例全过。
+6 官网同步：安装包、changelog.json（含 v12.6.3 到 v12.7.0 全部条目与 asset）、downloads.json（12.6.8 版与自有直链）、site.json 已上线；/api/releases/latest 返回对应版本且 asset 完整；公网整包下载 SHA256 与本地一致。改前备份在 /root/backups/box-20261030-015417。
+7 开源：仓库 C:\devepos\Lunath_Box 本地提交 2f716b8 并打标签 v12.6.8，推送 master、main、标签到 gitcode.com/Lunath/Lunath_Box，回读远端三处一致；推送前全树扫描敏感串，命中的全是代码检测字面量与早已公开的 MSIX 本地测试证书占位密码，无真实凭据、无服务器地址。
+8 服务器清理（经用户确认）：/opt/box-backend/downloads 里 9.9.3 到 12.6.2 共 21 个旧安装包已逐个按全名删除，目录由 1.4G 降到 109M，只留当前版本。
+9 交付：robocopy 复制到 D:\Lunath_Deliver\Lunath_Box_v12.6.8（1487 文件），六项自检全过，旧交付目录已删；交付副本顶层混入的 .gitignore 散文件（12.6.6 旧账）已从两处删除。12.7.0 出包后按同流程重新交付。

@@ -40,6 +40,7 @@ import {
   Stethoscope,
   Thermometer,
   Radar,
+  ScanText,
 } from "lucide-react";
 import nvidiaLogoImg from "@/assets/nvidia.png";
 import csLogoImg from "@/assets/cs-logo.png";
@@ -162,6 +163,14 @@ const defaultTools: ViewItem[] = [
     titleKey: "sidebar.macro",
     descriptionKey: "builtinTools.macroDesc",
     color: "#7C5CFF",
+  },
+  {
+    id: "ocr",
+    path: "/ocr",
+    icon: ScanText,
+    titleKey: "sidebar.ocr",
+    descriptionKey: "builtinTools.ocrDesc",
+    color: "#0EA5E9",
   },
   {
     id: "keyboard-test",

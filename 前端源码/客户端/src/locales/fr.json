@@ -80,7 +80,8 @@
     "clipboardHistory": "Historique du presse-papiers",
     "boostCenter": "Centre de boost",
     "opsCenter": "Centre d'exploitation",
-    "macro": "Macro"
+    "macro": "Macro",
+    "ocr": "OCR d'écran"
   },
   "customPage": {
     "title": "Page Personnalisée",
@@ -1271,7 +1272,8 @@
     "dnsProbeDesc": "Détecte le type de ligne et teste la latence et la perte des DNS pour choisir le plus stable",
     "boostCenterDesc": "Boost de jeu en un clic avec restauration, sessions de performance et rapport avant/après, comparaison de pilotes, avis de mise à jour",
     "opsCenterDesc": "Rapport quotidien, chaîne de preuves, sauvegarde intelligente, garde bande passante, assistant IA et notification",
-    "macroDesc": "Enchaîner clics, touches, attentes, recherche d'image et de couleur dans un script exécuté dans l'ordre"
+    "macroDesc": "Enchaîner clics, touches, attentes, recherche d'image et de couleur dans un script exécuté dans l'ordre",
+    "ocrDesc": "Capturez une zone de l'écran et lisez son texte avec le moteur OCR de Windows"
   },
   "timeSync": {
     "title": "Synchronisation de l'heure",
@@ -2996,5 +2998,23 @@
     "runsEmpty": "Aucune exécution pour l'instant.",
     "runOk": "OK",
     "runFail": "Échec"
+  },
+  "ocr": {
+    "title": "OCR d'écran",
+    "capture": "Capturer l'écran",
+    "recapture": "Recapturer",
+    "clear": "Effacer",
+    "capturing": "Capture…",
+    "recognize": "Extraire le texte",
+    "recognizing": "Reconnaissance…",
+    "copied": "Copié",
+    "decodeFailed": "Échec du décodage de la capture",
+    "tooSmall": "Sélection trop petite, tracez un cadre plus grand",
+    "hint": "Tracez un cadre sur la capture puis cliquez sur Extraire le texte ; sans cadre, toute l'image est analysée",
+    "emptyTip": "Capturez d'abord l'écran, puis sélectionnez la zone à lire",
+    "resultTitle": "Résultat",
+    "langLabel": "Langue :",
+    "resultPlaceholder": "Le texte reconnu s'affiche ici",
+    "copy": "Copier"
   }
 }

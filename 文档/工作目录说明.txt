@@ -1,20 +1,21 @@
-此项目当前版本完成时处于工作目录 D:\Lunath_AI\DeepSeek_Harness\Lunath_Box_v12.2.1
+此项目当前版本完成时处于工作目录 D:\Lunath_AI\ZCode\Lunath_Box_v12.7.0
 
 一、本版本工作目录与运行环境位置
-1 工作目录就是上面这一份，位于本 Agent 文件夹 D:\Lunath_AI\DeepSeek_Harness 内；工作目录只放纯源码。
+1 工作目录就是上面这一份，位于本 Agent 文件夹 D:\Lunath_AI\ZCode 内；工作目录只放纯源码。
 2 编译环境一律装在 C 盘，不放进工作目录：
-  Rust 编译产物 C:\lunathbox-target（由 CARGO_TARGET_DIR 指定，交付时不复制）
-  Android 工具链 C:\dev\jdk17 与 C:\android-sdk（手机版用）
-  签名密钥 C:\dev\keys（手机版用；不进源码、不进交付）
-  MSVC 构建工具在 C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools
-3 结果产品目录为 D:\Lunath_项目结果产品，交付主文件夹直接放在它的根目录下。
+  Rust 编译产物 C:\lunathbox-target（由 CARGO_TARGET_DIR 指定，改名工作目录不再触发全量重编；编译统一限 4 并发、低优先级）
+  monitor 传感器桥接由 dotnet build monitor\LunathBoxMonitor.csproj -c Release 现场构建，产物 monitorin\Release
+et48 属编译产物，交付副本不带
+  MSVC 构建工具在 C:\Program Files (x86)\Microsoft Visual Studio2\BuildTools
+3 官网后端部署在服务器 /opt/box-backend（box.lunath.cn），本地源码在 管理端源码\server.cjs。
+4 开源仓库本地工作副本在 C:\devepos\Lunath_Box，远端 gitcode.com/Lunath/Lunath_Box（master 与 main 双分支同步推）。
 
 二、移动与复制规则
 1 别处送来的同一项目文件，先整个移动进本 Agent 文件夹，再复制进本版本工作目录。
-2 工作目录内部可以互相移动；改名必须同步改引用，否则编译指纹与脚本里的写死路径会失效。
-3 只有成品才复制到结果产品目录：整个主文件夹是复制不是移动，复制前先做六项自检。
+2 工作目录内部可以互相移动；编译目录固定在 C 盘，改名与移动不触发全量重编。
+3 只有成品才复制到 D:\Lunath_Deliver：整个主文件夹是复制不是移动，复制前先做六项自检。
 
 三、上一版旧路径与处置
-1 上一版工作目录为 D:\Lunath_AI\DeepSeek_Harness\Lunath_Box_v12.2.1（本目录由 12.1.0 与 12.1.7 两次改名而来），旧名已不存在。
-2 上一版交付目录 D:\Lunath_项目结果产品\Lunath_Box_v12.2.1 在 12.5.0 交付完成后删除，删除前列全清单并核对路径与命名。
-3 版本真值取前端源码\客户端\package.json，其余 10 处清单由 scripts\sync-version.mjs 同步。
+1 上一版工作目录为 D:\Lunath_AI\ZCode\Lunath_Box_v12.6.8（12.6.8 与 12.7.0 两个版本在同一工作目录内完成），改名为 Lunath_Box_v12.7.0 后旧名已不存在。
+2 上一版交付目录 D:\Lunath_Deliver\Lunath_Box_12.6.6 与 D:\Lunath_Deliver\Lunath_Box_v12.6.8 均已按规则删除，删前核对过路径与命名。
+3 版本真值取 前端源码\客户端\package.json，其余 10 处清单由 scripts\sync-version.mjs 同步。

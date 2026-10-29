@@ -61,6 +61,7 @@ import {
   BarChart3,
   MoveVertical,
   Wand2,
+  ScanText,
 } from "lucide-react";
 import type { ComponentType } from "react";
 import { IS_STORE_BUILD } from "@/lib/build-flags";
@@ -500,6 +501,14 @@ export const searchIndex: SearchItem[] = [
     icon: Pipette,
     category: "builtin-tool",
     keywords: ["取色器", "屏幕取色", "颜色", "拾色", "色值", "hex", "rgb", "hsl", "色号", "配色", "color picker", "eyedropper", "pixel"],
+  },
+  {
+    id: "ocr",
+    nameKey: "sidebar.ocr",
+    path: "/ocr",
+    icon: ScanText,
+    category: "builtin-tool",
+    keywords: ["ocr", "截图识字", "识别文字", "文字识别", "识图", "截图取字", "屏幕识字", "翻译", "extract text", "screenshot", "text recognition"],
   },
   {
     id: "mouse-polling",

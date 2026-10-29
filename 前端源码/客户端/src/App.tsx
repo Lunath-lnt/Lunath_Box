@@ -60,6 +60,7 @@ const TimeSyncPage = lazy(() => import("./pages/TimeSyncPage"));
 const ScreenTestPage = lazy(() => import("./pages/ScreenTestPage"));
 const BsodLogPage = lazy(() => import("./pages/BsodLogPage"));
 const ColorPickerPage = lazy(() => import("./pages/ColorPickerPage"));
+const OcrPage = lazy(() => import("./pages/OcrPage"));
 const MousePollingPage = lazy(() => import("./pages/MousePollingPage"));
 const AiImagePage = lazy(() => import("./pages/AiImagePage"));
 const DiskBenchmarkPage = lazy(() => import("./pages/DiskBenchmarkPage"));
@@ -525,6 +526,12 @@ function App() {
                     path="/color-picker"
                     element={
                       <ColorPickerPage />
+                    }
+                  />
+                  <Route
+                    path="/ocr"
+                    element={
+                      <OcrPage />
                     }
                   />
                   <Route

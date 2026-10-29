@@ -289,7 +289,8 @@
     "clipboardHistory": "Clipboard History",
     "boostCenter": "Boost Center",
     "opsCenter": "Ops Center",
-    "macro": "Macro"
+    "macro": "Macro",
+    "ocr": "Screenshot OCR"
   },
   "customPage": {
     "title": "Custom Dashboard",
@@ -1875,7 +1876,8 @@
     "dnsProbeDesc": "Detect line type and probe DNS latency and packet loss to pick the steadiest DNS",
     "boostCenterDesc": "One-click game boost with restore, performance sessions and before/after report, driver comparison, service and driver update advice",
     "opsCenterDesc": "Daily health brief, evidence chain report, smart backup, bandwidth guard, AI assistant and remote push",
-    "macroDesc": "Chain clicks, keys, waits, image and colour matching into a script and run it in order, with loops"
+    "macroDesc": "Chain clicks, keys, waits, image and colour matching into a script and run it in order, with loops",
+    "ocrDesc": "Grab a screen region and read its text with the built-in Windows OCR engine"
   },
   "contextMenu": {
     "guardTab": "Menu Guard",
@@ -4617,5 +4619,23 @@
     "runsEmpty": "No runs yet.",
     "runOk": "OK",
     "runFail": "Failed"
+  },
+  "ocr": {
+    "title": "Screenshot OCR",
+    "capture": "Capture screen",
+    "recapture": "Recapture",
+    "clear": "Clear",
+    "capturing": "Capturing…",
+    "recognize": "Extract text",
+    "recognizing": "Recognizing…",
+    "copied": "Copied",
+    "decodeFailed": "Failed to decode screenshot",
+    "tooSmall": "Selection too small, drag a bigger box",
+    "hint": "Drag a box on the screenshot, then click Extract text; without a box the whole image is scanned",
+    "emptyTip": "Capture the screen first, then select a region to read",
+    "resultTitle": "Result",
+    "langLabel": "Language:",
+    "resultPlaceholder": "Recognized text shows up here",
+    "copy": "Copy"
   }
 }

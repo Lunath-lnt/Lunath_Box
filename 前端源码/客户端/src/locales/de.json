@@ -80,7 +80,8 @@
     "clipboardHistory": "Zwischenablage-Verlauf",
     "boostCenter": "Boost-Center",
     "opsCenter": "Ops-Center",
-    "macro": "Makro"
+    "macro": "Makro",
+    "ocr": "Screenshot-OCR"
   },
   "customPage": {
     "title": "Benutzerdefinierte Seite",
@@ -1280,7 +1281,8 @@
     "dnsProbeDesc": "Leitungstyp erkennen und DNS-Latenz sowie Paketverlust prüfen, um den stabilsten DNS zu wählen",
     "boostCenterDesc": "Ein-Klick-Boost mit Wiederherstellung, Leistungsmessung und Vorher/Nachher-Bericht, Treibervergleich, Dienst- und Treiber-Updates",
     "opsCenterDesc": "Tagesbericht, Beweiskette, intelligente Sicherung, Bandbreiten-Wächter, KI-Assistent und Push",
-    "macroDesc": "Klicks, Tasten, Wartezeiten, Bild- und Farbsuche zu einem Skript verketten und der Reihe nach ausführen"
+    "macroDesc": "Klicks, Tasten, Wartezeiten, Bild- und Farbsuche zu einem Skript verketten und der Reihe nach ausführen",
+    "ocrDesc": "Bildschirmbereich aufnehmen und mit der Windows-OCR-Engine in Text umwandeln"
   },
   "timeSync": {
     "title": "Zeitsynchronisierung",
@@ -3005,5 +3007,23 @@
     "runsEmpty": "Noch keine Ausführungen.",
     "runOk": "OK",
     "runFail": "Fehlgeschlagen"
+  },
+  "ocr": {
+    "title": "Screenshot-OCR",
+    "capture": "Bildschirm aufnehmen",
+    "recapture": "Neu aufnehmen",
+    "clear": "Löschen",
+    "capturing": "Aufnahme…",
+    "recognize": "Text erkennen",
+    "recognizing": "Erkenne…",
+    "copied": "Kopiert",
+    "decodeFailed": "Screenshot konnte nicht dekodiert werden",
+    "tooSmall": "Auswahl zu klein, bitte größeren Rahmen ziehen",
+    "hint": "Ziehen Sie einen Rahmen auf dem Screenshot und klicken Sie auf Text erkennen; ohne Rahmen wird das ganze Bild gescannt",
+    "emptyTip": "Zuerst den Bildschirm aufnehmen, dann einen Bereich auswählen",
+    "resultTitle": "Ergebnis",
+    "langLabel": "Sprache:",
+    "resultPlaceholder": "Erkannter Text erscheint hier",
+    "copy": "Kopieren"
   }
 }

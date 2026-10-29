@@ -66,6 +66,7 @@ mod vtx_virtualization;
 mod sensor;
 mod sensor_monitor;
 mod screen_pick;
+mod ocr_text;
 mod screen_off;
 mod screenshot;
 mod long_screenshot;
@@ -1075,6 +1076,7 @@ pub fn run() {
         context_guard::guard_clear_events,
         context_guard::guard_clear_events,
         screen_pick::capture_screen,
+        ocr_text::ocr_recognize,
         mouse_probe::start_mouse_probe,
         mouse_probe::stop_mouse_probe,
         mouse_probe::get_mouse_probe_stats,

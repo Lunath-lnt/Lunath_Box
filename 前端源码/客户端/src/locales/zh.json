@@ -292,7 +292,8 @@
     "clipboardHistory": "剪贴板历史",
     "boostCenter": "加速中心",
     "opsCenter": "运维中心",
-    "macro": "宏"
+    "macro": "宏",
+    "ocr": "截图识字"
   },
   "customPage": {
     "title": "自定义页面",
@@ -1811,7 +1812,8 @@
     "dnsProbeDesc": "探测线路归属并批量测试 DNS 延迟与丢包，选出最稳的 DNS",
     "boostCenterDesc": "一键游戏加速与还原、性能会话与前后对比、驱动版本对比、服务与驱动更新提醒",
     "opsCenterDesc": "每日体检简报、证据链报告、智能备份、带宽守护、AI 助手与远程推送",
-    "macroDesc": "把点击、按键、等待、识图与找色编成脚本按顺序执行，支持循环"
+    "macroDesc": "把点击、按键、等待、识图与找色编成脚本按顺序执行，支持循环",
+    "ocrDesc": "截一块屏幕区域，用系统自带 OCR 引擎识别成文字"
   },
   "contextMenu": {
     "guardTab": "右键菜单防护",
@@ -4615,5 +4617,23 @@
     "runsEmpty": "还没有运行记录。",
     "runOk": "成功",
     "runFail": "失败"
+  },
+  "ocr": {
+    "title": "截图识字",
+    "capture": "截取屏幕",
+    "recapture": "重新截取",
+    "clear": "清除",
+    "capturing": "截取中…",
+    "recognize": "识别文字",
+    "recognizing": "识别中…",
+    "copied": "已复制",
+    "decodeFailed": "截图解码失败",
+    "tooSmall": "框太小了，圈大一点再识别",
+    "hint": "在截图上按住鼠标拖一个框，松开后点「识别文字」；不拉框就识别整张图",
+    "emptyTip": "先截取一块屏幕，再框选要识别的区域",
+    "resultTitle": "识别结果",
+    "langLabel": "语言：",
+    "resultPlaceholder": "识别出的文字会显示在这里",
+    "copy": "复制"
   }
 }
