@@ -25,7 +25,7 @@ export async function registerFontFace(name: string, base64Data: string, format:
   try {
     const fontFace = new FontFace(
       name,
-      `url(data:font/${format === "opentype" ? "opentype" : format};base64,${base64Data})`
+      `url(data:font/${format};base64,${base64Data})`
     );
     await fontFace.load();
     document.fonts.add(fontFace);

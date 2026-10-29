@@ -1064,3 +1064,477 @@ pub fn macro_import_file(path: String) -> Result<Vec<Macro>, String> {
     Ok(list)
 }
 
+// ====================== 录制 ======================
+//
+// 低级钩子（WH_MOUSE_LL / WH_KEYBOARD_LL）录下真实的鼠标与键盘事件，
+// 停止时把事件流转换成现有步骤类型：点击、拖拽、移动、滚轮、按键，间隙转成等待步骤。
+// 安全口径不变：只监听全局输入流并过滤系统标记的注入事件（LLMHF_INJECTED / LLKHF_INJECTED），
+// 不写入任何进程，录制上限 4000 个事件或 10 分钟，防止忘记停止把内存挂死。
+
+/// 事件条数上限
+const MAX_RECORD_EVENTS: usize = 4000;
+/// 录制时长上限（毫秒）
+const MAX_RECORD_MS: i64 = 10 * 60 * 1000;
+/// 事件间隔小于这个值不单独生成等待步骤
+const MIN_DELAY_MS: i64 = 100;
+/// 点击判定：按下到抬起位移小于这个像素算点击，否则算拖拽
+const CLICK_MOVE_PX: i32 = 10;
+/// 点击判定：按下到抬起超过这个时长算拖拽
+const CLICK_HOLD_MS: i64 = 800;
+/// 移动事件抽稀：离上一个落点小于这个像素不记录
+const MOVE_MIN_PX: i32 = 8;
+/// 停止时裁掉尾部这段时间内的事件，避免「点停止按钮的那一下」被录进去
+const TAIL_TRIM_MS: i64 = 700;
+
+#[cfg(windows)]
+#[derive(Clone, Copy)]
+enum RawEv {
+    /// btn: 0 左 1 右 2 中
+    Down { btn: u8, x: i32, y: i32 },
+    Up { btn: u8, x: i32, y: i32 },
+    Wheel { delta: i32 },
+    Move { x: i32, y: i32 },
+    KeyDown { vk: u16 },
+    KeyUp { vk: u16 },
+}
+
+#[cfg(windows)]
+#[derive(Clone, Copy)]
+struct RawEvT {
+    t: i64,
+    ev: RawEv,
+}
+
+#[cfg(windows)]
+static REC_ACTIVE: AtomicBool = AtomicBool::new(false);
+#[cfg(windows)]
+static REC_DONE: AtomicBool = AtomicBool::new(true);
+#[cfg(windows)]
+static REC_EVENTS: Mutex<Vec<RawEvT>> = Mutex::new(Vec::new());
+#[cfg(windows)]
+static REC_THREAD_ID: Mutex<u32> = Mutex::new(0);
+/// 移动事件抽稀间隔，开始录制时设置
+#[cfg(windows)]
+static REC_MOVE_INTERVAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(300);
+#[cfg(windows)]
+static REC_START_T: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+
+/// 把虚拟键码翻回键名，与 vk_from_name 对得上
+#[cfg(windows)]
+fn vk_to_name(vk: u16) -> Option<String> {
+    let name = match vk {
+        0x08 => "Backspace",
+        0x09 => "Tab",
+        0x0D => "Enter",
+        0x10 => "Shift",
+        0x11 => "Ctrl",
+        0x12 => "Alt",
+        0x13 => "Pause",
+        0x14 => "CapsLock",
+        0x1B => "Esc",
+        0x20 => "Space",
+        0x21 => "PageUp",
+        0x22 => "PageDown",
+        0x23 => "End",
+        0x24 => "Home",
+        0x25 => "Left",
+        0x26 => "Up",
+        0x27 => "Right",
+        0x28 => "Down",
+        0x2C => "PrintScreen",
+        0x2D => "Insert",
+        0x2E => "Delete",
+        0x5B | 0x5C => "Win",
+        0x60 => "Numpad0",
+        0x61 => "Numpad1",
+        0x62 => "Numpad2",
+        0x63 => "Numpad3",
+        0x64 => "Numpad4",
+        0x65 => "Numpad5",
+        0x66 => "Numpad6",
+        0x67 => "Numpad7",
+        0x68 => "Numpad8",
+        0x69 => "Numpad9",
+        0x6A => "Multiply",
+        0x6B => "Add",
+        0x6D => "Subtract",
+        0x6E => "Decimal",
+        0x6F => "Divide",
+        0x90 => "NumLock",
+        0x91 => "ScrollLock",
+        0xBA => ";",
+        0xBB => "=",
+        0xBC => ",",
+        0xBD => "-",
+        0xBE => ".",
+        0xBF => "/",
+        0xC0 => "`",
+        0xDB => "[",
+        0xDC => "\\",
+        0xDD => "]",
+        0xDE => "'",
+        _ => {
+            if (0x30..=0x39).contains(&vk) {
+                return Some(char::from(vk as u8).to_string());
+            }
+            if (0x41..=0x5A).contains(&vk) {
+                return Some(char::from(vk as u8).to_string());
+            }
+            if (0x70..=0x87).contains(&vk) {
+                return Some(format!("F{}", vk - 0x70 + 1));
+            }
+            return None;
+        }
+    };
+    Some(name.to_string())
+}
+
+fn is_modifier_vk(vk: u16) -> bool {
+    matches!(vk, 0x10 | 0x11 | 0x12 | 0x5B | 0x5C)
+}
+
+/// 修饰键按 Ctrl Shift Alt Win 固定顺序输出
+#[cfg(windows)]
+fn combo_name(held: &[u16], main_vk: u16) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if held.contains(&0x11) {
+        parts.push("Ctrl".to_string());
+    }
+    if held.contains(&0x10) {
+        parts.push("Shift".to_string());
+    }
+    if held.contains(&0x12) {
+        parts.push("Alt".to_string());
+    }
+    if held.contains(&0x5B) || held.contains(&0x5C) {
+        parts.push("Win".to_string());
+    }
+    if let Some(n) = vk_to_name(main_vk) {
+        if !parts.iter().any(|p| *p == n) {
+            parts.push(n);
+        }
+    }
+    parts.join("+")
+}
+
+fn blank_step_of(kind: &str) -> MacroStep {
+    MacroStep {
+        kind: kind.to_string(),
+        ..Default::default()
+    }
+}
+
+/// 录制事件流 -> 步骤列表。间隙超过 MIN_DELAY_MS 生成等待步骤，移动事件抽稀。
+#[cfg(windows)]
+fn events_to_steps(events: &[RawEvT], move_interval_ms: u64) -> Vec<MacroStep> {
+    let mut steps: Vec<MacroStep> = Vec::new();
+    if events.is_empty() {
+        return steps;
+    }
+    let mut last_action_t = events[0].t;
+    let mut last_pos: (i32, i32) = (events[0].x(), events[0].y());
+    let mut pending_down: Option<(u8, i32, i32, i64)> = None;
+    let mut held: Vec<u16> = Vec::new();
+    let mut last_down_vk: u16 = 0;
+
+    let emit_delay = |steps: &mut Vec<MacroStep>, at: i64, last: &mut i64| {
+        let gap = at - *last;
+        if gap >= MIN_DELAY_MS {
+            let mut st = blank_step_of("delay");
+            st.ms = gap.min(MAX_DELAY_MS as i64) as u64;
+            steps.push(st);
+        }
+        *last = at;
+    };
+
+    for e in events {
+        match e.ev {
+            RawEv::Move { x, y } => {
+                let ddx = (x - last_pos.0) as i64;
+                let ddy = (y - last_pos.1) as i64;
+                let dist = ((ddx * ddx + ddy * ddy) as f64).sqrt() as i32;
+                let gap = (e.t - last_action_t) as u64;
+                if dist > MOVE_MIN_PX && gap >= move_interval_ms.max(1) {
+                    emit_delay(&mut steps, e.t, &mut last_action_t);
+                    let mut st = blank_step_of("move");
+                    st.x = x;
+                    st.y = y;
+                    steps.push(st);
+                    last_pos = (x, y);
+                }
+            }
+            RawEv::Down { btn, x, y } => {
+                pending_down = Some((btn, x, y, e.t));
+            }
+            RawEv::Up { btn, x, y } => {
+                if let Some((b, dx, dy, dt)) = pending_down.take() {
+                    if b == btn {
+                        let dist = ((x - dx).abs() + (y - dy).abs()).abs();
+                        let hold = e.t - dt;
+                        emit_delay(&mut steps, e.t, &mut last_action_t);
+                        if dist < CLICK_MOVE_PX && hold < CLICK_HOLD_MS {
+                            let mut st = blank_step_of("click");
+                            st.x = dx;
+                            st.y = dy;
+                            st.button = btn_name(b).to_string();
+                            st.clicks = 1;
+                            steps.push(st);
+                        } else {
+                            let mut st = blank_step_of("drag");
+                            st.x = dx;
+                            st.y = dy;
+                            st.x2 = x;
+                            st.y2 = y;
+                            st.button = btn_name(b).to_string();
+                            steps.push(st);
+                        }
+                        last_pos = (x, y);
+                    }
+                }
+            }
+            RawEv::Wheel { delta } => {
+                emit_delay(&mut steps, e.t, &mut last_action_t);
+                let mut st = blank_step_of("scroll");
+                st.delta = delta;
+                steps.push(st);
+            }
+            RawEv::KeyDown { vk } => {
+                if is_modifier_vk(vk) {
+                    if !held.contains(&vk) {
+                        held.push(vk);
+                    }
+                } else if vk != last_down_vk {
+                    // 系统按住会重复发 KeyDown，去重成一步
+                    emit_delay(&mut steps, e.t, &mut last_action_t);
+                    let mut st = blank_step_of("key");
+                    st.key = combo_name(&held, vk);
+                    st.clicks = 1;
+                    steps.push(st);
+                    last_down_vk = vk;
+                }
+            }
+            RawEv::KeyUp { vk } => {
+                if is_modifier_vk(vk) {
+                    held.retain(|v| *v != vk);
+                } else if vk == last_down_vk {
+                    last_down_vk = 0;
+                }
+            }
+        }
+    }
+    steps
+}
+
+#[cfg(windows)]
+fn btn_name(btn: u8) -> &'static str {
+    match btn {
+        1 => "right",
+        2 => "middle",
+        _ => "left",
+    }
+}
+
+impl RawEvT {
+    #[cfg(windows)]
+    fn x(&self) -> i32 {
+        match self.ev {
+            RawEv::Down { x, .. } | RawEv::Up { x, .. } | RawEv::Move { x, .. } => x,
+            _ => 0,
+        }
+    }
+    #[cfg(windows)]
+    fn y(&self) -> i32 {
+        match self.ev {
+            RawEv::Down { y, .. } | RawEv::Up { y, .. } | RawEv::Move { y, .. } => y,
+            _ => 0,
+        }
+    }
+}
+
+#[cfg(windows)]
+unsafe fn rec_over_limit() -> bool {
+    let over_events = REC_EVENTS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .len()
+        >= MAX_RECORD_EVENTS;
+    let over_time = now_ms() - REC_START_T.load(Ordering::SeqCst) > MAX_RECORD_MS;
+    over_events || over_time
+}
+
+#[cfg(windows)]
+unsafe extern "system" fn rec_mouse_proc(code: i32, wparam: usize, lparam: isize) -> isize {
+    use windows_sys::Win32::Foundation::{LRESULT, LPARAM, WPARAM};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        CallNextHookEx, MSLLHOOKSTRUCT, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP,
+        WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_RBUTTONUP, LLMHF_INJECTED,
+    };
+    if code >= 0 && REC_ACTIVE.load(Ordering::SeqCst) && !rec_over_limit() {
+        let info = &*(lparam as *const MSLLHOOKSTRUCT);
+        if info.flags & LLMHF_INJECTED == 0 {
+            let ev = match wparam as u32 {
+                WM_LBUTTONDOWN => Some(RawEv::Down { btn: 0, x: info.pt.x, y: info.pt.y }),
+                WM_LBUTTONUP => Some(RawEv::Up { btn: 0, x: info.pt.x, y: info.pt.y }),
+                WM_RBUTTONDOWN => Some(RawEv::Down { btn: 1, x: info.pt.x, y: info.pt.y }),
+                WM_RBUTTONUP => Some(RawEv::Up { btn: 1, x: info.pt.x, y: info.pt.y }),
+                WM_MBUTTONDOWN => Some(RawEv::Down { btn: 2, x: info.pt.x, y: info.pt.y }),
+                WM_MBUTTONUP => Some(RawEv::Up { btn: 2, x: info.pt.x, y: info.pt.y }),
+                WM_MOUSEMOVE => Some(RawEv::Move { x: info.pt.x, y: info.pt.y }),
+                WM_MOUSEWHEEL => {
+                    let d = ((info.mouseData >> 16) as u16) as i16;
+                    if d != 0 {
+                        Some(RawEv::Wheel { delta: (d as i32) / 120 })
+                    } else {
+                        None
+                    }
+                }
+                _ => None,
+            };
+            if let Some(ev) = ev {
+                REC_EVENTS
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .push(RawEvT { t: now_ms(), ev });
+            }
+        }
+    }
+    CallNextHookEx(std::ptr::null_mut(), code, wparam as WPARAM, lparam as LPARAM) as LRESULT
+}
+
+#[cfg(windows)]
+unsafe extern "system" fn rec_key_proc(code: i32, wparam: usize, lparam: isize) -> isize {
+    use windows_sys::Win32::Foundation::{LRESULT, LPARAM, WPARAM};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        CallNextHookEx, KBDLLHOOKSTRUCT, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP, LLKHF_INJECTED,
+    };
+    if code >= 0 && REC_ACTIVE.load(Ordering::SeqCst) && !rec_over_limit() {
+        let info = &*(lparam as *const KBDLLHOOKSTRUCT);
+        if info.flags & LLKHF_INJECTED == 0 {
+            let vk = info.vkCode as u16;
+            let ev = match wparam as u32 {
+                WM_KEYDOWN | WM_SYSKEYDOWN => Some(RawEv::KeyDown { vk }),
+                WM_KEYUP | WM_SYSKEYUP => Some(RawEv::KeyUp { vk }),
+                _ => None,
+            };
+            if let Some(ev) = ev {
+                REC_EVENTS
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .push(RawEvT { t: now_ms(), ev });
+            }
+        }
+    }
+    CallNextHookEx(std::ptr::null_mut(), code, wparam as WPARAM, lparam as LPARAM) as LRESULT
+}
+
+/// 录制线程：装钩子、泵消息，收到 WM_QUIT 后卸钩退出
+#[cfg(windows)]
+unsafe fn record_thread() {
+    use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetMessageW, SetWindowsHookExW, UnhookWindowsHookEx, MSG, WH_KEYBOARD_LL, WH_MOUSE_LL,
+    };
+
+    *REC_THREAD_ID.lock().unwrap_or_else(|e| e.into_inner()) = GetCurrentThreadId();
+    let mouse_hook = SetWindowsHookExW(WH_MOUSE_LL, Some(rec_mouse_proc), std::ptr::null_mut(), 0);
+    let key_hook = SetWindowsHookExW(WH_KEYBOARD_LL, Some(rec_key_proc), std::ptr::null_mut(), 0);
+
+    let mut msg: MSG = std::mem::zeroed();
+    while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {}
+
+    if !mouse_hook.is_null() {
+        UnhookWindowsHookEx(mouse_hook);
+    }
+    if !key_hook.is_null() {
+        UnhookWindowsHookEx(key_hook);
+    }
+    REC_ACTIVE.store(false, Ordering::SeqCst);
+    REC_DONE.store(true, Ordering::SeqCst);
+}
+
+/// 开始录制。minMoveIntervalMs 控制移动事件抽稀间隔，0 用默认 300 毫秒。
+#[tauri::command]
+pub fn macro_record_start(min_move_interval_ms: u64) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        if REC_ACTIVE.load(Ordering::SeqCst) {
+            return Err("已经在录制中".into());
+        }
+        if RUNNING.load(Ordering::SeqCst) {
+            return Err("宏正在运行，先停掉再录制".into());
+        }
+        REC_EVENTS
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+        REC_DONE.store(false, Ordering::SeqCst);
+        REC_ACTIVE.store(true, Ordering::SeqCst);
+        REC_START_T.store(now_ms(), Ordering::SeqCst);
+        REC_MOVE_INTERVAL.store(min_move_interval_ms.min(5000), Ordering::SeqCst);
+        std::thread::spawn(|| unsafe { record_thread() });
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = min_move_interval_ms;
+        Err("仅支持 Windows".into())
+    }
+}
+
+/// 是否正在录制
+#[tauri::command]
+pub fn macro_record_status() -> bool {
+    #[cfg(windows)]
+    {
+        REC_ACTIVE.load(Ordering::SeqCst)
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
+/// 停止录制并返回转换好的步骤列表
+#[tauri::command]
+pub fn macro_record_stop() -> Result<Vec<MacroStep>, String> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{PostThreadMessageW, WM_QUIT};
+
+        if !REC_ACTIVE.load(Ordering::SeqCst) {
+            return Err("没有在录制".into());
+        }
+        // 先关掉接受开关再投递退出，钩子回调里就不会再进新事件
+        REC_ACTIVE.store(false, Ordering::SeqCst);
+        let tid = *REC_THREAD_ID.lock().unwrap_or_else(|e| e.into_inner());
+        if tid != 0 {
+            unsafe {
+                PostThreadMessageW(tid, WM_QUIT, 0, 0);
+            }
+        }
+        for _ in 0..100 {
+            if REC_DONE.load(Ordering::SeqCst) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let interval = REC_MOVE_INTERVAL.load(Ordering::SeqCst);
+        let mut events = std::mem::take(
+            &mut *REC_EVENTS.lock().unwrap_or_else(|e| e.into_inner()),
+        );
+        // 裁掉尾部：点「停止录制」按钮的那一下不该被录进宏
+        if let Some(last_t) = events.last().map(|e| e.t) {
+            let cutoff = last_t - TAIL_TRIM_MS;
+            events.retain(|e| e.t <= cutoff);
+            while matches!(events.last().map(|e| e.ev), Some(RawEv::Down { .. })) {
+                events.pop();
+            }
+        }
+        Ok(events_to_steps(&events, interval))
+    }
+    #[cfg(not(windows))]
+    {
+        Err("仅支持 Windows".into())
+    }
+}
+

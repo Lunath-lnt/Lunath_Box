@@ -62,7 +62,15 @@ export async function fetchChangelogForVersion(version: string): Promise<Changel
 export function normalizeGroups(entry?: ChangelogEntry | null): ChangelogGroup[] {
   if (!entry || !Array.isArray(entry.groups)) return [];
   return entry.groups
-    .map((g) => ({ label: String(g?.label || "").trim(), items: (g?.items || []).map((i) => String(i)).filter(Boolean) }))
+    .map((g) => {
+      // items 声明是数组，但线上 changelog.json 人手维护，写错成字符串/
+      // 对象时 (g.items || []).map 会直接抛 TypeError 把更新弹窗打崩
+      const raw = (g as { items?: unknown } | null | undefined)?.items;
+      const items = (Array.isArray(raw) ? raw : raw == null ? [] : [raw])
+        .map((i) => String(i).trim())
+        .filter(Boolean);
+      return { label: String(g?.label || "").trim(), items };
+    })
     .filter((g) => g.items.length > 0);
 }
 

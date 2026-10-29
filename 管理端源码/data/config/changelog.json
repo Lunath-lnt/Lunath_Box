@@ -1,47 +1,103 @@
 [
   {
-    "version": "v12.6.2",
-    "date": "2026-10-26",
-    "badge": "新版",
+    "version": "v12.6.8",
+    "date": "2026-10-30",
+    "badge": "修复",
     "latest": true,
+    "groups": [
+      {
+        "label": "修复",
+        "items": [
+          "更新日志缺失 12.6.3 至 12.6.6 四个版本的记录，按发行版正文与夜间报告据实补齐"
+        ]
+      }
+    ]
+  },
+  {
+    "version": "v12.6.7",
+    "date": "2026-10-30",
+    "badge": "新增",
     "groups": [
       {
         "label": "新增",
         "items": [
-          "宏新增拖拽步骤：按下起点、分 20 段走完到终点再松开，鼠标瞬移不会被目标程序当成异常输入",
-          "宏新增等待识图与等待找色：只等目标出现、不点击，出现后继续往下走",
-          "宏的每一步都可以单独停用，调试时不用把步骤删掉再补回来",
-          "宏新增单步试跑：在编辑器里只跑当前这一步，配合取坐标与取色一起用",
-          "宏新增光标坐标拾取与光标处取色：鼠标挪到目标处点一下，就把坐标或颜色填进当前步骤",
-          "宏新增延迟启动：设好秒数后有充足时间切到目标窗口再自动跑",
-          "宏新增运行日志：每次运行的步数、轮数与成败落盘，保留最近 100 条，可一键清空",
-          "宏新增导出与导入：整份宏存成 JSON 文件，路径留空就落到本机 exports 目录",
-          "宏新增分享码：整份宏编成一串 Base64，发群里不用带文件；导入时自动换新 id，不会覆盖本机同名宏"
+          "宏录制：把真实的鼠标点击、拖拽、滚轮与键盘输入实时录成宏步骤，事件间隙自动转成等待步骤，移动事件按间隔抽稀；停止录制时自动裁掉点「停止录制」按钮的最后一下；自动过滤程序自身注入的输入，录制上限 4000 个事件或 10 分钟"
+        ]
+      }
+    ]
+  },
+  {
+    "version": "v12.6.6",
+    "date": "2026-10-27",
+    "badge": "优化",
+    "latest": false,
+    "groups": [
+      {
+        "label": "优化",
+        "items": [
+          "音乐页主组件继续瘦身：MusicPageView 3018 行 → 1347 行，拆出 8 个可复用子组件（歌单行、歌手专辑/MV 行、完整歌手列表、MV 播放器、统一搜索视图、歌手详情卡片、推荐栏、我的音乐栏），纯机械搬移零行为改动，tsc 零错 + 生产构建通过 + 172 项测试全过"
+        ]
+      }
+    ]
+  },
+  {
+    "version": "v12.6.5",
+    "date": "2026-10-27",
+    "badge": "修复",
+    "latest": false,
+    "groups": [
+      {
+        "label": "修复",
+        "items": [
+          "修复更新弹窗可能崩溃：changelog.json 的某个分组 items 写成非数组（如字符串）时，归一化函数直接抛 TypeError，更新弹窗与关于页白屏",
+          "修复隐私模式或策略禁用 localStorage 时界面文案全部失效：i18n 初始化读写在 try/catch 之外且顶层未捕获异常，语言包永不加载",
+          "修复带预发布后缀的版本号永远判不出更新：1.0.1-beta 这类 tag 因 Number() 得 NaN 使比较恒为 false",
+          "修复传感器基址读取 process.env（Next.js 遗留写法），Vite/WebView2 环境无 process 全局会抛 ReferenceError"
         ]
       },
       {
         "label": "优化",
         "items": [
-          "背景统一：此前首页强制使用管理端下发的壁纸、其他页面才用用户自己选的背景，同一台机器上首页与其余页面背景不一致；现在全站统一，用户选过背景就所有页面都用它，没选过才回落到管理端壁纸"
+          "新增前端单元测试 146 项覆盖 20 个 lib 模块（歌词时间轴、频谱计算、更新检查、站点回退、字体注册、主题、护眼等），全量测试 172 项，npm test 一键运行",
+          "fonts.ts 去掉恒等三元表达式；sensors 基址函数加可测试注入口（生产调用不变）"
         ]
       }
-    ],
-    "asset": {
-      "name": "Lunath_Box_12.6.2.exe",
-      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.6.2.exe",
-      "size": 66589184
-    }
+    ]
   },
   {
-    "version": "v12.5.2",
-    "date": "2026-10-26",
-    "badge": "",
+    "version": "v12.6.4",
+    "date": "2026-10-27",
+    "badge": "修复",
     "latest": false,
     "groups": [
       {
-        "label": "新增",
+        "label": "修复",
         "items": [
-          "新增内置工具「宏」：把点击、移动、按键、输入文本、等待、滚轮、循环、识图点击与找色点击编成步骤列表按顺序执行；识图用主屏截图做灰度模板匹配，先大步长粗扫、再在命中点附近逐像素精扫；循环用「循环开始 / 循环结束」成对步骤，支持嵌套与整轮重复"
+          "修复一键内存清理的保护进程白名单因大小写比较失配永远命中不了：Defender（MsMpEng）、SearchIndexer、WmiPrvSE 等混合大小写系统进程此前会被误收紧工作集；大写 .EXE 后缀也剥不掉",
+          "修复电源方案列表解析：激活中计划名称残留右括号（「平衡) *」被解析成「平衡)）"
+        ]
+      },
+      {
+        "label": "优化",
+        "items": [
+          "DisplayFilterPage 3258 行拆分为 display-filter/ 目录 12 模块，零行为改动，tsc 零错 + 构建通过 + 逐行比对零差异",
+          "优化模块新增 66 项安全边界单测（全仓 122→189 项），危险操作函数只测拒绝路径，不真触系统"
+        ]
+      }
+    ]
+  },
+  {
+    "version": "v12.6.3",
+    "date": "2026-10-27",
+    "badge": "新版",
+    "latest": false,
+    "groups": [
+      {
+        "label": "优化",
+        "items": [
+          "前端巨文件拆分：MusicPage 6786 行拆为 music/ 12 模块、SettingsPage 4281 行拆为 settings/ 8 模块、music-store 3658 行拆为 14 个切片，均为纯机械搬移零行为改动，tsc 零错 + 生产构建通过 + 逐行重组比对零差异",
+          "Rust 巨文件拆分：display_filter.rs 5837 行拆为 13 子模块、optimization.rs 5261 行拆为 14 子模块，122 项单测与基线完全一致",
+          "新增前端测试体系：vitest + 25 项测试（颜色工具、歌词解析、护眼逻辑），npm test 一键运行"
         ]
       }
     ]
@@ -169,7 +225,8 @@
           "修复站点拉取失败后界面沿用上一次成功域名与兜底标记的问题：失败时立即清空当前域名状态，不再把旧结果当成本次来源。"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v12.0.0",
@@ -201,7 +258,8 @@
       "name": "Lunath_Box_12.0.0.exe",
       "url": "https://box.lunath.cn/downloads/Lunath_Box_12.0.0.exe",
       "size": 65297408
-    }
+    },
+    "latest": false
   },
   {
     "version": "v11.6.2",
@@ -225,7 +283,8 @@
       "name": "Lunath_Box_11.6.2.exe",
       "url": "https://box.lunath.cn/downloads/Lunath_Box_11.6.2.exe",
       "size": 65262592
-    }
+    },
+    "latest": false
   },
   {
     "version": "v11.6.1",
@@ -257,7 +316,8 @@
       "name": "Lunath_Box_11.6.1.exe",
       "url": "https://box.lunath.cn/downloads/Lunath_Box_11.6.1.exe",
       "size": 65262592
-    }
+    },
+    "latest": false
   },
   {
     "version": "v11.6.0",
@@ -303,7 +363,8 @@
       "name": "Lunath_Box_11.6.0.exe",
       "url": "https://box.lunath.cn/downloads/Lunath_Box_11.6.0.exe",
       "size": 65263104
-    }
+    },
+    "latest": false
   },
   {
     "version": "v11.5.0",
@@ -336,7 +397,8 @@
       "name": "Lunath_Box_11.5.0.exe",
       "url": "https://box.lunath.cn/downloads/Lunath_Box_11.5.0.exe",
       "size": 65018880
-    }
+    },
+    "latest": false
   },
   {
     "version": "v11.4.0",
@@ -364,7 +426,8 @@
       "name": "Lunath_Box_11.4.0.exe",
       "url": "https://box.lunath.cn/downloads/Lunath_Box_11.4.0.exe",
       "size": 64856064
-    }
+    },
+    "latest": false
   },
   {
     "version": "v11.3.1",
@@ -384,7 +447,8 @@
       "name": "Lunath_Box_11.3.1.exe",
       "url": "https://box.lunath.cn/downloads/Lunath_Box_11.3.1.exe",
       "size": 64848896
-    }
+    },
+    "latest": false
   },
   {
     "version": "v11.3.0",
@@ -431,7 +495,8 @@
       "name": "Lunath_Box_11.3.0.exe",
       "url": "https://box.lunath.cn/downloads/Lunath_Box_11.3.0.exe",
       "size": 64849920
-    }
+    },
+    "latest": false
   },
   {
     "version": "v11.2.0",
@@ -451,7 +516,8 @@
       "name": "Lunath_Box_11.2.0.exe",
       "url": "https://box.lunath.cn/downloads/Lunath_Box_11.2.0.exe",
       "size": 64780288
-    }
+    },
+    "latest": false
   },
   {
     "version": "v11.1.1",
@@ -472,7 +538,8 @@
       "name": "Lunath_Box_11.1.1.exe",
       "url": "https://box.lunath.cn/downloads/Lunath_Box_11.1.1.exe",
       "size": 64808448
-    }
+    },
+    "latest": false
   },
   {
     "version": "v11.1.0",
@@ -521,7 +588,8 @@
       "name": "Lunath_Box_11.1.0.exe",
       "url": "https://box.lunath.cn/downloads/Lunath_Box_11.1.0.exe",
       "size": 64733696
-    }
+    },
+    "latest": false
   },
   {
     "version": "v11.0.0",
@@ -554,7 +622,8 @@
       "name": "Lunath_Box_11.0.0.exe",
       "url": "https://box.lunath.cn/downloads/Lunath_Box_11.0.0.exe",
       "size": 64898560
-    }
+    },
+    "latest": false
   },
   {
     "version": "v10.7.3",
@@ -589,7 +658,8 @@
       "name": "Lunath_Box_10.7.3.exe",
       "url": "https://box.lunath.cn/downloads/Lunath_Box_10.7.3.exe",
       "size": 64895488
-    }
+    },
+    "latest": false
   },
   {
     "version": "v10.7.2",
@@ -608,7 +678,8 @@
       "name": "Lunath_Box_10.7.2.exe",
       "url": "https://box.lunath.cn/downloads/Lunath_Box_10.7.2.exe",
       "size": 64870912
-    }
+    },
+    "latest": false
   },
   {
     "version": "v10.7.1",
@@ -634,7 +705,8 @@
     "asset": {
       "name": "Lunath_Box_10.7.1.exe",
       "url": "https://box.lunath.cn/downloads/Lunath_Box_10.7.1.exe"
-    }
+    },
+    "latest": false
   },
   {
     "version": "v10.7.0",
@@ -668,7 +740,8 @@
     "asset": {
       "name": "Lunath_Box_10.7.0.exe",
       "url": "https://box.lunath.cn/downloads/Lunath_Box_10.7.0.exe"
-    }
+    },
+    "latest": false
   },
   {
     "version": "v10.3.6",
@@ -685,7 +758,8 @@
     "asset": {
       "name": "Lunath_Box_10.3.6.exe",
       "url": "https://box.lunath.cn/downloads/Lunath_Box_10.3.6.exe"
-    }
+    },
+    "latest": false
   },
   {
     "version": "v10.3.5",
@@ -710,7 +784,8 @@
     "asset": {
       "name": "Lunath_Box_10.3.5.exe",
       "url": "https://box.lunath.cn/downloads/Lunath_Box_10.3.5.exe"
-    }
+    },
+    "latest": false
   },
   {
     "version": "v10.3.0",
@@ -762,7 +837,8 @@
     "asset": {
       "name": "Lunath_Box_10.3.0.exe",
       "url": "https://box.lunath.cn/downloads/Lunath_Box_10.3.0.exe"
-    }
+    },
+    "latest": false
   },
   {
     "version": "v10.2.0",
@@ -807,7 +883,8 @@
     "asset": {
       "name": "Lunath_Box_10.2.0.exe",
       "url": "https://box.lunath.cn/downloads/Lunath_Box_10.2.0.exe"
-    }
+    },
+    "latest": false
   },
   {
     "version": "v10.0.10",
@@ -825,7 +902,8 @@
     "asset": {
       "name": "Lunath_Box_10.0.10.exe",
       "url": "https://box.lunath.cn/downloads/Lunath_Box_10.0.10.exe"
-    }
+    },
+    "latest": false
   },
   {
     "version": "v10.0.9",
@@ -861,7 +939,8 @@
     "asset": {
       "name": "Lunath_Box_10.0.9.exe",
       "url": "https://box.lunath.cn/downloads/Lunath_Box_10.0.9.exe"
-    }
+    },
+    "latest": false
   },
   {
     "version": "v10.0.5",
@@ -884,7 +963,8 @@
     "asset": {
       "name": "Lunath_Box_10.0.5.exe",
       "url": "https://box.lunath.cn/downloads/Lunath_Box_10.0.5.exe"
-    }
+    },
+    "latest": false
   },
   {
     "version": "v10.0.4",
@@ -927,7 +1007,8 @@
           "移除遗留的调试内存日志"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v9.9.3",
@@ -969,7 +1050,8 @@
           "优化卸载逻辑"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v9.7.3",
@@ -982,7 +1064,8 @@
           "打包时遗漏fxdevcon64.exe"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v9.7.2",
@@ -1023,7 +1106,8 @@
           "优化内存占用"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v9.5.3",
@@ -1036,7 +1120,8 @@
           "修复竖排面板悬浮框无法获取FPS"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v9.5.2",
@@ -1070,7 +1155,8 @@
           "重写FPS获取"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v9.4.0",
@@ -1107,7 +1193,8 @@
           "提高系统优化速度"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v9.2.5",
@@ -1139,7 +1226,8 @@
           "优化导航栏按钮动画"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v9.1.5",
@@ -1176,7 +1264,8 @@
           "优化音乐样式选择"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v9.0.0",
@@ -1216,7 +1305,8 @@
           "优化硬件信息硬盘容量获取"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v8.8.2",
@@ -1253,7 +1343,8 @@
           "优化主页卡片显示大小"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v8.6.7",
@@ -1290,7 +1381,8 @@
           "优化社区工具获取，防止限流和提高获取速度"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v8.5.2",
@@ -1326,7 +1418,8 @@
           "所有页面标题根据背景自动调整颜色"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v8.3.8",
@@ -1351,7 +1444,8 @@
           "修复“禁用Game DVR”无法恢复"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v8.3.0",
@@ -1383,7 +1477,8 @@
           "主页标题根据背景自动调整颜色"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v8.2.0",
@@ -1416,7 +1511,8 @@
           "提高本地导入大量音乐流畅度"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v8.0.9",
@@ -1435,7 +1531,8 @@
           "优化游戏模式压制效果"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v8.0.7",
@@ -1474,7 +1571,8 @@
           "优化显卡改写获取方式和改写速度"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v7.9.0",
@@ -1508,7 +1606,8 @@
           "优化存储清理页面的液态玻璃效果"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v7.7.8",
@@ -1548,7 +1647,8 @@
           "优化网络优化项流畅度"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v7.6.0",
@@ -1583,7 +1683,8 @@
           "重写禁用Windows更新"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v7.4.7",
@@ -1619,7 +1720,8 @@
           "提高限制ACE权限"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v7.3.3",
@@ -1641,7 +1743,8 @@
           "修复优化ACE提示进程未运行"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v7.2.8",
@@ -1678,7 +1781,8 @@
           "优化导航栏三角洲和Steam图标"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v7.1.3",
@@ -1719,7 +1823,8 @@
           "优化PawnIO 驱动管理页面"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v6.9.4",
@@ -1741,7 +1846,8 @@
           "优化深色模式下样式"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v6.8.9",
@@ -1787,7 +1893,8 @@
           "优化语音选择显示"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v6.6.5",
@@ -1821,7 +1928,8 @@
           "减少全局内存占用"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v6.5.4",
@@ -1855,7 +1963,8 @@
           "优化多显示器滤镜功能状态"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v6.4.2",
@@ -1882,7 +1991,8 @@
           "修复硬件信息页面信息无法滚动"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v6.3.2",
@@ -1901,7 +2011,8 @@
           "重写滤镜后端，所有PC都可用（感谢温柔boyfirend帮助测试）"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v6.3.0",
@@ -1939,7 +2050,8 @@
           "优化真实的液态玻璃效果"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v6.0.5",
@@ -1952,7 +2064,8 @@
           "EQ调音声道反了（对不起宝宝们qwq）"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v6.0.4",
@@ -1980,7 +2093,8 @@
           "优化EQ调音FxSound驱动安装方式"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v5.9.8",
@@ -2016,7 +2130,8 @@
           "优化EQ调音音效处理（使用FxSound相同参数）"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v5.8.4",
@@ -2050,7 +2165,8 @@
           "优化安装和卸载方式"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v5.6.3",
@@ -2086,7 +2202,8 @@
           "重写预加载"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v5.4.9",
@@ -2099,7 +2216,8 @@
           "修复桌面歌词锁定后关闭解锁按钮一直显示"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v5.4.8",
@@ -2149,7 +2267,8 @@
           "优化在较多歌曲的歌单里的播放列队流畅度"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v5.2.0",
@@ -2191,7 +2310,8 @@
           "优化音乐页面组件流畅度"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v5.0.0",
@@ -2219,7 +2339,8 @@
           "优化部分页面样式"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v4.6.6",
@@ -2232,7 +2353,8 @@
           "无法正常关闭软件"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v4.6.5",
@@ -2269,7 +2391,8 @@
           "优化内存限制界面样式"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v4.3.2",
@@ -2292,7 +2415,8 @@
           "开启灵动岛后无法通过系统托盘打开主界面"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v4.2.6",
@@ -2323,7 +2447,8 @@
           "优化快捷启动选择路径窗口打开速度"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v3.9.9",
@@ -2350,7 +2475,8 @@
           "优化动态背景性能"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v3.9.4",
@@ -2363,7 +2489,8 @@
           "悬浮框数据无法显示（NexBoxMonitor进程没有启动）"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v3.9.3",
@@ -2394,7 +2521,8 @@
           "移除内置工具、优化、测试页面大卡片包裹"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v3.8.4",
@@ -2407,7 +2535,8 @@
           "修复自定义图标背景无法使用"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v3.8.3",
@@ -2449,7 +2578,8 @@
           "优化导航栏样式"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v3.5.3",
@@ -2481,7 +2611,8 @@
           "优化滤镜稳定性"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v3.1.6",
@@ -2505,7 +2636,8 @@
           "修复自定义滤镜数值显示异常"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v3.0.0",
@@ -2530,7 +2662,8 @@
           "暂时删除了有BUG的功能"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v2.9.8",
@@ -2561,7 +2694,8 @@
           "砍掉快捷工具"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v2.8.9",
@@ -2581,7 +2715,8 @@
           "悬浮框双样式使用双缓冲，更稳定"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v2.8.6",
@@ -2621,7 +2756,8 @@
           "优化内存限制样式"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v2.6.8",
@@ -2649,7 +2785,8 @@
           "优化启动性能，避免卡顿"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v2.6.2",
@@ -2677,7 +2814,8 @@
           "优化公告获取速度"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v2.5.7",
@@ -2698,7 +2836,8 @@
           "完善国际化语言和搜索"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v2.5.3",
@@ -2725,7 +2864,8 @@
           "悬浮框后端重写，更稳定，更流畅"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v2.4.8",
@@ -2744,7 +2884,8 @@
           "完善国际化语言"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v2.4.6",
@@ -2779,7 +2920,8 @@
           "启动页面窗口拖动更稳定"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v1.9.8",
@@ -2800,7 +2942,8 @@
           "第一次启动时语言错误"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v1.8.6",
@@ -2835,7 +2978,8 @@
           "完善语言"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v1.5.5",
@@ -2864,7 +3008,8 @@
           "调整了悬浮框、显示器滤镜和辅助准心的入口，合并在内置工具页面"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v1.2.0",
@@ -2878,7 +3023,8 @@
           "辅助准心增加自定义颜色"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v1.1.7",
@@ -2909,12 +3055,14 @@
           "临时移除硬件页面液态玻璃效果（有bug修不好qwq）"
         ]
       }
-    ]
+    ],
+    "latest": false
   },
   {
     "version": "v1.0.0",
     "date": "2026-05-01 · 正式版",
     "badge": "",
-    "groups": []
+    "groups": [],
+    "latest": false
   }
 ]

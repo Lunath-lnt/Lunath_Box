@@ -1,0 +1,490 @@
+// 自 MusicPageView.tsx 拆出：统一搜索结果视图（原 viewMode === "unifiedSearch" 分支整体搬移，三标签 单曲/歌单/歌手）
+import { Box, Button, HStack, IconButton, Image as ChakraImage, Spinner, Text, Tooltip, VStack, useColorModeValue } from "@chakra-ui/react";
+import { ArrowLeft, Heart, ListMusic, Music as MusicIcon, Search, User } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import type { ReactNode } from "react";
+import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
+import { coverProxyUrl } from "@/stores/music-store";
+import type { Artist, MusicProvider, Playlist, Song } from "@/types/music";
+import { PlayBtn } from "./PlayerIcons";
+import { PlayerBar } from "./PlayerBar";
+import { PlayQueueDrawer } from "./PlayQueueDrawer";
+import { ExpandedPlayer } from "./ExpandedPlayer";
+import { SearchBox, SearchProviderSwitcher } from "./SearchPanel";
+import { listContainerVariants, listItemVariants, tabContentVariants, scrollbarSx } from "./shared";
+
+export interface UnifiedSearchViewProps {
+  searchInput: string;
+  searchResults: Song[];
+  playlistSearchResults: Playlist[];
+  artistSearchResults: Artist[];
+  searching: boolean;
+  searchingArtists: boolean;
+  searchingPlaylists: boolean;
+  searchTab: "songs" | "playlists" | "artists";
+  searchExpandedPlaylist: Playlist | null;
+  searchExpandedTracks: Song[];
+  searchLoadingExpanded: boolean;
+  /** 当前平台是否已登录（决定歌单收藏按钮是否显示） */
+  loginInfoLoggedIn: boolean;
+  liquidGlassEnabled: boolean;
+  proxyPort: number;
+  activeColor: string;
+  contrastText: string;
+  hoverBg: string;
+  itemHoverBg: string;
+  itemActiveBg: string;
+  textColor: string;
+  subTextColor: string;
+  dropdownBg: string;
+  borderColor: string;
+  memoScrollbarSx: ReturnType<typeof scrollbarSx>;
+  expandedPlayer: boolean;
+  renderSongRow: (song: Song, index: number, queue?: Song[]) => ReactNode;
+  playAll: (songs: Song[]) => void;
+  onSetSearchTab: (tab: "songs" | "playlists" | "artists") => void;
+  /** 收起搜索结果中展开的歌单（回到搜索列表） */
+  onCollapseExpandedPlaylist: () => void;
+  onBackToMain: () => void;
+  onShowAllArtists: () => void;
+  onUnifiedSearch: (input: string) => void;
+  onArtistClick: (artist: Artist) => void;
+  onSearchProviderChange: (provider: MusicProvider) => void;
+  onSearchPlaylistClick: (pl: Playlist) => void;
+  onTogglePlaylistSubscribe: (pl: Playlist) => void;
+  onExpandPlayer: () => void;
+  onCloseExpandedPlayer: () => void;
+}
+
+export function UnifiedSearchView({
+  searchInput,
+  searchResults,
+  playlistSearchResults,
+  artistSearchResults,
+  searching,
+  searchingArtists,
+  searchingPlaylists,
+  searchTab,
+  searchExpandedPlaylist,
+  searchExpandedTracks,
+  searchLoadingExpanded,
+  loginInfoLoggedIn,
+  liquidGlassEnabled,
+  proxyPort,
+  activeColor,
+  contrastText,
+  hoverBg,
+  itemHoverBg,
+  itemActiveBg,
+  textColor,
+  subTextColor,
+  dropdownBg,
+  borderColor,
+  memoScrollbarSx,
+  expandedPlayer,
+  renderSongRow,
+  playAll,
+  onSetSearchTab,
+  onCollapseExpandedPlaylist,
+  onBackToMain,
+  onShowAllArtists,
+  onUnifiedSearch,
+  onArtistClick,
+  onSearchProviderChange,
+  onSearchPlaylistClick,
+  onTogglePlaylistSubscribe,
+  onExpandPlayer,
+  onCloseExpandedPlayer,
+}: UnifiedSearchViewProps) {
+  const isLoading = searching || searchingArtists || searchingPlaylists;
+  const hasAnyResults = searchResults.length > 0 || playlistSearchResults.length > 0 || artistSearchResults.length > 0;
+
+  const tabBarBg = useColorModeValue("gray.100", "rgba(255,255,255,0.04)");
+  const tabActiveBg = useColorModeValue("white", "rgba(255,255,255,0.1)");
+
+  const tabs: { key: "songs" | "playlists" | "artists"; label: string; icon: ReactNode; count: number }[] = [
+    { key: "songs", label: "单曲", icon: <MusicIcon size={14} />, count: searchResults.length },
+    { key: "playlists", label: "歌单", icon: <ListMusic size={14} />, count: playlistSearchResults.length },
+    { key: "artists", label: "歌手", icon: <User size={14} />, count: artistSearchResults.length },
+  ];
+
+  // 展开的歌单曲目视图
+  if (searchExpandedPlaylist) {
+    return (
+      <VStack
+        spacing={4}
+        align="stretch"
+        w="100%"
+        h="calc(100vh - 120px)"
+        overflow="hidden"
+        sx={{ maxWidth: "100%", overflowX: "hidden", position: "relative" }}
+      >
+        <HStack spacing={3} flexShrink={0}>
+          <Tooltip label="返回搜索结果">
+            <IconButton
+              aria-label="Back to search"
+              icon={<ArrowLeft size={18} />}
+              size="sm"
+              variant="ghost"
+              onClick={() => { onCollapseExpandedPlaylist(); }}
+              sx={{ color: activeColor, _hover: { bg: hoverBg } }}
+            />
+          </Tooltip>
+          <ChakraImage
+            src={coverProxyUrl(searchExpandedPlaylist.cover, proxyPort)}
+            alt=""
+            w="40px"
+            h="40px"
+            borderRadius="md"
+            objectFit="cover"
+            fallback={<Box w="40px" h="40px" borderRadius="md" bg="gray.700" />}
+          />
+          <VStack spacing={0} align="start">
+            <Text fontSize="md" fontWeight="bold" color={textColor} noOfLines={1}>
+              {searchExpandedPlaylist.name}
+            </Text>
+            <Text color={subTextColor} fontSize="xs">
+              {[searchExpandedPlaylist.track_count > 0 ? `${searchExpandedPlaylist.track_count} 首` : "", searchExpandedPlaylist.creator ? `· ${searchExpandedPlaylist.creator}` : ""].filter(Boolean).join(" ")}
+            </Text>
+          </VStack>
+          <Box flex={1} />
+          <Button
+            size="xs"
+            leftIcon={<PlayBtn size={12} />}
+            variant="solid"
+            bg={activeColor}
+            color={contrastText}
+            isDisabled={searchExpandedTracks.length === 0}
+            _hover={{ opacity: 0.9 }}
+            _active={{ transform: "scale(0.97)" }}
+            onClick={() => playAll(searchExpandedTracks)}
+          >
+            播放全部
+          </Button>
+        </HStack>
+
+        <SearchBox
+          onUnifiedSearch={onUnifiedSearch}
+          onArtistClick={onArtistClick}
+        />
+
+        <LiquidGlassCard p={4} flex={1} display="flex" flexDirection="column" overflow="hidden">
+          {searchLoadingExpanded ? (
+            <VStack py={12}>
+              <Spinner size="lg" sx={{ color: activeColor }} />
+              <Text color={subTextColor} fontSize="sm">加载曲目中...</Text>
+            </VStack>
+          ) : searchExpandedTracks.length > 0 ? (
+            <Box flex={1} overflowY="scroll" sx={memoScrollbarSx}>
+              <VStack spacing={1} align="stretch">
+                {searchExpandedTracks.map((song, i) => renderSongRow(song, i, searchExpandedTracks))}
+              </VStack>
+            </Box>
+          ) : (
+            <VStack py={12} spacing={2}>
+              <MusicIcon size={32} color={subTextColor} />
+              <Text color={subTextColor} fontSize="sm">暂无曲目</Text>
+            </VStack>
+          )}
+        </LiquidGlassCard>
+
+        <PlayerBar onExpand={onExpandPlayer} hidden={expandedPlayer} />
+      <PlayQueueDrawer
+        activeColor={activeColor}
+        hoverBg={hoverBg}
+        itemActiveBg={itemActiveBg}
+        textColor={textColor}
+        subTextColor={subTextColor}
+        dropdownBg={dropdownBg}
+        borderColor={borderColor}
+        scrollbarSx={memoScrollbarSx}
+      />
+        {expandedPlayer && <ExpandedPlayer onClose={onCloseExpandedPlayer} />}
+      </VStack>
+    );
+  }
+
+  return (
+    <VStack
+      spacing={4}
+      align="stretch"
+      w="100%"
+      h="calc(100vh - 120px)"
+      overflow="hidden"
+      sx={{ maxWidth: "100%", overflowX: "hidden", position: "relative" }}
+    >
+      <HStack spacing={3} flexShrink={0}>
+        <Tooltip label="返回">
+          <IconButton
+            aria-label="Back"
+            icon={<ArrowLeft size={18} />}
+            size="sm"
+            variant="ghost"
+            onClick={onBackToMain}
+            sx={{ color: activeColor, _hover: { bg: hoverBg } }}
+          />
+        </Tooltip>
+        <Text fontSize="lg" fontWeight="bold" color={textColor}>
+          搜索 "{searchInput}"
+        </Text>
+      </HStack>
+
+      <SearchBox
+        onUnifiedSearch={onUnifiedSearch}
+        onArtistClick={onArtistClick}
+      />
+
+      {/* 搜索平台切换：显示各平台登录状态，切换后重新搜索当前关键词 */}
+      <SearchProviderSwitcher onSwitch={onSearchProviderChange} />
+
+      {/* 三标签导航栏 */}
+      <HStack
+        spacing={1}
+        flexShrink={0}
+        bg={liquidGlassEnabled ? "rgba(255,255,255,0.08)" : tabBarBg}
+        p={1}
+        borderRadius="xl"
+        sx={
+          liquidGlassEnabled
+            ? {
+                backdropFilter: "blur(12px)",
+                WebkitBackdropFilter: "blur(12px)",
+                border: "1px solid rgba(255,255,255,0.1)",
+              }
+            : {}
+        }
+      >
+        {tabs.map((tab) => (
+          <Button
+            key={tab.key}
+            size="sm"
+            variant="ghost"
+            onClick={() => onSetSearchTab(tab.key)}
+            borderRadius="lg"
+            flex={1}
+            sx={{
+              bg: searchTab === tab.key
+                ? (liquidGlassEnabled ? "rgba(255,255,255,0.2)" : tabActiveBg)
+                : "transparent",
+              color: searchTab === tab.key ? activeColor : subTextColor,
+              fontWeight: searchTab === tab.key ? "bold" : "normal",
+              boxShadow: searchTab === tab.key ? "sm" : "none",
+              _hover: { bg: searchTab === tab.key ? undefined : hoverBg },
+            }}
+          >
+            <HStack spacing={1.5}>
+              {tab.icon}
+              <Text fontSize="sm">{tab.label}</Text>
+              {tab.count > 0 && (
+                <Text fontSize="xs" color={searchTab === tab.key ? activeColor : subTextColor}> ({tab.count})</Text>
+              )}
+            </HStack>
+          </Button>
+        ))}
+      </HStack>
+
+      <LiquidGlassCard p={4} flex={1} display="flex" flexDirection="column" overflow="hidden">
+        {isLoading ? (
+          <VStack py={12}>
+            <Spinner size="lg" sx={{ color: activeColor }} />
+            <Text color={subTextColor} fontSize="sm">搜索中...</Text>
+          </VStack>
+        ) : !hasAnyResults ? (
+          <VStack py={12} spacing={2}>
+            <Search size={32} color={subTextColor} />
+            <Text color={subTextColor} fontSize="sm">没有找到相关内容</Text>
+          </VStack>
+        ) : (
+          <Box flex={1} overflowY="auto" overflowX="hidden" sx={memoScrollbarSx}>
+            <AnimatePresence mode="wait">
+              <motion.div key={searchTab} variants={tabContentVariants} initial="hidden" animate="visible" exit="exit">
+            {/* ── 单曲标签 ── */}
+            {searchTab === "songs" && (
+              searchResults.length > 0 ? (
+                <motion.div variants={listContainerVariants} initial="hidden" animate="visible" style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                  {searchResults.map((song, i) => (
+                    <motion.div key={`${song.provider}-${song.id}-${i}`} variants={listItemVariants}>
+                      {renderSongRow(song, i)}
+                    </motion.div>
+                  ))}
+                </motion.div>
+              ) : (
+                <VStack py={12} spacing={2}>
+                  <MusicIcon size={32} color={subTextColor} />
+                  <Text color={subTextColor} fontSize="sm">未找到相关单曲</Text>
+                </VStack>
+              )
+            )}
+
+            {/* ── 歌单标签 ── */}
+            {searchTab === "playlists" && (
+              playlistSearchResults.length > 0 ? (
+                <motion.div variants={listContainerVariants} initial="hidden" animate="visible" style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                  {playlistSearchResults.map((pl) => (
+                    <motion.div key={`search-pl-${pl.id}`} variants={listItemVariants}>
+                      <HStack
+                        spacing={3}
+                        p={2}
+                        borderRadius="lg"
+                        cursor="pointer"
+                        _hover={{ bg: liquidGlassEnabled ? hoverBg : itemHoverBg }}
+                        onClick={() => onSearchPlaylistClick(pl)}
+                        transition="background 0.15s"
+                      >
+                        <ChakraImage
+                          src={coverProxyUrl(pl.cover, proxyPort)}
+                          alt=""
+                          w="48px"
+                          h="48px"
+                          borderRadius="md"
+                          objectFit="cover"
+                          fallback={<Box w="48px" h="48px" borderRadius="md" bg="gray.700" />}
+                        />
+                        <VStack spacing={0} align="start" flex={1} minW={0}>
+                          <Text color={textColor} fontSize="sm" fontWeight="medium" noOfLines={1}>
+                            {pl.name}
+                          </Text>
+                          <Text color={subTextColor} fontSize="xs">
+                            {[pl.track_count > 0 ? `${pl.track_count} 首` : "", pl.creator ? `· ${pl.creator}` : ""].filter(Boolean).join(" ")}
+                          </Text>
+                        </VStack>
+                        {loginInfoLoggedIn && pl.provider === "netease" && (
+                          <Tooltip label={pl.subscribed ? "取消收藏" : "收藏歌单"}>
+                            <IconButton
+                              aria-label={pl.subscribed ? "取消收藏" : "收藏歌单"}
+                              icon={<Heart size={14} fill={pl.subscribed ? "#e53e3e" : "none"} />}
+                              size="xs"
+                              variant="ghost"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onTogglePlaylistSubscribe(pl);
+                              }}
+                              sx={{
+                                color: pl.subscribed ? "#e53e3e" : subTextColor,
+                                _hover: { bg: hoverBg },
+                                flexShrink: 0,
+                              }}
+                            />
+                          </Tooltip>
+                        )}
+                        <Tooltip label="查看曲目">
+                          <IconButton
+                            aria-label="Play"
+                            icon={<PlayBtn size={14} />}
+                            size="xs"
+                            variant="ghost"
+                            sx={{ color: activeColor, _hover: { bg: hoverBg } }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSearchPlaylistClick(pl);
+                            }}
+                          />
+                        </Tooltip>
+                      </HStack>
+                    </motion.div>
+                  ))}
+                </motion.div>
+              ) : (
+                <VStack py={12} spacing={2}>
+                  <ListMusic size={32} color={subTextColor} />
+                  <Text color={subTextColor} fontSize="sm">未找到相关歌单</Text>
+                </VStack>
+              )
+            )}
+
+            {/* ── 歌手标签 ── */}
+            {searchTab === "artists" && (
+              artistSearchResults.length > 0 ? (
+                <motion.div variants={listContainerVariants} initial="hidden" animate="visible" style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                  <HStack spacing={3} flexWrap="wrap">
+                    {artistSearchResults.map((artist) => (
+                      <motion.div key={artist.id || artist.name} variants={listItemVariants} style={{ flex: "1 1 calc(50% - 6px)", minWidth: "140px", maxWidth: "calc(50% - 6px)" }}>
+                        <Box
+                          as="button"
+                          p={3}
+                          w="100%"
+                          borderRadius="lg"
+                          cursor="pointer"
+                          onClick={() => onArtistClick(artist)}
+                          _hover={{ transform: "scale(1.02)" }}
+                          transition="transform 0.15s"
+                          bg={liquidGlassEnabled ? "rgba(255,255,255,0.08)" : itemHoverBg}
+                          border="1px solid"
+                          borderColor="transparent"
+                          sx={
+                            liquidGlassEnabled
+                              ? { backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }
+                              : {}
+                          }
+                        >
+                          <VStack spacing={2} align="center">
+                            <Box w="60px" h="60px" borderRadius="full" overflow="hidden" flexShrink={0}>
+                              <ChakraImage
+                                src={coverProxyUrl(artist.pic_url || "", proxyPort)}
+                                alt=""
+                                w="60px"
+                                h="60px"
+                                objectFit="cover"
+                                fallback={
+                                  <Box w="60px" h="60px" bg="gray.700" display="flex" alignItems="center" justifyContent="center">
+                                    <User size={28} color={subTextColor} />
+                                  </Box>
+                                }
+                              />
+                            </Box>
+                            <VStack spacing={0} w="100%">
+                              <Text color={textColor} fontSize="sm" fontWeight="medium" noOfLines={1} textAlign="center">
+                                {artist.name}
+                              </Text>
+                              <Text color={subTextColor} fontSize="xs">
+                                {artist.music_size != null ? `${artist.music_size} 首` : ""}
+                              </Text>
+                            </VStack>
+                          </VStack>
+                        </Box>
+                      </motion.div>
+                    ))}
+                  </HStack>
+                  {artistSearchResults.length > 4 && (
+                    <HStack justify="center" pt={2}>
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        onClick={onShowAllArtists}
+                        sx={{ color: activeColor, _hover: { bg: hoverBg } }}
+                      >
+                        查看全部 ({artistSearchResults.length}) →
+                      </Button>
+                    </HStack>
+                  )}
+                </motion.div>
+              ) : (
+                <VStack py={12} spacing={2}>
+                  <User size={32} color={subTextColor} />
+                  <Text color={subTextColor} fontSize="sm">未找到相关歌手</Text>
+                </VStack>
+              )
+            )}
+              </motion.div>
+            </AnimatePresence>
+          </Box>
+        )}
+      </LiquidGlassCard>
+
+      <PlayerBar onExpand={onExpandPlayer} hidden={expandedPlayer} />
+      <PlayQueueDrawer
+        activeColor={activeColor}
+        hoverBg={hoverBg}
+        itemActiveBg={itemActiveBg}
+        textColor={textColor}
+        subTextColor={subTextColor}
+        dropdownBg={dropdownBg}
+        borderColor={borderColor}
+        scrollbarSx={memoScrollbarSx}
+      />
+
+      {/* 展开的播放器 */}
+      {expandedPlayer && <ExpandedPlayer onClose={onCloseExpandedPlayer} />}
+    </VStack>
+  );
+}

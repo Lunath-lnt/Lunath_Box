@@ -1,7 +1,13 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Lunath Box",
-  "version": "12.6.2",
+  "version": "12.6.8",
+
+
+
+
+
+
 
 
 

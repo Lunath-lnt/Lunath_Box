@@ -18,7 +18,7 @@ import {
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, ChevronDown, ChevronUp, Crosshair, Play, Plus, Square, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronUp, Circle, Crosshair, Play, Plus, Square, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
 import { useBackground } from "@/contexts/background-context";
@@ -456,6 +456,7 @@ export default function MacroPage() {
   const [shareCode, setShareCode] = useState("");
   const [msg, setMsg] = useState("");
   const [delaySecs, setDelaySecs] = useState(5);
+  const [recording, setRecording] = useState(false);
   const saveTimer = useRef<number | null>(null);
   const loaded = useRef(false);
 
@@ -576,6 +577,29 @@ export default function MacroPage() {
   const stop = useCallback(() => {
     invoke("macro_stop").catch(() => {});
   }, []);
+
+  const startRecord = useCallback(() => {
+    invoke("macro_record_start", { minMoveIntervalMs: 300 })
+      .then(() => setRecording(true))
+      .catch((e) => setMsg(String(e)));
+  }, []);
+
+  const stopRecord = useCallback(() => {
+    invoke<MacroStep[]>("macro_record_stop")
+      .then((steps) => {
+        setRecording(false);
+        if (current && steps.length > 0) {
+          const merged = [...current.steps, ...steps];
+          patchCurrent({ steps: merged });
+          setSelected(merged.length - 1);
+        }
+        setMsg(t("macro.recorded") + " " + String(steps.length));
+      })
+      .catch((e) => {
+        setRecording(false);
+        setMsg(String(e));
+      });
+  }, [current, patchCurrent, t]);
 
   const addStep = useCallback(
     (kind: string) => {
@@ -807,6 +831,23 @@ export default function MacroPage() {
                 <Button size="sm" variant="outline" onClick={runDelayed}>
                   {t("macro.delayStart")}
                 </Button>
+              </HStack>
+              <HStack spacing={2} wrap="wrap">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  leftIcon={<Circle size={10} fill="red.400" color="red.400" />}
+                  onClick={startRecord}
+                  isDisabled={recording || !!(status && status.running)}
+                >
+                  {t("macro.recordStart")}
+                </Button>
+                <Button size="sm" variant="outline" colorScheme="red" onClick={stopRecord} isDisabled={!recording}>
+                  {t("macro.recordStop")}
+                </Button>
+                <Text fontSize="sm" color={subText}>
+                  {t("macro.recordTip")}
+                </Text>
               </HStack>
               {status && status.message && (
                 <Text fontSize="sm" color={subText}>

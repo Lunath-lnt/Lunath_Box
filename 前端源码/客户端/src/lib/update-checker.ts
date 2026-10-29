@@ -65,12 +65,22 @@ export async function fetchReleaseByTag(tag: string): Promise<ReleaseInfo | null
   }
 }
 
-export function compareVersions(current: string, latest: string): boolean {
-  const cleanCurrent = current.replace(/^v/, "");
-  const cleanLatest = latest.replace(/^v/, "");
+// 取每段开头的数字：14-beta → 14、14rc1 → 14、"" → 0。
+// 直接用 Number() 会把 "-beta" 变成 NaN，使全部比较恒为 false，
+// 带预发布后缀的 tag 永远判不出更新。
+function numericSegments(version: string): number[] {
+  return version
+    .replace(/^v/i, "")
+    .split(".")
+    .map((seg) => {
+      const m = /^\d+/.exec(seg.trim());
+      return m ? Number(m[0]) : 0;
+    });
+}
 
-  const currentParts = cleanCurrent.split(".").map(Number);
-  const latestParts = cleanLatest.split(".").map(Number);
+export function compareVersions(current: string, latest: string): boolean {
+  const currentParts = numericSegments(current);
+  const latestParts = numericSegments(latest);
 
   for (let i = 0; i < Math.max(currentParts.length, latestParts.length); i++) {
     const currentPart = currentParts[i] || 0;

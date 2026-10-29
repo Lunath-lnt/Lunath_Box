@@ -1,0 +1,153 @@
+// 自 MusicPageView.tsx 拆出：全部歌手列表视图（原 viewMode === "fullArtistList" 分支整体搬移）
+import { Box, HStack, IconButton, Image as ChakraImage, Text, Tooltip, VStack } from "@chakra-ui/react";
+import { ArrowLeft, MicVocal, User } from "lucide-react";
+import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
+import { coverProxyUrl } from "@/stores/music-store";
+import type { Artist } from "@/types/music";
+import { PlayerBar } from "./PlayerBar";
+import { PlayQueueDrawer } from "./PlayQueueDrawer";
+import { ExpandedPlayer } from "./ExpandedPlayer";
+import { SearchBox } from "./SearchPanel";
+import { scrollbarSx } from "./shared";
+
+export interface FullArtistListProps {
+  artistSearchResults: Artist[];
+  searchInput: string;
+  proxyPort: number;
+  activeColor: string;
+  hoverBg: string;
+  itemHoverBg: string;
+  itemActiveBg: string;
+  textColor: string;
+  subTextColor: string;
+  dropdownBg: string;
+  borderColor: string;
+  scrollbarSx: ReturnType<typeof scrollbarSx>;
+  expandedPlayer: boolean;
+  onBackToUnifiedSearch: () => void;
+  onUnifiedSearch: (input: string) => void;
+  onArtistClick: (artist: Artist) => void;
+  onExpandPlayer: () => void;
+  onCloseExpandedPlayer: () => void;
+}
+
+export function FullArtistList({
+  artistSearchResults,
+  searchInput,
+  proxyPort,
+  activeColor,
+  hoverBg,
+  itemHoverBg,
+  itemActiveBg,
+  textColor,
+  subTextColor,
+  dropdownBg,
+  borderColor,
+  scrollbarSx: memoScrollbarSx,
+  expandedPlayer,
+  onBackToUnifiedSearch,
+  onUnifiedSearch,
+  onArtistClick,
+  onExpandPlayer,
+  onCloseExpandedPlayer,
+}: FullArtistListProps) {
+  return (
+    <VStack
+      spacing={4}
+      align="stretch"
+      w="100%"
+      h="calc(100vh - 120px)"
+      overflow="hidden"
+      sx={{ maxWidth: "100%", overflowX: "hidden", position: "relative" }}
+    >
+      <HStack spacing={3} flexShrink={0}>
+        <Tooltip label="返回">
+          <IconButton
+            aria-label="Back"
+            icon={<ArrowLeft size={18} />}
+            size="sm"
+            variant="ghost"
+            onClick={onBackToUnifiedSearch}
+            sx={{ color: activeColor, _hover: { bg: hoverBg } }}
+          />
+        </Tooltip>
+        <Text fontSize="lg" fontWeight="bold" color={textColor}>
+          全部歌手 - "{searchInput}"
+        </Text>
+        <Text color={subTextColor} fontSize="sm">
+          ({artistSearchResults.length})
+        </Text>
+      </HStack>
+
+      <SearchBox
+        onUnifiedSearch={onUnifiedSearch}
+        onArtistClick={onArtistClick}
+      />
+
+      <LiquidGlassCard p={4} flex={1} display="flex" flexDirection="column" overflow="hidden">
+        <Box flex={1} overflowY="scroll" sx={memoScrollbarSx}>
+          <VStack spacing={2} align="stretch">
+            {artistSearchResults.map((artist) => (
+              <HStack
+                key={artist.id || artist.name}
+                spacing={3}
+                p={3}
+                borderRadius="lg"
+                cursor="pointer"
+                _hover={{ bg: itemHoverBg }}
+                onClick={() => onArtistClick(artist)}
+                transition="background 0.15s"
+              >
+                <Box w="48px" h="48px" borderRadius="md" overflow="hidden" flexShrink={0}>
+                  <ChakraImage
+                    src={coverProxyUrl(artist.pic_url || "", proxyPort)}
+                    alt=""
+                    w="48px"
+                    h="48px"
+                    objectFit="cover"
+                    fallback={
+                      <Box
+                        w="48px"
+                        h="48px"
+                        bg="gray.700"
+                        display="flex"
+                        alignItems="center"
+                        justifyContent="center"
+                      >
+                        <User size={20} color={subTextColor} />
+                      </Box>
+                    }
+                  />
+                </Box>
+                <VStack spacing={0} align="start" flex={1} minW={0}>
+                  <Text color={textColor} fontSize="sm" fontWeight="medium" noOfLines={1}>
+                    {artist.name}
+                  </Text>
+                  <Text color={subTextColor} fontSize="xs">
+                    {artist.music_size != null ? `${artist.music_size} 首歌曲` : "点击查看热门歌曲"}
+                  </Text>
+                </VStack>
+                <MicVocal size={16} color={subTextColor} />
+              </HStack>
+            ))}
+          </VStack>
+        </Box>
+      </LiquidGlassCard>
+
+      <PlayerBar onExpand={onExpandPlayer} hidden={expandedPlayer} />
+      <PlayQueueDrawer
+        activeColor={activeColor}
+        hoverBg={hoverBg}
+        itemActiveBg={itemActiveBg}
+        textColor={textColor}
+        subTextColor={subTextColor}
+        dropdownBg={dropdownBg}
+        borderColor={borderColor}
+        scrollbarSx={memoScrollbarSx}
+      />
+
+      {/* 展开的播放器 */}
+      {expandedPlayer && <ExpandedPlayer onClose={onCloseExpandedPlayer} />}
+    </VStack>
+  );
+}
