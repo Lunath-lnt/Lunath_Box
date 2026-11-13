@@ -3,7 +3,7 @@
 //! 职责与边界：
 //! - 只做「读取 + 比对 + 建议」，是纯只读模块：从不修改服务启动类型、不安装驱动、不下载任何文件；
 //!   界面上的「建议手动 / 建议自动 / 建议禁用」只是一句文案，实际改动由用户在系统或既有模块里自行完成。
-//! - 应用的更新信息来自远端清单 GET https://box.lunath.cn/config/update_manifest.json（超时 8 秒），
+//! - 应用的更新信息来自远端清单 GET https://lunath.top:8445/config/update_manifest.json（超时 8 秒），
 //!   清单 404、超时或 JSON 解析失败一律优雅降级：manifest 记为 None 并在 notes 里留一条中文说明，
 //!   本模块不因为网络问题返回 Err，更不会退出进程。
 //! - 显卡驱动版本沿用 crate::nvapi::get_nvidia_driver_version()；非 NVIDIA 显卡时该接口返回 0 或
@@ -14,7 +14,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use tauri::AppHandle;
 
 /// 远端更新清单地址（公开域名，不含任何账号/密钥/服务器路径）
-const MANIFEST_URL: &str = "https://box.lunath.cn/config/update_manifest.json";
+const MANIFEST_URL: &str = "https://lunath.top:8445/config/update_manifest.json";
 
 /// 清单请求超时（秒）
 const MANIFEST_TIMEOUT_SEC: u64 = 8;

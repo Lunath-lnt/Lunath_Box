@@ -32,27 +32,30 @@
 }
 
 /* 思源宋体 Heavy（沉浸式歌词专用） */
-@font-face {
-  font-family: "NotoSerifSC-900";
-  src: url("/fonts/NotoSerifSC-900.woff2") format("woff2");
-  font-weight: 900;
-  font-style: normal;
-  font-display: swap;
-}
-
 :root {
-  font-family: var(--app-font-family, "Sinter-Regular"), Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  font-family: var(--app-font-family, system-ui), "Segoe UI", "Microsoft YaHei", sans-serif;
   line-height: 1.5;
   font-weight: 400;
 
   color-scheme: light dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #242424;
+  /* 底色必须与视觉基线一致：原来留着 Vite 模板的 #242424 + 白字，
+     壁纸万一没铺出来（合成器冻结/图挂了），整屏就是一块深灰黑 ——
+     这就是"启动后整体黑化"的最后兜底。浅色 #fafafa / 深色 #0a0a0a，
+     与 main-layout、theme.ts 的兜底值保持同一套。 */
+  background-color: #fafafa;
+  color: #1a202c;
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* 深色模式下的同位兜底：Chakra 会在 html 上挂 chakra-ui-dark 类 */
+:root.chakra-ui-dark,
+:root[data-color-mode="dark"] {
+  background-color: #0a0a0a;
+  color: #e0e0e0;
 }
 
 body {
@@ -106,13 +109,13 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--theme-primary, #3B82F6);
+  background: var(--theme-primary, #3b82f6);
   border-radius: 3px;
   min-height: 40px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--theme-primary-hover, #7FD1C1);
+  background: var(--theme-primary-hover, #7fd1c1);
 }
 
 /* 碟片旋转动画 */
@@ -180,22 +183,46 @@ body {
 
 /* 导航栏外层容器专用（侧边模式，需保留 translateY(-50%) 定位） */
 @keyframes jellyBounceSidebarLeft {
-  0%   { transform: translateY(-50%) translateZ(0) scale(1); }
-  18%  { transform: translateY(-50%) translateZ(0) scale(1.05); }
-  38%  { transform: translateY(-50%) translateZ(0) scale(0.97); }
-  58%  { transform: translateY(-50%) translateZ(0) scale(1.02); }
-  76%  { transform: translateY(-50%) translateZ(0) scale(0.99); }
-  100% { transform: translateY(-50%) translateZ(0) scale(1); }
+  0% {
+    transform: translateY(-50%) translateZ(0) scale(1);
+  }
+  18% {
+    transform: translateY(-50%) translateZ(0) scale(1.05);
+  }
+  38% {
+    transform: translateY(-50%) translateZ(0) scale(0.97);
+  }
+  58% {
+    transform: translateY(-50%) translateZ(0) scale(1.02);
+  }
+  76% {
+    transform: translateY(-50%) translateZ(0) scale(0.99);
+  }
+  100% {
+    transform: translateY(-50%) translateZ(0) scale(1);
+  }
 }
 
 /* 导航栏外层容器专用（顶部模式，需保留 translateX(-50%) 定位） */
 @keyframes jellyBounceSidebarTop {
-  0%   { transform: translateX(-50%) translateZ(0) scale(1); }
-  18%  { transform: translateX(-50%) translateZ(0) scale(1.05); }
-  38%  { transform: translateX(-50%) translateZ(0) scale(0.97); }
-  58%  { transform: translateX(-50%) translateZ(0) scale(1.02); }
-  76%  { transform: translateX(-50%) translateZ(0) scale(0.99); }
-  100% { transform: translateX(-50%) translateZ(0) scale(1); }
+  0% {
+    transform: translateX(-50%) translateZ(0) scale(1);
+  }
+  18% {
+    transform: translateX(-50%) translateZ(0) scale(1.05);
+  }
+  38% {
+    transform: translateX(-50%) translateZ(0) scale(0.97);
+  }
+  58% {
+    transform: translateX(-50%) translateZ(0) scale(1.02);
+  }
+  76% {
+    transform: translateX(-50%) translateZ(0) scale(0.99);
+  }
+  100% {
+    transform: translateX(-50%) translateZ(0) scale(1);
+  }
 }
 
 /* ============================================================
@@ -275,12 +302,12 @@ body.jelly-bounce-enabled .jelly-bounce-sidebar-top.jelly-bouncing {
 /* 暗色模式：减弱白色高光，增强深色阴影 */
 .chakra-ui-dark .real-liquid-glass {
   box-shadow:
-    inset 0 0 2px 1px rgba(255, 255, 255, 0.10),
+    inset 0 0 2px 1px rgba(255, 255, 255, 0.1),
     inset 0 0 10px 4px rgba(255, 255, 255, 0.03),
     inset 0 4px 16px rgba(0, 0, 0, 0.12),
     inset 0 8px 24px rgba(0, 0, 0, 0.08),
-    0 4px 16px rgba(0, 0, 0, 0.20),
-    0 8px 24px rgba(0, 0, 0, 0.10);
+    0 4px 16px rgba(0, 0, 0, 0.2),
+    0 8px 24px rgba(0, 0, 0, 0.1);
 }
 
 /* SVG 滤镜容器：隐藏不占空间 */
@@ -343,8 +370,20 @@ body.jelly-bounce-enabled .jelly-bounce-sidebar-top.jelly-bouncing {
   z-index: 2;
   pointer-events: none;
   background:
-    linear-gradient(90deg, rgba(0, 0, 0, 0.82), transparent 21%, transparent 79%, rgba(0, 0, 0, 0.82)),
-    linear-gradient(180deg, rgba(0, 0, 0, 0.68), transparent 32%, transparent 64%, rgba(0, 0, 0, 0.74));
+    linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.82),
+      transparent 21%,
+      transparent 79%,
+      rgba(0, 0, 0, 0.82)
+    ),
+    linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0.68),
+      transparent 32%,
+      transparent 64%,
+      rgba(0, 0, 0, 0.74)
+    );
 }
 
 /* 胶片噪点（对应 Mineradio .splash-bg-noise） */
@@ -582,21 +621,6 @@ input.lyrics-vol-slider::-webkit-slider-thumb {
   background: rgba(17, 17, 17, 0.82) !important;
 }
 
-/* 管理端壁纸换图：淡入 + 极轻微放大，避免生硬跳变 */
-@keyframes lunathbox-bg-in {
-  from {
-    opacity: 0;
-    transform: scale(1.02);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-.lunathbox-bg-fade {
-  animation: lunathbox-bg-in 0.5s ease-out both;
-}
-
 /* 卡片反馈：用亮度与阴影，不用 transform。
    transform 会给 position:fixed 的子元素创建包含块，
    卡片里的浮层/下拉会跟着错位，这里刻意避开。
@@ -619,7 +643,10 @@ input.lyrics-vol-slider::-webkit-slider-thumb {
 
 /* 导航按钮：悬停轻抬、按下回弹 */
 .jelly-bounce-nav-button {
-  transition: transform 0.16s ease-out, background-color 0.16s ease-out, color 0.16s ease-out,
+  transition:
+    transform 0.16s ease-out,
+    background-color 0.16s ease-out,
+    color 0.16s ease-out,
     box-shadow 0.16s ease-out;
 }
 .jelly-bounce-nav-button:hover {
@@ -631,7 +658,10 @@ input.lyrics-vol-slider::-webkit-slider-thumb {
 
 /* 通用按钮按压反馈 */
 .jelly-bounce-button {
-  transition: transform 0.14s ease-out, box-shadow 0.16s ease-out, background-color 0.16s ease-out,
+  transition:
+    transform 0.14s ease-out,
+    box-shadow 0.16s ease-out,
+    background-color 0.16s ease-out,
     color 0.16s ease-out;
 }
 .jelly-bounce-button:active {
@@ -696,6 +726,19 @@ input.lyrics-vol-slider::-webkit-slider-thumb {
 /* 顶栏在玻璃风格下完全透明，只留一颗颗磨砂控件 */
 :root[data-ui-style="glass"] .lunathbox-titlebar {
   background: transparent;
+}
+
+/* 次元玻璃：窗口控制圆钮与卡片同一张面。
+   原来按钮是 whiteAlpha.800，比 0.5 的卡片白一整档，
+   顶栏一排白钮 + 半透卡片就是"一处白一处不白"。有壁纸时才接管，
+   无壁纸的纯色底仍用原来的实心钮保证可见。 */
+:root[data-ui-style="glass"][data-bg-on="1"] .lunath-window-btn {
+  background: rgba(255, 255, 255, 0.5) !important;
+  border: 1px solid rgba(255, 255, 255, 0.62);
+}
+:root[data-ui-style="glass"][data-bg-on="1"][data-color-mode="dark"] .lunath-window-btn {
+  background: rgba(14, 17, 24, 0.5) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 /* ============================================================
@@ -794,11 +837,18 @@ input.lyrics-vol-slider::-webkit-slider-thumb {
    后者会触发整页重排，是掉帧的主要来源。
    ============================================================ */
 .chakra-tabs__tab {
-  transition: color 0.18s ease-out, background-color 0.18s ease-out, border-color 0.18s ease-out,
-    box-shadow 0.18s ease-out, transform 0.16s ease-out;
+  transition:
+    color 0.18s ease-out,
+    background-color 0.18s ease-out,
+    border-color 0.18s ease-out,
+    box-shadow 0.18s ease-out,
+    transform 0.16s ease-out;
 }
 .chakra-accordion__button {
-  transition: color 0.18s ease-out, background-color 0.18s ease-out, border-color 0.18s ease-out;
+  transition:
+    color 0.18s ease-out,
+    background-color 0.18s ease-out,
+    border-color 0.18s ease-out;
 }
 .chakra-menu__menu-list,
 .chakra-popover__popper,
@@ -810,11 +860,17 @@ input.lyrics-vol-slider::-webkit-slider-thumb {
 }
 .chakra-slider__thumb,
 .chakra-slider__track {
-  transition: background-color 0.18s ease-out, box-shadow 0.18s ease-out;
+  transition:
+    background-color 0.18s ease-out,
+    box-shadow 0.18s ease-out;
 }
 .chakra-button {
-  transition: transform 0.14s ease-out, background-color 0.16s ease-out, color 0.16s ease-out,
-    border-color 0.16s ease-out, box-shadow 0.16s ease-out;
+  transition:
+    transform 0.14s ease-out,
+    background-color 0.16s ease-out,
+    color 0.16s ease-out,
+    border-color 0.16s ease-out,
+    box-shadow 0.16s ease-out;
 }
 .chakra-button:active {
   transform: scale(0.97);
@@ -823,7 +879,10 @@ input.lyrics-vol-slider::-webkit-slider-thumb {
 .chakra-input,
 .chakra-textarea,
 .chakra-select__trigger {
-  transition: border-color 0.18s ease-out, box-shadow 0.18s ease-out, background-color 0.18s ease-out;
+  transition:
+    border-color 0.18s ease-out,
+    box-shadow 0.18s ease-out,
+    background-color 0.18s ease-out;
 }
 
 /* 无障碍：系统开了"减少动态效果"时，只保留不引起位移的反馈 */
@@ -833,7 +892,6 @@ input.lyrics-vol-slider::-webkit-slider-thumb {
   .lunathbox-pop,
   .lunath-glass-pill,
   .lunath-glass-nav,
-  .lunathbox-bg-fade,
   .chakra-menu__menu-list,
   .chakra-popover__popper,
   .chakra-tooltip__popper {
@@ -947,4 +1005,3 @@ input.lyrics-vol-slider::-webkit-slider-thumb {
     0 18px 34px -10px rgba(0, 0, 0, 0.62),
     inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
 }
-

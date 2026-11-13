@@ -28,6 +28,7 @@ import {
   IconButton,
 } from "@chakra-ui/react";
 import { fetchBox } from "@/lib/site";
+import { IS_DEMO_BUILD } from "@/lib/build-flags";
 import { useDynamicIsland } from "@/components/ui/dynamic-island";
 import { useState, useEffect, useRef, useCallback, useMemo, memo } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -97,7 +98,7 @@ interface LoadoutsResponse {
 }
 
 // ── API ──
-const API_BASE = "https://box.lunath.cn";
+const API_BASE = "https://lunath.top:8445";
 
 async function apiGet<T>(path: string): Promise<T> {
   const res = await fetchBox("deltaforce", path);
@@ -110,11 +111,13 @@ async function apiGet<T>(path: string): Promise<T> {
 }
 
 async function apiPost<T>(path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
+  const init: RequestInit = {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : undefined,
-  });
+  };
+  // 演示构建：和 apiGet 一样走 fetchBox，由演示层接管，避免点赞/举报点到真实服务器引发跨域报错
+  const res = IS_DEMO_BUILD ? await fetchBox("deltaforce", path, init) : await fetch(`${API_BASE}${path}`, init);
   if (!res.ok) {
     const text = await res.text();
     throw new Error(text.slice(0, 100) || `HTTP ${res.status}`);

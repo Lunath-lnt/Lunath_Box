@@ -172,8 +172,7 @@ export function UpdateModal() {
                       alignItems="center"
                       justifyContent="center"
                     >
-                      <img
-                        src={sponsors.wechat}
+                      <img loading="lazy"                         src={sponsors.wechat}
                         alt="微信收款码"
                         style={{ width: "100%", height: "100%", objectFit: "contain" }}
                         onError={(e) => {
@@ -198,8 +197,7 @@ export function UpdateModal() {
                       alignItems="center"
                       justifyContent="center"
                     >
-                      <img
-                        src={sponsors.alipay}
+                      <img loading="lazy"                         src={sponsors.alipay}
                         alt="支付宝收款码"
                         style={{ width: "100%", height: "100%", objectFit: "contain" }}
                         onError={(e) => {

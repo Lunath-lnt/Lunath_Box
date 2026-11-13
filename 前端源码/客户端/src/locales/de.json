@@ -618,6 +618,7 @@
     "announcementList": "Ankündigungsliste",
     "loading": "Laden...",
     "noAnnouncement": "Keine Ankündigungen",
+    "serverOffline": "Server derzeit nicht erreichbar, automatischer Neuversuch",
     "important": "Wichtig",
     "importantAnnouncement": "Wichtige Ankündigung",
     "confirmAnnouncement": "OK",
@@ -730,7 +731,7 @@
     "recSearchPlaceholder": "Empfohlene Tools suchen",
     "recShowMore": "Mehr anzeigen",
     "recNoMatch": "Keine passenden empfohlenen Tools",
-    "recSourceBuiltin": "· integrierte Liste (Server nicht erreichbar)",
+    "recSourceBuiltin": "· integrierte Liste",
     "customDuplicated": "Dieser Link ist bereits in der Liste",
     "customSaveFailed": "Eintrag konnte nicht lokal gespeichert werden (nach Neustart weg): ",
     "customCat": "Kategorie",
@@ -1244,7 +1245,7 @@
   },
   "mood": {
     "title": "Stimmung",
-    "connecting": "Verbinde mit box.lunath.cn/love..."
+    "connecting": "Verbinde mit lunath.top/love..."
   },
   "builtinTools": {
     "securityCenterDesc": "Port-Listener, Autostart- und hosts-Überwachung, Aufgaben- und WMI-Backdoor-Scan, Erweiterungsprüfung, Baseline sensibler Dateien, neue Prozesse",
@@ -1730,7 +1731,49 @@
         "jd": "JD.com",
         "zhihu": "Zhihu"
       }
-    }
+    },
+    "extensionSettings": {
+      "title": "Browser-Erweiterung",
+      "description": "Prüfe die Verbindung zwischen Erweiterung und Desktop-App und hole die neueste Version.",
+      "refresh": "Aktualisieren",
+      "refreshing": "Wird aktualisiert…",
+      "connectionTitle": "Desktop-Verbindung",
+      "bridgePort": "Bridge-Port",
+      "desktopVersion": "Desktop-Version",
+      "connectionHint": "Status im Detail",
+      "stateChecking": "Wird geprüft",
+      "stateConnected": "Verbunden",
+      "stateAppNotRunning": "Desktop-App läuft nicht",
+      "statePortMismatch": "Falscher Port",
+      "installTitle": "Installation der Erweiterung",
+      "installed": "Installiert",
+      "installedYes": "Installiert",
+      "installedNo": "Erweiterung nicht gefunden",
+      "localVersion": "Aktuelle Version der Erweiterung",
+      "versionUnknown": "Unbekannt",
+      "installHint": "Noch keine Erweiterung gefunden. Lade das Paket herunter und führe das Installationsskript aus, um sie im Browser hinzuzufügen.",
+      "cloudTitle": "Erweiterung in der Cloud",
+      "newVersion": "Update verfügbar",
+      "cloudLoading": "Suche nach der neuesten Version…",
+      "cloudUnavailable": "Die Erweiterungs-Informationen sind gerade nicht erreichbar. Später erneut versuchen.",
+      "cloudVersion": "Neueste Version",
+      "cloudSize": "Paketgröße",
+      "cloudUpdated": "Aktualisiert am",
+      "download": "Erweiterung herunterladen",
+      "downloadLatest": "Neueste Erweiterung herunterladen",
+      "downloading": "Wird heruntergeladen…",
+      "downloadDone": "Erweiterung im Downloads-Ordner gespeichert",
+      "downloadFailed": "Download fehlgeschlagen",
+      "openInBrowser": "Download-Seite öffnen",
+      "upToDate": "Bereits aktuell",
+      "hint": {
+        "connected": "Die Erweiterung kann Browser-Downloads an die Desktop-App übergeben.",
+        "app_not_running": "Die Desktop-App läuft nicht. Starte zuerst Lunath Box.",
+        "port_mismatch": "Die Erweiterung nutzt einen anderen Port. Setze sie in den Erweiterungseinstellungen zurück.",
+        "unknown": "Desktop-App wird geprüft…"
+      }
+    },
+    "extension": "Erweiterung"
   },
   "epic": {
     "title": "Epic Gratis-Spiele",
@@ -2014,7 +2057,23 @@
     "collapseAll": "Einklappen",
     "islandDownloading": "Wird geladen",
     "islandComplete": "Download abgeschlossen",
-    "islandFailed": "Download fehlgeschlagen"
+    "islandFailed": "Download fehlgeschlagen",
+    "threadsTitle": "Download-Threads",
+    "threadsAuto": "Automatisch",
+    "threadsCount": "{{count}} Threads",
+    "historyTitle": "Download-Verlauf",
+    "historyClear": "Leeren",
+    "historyCleared": "Verlauf geleert",
+    "historyClearFailed": "Verlauf konnte nicht geleert werden, bitte später erneut versuchen",
+    "historyEmpty": "Noch keine Downloads. Abgeschlossene oder abgebrochene Downloads erscheinen hier.",
+    "historyLoading": "Verlauf wird geladen...",
+    "historyElapsed": "Dauer {{value}}",
+    "historyOpenFailed": "Die Datei liegt nicht mehr an diesem Ort",
+    "historyStatus": {
+      "completed": "Abgeschlossen",
+      "cancelled": "Abgebrochen",
+      "failed": "Fehlgeschlagen"
+    }
   },
   "nvidiaRecording": {
     "title": "NVIDIA-Aufnahmeverwaltung",

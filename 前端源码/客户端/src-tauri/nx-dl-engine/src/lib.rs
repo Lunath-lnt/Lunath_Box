@@ -16,6 +16,7 @@ pub mod db;
 pub mod downloader;
 pub mod events;
 pub mod logger;
+pub mod perf_probe;
 pub mod proxy_config;
 pub mod segment_advisor;
 pub mod segment_coordinator;

@@ -619,6 +619,7 @@
     "announcementList": "お知らせ一覧",
     "loading": "読み込み中...",
     "noAnnouncement": "お知らせはありません",
+    "serverOffline": "サーバーに接続できません。自動的に再試行します",
     "important": "重要",
     "importantAnnouncement": "重要なお知らせ",
     "confirmAnnouncement": "OK",
@@ -776,7 +777,7 @@
     "recSearchPlaceholder": "おすすめツールを検索",
     "recShowMore": "もっと表示",
     "recNoMatch": "条件に合うおすすめツールはありません",
-    "recSourceBuiltin": "· 内蔵リスト（サーバーに接続できず）",
+    "recSourceBuiltin": "· 内蔵リスト",
     "customDuplicated": "このリンクはすでに一覧にあります",
     "customSaveFailed": "この項目は本机に保存できませんでした（再起動すると消えます）：",
     "customCat": "分類",
@@ -1292,7 +1293,7 @@
   },
   "mood": {
     "title": "ムード",
-    "connecting": "box.lunath.cn/love に接続中..."
+    "connecting": "lunath.top/love に接続中..."
   },
   "builtinTools": {
     "securityCenterDesc": "ポート監視、起動項目と hosts の改ざん監視、タスクと WMI のバックドア検査、拡張機能の権限監査、機密ファイルのベースライン、新規プロセスの検出",
@@ -2165,7 +2166,49 @@
         "jd": "JD.com",
         "zhihu": "Zhihu"
       }
-    }
+    },
+    "extensionSettings": {
+      "title": "ブラウザ拡張機能",
+      "description": "拡張機能とデスクトップアプリの接続状況を確認し、最新版を入手できます。",
+      "refresh": "更新",
+      "refreshing": "更新中…",
+      "connectionTitle": "デスクトップアプリとの接続",
+      "bridgePort": "ブリッジポート",
+      "desktopVersion": "デスクトップのバージョン",
+      "connectionHint": "状態の詳細",
+      "stateChecking": "確認中",
+      "stateConnected": "接続済み",
+      "stateAppNotRunning": "デスクトップが未起動",
+      "statePortMismatch": "ポートが違います",
+      "installTitle": "拡張機能のインストール",
+      "installed": "インストール済み",
+      "installedYes": "インストール済み",
+      "installedNo": "拡張機能が見つかりません",
+      "localVersion": "拡張機能の現在バージョン",
+      "versionUnknown": "不明",
+      "installHint": "拡張機能が見つかりません。パッケージをダウンロードし、インストールスクリプトでブラウザに追加してください。",
+      "cloudTitle": "クラウドの拡張機能",
+      "newVersion": "新しいバージョンがあります",
+      "cloudLoading": "最新バージョンを確認中…",
+      "cloudUnavailable": "拡張情報の取得に失敗しました。後でもう一度お試しください。",
+      "cloudVersion": "最新バージョン",
+      "cloudSize": "パッケージサイズ",
+      "cloudUpdated": "更新日",
+      "download": "拡張機能をダウンロード",
+      "downloadLatest": "最新拡張機能をダウンロード",
+      "downloading": "ダウンロード中…",
+      "downloadDone": "ダウンロードフォルダに保存しました",
+      "downloadFailed": "ダウンロードに失敗しました",
+      "openInBrowser": "ダウンロードページを開く",
+      "upToDate": "最新バージョンです",
+      "hint": {
+        "connected": "拡張機能からブラウザのダウンロードをデスクトップに任せられます。",
+        "app_not_running": "デスクトップが動いていません。先に Lunath Box を起動してください。",
+        "port_mismatch": "拡張機能のポートがデスクトップと異なります。既定値に戻してください。",
+        "unknown": "デスクトップを確認中…"
+      }
+    },
+    "extension": "拡張機能"
   },
   "epic": {
     "title": "Epic 無料ゲーム",
@@ -2546,7 +2589,23 @@
     "collapseAll": "折りたたむ",
     "islandDownloading": "ダウンロード中",
     "islandComplete": "ダウンロード完了",
-    "islandFailed": "ダウンロード失敗"
+    "islandFailed": "ダウンロード失敗",
+    "threadsTitle": "ダウンロードスレッド数",
+    "threadsAuto": "自動スレッド",
+    "threadsCount": "{{count}} スレッド",
+    "historyTitle": "ダウンロード履歴",
+    "historyClear": "履歴を消去",
+    "historyCleared": "履歴を消去しました",
+    "historyClearFailed": "履歴の消去に失敗しました。後でもう一度お試しください",
+    "historyEmpty": "まだダウンロード履歴はありません。完了・取り消したダウンロードがここに残ります。",
+    "historyLoading": "履歴を読み込んでいます...",
+    "historyElapsed": "所要 {{value}}",
+    "historyOpenFailed": "ファイルが元の場所に見つかりません",
+    "historyStatus": {
+      "completed": "完了",
+      "cancelled": "取り消し",
+      "failed": "失敗"
+    }
   },
   "nvidiaRecording": {
     "title": "NVIDIA録画管理",

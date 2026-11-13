@@ -193,8 +193,11 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
 
         // 检测是否首次启动
         if (!hasLaunched) {
-          // 首次启动默认启用预设背景和自动轮播，并直接持久化
-          const defaultMode: BackgroundMode = "mr";
+          // 首次启动默认铺随包内置的预设背景（预设1 = 原始内置预设图），并直接持久化。
+          // 以前非演示构建默认是 "mr"（主题色渐变），配合管理端下发的轮播壁纸，
+          // 首屏就变成了服务端那张 AI 大草原 —— 默认壁纸必须是随包内置的预设，
+          // 服务端下发的内容不该在用户没主动选过时冒充默认。
+          const defaultMode: BackgroundMode = "preset";
           const defaultPresetIndex = 0;
           const defaultCarousel = false;
           setBackgroundMode(defaultMode);
@@ -206,15 +209,32 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
           await store.set("has-launched", true);
           await store.save();
         } else {
-          // 非首次启动，加载保存的设置
-          if (savedMode && ["none", "preset", "image", "dynamic", "mr"].includes(savedMode)) {
-            setBackgroundMode(savedMode as BackgroundMode);
-          }
-          if (savedActivePreset !== null && savedActivePreset !== undefined) {
-            setActivePresetIndex(savedActivePreset);
-          }
-          if (savedCarousel !== null && savedCarousel !== undefined) {
-            setCarouselEnabled(savedCarousel);
+          // 非首次启动，加载保存的设置。
+          //
+          // 但要注意"旧默认值"：用户从没在设置里主动挑过背景时，store 里可能存着
+          // 老版本首启写进去的 "mr"（主题色渐变）—— 该模式下服务端下发的全站壁纸会盖在上面，
+          // 于是用户看到的一直是那张 AI 大草原，而不是随包内置的预设壁纸。
+          // 所以"没主动选过 + 老默认值"一律迁移回内置预设1，并且立刻落盘，
+          // 免得下一次启动又被旧值压掉。
+          const legacyUntouched = savedModeUserSet !== true;
+          const staleDefault = !savedMode || savedMode === "mr" || savedMode === "none";
+          if (legacyUntouched && staleDefault) {
+            setBackgroundMode("preset");
+            setActivePresetIndex(0);
+            setCarouselEnabled(false);
+            persist("background-mode", "preset");
+            persist("active-preset-index", 0);
+            persist("carousel-enabled", false);
+          } else {
+            if (savedMode && ["none", "preset", "image", "dynamic", "mr"].includes(savedMode)) {
+              setBackgroundMode(savedMode as BackgroundMode);
+            }
+            if (savedActivePreset !== null && savedActivePreset !== undefined) {
+              setActivePresetIndex(savedActivePreset);
+            }
+            if (savedCarousel !== null && savedCarousel !== undefined) {
+              setCarouselEnabled(savedCarousel);
+            }
           }
         }
 

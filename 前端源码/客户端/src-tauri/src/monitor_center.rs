@@ -520,7 +520,15 @@ pub fn spawn(app: tauri::AppHandle) {
 
         while RUNNING.load(Ordering::SeqCst) {
             tick(&mut sys, &mut disks, &mut networks, &app);
-            std::thread::sleep(Duration::from_millis(SAMPLE_MS));
+            // 窗口隐藏（最小化/托盘）时降频采样：2s -> 10s。
+            // 温度/占用历史照常落点，只是密度变疏；历史落盘 30s 一点不受影响，
+            // 回到前台立即恢复 2s 密度。省下的是 sys 全量进程表刷新这块最大的 CPU/内存带宽。
+            let interval = if crate::MAIN_WINDOW_VISIBLE.load(Ordering::SeqCst) {
+                SAMPLE_MS
+            } else {
+                SAMPLE_MS * 5
+            };
+            std::thread::sleep(Duration::from_millis(interval));
         }
     });
 }

@@ -31,7 +31,6 @@ import {
   Plus,
   ChevronDown,
   Check,
-  Construction,
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { useMusicStore, coverProxyUrl } from "@/stores/music-store";
@@ -44,8 +43,6 @@ interface ProviderOption {
   desc: string;
   color: string;
   logo: string;
-  /** 开发中：仅展示，不响应交互 */
-  disabled?: boolean;
 }
 
 const PROVIDERS: ProviderOption[] = [
@@ -100,12 +97,11 @@ function ProviderLogo({ src, size = 40, rounded = "lg" }: { src: string; size?: 
       alignItems="center"
       justifyContent="center"
     >
-      <img
-        src={src}
+      <img loading="lazy" src={src}
         alt=""
         style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
         draggable={false}
-      />
+       />
     </Box>
   );
 }
@@ -195,21 +191,10 @@ export function MusicLoginSection() {
   const menuHoverBg = useColorModeValue("gray.50", "#252525");
 
   // 已登录的平台数量
-  const loggedInProviders = PROVIDERS.filter((p) => !p.disabled && loginInfos[p.id]?.logged_in);
+  const loggedInProviders = PROVIDERS.filter((p) => loginInfos[p.id]?.logged_in);
   const hasMultipleLoggedIn = loggedInProviders.length > 1;
 
-  // 处理平台选择点击（开发中平台仅提示，不响应）
   const handleProviderClick = (p: ProviderOption) => {
-    if (p.disabled) {
-      toast({
-        title: `${p.name} 正在开发中`,
-        description: "该平台暂未上线，敬请期待",
-        status: "info",
-        duration: 2500,
-        isClosable: true,
-      });
-      return;
-    }
     setIsSelecting(false);
     if (loginInfos[p.id]?.logged_in) {
       switchPlaybackSource(p.id);
@@ -230,7 +215,7 @@ export function MusicLoginSection() {
         <ModalBody pb={5}>
           <VStack spacing={3} align="stretch">
             {PROVIDERS.map((p) => {
-              const loggedIn = !p.disabled && loginInfos[p.id]?.logged_in;
+              const loggedIn = loginInfos[p.id]?.logged_in;
               return (
                 <Button
                   key={p.id}
@@ -240,15 +225,6 @@ export function MusicLoginSection() {
                   px={4}
                   py={3}
                   borderColor={modalBorder}
-                  opacity={p.disabled ? 0.65 : 1}
-                  cursor={p.disabled ? "not-allowed" : "pointer"}
-                  _hover={
-                    p.disabled
-                      ? { borderColor: modalBorder }
-                      : { bg: `${p.color}12`, borderColor: p.color }
-                  }
-                  _disabled={{ opacity: 0.65, cursor: "not-allowed" }}
-                  isDisabled={p.disabled}
                   onClick={() => handleProviderClick(p)}
                 >
                   <HStack spacing={3} w="100%">
@@ -258,30 +234,14 @@ export function MusicLoginSection() {
                         <Text fontSize="sm" fontWeight="semibold" color={textColor}>
                           {p.name}
                         </Text>
-                        {p.disabled && (
-                          <Badge
-                            variant="subtle"
-                            colorScheme="orange"
-                            fontSize="9px"
-                            display="inline-flex"
-                            alignItems="center"
-                            gap={0.5}
-                            px={1.5}
-                          >
-                            <Construction size={9} />
-                            开发中
-                          </Badge>
-                        )}
                       </HStack>
                       <Text fontSize="xs" color={subTextColor}>
                         {p.desc}
                       </Text>
                     </VStack>
-                    {!p.disabled && (
-                      <Badge variant="subtle" colorScheme={loggedIn ? "green" : "gray"} fontSize="10px">
-                        {loggedIn ? "已登录" : "未登录"}
-                      </Badge>
-                    )}
+                    <Badge variant="subtle" colorScheme={loggedIn ? "green" : "gray"} fontSize="10px">
+                      {loggedIn ? "已登录" : "未登录"}
+                    </Badge>
                   </HStack>
                 </Button>
               );
@@ -421,39 +381,23 @@ export function MusicLoginSection() {
                     </MenuItem>
                   );
                 })}
-                {/* 分隔线 + 添加平台 / 开发中平台 */}
-                {PROVIDERS.filter((p) => p.disabled || !loginInfos[p.id]?.logged_in).length > 0 && (
+                {/* 分隔线 + 添加平台 */}
+                {PROVIDERS.filter((p) => !loginInfos[p.id]?.logged_in).length > 0 && (
                   <Box my={1} borderTop="1px solid" borderColor={menuBorder} />
                 )}
-                {PROVIDERS.filter((p) => p.disabled || !loginInfos[p.id]?.logged_in).map((p) => (
+                {PROVIDERS.filter((p) => !loginInfos[p.id]?.logged_in).map((p) => (
                   <MenuItem
                     key={p.id}
                     bg={menuBg}
-                    opacity={p.disabled ? 0.6 : 1}
-                    cursor={p.disabled ? "not-allowed" : "pointer"}
-                    _hover={p.disabled ? { bg: menuBg } : { bg: menuHoverBg }}
+                    _hover={{ bg: menuHoverBg }}
                     onClick={() => handleProviderClick(p)}
                   >
                     <HStack spacing={3} w="100%">
                       <ProviderLogo src={p.logo} size={28} rounded="full" />
                       <Text fontSize="sm" color={textColor} flex={1}>
-                        {p.disabled ? p.name : `添加${p.name}`}
+                        {`添加${p.name}`}
                       </Text>
-                      {p.disabled ? (
-                        <Badge
-                          variant="subtle"
-                          colorScheme="orange"
-                          fontSize="9px"
-                          display="inline-flex"
-                          alignItems="center"
-                          gap={0.5}
-                        >
-                          <Construction size={9} />
-                          开发中
-                        </Badge>
-                      ) : (
-                        <Plus size={14} color={subTextColor} />
-                      )}
+                      <Plus size={14} color={subTextColor} />
                     </HStack>
                   </MenuItem>
                 ))}
@@ -475,9 +419,9 @@ export function MusicLoginSection() {
             </HStack>
           )}
 
-          {/* 添加平台按钮（只在存在非开发中且未登录平台时显示） */}
+          {/* 添加平台按钮（存在未登录平台时显示） */}
           {!hasMultipleLoggedIn &&
-            PROVIDERS.some((p) => !p.disabled && !loginInfos[p.id]?.logged_in) && (
+            PROVIDERS.some((p) => !loginInfos[p.id]?.logged_in) && (
               <Tooltip label="添加其他平台账号">
                 <IconButton
                   aria-label="Add platform"

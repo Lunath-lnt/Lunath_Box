@@ -1060,12 +1060,11 @@ function CoverThumb({
     );
   }
   return (
-    <img
-      src={cover}
+    <img loading="lazy" src={cover}
       alt=""
       onError={onError}
       style={{ width: size, height: size, borderRadius: Math.max(4, size * 0.18), objectFit: "cover", flexShrink: 0, background: "rgba(0,0,0,0.12)" }}
-    />
+     />
   );
 }
 

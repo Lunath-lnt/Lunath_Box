@@ -1,6 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { Box, Button, Code, HStack, Text, useColorModeValue } from "@chakra-ui/react";
+import { Box, Button, HStack, Text, useColorModeValue } from "@chakra-ui/react";
 
 interface Props {
   children: ReactNode;
@@ -28,7 +28,9 @@ export class PageErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error("页面渲染失败:", error?.message || error);
+    // 原始 message 与组件栈只进控制台：以前它们被渲染到卡片上，
+    // 用户截图里就是"这个页面加载失败了 + Cannot read properties of null (reading 'length') at an (…StorageCleanPage-*.js:31:7463) ← at NK (…)"。
+    console.error("页面渲染失败:", error?.message || error, "\n组件栈:", info?.componentStack || "");
     this.setState({ info: (info?.componentStack || "").split("\n").slice(1, 4).join(" ← ").trim() });
   }
 
@@ -42,25 +44,13 @@ export class PageErrorBoundary extends Component<Props, State> {
 
   render() {
     if (!this.state.error) return this.props.children as any;
-    return (
-      <PageErrorFallback
-        message={String(this.state.error?.message || this.state.error)}
-        info={this.state.info}
-        onRetry={this.reset}
-      />
-    );
+    // message / info 仍然留在 state 里（排查时可以从 React DevTools 看到），
+    // 但不再传给界面 —— 用户需要的是一句能看懂的话和一个重试按钮。
+    return <PageErrorFallback onRetry={this.reset} />;
   }
 }
 
-function PageErrorFallback({
-  message,
-  info,
-  onRetry,
-}: {
-  message: string;
-  info: string;
-  onRetry: () => void;
-}) {
+function PageErrorFallback({ onRetry }: { onRetry: () => void }) {
   const navigate = useNavigate();
   const card = useColorModeValue("rgba(255,255,255,0.86)", "rgba(34,34,34,0.86)");
   const line = useColorModeValue("rgba(0,0,0,0.08)", "rgba(255,255,255,0.12)");
@@ -98,25 +88,9 @@ function PageErrorFallback({
           只是当前页面出了问题，标题栏、侧边栏和其它功能都还在正常跑。
           可以先重试，不行就回首页，或者换一页再用。
         </Text>
-        <Box
-          as="section"
-          p={3.5}
-          mb={5}
-          borderRadius="12px"
-          border="1px solid"
-          borderColor={line}
-          fontSize="12.5px"
-          lineHeight="1.7"
-        >
-          <Code bg="transparent" px={0} whiteSpace="normal" fontSize="12.5px" display="block">
-            {message.slice(0, 300)}
-          </Code>
-          {info && (
-            <Text color={sub} fontSize="11.5px" mt={2} lineHeight="1.6" style={{ wordBreak: "break-all" }}>
-              {info.slice(0, 220)}
-            </Text>
-          )}
-        </Box>
+        <Text fontSize="12.5px" color={sub} mb={5} lineHeight="1.7">
+          这个页面加载失败了，请重试。反复失败可以先回首页，或者换一页再用。
+        </Text>
         <HStack spacing={3}>
           <Button onClick={onRetry} size="sm" colorScheme="blue" borderRadius="10px">
             重试这一页

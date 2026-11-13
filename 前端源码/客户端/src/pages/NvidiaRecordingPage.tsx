@@ -426,13 +426,12 @@ function MvStylePlayer({
 /** Windows 媒体播放器图标（「打开系统播放器」按钮用） */
 function MediaPlayerIcon({ size = 14 }: { size?: number }) {
   return (
-    <img
-      src={mediaPlayerImg}
+    <img loading="lazy" src={mediaPlayerImg}
       width={size}
       height={size}
       style={{ objectFit: "contain", display: "block" }}
       alt=""
-    />
+     />
   );
 }
 

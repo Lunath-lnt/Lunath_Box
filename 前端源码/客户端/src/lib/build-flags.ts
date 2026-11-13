@@ -7,3 +7,12 @@
  * 官网安装版（npm run build / npm run tauri:build）该标志为 false，功能不受影响。
  */
 export const IS_STORE_BUILD = import.meta.env.VITE_STORE_BUILD === "true";
+/**
+ * 构建期标志：官网在线体验（demo）构建。
+ *
+ * 由 `npm run build:demo`（vite build --mode demo，读取 .env.demo）注入。
+ * 演示构建运行在纯浏览器里，Tauri IPC 由 demo-mock 层接管：
+ * 只读查询返回顶配演示数据，写系统操作一律拦截。
+ * 官网安装版 / 商店版该标志为 false，不受影响。
+ */
+export const IS_DEMO_BUILD = import.meta.env.VITE_DEMO_BUILD === "true";

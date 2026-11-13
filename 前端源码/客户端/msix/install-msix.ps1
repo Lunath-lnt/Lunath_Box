@@ -1,4 +1,4 @@
-﻿# ============================================================
+# ============================================================
 # LunathBox MSIX 侧载安装脚本（自动 UAC 提权版）
 # 直接双击运行：自动请求管理员权限 -> 导入证书 -> 安装 MSIX
 # ============================================================
@@ -13,7 +13,10 @@ if (-not $isAdmin) {
 
 $WorkDir = "D:\LunathBox\msix"
 $PfxPath = "$WorkDir\LunathBoxTest.pfx"
-$CertPassword = "LunathBoxTest"
+$CertPassword = $env:LUNATHBOX_MSIX_CERT_PASSWORD
+if (-not $CertPassword) {
+    $CertPassword = Read-Host "请输入测试证书口令（LUNATHBOX_MSIX_CERT_PASSWORD）"
+}
 $PublisherCN = "CN=30F199CB-855A-42F4-96A9-F43088B508BF"
 
 try {

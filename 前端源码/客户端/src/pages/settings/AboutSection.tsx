@@ -2,7 +2,6 @@
 import { Box, Flex, HStack, Text, VStack, useColorModeValue, useDisclosure, Tooltip } from "@chakra-ui/react";
 import { useDynamicIsland } from "@/components/ui/dynamic-island";
 import { LuInfo, LuCheck, LuDownload, LuRefreshCw, LuBug } from "react-icons/lu";
-import { RiBilibiliFill, RiTiktokFill } from "react-icons/ri";
 import { useState, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useThemeColor } from "@/contexts/theme-color-context";
@@ -22,7 +21,7 @@ import { useUpdate } from "@/contexts/update-context";
 function FaviconIcon({ src, name, size = 22 }: { src: string; name: string; size?: number }) {
   const [failed, setFailed] = useState(false);
   if (failed) return <Text fontSize="sm" fontWeight="bold">{name.charAt(0)}</Text>;
-  return <img src={src} alt={name} style={{ width: size, height: size, objectFit: "contain" }} onError={() => setFailed(true)} />;
+  return <img loading="lazy" src={src} alt={name} style={{ width: size, height: size, objectFit: "contain" }} onError={() => setFailed(true)} />;
 }
 
 function AboutSettings() {
@@ -38,6 +37,11 @@ function AboutSettings() {
   const iconBg = useColorModeValue("#f1f2f4", "#262626");
   const hairlineColor = useColorModeValue("gray.100", "#262626");
   const qrBorderColor = useColorModeValue("gray.200", "#333333");
+  // 透明底头像的衬底：浅色主题淡紫→粉，深色主题深紫→暖紫（两套都不脏）
+  const avatarBg = useColorModeValue(
+    "linear-gradient(135deg, #ece6ff 0%, #ffe4f1 100%)",
+    "linear-gradient(135deg, #241f3d 0%, #3d2b49 100%)"
+  );
 
   const currentVersion = APP_VERSION;
   const [currentRelease, setCurrentRelease] = useState<ChangelogEntry | null>(null);
@@ -402,9 +406,15 @@ function AboutSettings() {
               alignItems="center"
               justifyContent="center"
               flexShrink={0}
+              // 头像换成用户指定的新图（public/logo/author.png，居中裁成正方形）。
+              // 旧版是黑底 JPEG，42px 显示出来就是一块纯黑方块；底色与描边保证
+              // 深浅两种主题下都不会和卡片背景糊在一起。
+              bg={avatarBg}
+              border="1px solid"
+              borderColor={hairlineColor}
             >
               <img
-                src="/logo/author.jpg"
+                src="/logo/author.png"
                 alt="Lunath"
                 style={{ width: "100%", height: "100%", objectFit: "cover" }}
               />
@@ -417,62 +427,6 @@ function AboutSettings() {
                 {t("settings.aboutSettings.author")}
               </Text>
             </VStack>
-            <Flex align="center" gap={2}>
-              <Tooltip label="木流老师 · 小黑盒">
-                <Box
-                  w="30px"
-                  h="30px"
-                  borderRadius="md"
-                  display="flex"
-                  alignItems="center"
-                  justifyContent="center"
-                  cursor="pointer"
-                  transition="all 0.2s"
-                  _hover={{ bg: "rgba(128, 128, 128, 0.18)", transform: "scale(1.1)" }}
-                  onClick={() => handleOpenLink("https://xiaoheihe.cn/app/user/profile/56380800")}
-                >
-                  <img
-                    src="/icons/xiaoheihe.webp"
-                    alt="小黑盒"
-                    style={{ width: "22px", height: "22px", objectFit: "contain" }}
-                  />
-                </Box>
-              </Tooltip>
-              <Tooltip label="木流老师 · Bilibili">
-                <Box
-                  w="30px"
-                  h="30px"
-                  borderRadius="md"
-                  display="flex"
-                  alignItems="center"
-                  justifyContent="center"
-                  color="#00A1D6"
-                  cursor="pointer"
-                  transition="all 0.2s"
-                  _hover={{ bg: "rgba(0, 161, 214, 0.1)", transform: "scale(1.1)" }}
-                  onClick={() => handleOpenLink("https://space.bilibili.com/1614951812")}
-                >
-                  <RiBilibiliFill size={20} />
-                </Box>
-              </Tooltip>
-              <Tooltip label="木流老师 · 抖音">
-                <Box
-                  w="30px"
-                  h="30px"
-                  borderRadius="md"
-                  display="flex"
-                  alignItems="center"
-                  justifyContent="center"
-                  color="#000000"
-                  cursor="pointer"
-                  transition="all 0.2s"
-                  _hover={{ bg: "rgba(0, 0, 0, 0.1)", transform: "scale(1.1)" }}
-                  onClick={() => handleOpenLink("https://www.douyin.com/user/MS4wLjABAAAAytD1zP6zVeXgPQuG-PWHq4AhsZz9zNXPcJap2JVaoG88Ani9tmBj0FtH7DLrQWsH")}
-                >
-                  <RiTiktokFill size={18} />
-                </Box>
-              </Tooltip>
-            </Flex>
           </HStack>
         </LiquidGlassCard>
 
@@ -562,11 +516,10 @@ function AboutSettings() {
                   borderColor={qrBorderColor}
                   bg="white"
                 >
-                  <img
-                    src={sponsors.wechat}
+                  <img loading="lazy"                     src={sponsors.wechat}
                     alt={t("settings.sponsorSettings.wechat")}
                     style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
-                  />
+                   />
                 </Box>
                 <Text fontSize="xs" color={labelColor}>
                   {t("settings.sponsorSettings.wechat")}
@@ -582,11 +535,10 @@ function AboutSettings() {
                   borderColor={qrBorderColor}
                   bg="white"
                 >
-                  <img
-                    src={sponsors.alipay}
+                  <img loading="lazy"                     src={sponsors.alipay}
                     alt={t("settings.sponsorSettings.alipay")}
                     style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
-                  />
+                   />
                 </Box>
                 <Text fontSize="xs" color={labelColor}>
                   {t("settings.sponsorSettings.alipay")}

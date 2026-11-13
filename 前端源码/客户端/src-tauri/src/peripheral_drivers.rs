@@ -42,7 +42,7 @@ fn default_drivers() -> Vec<PeripheralDriver> {
         name: name.to_string(),
         // 图标统一托管在 gitee 仓库 icons/ 目录，按品牌 id 命名（<id>.webp）
         icon: format!(
-            "https://box.lunath.cn/downloads/icons/{id}.webp"
+            "https://lunath.top:8445/downloads/icons/{id}.webp"
         ),
         url: url.to_string(),
         kind: kind.to_string(),

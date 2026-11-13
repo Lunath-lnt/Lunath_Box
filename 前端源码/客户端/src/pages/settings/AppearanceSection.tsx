@@ -828,15 +828,14 @@ function AppearanceSettings() {
                           transition="all 0.2s"
                           _hover={{ borderColor: activeSlotBorder, transform: "scale(1.02)" }}
                         >
-                          <img
-                            src={preset.path}
+                          <img loading="lazy"                             src={preset.path}
                             alt={preset.name}
                             style={{
                               width: "100%",
                               height: "100%",
                               objectFit: "cover",
                             }}
-                          />
+                           />
                           {index === activePresetIndex && (
                             <Box
                               position="absolute"
@@ -890,15 +889,14 @@ function AppearanceSettings() {
                       >
                         {customBgImages[index] ? (
                           <>
-                            <img
-                              src={customBgImages[index]}
+                            <img loading="lazy"                               src={customBgImages[index]}
                               alt={`Background ${index + 1}`}
                               style={{
                                 width: "100%",
                                 height: "100%",
                                 objectFit: "cover",
                               }}
-                            />
+                             />
                             <Box
                               position="absolute"
                               top={1}

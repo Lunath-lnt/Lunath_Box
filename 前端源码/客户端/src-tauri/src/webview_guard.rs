@@ -27,10 +27,6 @@ const HEARTBEAT_TIMEOUT: u64 = 30_000;
 /// 页面自己说"我处于隐藏态"时（最小化 / 托盘）定时器会被 Chromium 压到分钟级，
 /// 心跳断然是正常的，判卡死要宽松得多。
 const HEARTBEAT_TIMEOUT_HIDDEN: u64 = 150_000;
-/// 两次重载的最小间隔，防止重载风暴
-const RELOAD_MIN_INTERVAL: u64 = 15_000;
-/// 连续重载上限：超过就认为不是「拉一把」能解决的问题
-const MAX_RELOAD_STREAK: u32 = 5;
 /// 看门狗节奏（同时承担可见性真相轮询）
 const TICK: Duration = Duration::from_millis(2_000);
 /// 只守这一个窗口（其余窗口的心跳一律不收，见 `webview_beat`）
@@ -66,6 +62,59 @@ static GAVE_UP_LOGGED: AtomicU32 = AtomicU32::new(0);
 static STALL_PONG: AtomicU64 = AtomicU64::new(0);
 /// 只报"第一次"发现的彻底卡死，恢复前不重复刷屏
 static STALL_REPORTED: AtomicBool = AtomicBool::new(false);
+
+// ============================== 分级自愈（白屏） ==============================
+//
+// 现场（真机 2026-11-12）：WebView2 浏览器进程整进程退出
+// （COREWEBVIEW2_PROCESS_FAILED_KIND(0) = BROWSER_PROCESS_EXITED）后，Reload 必然失败
+// （HRESULT 0x8007139F = ERROR_INVALID_STATE），而 wry 仍每秒重试一次消息投递，
+// 结果就是白屏 + 每秒一条 ERROR + 常驻内存居高不下，永不恢复。
+// 所以恢复必须分级，并且要有熔断：
+//   1 级 Reload     —— 渲染/GPU 进程退出这种"WebView2 环境还在"的情况
+//   2 级 重建主窗口 —— 浏览器进程没了，必须换一个全新的 WebView2 环境
+//   3 级 进程自重启 —— 前两级都救不回来时的兜底（重启前做 checkpoint）
+// 级与级之间指数退避；成功判据是"前端心跳重新出现"，而不是"API 没报错"
+// （浏览器进程死掉时 Reload 只返回 0x8007139F，光看 API 什么都看不出来）。
+
+/// Reload 连续失败多少次后升级到"重建主窗口"
+const MAX_RELOAD_FAILURES: u32 = 2;
+/// 发出恢复动作后，等前端心跳确认的时限
+const RECOVERY_VERIFY_MS: u64 = 20_000;
+/// 指数退避起点 / 上限
+const RECOVERY_BACKOFF_START_MS: u64 = 3_000;
+const RECOVERY_BACKOFF_MAX_MS: u64 = 60_000;
+/// 整个进程生命周期最多自重启几次（熔断）
+const MAX_RESTARTS: u32 = 1;
+/// 两次自重启之间的最小间隔：短于此间隔再次失败就直接熔断，避免重启循环
+const RESTART_MIN_INTERVAL_MS: u64 = 300_000;
+/// 诊断用的失败事件分类：0=浏览器进程整进程退出 1=渲染/GPU 进程退出 2=其它子进程
+const KIND_BROWSER_GONE: u32 = 0;
+const KIND_RENDER_OR_GPU: u32 = 1;
+const KIND_OTHER: u32 = 2;
+
+/// 当前恢复级别：0=还没动过 1=用过 Reload 2=用过重建 3=已走自重启
+static RECOVERY_LEVEL: AtomicU32 = AtomicU32::new(0);
+/// 有恢复动作在飞、正在等心跳确认
+static RECOVERY_INFLIGHT: AtomicU32 = AtomicU32::new(0);
+/// 累计恢复失败次数
+static RECOVERY_FAILURES: AtomicU32 = AtomicU32::new(0);
+/// 累计恢复动作次数
+static RECOVERY_ACTIONS: AtomicU32 = AtomicU32::new(0);
+static RECOVERY_BACKOFF_MS: AtomicU64 = AtomicU64::new(RECOVERY_BACKOFF_START_MS);
+static RECOVERY_NEXT_AT_MS: AtomicU64 = AtomicU64::new(0);
+static RECOVERY_DEADLINE_MS: AtomicU64 = AtomicU64::new(0);
+/// 进入当前动作时的心跳基准：之后只要出现更大的心跳就算成功
+static RECOVERY_BASE_BEAT: AtomicU64 = AtomicU64::new(0);
+/// 0=无 1=最近一次恢复成功 2=最近一次恢复失败
+static RECOVERY_RESULT: AtomicU32 = AtomicU32::new(0);
+/// WebView2 浏览器进程整进程退出过（Reload 不可能成功，直接走重建）
+static RECOVERY_BROWSER_GONE: AtomicU32 = AtomicU32::new(0);
+static RECOVERY_RESTARTS: AtomicU32 = AtomicU32::new(0);
+/// 熔断：不再做任何自愈动作，只保留日志与诊断状态
+static RECOVERY_FUSED: AtomicU32 = AtomicU32::new(0);
+static RECOVERY_FUSE_LOGGED: AtomicU32 = AtomicU32::new(0);
+/// 最近一次失败事件的分类（诊断用，见 KIND_* 常量）
+static RECOVERY_LAST_KIND: AtomicU32 = AtomicU32::new(u32::MAX);
 
 fn now_ms() -> u64 {
     SystemTime::now()
@@ -200,8 +249,20 @@ fn watchdog(app: tauri::AppHandle) {
             continue;
         }
 
-        let Some(win) = app.get_webview_window(MAIN_LABEL) else {
-            continue; // 主窗口已销毁，没得守
+        let win_opt = app.get_webview_window(MAIN_LABEL);
+        let Some(win) = win_opt else {
+            // 主窗口没了（重建中 / 被销毁）。但恢复流程不能停在这里：
+            // 第 2 级"重建主窗口"就是先 destroy 再 build，destroy 之后到 build 成功
+            // 之间窗口是不存在的，这段时间里如果直接 continue，第 3 级（进程自重启）
+            // 永远不会被触发 —— 白屏就永久卡死，而且日志里只剩一行
+            // "a webview with label main already exists"，用户侧就是窗口再也不出现。
+            // 所以窗口缺失时也要把恢复流程推到底。
+            if RECOVERY_INFLIGHT.load(Ordering::SeqCst) != 0
+                || RECOVERY_NEXT_AT_MS.load(Ordering::SeqCst) <= now_ms()
+            {
+                drive_recovery_without_window(&app, "主窗口不存在");
+            }
+            continue;
         };
 
         // 1) OS 的真实可见性。最小化时 Win32 的 IsWindowVisible 依旧返回 true，
@@ -257,32 +318,200 @@ fn watchdog(app: tauri::AppHandle) {
         let crashed = RELOAD_REQUESTED.load(Ordering::SeqCst) != 0;
 
         if hung {
-            request_reload(
+            drive_recovery(
+                &app,
                 &win,
                 &format!("窗口可见但 {} 秒无心跳", silent_for / 1000),
             );
         } else if crashed {
-            request_reload(&win, "WebView2 子进程异常退出");
+            drive_recovery(&app, &win, "WebView2 子进程异常退出");
         }
     }
 }
 
-fn request_reload(win: &tauri::WebviewWindow, reason: &str) {
-    let now = now_ms();
-    if now.saturating_sub(LAST_RELOAD_MS.load(Ordering::Relaxed)) < RELOAD_MIN_INTERVAL {
-        return; // 太密了，等下一拍
+/// 可诊断状态（供日志排查/诊断命令读取，原始细节不进界面）
+#[derive(serde::Serialize)]
+pub struct WebviewRecoveryStatus {
+    /// 当前级别：0 未触发 1 已重载 2 已重建 3 已自重启
+    pub level: u32,
+    /// 累计恢复失败次数
+    pub failures: u32,
+    /// 累计恢复动作次数
+    pub actions: u32,
+    /// 已自重启次数
+    pub restarts: u32,
+    /// 是否已熔断（不再自愈）
+    pub fused: bool,
+    /// WebView2 浏览器进程是否整进程退出过
+    pub browser_process_gone: bool,
+    /// 最近一次恢复结果：0 无 1 成功 2 失败
+    pub last_result: u32,
+    /// 最近一次失败事件分类：-1 未知 0 浏览器进程退出 1 渲染/GPU 进程退出 2 其它
+    pub last_failed_kind: i32,
+    /// 当前退避间隔（毫秒）
+    pub backoff_ms: u64,
+    /// 连续重载次数（心跳恢复后清零）
+    pub reload_streak: u32,
+}
+
+#[tauri::command]
+pub fn webview_recovery_status() -> WebviewRecoveryStatus {
+    let kind = RECOVERY_LAST_KIND.load(Ordering::SeqCst);
+    WebviewRecoveryStatus {
+        level: RECOVERY_LEVEL.load(Ordering::SeqCst),
+        failures: RECOVERY_FAILURES.load(Ordering::SeqCst),
+        actions: RECOVERY_ACTIONS.load(Ordering::SeqCst),
+        restarts: RECOVERY_RESTARTS.load(Ordering::SeqCst),
+        fused: RECOVERY_FUSED.load(Ordering::SeqCst) != 0,
+        browser_process_gone: RECOVERY_BROWSER_GONE.load(Ordering::SeqCst) != 0,
+        last_result: RECOVERY_RESULT.load(Ordering::SeqCst),
+        last_failed_kind: if kind == u32::MAX { -1 } else { kind as i32 },
+        backoff_ms: RECOVERY_BACKOFF_MS.load(Ordering::SeqCst),
+        reload_streak: RELOAD_STREAK.load(Ordering::Relaxed),
     }
-    let streak = RELOAD_STREAK.load(Ordering::Relaxed);
-    if streak >= MAX_RELOAD_STREAK {
-        if GAVE_UP_LOGGED.swap(1, Ordering::Relaxed) == 0 {
-            log::error!(
-                "[webview-guard] 连续 {streak} 次重载都未能唤回页面，停止自愈以免重载风暴；\
-                 请检查该机 WebView2 运行时版本与显卡驱动（{reason}）"
-            );
+}
+
+/// 自重启标记文件：跨进程判断"刚刚是不是已经重启过"，避免崩溃循环把机器拖死
+fn restart_marker_path() -> std::path::PathBuf {
+    std::env::temp_dir().join("lunathbox_webview_restart.marker")
+}
+
+fn since_last_restart_ms() -> Option<u64> {
+    let modified = std::fs::metadata(restart_marker_path())
+        .ok()?
+        .modified()
+        .ok()?;
+    SystemTime::now()
+        .duration_since(modified)
+        .ok()
+        .map(|d| d.as_millis() as u64)
+}
+
+/// 恢复成功后的复位
+fn mark_recovered(level: u32) {
+    RECOVERY_RESULT.store(1, Ordering::SeqCst);
+    RECOVERY_INFLIGHT.store(0, Ordering::SeqCst);
+    RECOVERY_FAILURES.store(0, Ordering::SeqCst);
+    RECOVERY_BACKOFF_MS.store(RECOVERY_BACKOFF_START_MS, Ordering::SeqCst);
+    RECOVERY_NEXT_AT_MS.store(0, Ordering::SeqCst);
+    RECOVERY_BROWSER_GONE.store(0, Ordering::SeqCst);
+    RELOAD_STREAK.store(0, Ordering::Relaxed);
+    GAVE_UP_LOGGED.store(0, Ordering::Relaxed);
+    let _ = std::fs::remove_file(restart_marker_path());
+    log::info!("[webview-guard] 自愈成功：第 {level} 级动作后前端心跳已恢复");
+}
+
+/// 分级自愈主循环：看门狗每拍调用一次；没有异常时立刻返回
+fn drive_recovery(app: &tauri::AppHandle, win: &tauri::WebviewWindow, reason: &str) {
+    if RECOVERY_FUSED.load(Ordering::SeqCst) != 0 {
+        return; // 已熔断：不再空转烧 CPU/刷日志
+    }
+    let now = now_ms();
+
+    // 1) 有动作在飞：先等心跳确认，超时才算失败
+    if RECOVERY_INFLIGHT.load(Ordering::SeqCst) != 0 {
+        if LAST_BEAT_MS.load(Ordering::Relaxed) > RECOVERY_BASE_BEAT.load(Ordering::SeqCst) {
+            mark_recovered(RECOVERY_LEVEL.load(Ordering::SeqCst));
+            return;
         }
+        if now < RECOVERY_DEADLINE_MS.load(Ordering::SeqCst) {
+            return;
+        }
+        RECOVERY_INFLIGHT.store(0, Ordering::SeqCst);
+        let fails = RECOVERY_FAILURES.fetch_add(1, Ordering::SeqCst) + 1;
+        RECOVERY_RESULT.store(2, Ordering::SeqCst);
+        let backoff =
+            (RECOVERY_BACKOFF_MS.load(Ordering::SeqCst) * 2).min(RECOVERY_BACKOFF_MAX_MS);
+        RECOVERY_BACKOFF_MS.store(backoff, Ordering::SeqCst);
+        RECOVERY_NEXT_AT_MS.store(now + backoff, Ordering::SeqCst);
+        log::warn!(
+            "[webview-guard] 第 {} 级恢复 {} 秒内没等到前端心跳（累计失败 {} 次），退避 {}ms 后再升级",
+            RECOVERY_LEVEL.load(Ordering::SeqCst),
+            RECOVERY_VERIFY_MS / 1000,
+            fails,
+            backoff
+        );
         return;
     }
-    RELOAD_STREAK.store(streak + 1, Ordering::Relaxed);
+
+    if now < RECOVERY_NEXT_AT_MS.load(Ordering::SeqCst) {
+        return; // 退避中
+    }
+
+    let level = RECOVERY_LEVEL.load(Ordering::SeqCst);
+    let browser_gone = RECOVERY_BROWSER_GONE.load(Ordering::SeqCst) != 0;
+    let fails = RECOVERY_FAILURES.load(Ordering::SeqCst);
+    // 浏览器进程整进程退出时 Reload 必然 0x8007139F，没必要浪费一轮
+    if level == 0 && !browser_gone && fails < MAX_RELOAD_FAILURES {
+        start_reload(win, reason);
+    } else if level < 2 {
+        start_rebuild(app, reason);
+    } else {
+        start_restart(app, reason);
+    }
+}
+
+/// 主窗口已不存在时的恢复推进。
+///
+/// 只有第 3 级（进程自重启）在这种状态下有意义：
+/// 第 1 级需要 WebviewWindow，第 2 级需要先 destroy 旧窗（已经没有旧窗了），
+/// 所以这里直接判定"该重建/该自重启"，由下一拍的 drive_recovery 接手，
+/// 或者当场升级到进程自重启。
+fn drive_recovery_without_window(app: &tauri::AppHandle, reason: &str) {
+    if RECOVERY_FUSED.load(Ordering::SeqCst) != 0 {
+        return;
+    }
+    let now = now_ms();
+
+    // 有动作在飞：等心跳确认，超时就算这次动作失败，升级到下一级
+    if RECOVERY_INFLIGHT.load(Ordering::SeqCst) != 0 {
+        if LAST_BEAT_MS.load(Ordering::Relaxed) > RECOVERY_BASE_BEAT.load(Ordering::SeqCst) {
+            mark_recovered(RECOVERY_LEVEL.load(Ordering::SeqCst));
+            return;
+        }
+        if now < RECOVERY_DEADLINE_MS.load(Ordering::SeqCst) {
+            return;
+        }
+        RECOVERY_INFLIGHT.store(0, Ordering::SeqCst);
+        let fails = RECOVERY_FAILURES.fetch_add(1, Ordering::SeqCst) + 1;
+        RECOVERY_RESULT.store(2, Ordering::SeqCst);
+        let backoff =
+            (RECOVERY_BACKOFF_MS.load(Ordering::SeqCst) * 2).min(RECOVERY_BACKOFF_MAX_MS);
+        RECOVERY_BACKOFF_MS.store(backoff, Ordering::SeqCst);
+        RECOVERY_NEXT_AT_MS.store(now + backoff, Ordering::SeqCst);
+        log::warn!(
+            "[webview-guard] {reason}，第 {} 级恢复 {} 秒内没等到前端心跳（累计失败 {} 次），退避 {}ms 后升级",
+            RECOVERY_LEVEL.load(Ordering::SeqCst),
+            RECOVERY_VERIFY_MS / 1000,
+            fails,
+            backoff
+        );
+        return;
+    }
+
+    if now < RECOVERY_NEXT_AT_MS.load(Ordering::SeqCst) {
+        return;
+    }
+
+    // 没有窗口可重建了，直接进第 3 级自重启
+    let level = RECOVERY_LEVEL.load(Ordering::SeqCst);
+    if level >= 2 {
+        start_restart(app, reason);
+    } else {
+        RECOVERY_LEVEL.store(2, Ordering::SeqCst);
+        RECOVERY_FAILURES.fetch_add(1, Ordering::SeqCst);
+        start_restart(app, reason);
+    }
+}
+
+/// 第 1 级：Reload（WebView2 环境还在，重载通常能救回来）
+fn start_reload(win: &tauri::WebviewWindow, reason: &str) {
+    RECOVERY_LEVEL.store(1, Ordering::SeqCst);
+    RECOVERY_INFLIGHT.store(1, Ordering::SeqCst);
+    RECOVERY_ACTIONS.fetch_add(1, Ordering::SeqCst);
+    let now = now_ms();
+    RECOVERY_BASE_BEAT.store(LAST_BEAT_MS.load(Ordering::Relaxed), Ordering::SeqCst);
+    RECOVERY_DEADLINE_MS.store(now + RECOVERY_VERIFY_MS, Ordering::SeqCst);
     LAST_RELOAD_MS.store(now, Ordering::Relaxed);
     GRACE_UNTIL_MS.store(now + HEARTBEAT_TIMEOUT * 2, Ordering::Relaxed);
     // 重载一并兜住子进程崩溃（真没救回来时 ProcessFailed 会再次置位）
@@ -296,17 +525,145 @@ fn request_reload(win: &tauri::WebviewWindow, reason: &str) {
         crate::AUTOSTART_MODE.store(false, Ordering::SeqCst);
     }
 
-    log::warn!("[webview-guard] {reason} → 重载主窗口（第 {} 次）", streak + 1);
+    let streak = RELOAD_STREAK.fetch_add(1, Ordering::Relaxed) + 1;
+    log::warn!("[webview-guard] {reason} → 第 1 级：重载主窗口（第 {streak} 次），{} 秒内等心跳确认", RECOVERY_VERIFY_MS / 1000);
     let _ = win.with_webview(move |webview| {
         let controller = webview.controller();
         let Ok(core) = (unsafe { controller.CoreWebView2() }) else {
-            log::warn!("[webview-guard] 取不到 CoreWebView2，跳过重载");
+            log::warn!("[webview-guard] 取不到 CoreWebView2，重载未发出（等超时后升级为重建主窗口）");
             return;
         };
         if let Err(e) = unsafe { core.Reload() } {
-            log::warn!("[webview-guard] Reload 失败: {e}");
+            log::warn!("[webview-guard] Reload 失败: {e}（等超时后升级为重建主窗口）");
         }
     });
+}
+
+/// 第 2 级：重建主窗口，换一个全新的 WebView2 环境。
+/// 浏览器进程整进程退出后 Reload 救不回来，只有重建环境才行。
+fn start_rebuild(app: &tauri::AppHandle, reason: &str) {
+    use tauri::Manager;
+
+    let Some(cfg) = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == MAIN_LABEL)
+        .cloned()
+    else {
+        log::error!("[webview-guard] tauri.conf 里找不到 main 窗口配置，无法重建，直接走自重启");
+        RECOVERY_LEVEL.store(2, Ordering::SeqCst);
+        start_restart(app, reason);
+        return;
+    };
+
+    RECOVERY_LEVEL.store(2, Ordering::SeqCst);
+    RECOVERY_INFLIGHT.store(1, Ordering::SeqCst);
+    RECOVERY_ACTIONS.fetch_add(1, Ordering::SeqCst);
+    RECOVERY_BASE_BEAT.store(LAST_BEAT_MS.load(Ordering::Relaxed), Ordering::SeqCst);
+    RECOVERY_DEADLINE_MS.store(now_ms() + RECOVERY_VERIFY_MS, Ordering::SeqCst);
+    log::warn!("[webview-guard] {reason} → 第 2 级：重建主窗口（换新的 WebView2 环境）");
+
+    let app_for_main = app.clone();
+    // 先销毁旧窗，再重建。destroy() 是异步的：紧接着 build() 会撞上
+    // "a webview with label `main` already exists" —— 旧窗还没真正注销，
+    // 新窗建不出来。于是第 2 级永远失败、也永远轮不到第 3 级自重启，
+    // 白屏就永久卡死。正确做法是：destroy 之后等旧窗从窗口表里消失，
+    // 再 build；中间这一段由看门狗的 drive_recovery_without_window 兜底
+    //（万一等太久，它会直接升级到进程自重启）。
+    if let Err(e) = app.run_on_main_thread(move || {
+        if let Some(old) = app_for_main.get_webview_window(MAIN_LABEL) {
+            // 用 destroy 而不是 close：close 会走 CloseRequested，被"隐藏到托盘"的钩子拦下
+            let _ = old.destroy();
+        }
+    }) {
+        log::error!("[webview-guard] 派发主线程销毁旧窗失败: {e}（等超时后自重启）");
+    }
+
+    // 轮询等旧窗消失（最多 ~3 秒），消失后立刻重建
+    let deadline = now_ms() + 3_000;
+    while now_ms() < deadline {
+        if app.get_webview_window(MAIN_LABEL).is_none() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    if app.get_webview_window(MAIN_LABEL).is_some() {
+        log::warn!("[webview-guard] 旧主窗 3 秒内没注销，强行再销毁一次");
+        let app2 = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            if let Some(old) = app2.get_webview_window(MAIN_LABEL) {
+                let _ = old.destroy();
+            }
+        });
+        std::thread::sleep(Duration::from_millis(500));
+    }
+
+    let app_for_build = app.clone();
+    if let Err(e) = app.run_on_main_thread(move || {
+        match tauri::WebviewWindowBuilder::from_config(&app_for_build, &cfg) {
+            Ok(builder) => match builder.build() {
+                Ok(_) => {
+                    // 重建出来的窗口缺接线就麻烦了（点关闭会真退出），所以接线复用同一份
+                    crate::main_window::wire_main_window(&app_for_build);
+                    crate::main_window::restore_position(&app_for_build);
+                    if let Some(w) = app_for_build.get_webview_window(MAIN_LABEL) {
+                        let _ = w.set_skip_taskbar(false);
+                        let _ = w.show();
+                    }
+                    crate::emit_main_visibility(&app_for_build, true);
+                    watch_process_failures(&app_for_build); // 新环境要重新订阅
+                    log::warn!("[webview-guard] 主窗口已重建，等前端心跳确认");
+                }
+                Err(e) => log::error!("[webview-guard] 重建主窗口失败: {e}（等超时后自重启）"),
+            },
+            Err(e) => log::error!("[webview-guard] 构造主窗口 builder 失败: {e}（等超时后自重启）"),
+        }
+    }) {
+        log::error!("[webview-guard] 派发主线程重建失败: {e}（等超时后自重启）");
+    }
+}
+
+/// 第 3 级：进程自重启（前两级都没救回来的兜底）。
+/// checkpoint 先落盘位置与日志；熔断条件：本进程已重启过 MAX_RESTARTS 次，
+/// 或距上次自重启不足 RESTART_MIN_INTERVAL_MS（防止"一启动就崩"变成重启循环）。
+fn start_restart(app: &tauri::AppHandle, reason: &str) {
+    use log::Log as _;
+
+    RECOVERY_LEVEL.store(3, Ordering::SeqCst);
+    RECOVERY_ACTIONS.fetch_add(1, Ordering::SeqCst);
+
+    let restarts = RECOVERY_RESTARTS.load(Ordering::SeqCst);
+    let recent = since_last_restart_ms();
+    let too_soon = recent
+        .map(|ms| ms < RESTART_MIN_INTERVAL_MS)
+        .unwrap_or(false);
+    if restarts >= MAX_RESTARTS || too_soon {
+        RECOVERY_FUSED.store(1, Ordering::SeqCst);
+        if RECOVERY_FUSE_LOGGED.swap(1, Ordering::SeqCst) == 0 {
+            log::error!(
+                "[webview-guard] 熔断：连续恢复失败且近期已自重启过（本进程重启 {} 次，上次 {} ms 前）。\
+                 停止自愈以免陷入重启循环；请检查该机 WebView2 运行时/显卡驱动/内存压力（{reason}）",
+                restarts,
+                recent.unwrap_or(u64::MAX)
+            );
+        }
+        return;
+    }
+
+    RECOVERY_RESTARTS.fetch_add(1, Ordering::SeqCst);
+    // checkpoint：记住主窗位置（重启后用户回到原处），并把日志刷盘
+    crate::main_window::save_current_position(app);
+    let _ = std::fs::write(restart_marker_path(), now_ms().to_string());
+    log::error!(
+        "[webview-guard] 第 1/2 级都没唤回页面（累计失败 {} 次），第 3 级：进程自重启（{reason}）",
+        RECOVERY_FAILURES.load(Ordering::SeqCst)
+    );
+    log::logger().flush();
+    // 单实例插件在跑，必须用 tauri 的 restart（它先 cleanup_before_exit 释放互斥体再拉起新进程），
+    // 自己 spawn 会被单实例逻辑判定为"第二个实例"而直接退出。此调用不返回。
+    app.restart();
 }
 
 /// 订阅 WebView2 的进程异常退出。渲染进程 / GPU 进程挂了会让页面白屏或黑屏，
@@ -350,10 +707,23 @@ fn watch_process_failures(app: &tauri::AppHandle) {
                         || kind
                             == COREWEBVIEW2_PROCESS_FAILED_KIND_FRAME_RENDER_PROCESS_EXITED
                         || kind == COREWEBVIEW2_PROCESS_FAILED_KIND_GPU_PROCESS_EXITED;
-                if needs_reload {
+                // kind 0 = BROWSER_PROCESS_EXITED：整个 WebView2 浏览器进程没了，
+                // 此时 Reload 必然失败（0x8007139F ERROR_INVALID_STATE），
+                // 必须走"重建主窗口"换一个新环境，光重载只会白屏到底。
+                let kind_dbg = format!("{kind:?}");
+                let browser_gone =
+                    kind_dbg.contains("BROWSER_PROCESS_EXITED") || kind_dbg.contains("(0)");
+                if browser_gone {
+                    RECOVERY_BROWSER_GONE.store(1, Ordering::SeqCst);
+                    RECOVERY_LAST_KIND.store(KIND_BROWSER_GONE, Ordering::SeqCst);
+                    RELOAD_REQUESTED.store(1, Ordering::SeqCst);
+                    log::warn!("[webview-guard] WebView2 浏览器进程整进程退出 kind={kind:?}，请求重建主窗口");
+                } else if needs_reload {
+                    RECOVERY_LAST_KIND.store(KIND_RENDER_OR_GPU, Ordering::SeqCst);
                     RELOAD_REQUESTED.store(1, Ordering::SeqCst);
                     log::warn!("[webview-guard] WebView2 进程异常退出 kind={kind:?}，请求重载主窗口");
                 } else {
+                    RECOVERY_LAST_KIND.store(KIND_OTHER, Ordering::SeqCst);
                     log::info!("[webview-guard] WebView2 子进程事件 kind={kind:?}（交由运行时自恢复）");
                 }
                 Ok(())

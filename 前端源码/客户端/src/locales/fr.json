@@ -618,6 +618,7 @@
     "announcementList": "Liste des annonces",
     "loading": "Chargement...",
     "noAnnouncement": "Aucune annonce",
+    "serverOffline": "Serveur injoignable pour le moment, nouvelle tentative automatique",
     "important": "Important",
     "importantAnnouncement": "Annonce importante",
     "confirmAnnouncement": "OK",
@@ -730,7 +731,7 @@
     "recSearchPlaceholder": "Rechercher des outils recommandés",
     "recShowMore": "Afficher plus",
     "recNoMatch": "Aucun outil recommandé correspondant",
-    "recSourceBuiltin": "· liste intégrée (serveur injoignable)",
+    "recSourceBuiltin": "· liste intégrée",
     "customDuplicated": "Ce lien est déjà dans la liste",
     "customSaveFailed": "Impossible d'enregistrer cette entrée sur ce PC (perdue au redémarrage) : ",
     "customCat": "Catégorie",
@@ -1235,7 +1236,7 @@
   },
   "mood": {
     "title": "Humeur",
-    "connecting": "Connexion à box.lunath.cn/love ..."
+    "connecting": "Connexion à lunath.top/love ..."
   },
   "builtinTools": {
     "securityCenterDesc": "Ports en écoute, surveillance du démarrage et de hosts, analyse des tâches et du WMI, audit des extensions, base de fichiers sensibles, capture des nouveaux processus",
@@ -1721,7 +1722,49 @@
         "jd": "JD.com",
         "zhihu": "Zhihu"
       }
-    }
+    },
+    "extensionSettings": {
+      "title": "Extension navigateur",
+      "description": "Vérifiez la liaison entre l'extension et l'application, et récupérez la dernière version.",
+      "refresh": "Actualiser",
+      "refreshing": "Actualisation…",
+      "connectionTitle": "Connexion à l'application",
+      "bridgePort": "Port du pont",
+      "desktopVersion": "Version de l'application",
+      "connectionHint": "Détail",
+      "stateChecking": "Vérification",
+      "stateConnected": "Connecté",
+      "stateAppNotRunning": "Application non lancée",
+      "statePortMismatch": "Port incorrect",
+      "installTitle": "Installation de l'extension",
+      "installed": "Installée",
+      "installedYes": "Installée",
+      "installedNo": "Extension non détectée",
+      "localVersion": "Version actuelle de l'extension",
+      "versionUnknown": "Inconnue",
+      "installHint": "Aucune extension détectée. Téléchargez le paquet puis lancez le script d'installation pour l'ajouter au navigateur.",
+      "cloudTitle": "Extension en ligne",
+      "newVersion": "Mise à jour disponible",
+      "cloudLoading": "Recherche de la dernière version…",
+      "cloudUnavailable": "Impossible de joindre les infos de l'extension. Réessayez plus tard.",
+      "cloudVersion": "Dernière version",
+      "cloudSize": "Taille du paquet",
+      "cloudUpdated": "Mis à jour le",
+      "download": "Télécharger l'extension",
+      "downloadLatest": "Télécharger la dernière version",
+      "downloading": "Téléchargement…",
+      "downloadDone": "Extension enregistrée dans vos téléchargements",
+      "downloadFailed": "Échec du téléchargement",
+      "openInBrowser": "Ouvrir la page de téléchargement",
+      "upToDate": "Déjà à jour",
+      "hint": {
+        "connected": "L'extension peut confier les téléchargements à l'application pour accélérer.",
+        "app_not_running": "L'application n'est pas lancée. Démarrez Lunath Box.",
+        "port_mismatch": "L'extension utilise un autre port. Remettez la valeur par défaut dans ses réglages.",
+        "unknown": "Vérification de l'application…"
+      }
+    },
+    "extension": "Extension"
   },
   "epic": {
     "title": "Jeux gratuits Epic",
@@ -2005,7 +2048,23 @@
     "collapseAll": "Réduire",
     "islandDownloading": "Téléchargement",
     "islandComplete": "Téléchargement terminé",
-    "islandFailed": "Échec du téléchargement"
+    "islandFailed": "Échec du téléchargement",
+    "threadsTitle": "Nombre de threads",
+    "threadsAuto": "Threads auto",
+    "threadsCount": "{{count}} threads",
+    "historyTitle": "Historique des téléchargements",
+    "historyClear": "Effacer",
+    "historyCleared": "Historique effacé",
+    "historyClearFailed": "Impossible d'effacer l'historique, réessayez plus tard",
+    "historyEmpty": "Aucun téléchargement pour l'instant. Les téléchargements terminés ou annulés apparaissent ici.",
+    "historyLoading": "Chargement de l'historique...",
+    "historyElapsed": "durée {{value}}",
+    "historyOpenFailed": "Le fichier n'est plus à cet emplacement",
+    "historyStatus": {
+      "completed": "Terminé",
+      "cancelled": "Annulé",
+      "failed": "Échec"
+    }
   },
   "nvidiaRecording": {
     "title": "Gestion des enregistrements NVIDIA",

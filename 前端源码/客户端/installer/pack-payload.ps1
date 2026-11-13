@@ -9,6 +9,25 @@ $TempDir = "$env:TEMP\lunathbox-payload"
 
 Write-Host "=== Creating payload archive ===" -ForegroundColor Cyan
 
+# 版本真值: 客户端 package.json（Cargo.toml 由 scripts\sync-version.mjs 保持同步）。
+# 这里当场断言载荷里的主程序/卸载器版本，避免再把旧版 exe 打进新版安装器：
+# 上一轮 12.8.0 交付装完还是 12.7.0，根因就是 payload.zip 用的还是 12.7.0 的旧载荷。
+$PackageJson = Get-Content "$Root\package.json" -Raw | ConvertFrom-Json
+$ClientVersion = $PackageJson.version
+$CargoVersion = (Select-String -Path "$Root\src-tauri\Cargo.toml" -Pattern '^version\s*=\s*"(.+)"').Matches[0].Groups[1].Value
+if ($ClientVersion -ne $CargoVersion) {
+    throw "版本不一致: package.json=$ClientVersion 而 src-tauri\Cargo.toml=$CargoVersion；先跑 node scripts\sync-version.mjs"
+}
+Write-Host "Target version: $ClientVersion" -ForegroundColor Cyan
+
+function Assert-ExeVersion([string]$ExePath, [string]$Expected, [string]$Label) {
+    $ver = (Get-Item -LiteralPath $ExePath).VersionInfo.FileVersion
+    if ($ver -ne $Expected) {
+        throw "$Label 版本不对: $ExePath 的 FileVersion=$ver，应为 $Expected。请先重新构建再打包载荷。"
+    }
+    Write-Host "  [VER] $Label = $ver" -ForegroundColor Green
+}
+
 # Clean temp directory
 if (Test-Path $TempDir) {
     Remove-Item "$TempDir\*" -Recurse -Force -ErrorAction SilentlyContinue
@@ -19,6 +38,7 @@ New-Item -ItemType Directory -Path $TempDir -Force | Out-Null
 $MainTargetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "$MainProject\src-tauri\target" }
 $mainExe = Join-Path $MainTargetDir "release\lunathbox.exe"
 if (Test-Path $mainExe) {
+    Assert-ExeVersion $mainExe $ClientVersion "lunathbox.exe"
     Copy-Item $mainExe $TempDir\
     Write-Host "  [OK] lunathbox.exe"
 } else {
@@ -106,6 +126,7 @@ if (Test-Path $nvapiLib) {
 $UninstTargetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "$UninstallerProject\src-tauri\target" }
 $uninstExe = Join-Path $UninstTargetDir "release\uninstlunathbox.exe"
 if (Test-Path $uninstExe) {
+    Assert-ExeVersion $uninstExe $ClientVersion "uninstlunathbox.exe"
     Copy-Item $uninstExe $TempDir\
     Write-Host "  [OK] Uninstlunathbox.exe"
 } else {
@@ -124,6 +145,20 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zipSize = (Get-ChildItem $PayloadZip).Length
 $fileCount = (Get-ChildItem $TempDir -Recurse -File | Measure-Object).Count
 Write-Host "  [DONE] $fileCount files -> payload.zip, $('{0:N1}' -f ($zipSize / 1MB)) MB" -ForegroundColor Green
+
+# 11. 自检: 载荷里必须真有主程序 / 卸载器 / 传感器桥接，缺一个装完就是残缺安装
+$zip = [System.IO.Compression.ZipFile]::OpenRead($PayloadZip)
+# 注意: .NET Framework 的 ZipFile 写条目名用反斜杠，Rust 侧按 Windows 路径拼接，
+# 这里统一成反斜杠再比对，避免把 monitor\LunathBoxMonitor.exe 误判成缺失。
+$entryNames = @($zip.Entries | ForEach-Object { $_.FullName -replace '/', '\' })
+foreach ($need in @("lunathbox.exe", "uninstlunathbox.exe", "monitor\LunathBoxMonitor.exe")) {
+    if ($entryNames -notcontains $need) {
+        $zip.Dispose()
+        throw "payload.zip 缺少 $need，安装包装出来不完整"
+    }
+}
+$zip.Dispose()
+Write-Host "  [OK] payload.zip 自检通过 (lunathbox.exe / uninstlunathbox.exe / monitor\LunathBoxMonitor.exe)" -ForegroundColor Green
 
 # Cleanup temp
 Remove-Item $TempDir -Recurse -Force -ErrorAction SilentlyContinue

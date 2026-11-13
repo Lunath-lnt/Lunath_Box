@@ -99,3 +99,70 @@ pub fn save_current_position<R: Runtime>(app: &AppHandle<R>) {
         persist_position(app, pos.x, pos.y);
     }
 }
+// ============================== 主窗口接线与尺寸兜底 ==============================
+
+/// 主窗口尺寸下限（与 tauri.conf.json 的 minWidth / minHeight 一致）
+const MIN_WINDOW_W: f64 = 1140.0;
+const MIN_WINDOW_H: f64 = 715.0;
+/// 判定尺寸异常后纠正到的目标尺寸（tauri.conf.json 的默认值）
+const FIX_WINDOW_W: f64 = 1230.0;
+const FIX_WINDOW_H: f64 = 771.0;
+
+/// 尺寸兜底：可见主窗比声明的下限还小时强制纠正。
+/// 真机上出现过 197x33 的主窗（tauri.conf 写的是 1230x771、minWidth 1140 / minHeight 715，
+/// 而全仓没有别处 set_size 主窗），属于窗口被以异常尺寸创建或被系统改小。
+/// 显示前直接纠正，免得用户拿到一个针尖大的窗口。
+pub fn enforce_min_size<R: Runtime>(app: &AppHandle<R>) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let scale = window.scale_factor().unwrap_or(1.0);
+    match window.outer_size() {
+        Ok(size) => {
+            let min_w = (MIN_WINDOW_W * scale).round() as u32;
+            let min_h = (MIN_WINDOW_H * scale).round() as u32;
+            if size.width < min_w || size.height < min_h {
+                log::warn!(
+                    "[main-window] 主窗口尺寸异常 {}x{}（期望至少 {}x{}，scale={}），强制纠正为 {:.0}x{:.0}",
+                    size.width,
+                    size.height,
+                    min_w,
+                    min_h,
+                    scale,
+                    FIX_WINDOW_W,
+                    FIX_WINDOW_H
+                );
+                if let Err(e) = window.set_size(tauri::LogicalSize::new(FIX_WINDOW_W, FIX_WINDOW_H))
+                {
+                    log::warn!("[main-window] 纠正主窗口尺寸失败: {e}");
+                }
+            }
+        }
+        Err(e) => log::warn!("[main-window] 读取主窗口尺寸失败: {e}"),
+    }
+}
+
+/// 主窗口接线：关闭 → 隐藏到托盘（不是退出）、尺寸变化 → 回灌可见性、尺寸兜底。
+/// 启动时与"白屏自愈重建主窗口"后都要跑同一套，否则重建出来的窗口会缺接线
+/// （最直接的后果是点关闭变成真退出，而不是隐藏到托盘）。
+pub fn wire_main_window<R: Runtime>(app: &AppHandle<R>) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let win = window.clone();
+    window.on_window_event(move |event| match event {
+        tauri::WindowEvent::CloseRequested { api, .. } => {
+            log::info!("[EXIT] 主窗口 CloseRequested → 隐藏到托盘（不是退出）");
+            api.prevent_close();
+            save_current_position(win.app_handle());
+            let _ = win.hide();
+            crate::emit_main_visibility(win.app_handle(), false);
+        }
+        tauri::WindowEvent::Resized(_) => {
+            let minimized = win.is_minimized().unwrap_or(false);
+            crate::emit_main_visibility(win.app_handle(), !minimized);
+        }
+        _ => {}
+    });
+    enforce_min_size(app);
+}

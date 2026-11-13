@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // update-checker 依赖 @/lib/site 的 fetchBox/boxUrl（网络）。整体 mock，不真联网。
 vi.mock("@/lib/site", () => ({
-  boxUrl: (path: string) => "https://box.lunath.cn" + path,
+  boxUrl: (path: string) => "https://lunath.top:8445" + path,
   fetchBox: vi.fn(),
 }));
 
@@ -81,7 +81,7 @@ describe("fetchLatestRelease", () => {
     const r = await fetchLatestRelease();
     expect(fetchBoxMock).toHaveBeenCalledWith("update", "/api/releases/latest");
     expect(r!.tag_name).toBe("v12.6.5");
-    expect(r!.html_url).toBe("https://box.lunath.cn/releases/tag/v12.6.5");
+    expect(r!.html_url).toBe("https://lunath.top:8445/releases/tag/v12.6.5");
   });
 
   it("fetchBox 返回 null（全部基址失败）时返回 null", async () => {
@@ -110,8 +110,8 @@ describe("fetchAllReleases", () => {
     const list = await fetchAllReleases();
     expect(fetchBoxMock).toHaveBeenCalledWith("update", "/api/releases");
     expect(list).toHaveLength(2);
-    expect(list[0].html_url).toBe("https://box.lunath.cn/releases/tag/v1.0.0");
-    expect(list[1].html_url).toBe("https://box.lunath.cn/releases/tag/v1.0.1");
+    expect(list[0].html_url).toBe("https://lunath.top:8445/releases/tag/v1.0.0");
+    expect(list[1].html_url).toBe("https://lunath.top:8445/releases/tag/v1.0.1");
   });
 
   it("非数组结果或 fetchBox 为 null 时返回空数组", async () => {
@@ -133,7 +133,7 @@ describe("fetchReleaseByTag", () => {
       "/api/releases/tags/v1.0.0%2Bbuild%201"
     );
     expect(r!.html_url).toBe(
-      "https://box.lunath.cn/releases/tag/" + encodeURIComponent("v1.0.0+build 1")
+      "https://lunath.top:8445/releases/tag/" + encodeURIComponent("v1.0.0+build 1")
     );
   });
 

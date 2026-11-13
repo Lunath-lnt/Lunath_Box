@@ -304,12 +304,11 @@ export function RecommendPanel({
                         onClick={() => playQishuiFeed(mode.sceneModeId, mode.subQueueType)}
                       >
                         {mode.name.includes("抖音") ? (
-                          <img
-                            src="/icons/douyin.webp"
+                          <img loading="lazy" src="/icons/douyin.webp"
                             alt=""
                             style={{ width: 16, height: 16, objectFit: "contain", display: "block" }}
                             draggable={false}
-                          />
+                           />
                         ) : (
                           <Box color={activeColor} display="flex">
                             <ModeIcon size={16} />

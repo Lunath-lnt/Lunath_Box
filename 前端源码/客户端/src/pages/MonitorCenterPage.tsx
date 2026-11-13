@@ -220,7 +220,6 @@ interface BatteryPoint {
 }
 
 const POLL_MS = 2000;
-const guardDivider = useColorModeValue("blackAlpha.200", "whiteAlpha.200");
 const EMPTY_SAMPLE: Sample = {
   t: 0,
   cpu: null,
@@ -400,6 +399,9 @@ export default function MonitorCenterPage() {
   const adaptiveTitle = useAdaptiveTextColor();
   const navPosition = useNavPosition();
   const fillMinH = navPosition === "top" ? "calc(100vh - 152px)" : "calc(100vh - 88px)";
+  // 分隔线颜色：必须在组件里取 —— 模块顶层调 useColorModeValue 属于非法 Hook 调用，
+  // React 会抛 #321（Invalid hook call），整页渲染失败。
+  const guardDivider = useColorModeValue("blackAlpha.200", "whiteAlpha.200");
 
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [history, setHistory] = useState<Sample[]>([]);

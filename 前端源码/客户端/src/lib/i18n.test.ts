@@ -113,20 +113,14 @@ describe("系统语言 → 应用语言映射", () => {
 });
 
 describe("init 选项与语言切换回调", () => {
-  it("注入六种语言资源、fallbackLng/supportedLngs/escapeValue 正确，且切换语言会持久化", async () => {
+  it("首屏只注入当前语言资源，fallbackLng/supportedLngs/escapeValue 正确，且切换语言会持久化", async () => {
     await load({ stored: "en" });
     const opts = h.state.initCalls[0];
 
-    expect(Object.keys(opts.resources).sort()).toEqual(
-      ["de", "en", "fr", "ja", "zh", "zh-TW"].sort()
-    );
-    // resetModules 会重新求值 JSON 模块，这里比结构而非同一引用
-    expect(opts.resources.zh.translation).toEqual(zh);
+    // 首屏只为当前语言分配资源；其它语言由 localeLoaders 按需加载，
+    // 避免把 5 份不使用的翻译包塞进启动路径。
+    expect(Object.keys(opts.resources)).toEqual(["en"]);
     expect(opts.resources.en.translation).toEqual(en);
-    expect(opts.resources["zh-TW"].translation).toEqual(zhTW);
-    expect(opts.resources.fr.translation).toEqual(fr);
-    expect(opts.resources.ja.translation).toEqual(ja);
-    expect(opts.resources.de.translation).toEqual(de);
 
     expect(opts.fallbackLng).toBe("zh");
     expect(opts.supportedLngs).toEqual(["zh", "en", "zh-TW", "fr", "ja", "de"]);

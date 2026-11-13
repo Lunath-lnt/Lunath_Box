@@ -1,18 +1,21 @@
 //! 站点基址与拉取状态。
 //!
-//! 面向用户的域名是 box.lunath.cn；box.lunath.top 是同机并存的旧后缀，大陆递归偶发解析不到它，
-//! 反过来 .cn 也可能被个别网络掐一次，所以两个都试：先 .cn，失败再 .top。
-//! 每次拉取的成败都记下来，界面据此告诉用户"这是线上的还是兜底的"。
-//! 以前拉取失败会静默退回内置列表或旧缓存，用户完全看不出区别 —— 公告和官方推荐"加了不显示"就是这么来的。
+//! 全部连接统一走 lunath.top:8445，加密（HTTPS）连接。
+//! 只用 8445 一个端口：服务器近期会迁移，443 不再作为兜底，避免迁移期两边状态不一致。
+//! 界面只展示来源与成败，不暴露任何内部连接细节。
+//!
+//! 性能设计（v12.8.0）：
+//! - 全局共享一个 reqwest::Client（连接池复用 TCP/TLS，避免每次请求重建握手）
+//! - 开启 HTTP/2 多路复用（单连接并发多请求，头部压缩省流量）
+//! - TCP_NODELAY + 连接池空闲保活（复用热连接，命中池时接近 0 延迟）
+//! - 单端口直连，总超时 6s
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::{OnceLock, RwLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-pub const BASES: [&str; 2] = ["https://box.lunath.cn", "https://box.lunath.top"];
+pub const BASES: [&str; 1] = ["https://lunath.top:8445"];
 
-const CONNECT_TIMEOUT_SECS: u64 = 3;
-const REQUEST_TIMEOUT_SECS: u64 = 6;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct SourceStatus {
@@ -20,12 +23,17 @@ pub struct SourceStatus {
     pub ok: bool,
     /// 成功时实际用到的基址；失败时留空
     pub host: String,
-    /// 本次成功走的是第二个基址（说明域名兜底真的救了一次）
-    pub fallback_used: bool,
     /// 最近一次成功的 epoch 毫秒，界面自己按本地时区格式化
     pub last_ok_ms: u64,
     pub error: String,
 }
+
+/// 连接超时：8445 稳定链路 1.5s 内必然完成 TLS 握手
+const CONNECT_TIMEOUT_SECS: u64 = 2;
+/// 请求总超时
+const REQUEST_TIMEOUT_SECS: u64 = 6;
+/// 连接池空闲连接保活时间（期间复用同一 TCP/TLS 连接，免重复握手）
+const POOL_IDLE_TIMEOUT_SECS: u64 = 90;
 
 static STATUS: OnceLock<RwLock<HashMap<String, SourceStatus>>> = OnceLock::new();
 
@@ -40,7 +48,7 @@ fn now_ms() -> u64 {
         .as_millis() as u64
 }
 
-fn record(name: &str, ok: bool, host: &str, fallback_used: bool, err: &str) {
+fn record(name: &str, ok: bool, host: &str, err: &str) {
     let mut map = match status_map().write() {
         Ok(m) => m,
         Err(_) => return,
@@ -49,7 +57,6 @@ fn record(name: &str, ok: bool, host: &str, fallback_used: bool, err: &str) {
         name: name.to_string(),
         ok: false,
         host: String::new(),
-        fallback_used: false,
         last_ok_ms: 0,
         error: String::new(),
     });
@@ -57,37 +64,36 @@ fn record(name: &str, ok: bool, host: &str, fallback_used: bool, err: &str) {
     entry.ok = ok;
     if ok {
         entry.host = host.to_string();
-        entry.fallback_used = fallback_used;
         entry.last_ok_ms = now_ms();
     } else {
         // 失败时按 SourceStatus 的约定清空当前基址，避免界面把上一次成功的 host 当成这次用的
         entry.host.clear();
-        entry.fallback_used = false;
     }
 }
 
-/// 拉一个公开配置：按 BASES 顺序试，第一个成功就返回（正文, 用到的基址）。
+/// 全局共享 HTTP 客户端：连接池复用 + HTTP/2 + TCP_NODELAY。
+/// reqwest 的 Client 内部自带连接池与 Arc，克隆免费，多任务并发安全。
+pub fn http_client() -> &'static reqwest::Client {
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    CLIENT.get_or_init(|| {
+        reqwest::Client::builder()
+            .connect_timeout(Duration::from_secs(CONNECT_TIMEOUT_SECS))
+            .timeout(Duration::from_secs(REQUEST_TIMEOUT_SECS))
+            .pool_idle_timeout(Duration::from_secs(POOL_IDLE_TIMEOUT_SECS))
+            .pool_max_idle_per_host(8)
+            .tcp_nodelay(true)
+            .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+            .build()
+            .expect("failed to build shared http client")
+    })
+}
+
+/// 拉一个公开配置：走加密基址，成功就返回（正文, 用到的基址）。
 pub async fn fetch_text(name: &str, path: &str) -> Result<(String, String), String> {
-    let client = match reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs(CONNECT_TIMEOUT_SECS))
-        .timeout(Duration::from_secs(REQUEST_TIMEOUT_SECS))
-        .build()
-    {
-        Ok(c) => c,
-        Err(e) => {
-            record(
-                name,
-                false,
-                "",
-                false,
-                &format!("HTTP 客户端创建失败: {}", e),
-            );
-            return Err(format!("Failed to create HTTP client: {}", e));
-        }
-    };
+    let client = http_client();
 
     let mut last_err = String::from("未尝试任何地址");
-    for (i, base) in BASES.iter().enumerate() {
+    for base in BASES.iter() {
         let url = format!("{}{}", base, path);
         let resp = match client.get(&url).send().await {
             Ok(r) => r,
@@ -102,13 +108,13 @@ pub async fn fetch_text(name: &str, path: &str) -> Result<(String, String), Stri
         }
         match resp.text().await {
             Ok(text) => {
-                record(name, true, base, i > 0, "");
+                record(name, true, base, "");
                 return Ok((text, base.to_string()));
             }
             Err(e) => last_err = format!("读取响应失败: {}", e),
         }
     }
-    record(name, false, "", false, &last_err);
+    record(name, false, "", &last_err);
     Err(last_err)
 }
 

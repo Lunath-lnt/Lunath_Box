@@ -334,6 +334,9 @@ async fn install_core(
     cleanup_old_innosetup(&target);
     // 覆盖解压不会删掉改名遗留的旧文件，先清一遍
     cleanup_legacy_files(&target);
+    // 清掉历史上被误打成 per-user NSIS 包的游离副本（%LOCALAPPDATA%\Lunath Box 等）。
+    // 不清的话"设置 → 应用"里会并排躺着两条 Lunath Box，卸载也只卸掉其中一份。
+    cleanup_legacy_duplicate_installs(&target);
 
     // Create target directory
     fs::create_dir_all(&target)
@@ -448,18 +451,21 @@ fn create_lnk_shortcut(name: &str, target_exe: &Path, location: &str) -> Result<
     Ok(())
 }
 
-/// Get system folder paths without spawning PowerShell.
-/// Uses dirs crate for Desktop, SHGetFolderPathW for Common Programs.
+/// 取系统目录路径，不启动 PowerShell。
+/// Desktop 走 dirs（当前用户桌面），其余走 SHGetFolderPathW 的 CSIDL：
+/// 开始菜单要同时覆盖 ProgramData（12.7.0 旧安装器写的）与用户 AppData（NSIS 包写的），
+/// 桌面要同时覆盖当前用户与 Public，否则删掉旧副本后会留下指向空目录的死快捷方式。
 fn get_special_folder_path(folder: &str) -> Option<String> {
-    if folder == "Desktop" {
-        dirs::desktop_dir().map(|p| p.to_string_lossy().to_string())
-    } else {
-        get_common_programs_path()
+    match folder {
+        "Desktop" => dirs::desktop_dir().map(|p| p.to_string_lossy().to_string()),
+        "CommonDesktop" => get_folder_path_csidl(0x0019), // CSIDL_COMMON_DESKTOPDIRECTORY
+        "UserPrograms" => get_folder_path_csidl(0x0002),  // CSIDL_PROGRAMS
+        _ => get_folder_path_csidl(0x0017),               // CSIDL_COMMON_PROGRAMS
     }
 }
 
 #[cfg(target_os = "windows")]
-fn get_common_programs_path() -> Option<String> {
+fn get_folder_path_csidl(csidl_code: i32) -> Option<String> {
     use std::os::windows::ffi::OsStringExt;
 
     extern "system" {
@@ -472,13 +478,12 @@ fn get_common_programs_path() -> Option<String> {
         ) -> i32;
     }
 
-    const CSIDL_COMMON_PROGRAMS: i32 = 0x0017;
     let mut buf = vec![0u16; 260]; // MAX_PATH
 
     unsafe {
         let result = SHGetFolderPathW(
             std::ptr::null_mut(),
-            CSIDL_COMMON_PROGRAMS,
+            csidl_code,
             std::ptr::null_mut(),
             0,
             buf.as_mut_ptr(),
@@ -568,13 +573,13 @@ fn register_uninstall(install_dir: &str, version: &str) -> Result<(), String> {
     let size_kb = (dir_size_bytes(Path::new(install_dir)) / 1024) as u32;
     key.set_value("EstimatedSize", &if size_kb > 0 { size_kb } else { 250_000u32 })
         .map_err(|e| format!("写入注册表失败: {}", e))?;
-    // 官网是 box.lunath.cn（www 子域没有解析，实测 https://box.lunath.cn 连不上），
+    // 官网入口统一走 lunath.top（加密连接）。
     // 这里与全仓其余 31 处保持一致，避免"应用和功能"里点链接 404。
-    key.set_value("URLInfoAbout", &"https://box.lunath.cn/")
+    key.set_value("URLInfoAbout", &"https://lunath.top:8445/")
         .map_err(|e| format!("写入注册表失败: {}", e))?;
     // 「设置 → 应用」里那行可点的链接读的是 HelpLink，控制面板那侧读的是 URLInfoAbout，
     // 两个都写才不会出现"只有控制面板有链接、设置页空白"。
-    key.set_value("HelpLink", &"https://box.lunath.cn/")
+    key.set_value("HelpLink", &"https://lunath.top:8445/")
         .map_err(|e| format!("写入注册表失败: {}", e))?;
 
     Ok(())
@@ -636,20 +641,125 @@ fn cleanup_old_innosetup_registry() {
     }
 }
 
-/// Delete existing shortcuts before creating new ones to avoid duplicates
+/// 删除已存在的快捷方式，避免重装后出现两条。
+/// 四个位置都要清：当前用户桌面、Public 桌面、ProgramData 开始菜单（12.7.0 旧安装器写这里）、
+/// 用户 AppData 开始菜单（Tauri NSIS 包写这里）。漏掉任何一处都会留下指向旧安装的死快捷方式，
+/// 用户双击后打开的还是老版本。
 fn delete_existing_shortcuts(name: &str) {
-    // Delete from Desktop
-    if let Some(desktop) = get_special_folder_path("Desktop") {
-        let path = format!("{}\\{}.lnk", desktop, name);
-        if Path::new(&path).exists() {
-            let _ = fs::remove_file(&path);
+    for folder in ["Desktop", "CommonDesktop", "StartMenu", "UserPrograms"] {
+        if let Some(dir) = get_special_folder_path(folder) {
+            let path = Path::new(&dir).join(format!("{}.lnk", name));
+            if path.exists() {
+                let _ = fs::remove_file(&path);
+            }
         }
     }
-    // Delete from Start Menu
-    if let Some(start_menu) = get_special_folder_path("StartMenu") {
-        let path = format!("{}\\{}.lnk", start_menu, name);
-        if Path::new(&path).exists() {
-            let _ = fs::remove_file(&path);
+}
+
+// === 旧副本清理（per-user NSIS 误交付遗留） ===
+
+/// 路径归一化：去引号/空白/尾部分隔符并转小写，仅用于比较。
+fn normalize_dir(p: &str) -> String {
+    p.trim()
+        .trim_matches('"')
+        .trim()
+        .trim_end_matches(|c| c == '\\' || c == '/')
+        .to_lowercase()
+}
+
+/// 收集已知的"同一个产品、但不是本次安装目标"的历史安装目录。
+/// 主程序曾被误用 "tauri build --bundles nsis" 打成 per-user 包，
+/// 默认装到 %LOCALAPPDATA%\{productName}，于是机器上会同时存在两套。
+fn legacy_duplicate_candidates() -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for var in ["LOCALAPPDATA", "APPDATA"] {
+        if let Ok(base) = std::env::var(var) {
+            if base.trim().is_empty() {
+                continue;
+            }
+            out.push(Path::new(&base).join("Lunath Box"));
+            out.push(Path::new(&base).join("Programs").join("Lunath Box"));
+        }
+    }
+    for var in ["ProgramFiles", "ProgramFiles(x86)"] {
+        if let Ok(base) = std::env::var(var) {
+            if base.trim().is_empty() {
+                continue;
+            }
+            out.push(Path::new(&base).join("Lunath Box"));
+        }
+    }
+    out
+}
+
+/// 删除旧副本在 HKCU 下写的卸载项。Tauri NSIS per-user 装的是 HKCU 视图，
+/// 与正式安装的 HKLM\...\Uninstall\LunathBox 不是同一处，不删就会在
+/// "设置 → 应用"里并排显示两条。只删 InstallLocation/UninstallString
+/// 确实指向该目录、且 DisplayName 含 lunath 的项，避免误删别的软件。
+fn remove_peruser_uninstall_entries(install_dir: &Path) {
+    let dir_norm = normalize_dir(&install_dir.to_string_lossy());
+    if dir_norm.is_empty() {
+        return;
+    }
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let uninstall_path = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
+    let key = match hkcu.open_subkey_with_flags(uninstall_path, KEY_ALL_ACCESS) {
+        Ok(k) => k,
+        Err(_) => return,
+    };
+
+    let to_delete: Vec<String> = key
+        .enum_keys()
+        .filter_map(|k| k.ok())
+        .filter(|name| {
+            let sub = match key.open_subkey_with_flags(name, KEY_READ) {
+                Ok(s) => s,
+                Err(_) => return false,
+            };
+            let display = sub
+                .get_value::<String, _>("DisplayName")
+                .unwrap_or_default()
+                .to_lowercase();
+            if !display.contains("lunath") {
+                return false;
+            }
+            let loc = sub
+                .get_value::<String, _>("InstallLocation")
+                .unwrap_or_default();
+            let uninstall = sub
+                .get_value::<String, _>("UninstallString")
+                .unwrap_or_default()
+                .to_lowercase();
+            let loc_norm = normalize_dir(&loc);
+            (!loc_norm.is_empty() && loc_norm == dir_norm) || uninstall.contains(&dir_norm)
+        })
+        .collect();
+
+    for name in &to_delete {
+        let _ = key.delete_subkey_all(name);
+    }
+}
+
+/// 安装前清掉游离副本：目录 + HKCU 卸载项。快捷方式随后由 delete_existing_shortcuts 统一重建。
+/// 安全护栏：只处理"目录里确实有 lunathbox.exe"且不是本次安装目标的目录，
+/// 绝不碰同名的用户数据目录（%LOCALAPPDATA%\LunathBox 里是 WebView2/设置数据）。
+fn cleanup_legacy_duplicate_installs(target: &Path) {
+    let target_norm = normalize_dir(&target.to_string_lossy());
+    for dir in legacy_duplicate_candidates() {
+        let dir_norm = normalize_dir(&dir.to_string_lossy());
+        if dir_norm.is_empty() || dir_norm == target_norm {
+            continue;
+        }
+        // 先撤注册表项：即使目录已被用户手删，HKCU 里那条"幽灵"条目也要撤掉，
+        // 否则"设置 → 应用"里会一直挂着第二个 Lunath Box。
+        remove_peruser_uninstall_entries(&dir);
+        // 目录本身只在"里面确有本体"时才删，避免误删同名数据目录。
+        if !dir.is_dir() || !dir.join("lunathbox.exe").is_file() {
+            continue;
+        }
+        match fs::remove_dir_all(&dir) {
+            Ok(()) => { /* 清掉了一份旧副本 */ }
+            Err(e) => eprintln!("清理旧副本目录失败(非致命) {}: {}", dir.display(), e),
         }
     }
 }

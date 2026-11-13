@@ -100,7 +100,9 @@ describe("theme 对象", () => {
   it("品牌色阶、字体栈、按钮圆角按配置注入", () => {
     const t = theme as any;
     expect(t.colors.brand[500]).toBe("#6366f1");
-    expect(t.fonts.heading).toBe('var(--app-font-family, "Sinter-Regular"), Inter, system-ui, sans-serif');
+    expect(t.fonts.heading).toBe(
+      'var(--app-font-family, system-ui), "Segoe UI", "Microsoft YaHei", sans-serif',
+    );
     expect(t.components.Button.baseStyle.borderRadius).toBe("lg");
     expect(t.components.Button.baseStyle._active.transform).toBe("scale(0.97)");
   });

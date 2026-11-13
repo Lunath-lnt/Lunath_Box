@@ -1,6 +1,15 @@
 "use client";
 
-import { createContext, useContext, useState, ReactNode, useEffect, useCallback, useMemo, useRef } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  ReactNode,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+} from "react";
 import { store } from "@/lib/store";
 import { registerFontFace } from "@/lib/fonts";
 
@@ -32,11 +41,11 @@ export const BUILTIN_FONT_OPTIONS: FontOption[] = [
   { value: "Sinter-Regular", label: "Sinter" },
   { value: "AiDianFengYaHei", label: "AiDianFengYaHei" },
   { value: "Cubic", label: "Cubic" },
-  { value: "NotoSerifSC-900", label: "思源宋体 900" },
+  { value: "SimSun", label: "宋体" },
 ];
 
 /** 默认字体 */
-export const DEFAULT_FONT = "MiSans";
+export const DEFAULT_FONT = "system-ui";
 
 interface FontContextType {
   /** 当前字体 */
@@ -73,18 +82,25 @@ export function useFont() {
 function getFontLabel(fileName: string): string {
   const base = fileName.replace(/\.(ttf|otf|woff|woff2)$/i, "");
   // 去掉常见的版本后缀
-  return base.replace(/[-_](\d+|Medium|Regular|Bold|Light|Thin|Black|SemiBold|ExtraBold)$/i, "").replace(/[-_]/g, " ");
+  return base
+    .replace(/[-_](\d+|Medium|Regular|Bold|Light|Thin|Black|SemiBold|ExtraBold)$/i, "")
+    .replace(/[-_]/g, " ");
 }
 
 /** 从文件名推断 font-format */
 function getFontFormat(fileName: string): string {
   const ext = fileName.split(".").pop()?.toLowerCase();
   switch (ext) {
-    case "ttf": return "truetype";
-    case "otf": return "opentype";
-    case "woff": return "woff";
-    case "woff2": return "woff2";
-    default: return "truetype";
+    case "ttf":
+      return "truetype";
+    case "otf":
+      return "opentype";
+    case "woff":
+      return "woff";
+    case "woff2":
+      return "woff2";
+    default:
+      return "truetype";
   }
 }
 
@@ -100,11 +116,12 @@ export function FontProvider({ children }: { children: ReactNode }) {
     async function loadSettings() {
       try {
         // 加载当前选中字体
-        const savedFont = await store.get<string>("app-font-family");
-        if (savedFont) {
-          setFontState(savedFont);
-          fontRef.current = savedFont;
-        }
+        let savedFont = await store.get<string>("app-font-family");
+        // 旧版默认写入 MiSans，但完整可变字体有 20MB；只迁移旧默认值，
+        // 用户之后主动选择 MiSans 仍保留完整字体能力。
+        if (!savedFont || savedFont === "MiSans") savedFont = DEFAULT_FONT;
+        setFontState(savedFont);
+        fontRef.current = savedFont;
 
         // 加载自定义字体列表
         const savedCustomFonts = await store.get<CustomFontRecord[]>("app-custom-fonts");
@@ -128,7 +145,9 @@ export function FontProvider({ children }: { children: ReactNode }) {
   // 应用字体到 CSS 变量
   useEffect(() => {
     if (!isLoaded) return;
-    document.documentElement.style.setProperty("--app-font-family", `"${font}"`);
+    const family =
+      font === "system-ui" ? 'system-ui, "Segoe UI", "Microsoft YaHei", sans-serif' : `"${font}"`;
+    document.documentElement.style.setProperty("--app-font-family", family);
     fontRef.current = font;
   }, [font, isLoaded]);
 
@@ -169,52 +188,55 @@ export function FontProvider({ children }: { children: ReactNode }) {
   }, []);
 
   /** 导入自定义字体 */
-  const importCustomFont = useCallback(async (file: File) => {
-    setImporting(true);
-    try {
-      const fileName = file.name;
-      const format = getFontFormat(fileName);
-      const label = getFontLabel(fileName);
-      // 用文件名（去扩展名）作为 CSS font-family 名，确保唯一性
-      const value = fileName.replace(/\.(ttf|otf|woff|woff2)$/i, "").replace(/\s+/g, "-");
+  const importCustomFont = useCallback(
+    async (file: File) => {
+      setImporting(true);
+      try {
+        const fileName = file.name;
+        const format = getFontFormat(fileName);
+        const label = getFontLabel(fileName);
+        // 用文件名（去扩展名）作为 CSS font-family 名，确保唯一性
+        const value = fileName.replace(/\.(ttf|otf|woff|woff2)$/i, "").replace(/\s+/g, "-");
 
-      // 检查是否已存在同名字体
-      const exists = customFonts.some(cf => cf.value === value);
-      if (exists) {
-        throw new Error("DUPLICATE_FONT");
+        // 检查是否已存在同名字体
+        const exists = customFonts.some((cf) => cf.value === value);
+        if (exists) {
+          throw new Error("DUPLICATE_FONT");
+        }
+
+        // 读取文件为 base64
+        const arrayBuffer = await file.arrayBuffer();
+        const bytes = new Uint8Array(arrayBuffer);
+        let binary = "";
+        for (let i = 0; i < bytes.length; i++) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        const base64Data = btoa(binary);
+
+        // 注册到 document.fonts
+        await registerFontFace(value, base64Data, format);
+
+        // 添加到自定义字体列表
+        setCustomFonts((prev) => [...prev, { value, label, data: base64Data, format }]);
+      } finally {
+        setImporting(false);
       }
-
-      // 读取文件为 base64
-      const arrayBuffer = await file.arrayBuffer();
-      const bytes = new Uint8Array(arrayBuffer);
-      let binary = "";
-      for (let i = 0; i < bytes.length; i++) {
-        binary += String.fromCharCode(bytes[i]);
-      }
-      const base64Data = btoa(binary);
-
-      // 注册到 document.fonts
-      await registerFontFace(value, base64Data, format);
-
-      // 添加到自定义字体列表
-      setCustomFonts(prev => [...prev, { value, label, data: base64Data, format }]);
-    } finally {
-      setImporting(false);
-    }
-  }, [customFonts]);
+    },
+    [customFonts],
+  );
 
   /** 删除自定义字体 */
   const removeCustomFont = useCallback((value: string) => {
     // 从 document.fonts 中移除
     const fontFaces = document.fonts;
-    fontFaces.forEach(ff => {
+    fontFaces.forEach((ff) => {
       if (ff.family === `"${value}"` || ff.family === value) {
         fontFaces.delete(ff);
       }
     });
 
     // 从列表中移除
-    setCustomFonts(prev => prev.filter(cf => cf.value !== value));
+    setCustomFonts((prev) => prev.filter((cf) => cf.value !== value));
 
     // 如果当前正在使用被删除的字体，恢复默认
     if (fontRef.current === value) {
@@ -226,23 +248,22 @@ export function FontProvider({ children }: { children: ReactNode }) {
   const fontOptions = useMemo<FontOption[]>(() => {
     return [
       ...BUILTIN_FONT_OPTIONS,
-      ...customFonts.map(cf => ({ value: cf.value, label: cf.label, isCustom: true })),
+      ...customFonts.map((cf) => ({ value: cf.value, label: cf.label, isCustom: true })),
     ];
   }, [customFonts]);
 
-  const value = useMemo(() => ({
-    font,
-    setFont,
-    resetToDefault,
-    fontOptions,
-    importCustomFont,
-    removeCustomFont,
-    importing,
-  }), [font, setFont, resetToDefault, fontOptions, importCustomFont, removeCustomFont, importing]);
-
-  return (
-    <FontContext.Provider value={value}>
-      {children}
-    </FontContext.Provider>
+  const value = useMemo(
+    () => ({
+      font,
+      setFont,
+      resetToDefault,
+      fontOptions,
+      importCustomFont,
+      removeCustomFont,
+      importing,
+    }),
+    [font, setFont, resetToDefault, fontOptions, importCustomFont, removeCustomFont, importing],
   );
+
+  return <FontContext.Provider value={value}>{children}</FontContext.Provider>;
 }

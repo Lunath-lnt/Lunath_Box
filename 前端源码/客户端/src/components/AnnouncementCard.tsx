@@ -20,7 +20,6 @@ interface AnnouncementResponse {
   source: string;
   stale: boolean;
   host: string;
-  fallback_used: boolean;
   fetched_at_ms: number;
   error: string;
 }
@@ -89,11 +88,14 @@ export function AnnouncementCard() {
           setHasUnread(true);
         }
       } catch (e) {
-        console.error("Failed to fetch announcements:", e);
-        setSrcText(`没连上服务器：${String(e)}`);
+        // 原始错误（error sending request for url … / dns error / os error 11001）只进控制台，
+        // 界面上只留一句短中文：那条红字串贴在公告弹窗里对用户没有任何意义。
+        console.debug("[announcement] fetch failed:", e);
+        setSrcText(t("home.serverOffline"));
       }
     };
     fetchAnnouncements();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleOpenModal = async () => {
@@ -109,8 +111,8 @@ export function AnnouncementCard() {
       await store.save();
       setHasUnread(false);
     } catch (e) {
-      console.error("Failed to fetch announcements:", e);
-      setSrcText(`没连上服务器：${String(e)}`);
+      console.debug("[announcement] fetch failed:", e);
+      setSrcText(t("home.serverOffline"));
     } finally {
       setLoading(false);
     }

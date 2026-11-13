@@ -29,7 +29,9 @@ export function GlassShell({ children }: { children: ReactNode }) {
       <Box
         as="nav"
         position="fixed"
-        top="104px"
+        /* 顶栏 48px，导航紧贴其下：原来 top=104px 会在标题栏和导航之间
+           留出 56px 空壁纸带，看起来就是"导航上方一块空白、衔接断开"。 */
+        top="56px"
         bottom="14px"
         left="2px"
         w="94px"

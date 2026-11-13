@@ -281,11 +281,10 @@ export default function AdvancedPage() {
       <LiquidGlassCard mb={4} px={4} py={4} boxShadow="sm">
         <VStack spacing={4} align="stretch">
           <HStack spacing={4} align="center">
-            <img
-              src="/pawnio.webp"
+            <img loading="lazy" src="/pawnio.webp"
               alt={t("settings.pawnio.label", "PawnIO")}
               style={{ width: 44, height: 44, objectFit: "contain", flexShrink: 0 }}
-            />
+             />
             <VStack align="flex-start" spacing={0.5} flex={1}>
               <HStack spacing={2}>
                 <Text fontSize="sm" color={subLabelColor} fontWeight="medium">

@@ -26,19 +26,20 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.resetModules();
 });
 
 describe("BOX_BASES / boxUrl", () => {
-  it("基址顺序为先 .cn 后 .top；boxUrl 固定用主域名拼接", () => {
-    expect(BOX_BASES).toEqual(["https://box.lunath.cn", "https://box.lunath.top"]);
-    expect(boxUrl("/download")).toBe("https://box.lunath.cn/download");
-    expect(boxUrl("")).toBe("https://box.lunath.cn");
+  it("主基址 8445 + 443 兜底；boxUrl 固定用主域名拼接", () => {
+    expect(BOX_BASES).toEqual(["https://lunath.top:8445"]);
+    expect(boxUrl("/download")).toBe("https://lunath.top:8445/download");
+    expect(boxUrl("")).toBe("https://lunath.top:8445");
   });
 });
 
 describe("fetchBox", () => {
-  it("首址成功即返回，记录来源，并把 init 透传给 fetch", async () => {
+  it("基址成功即返回，记录来源，并把 init 透传给 fetch", async () => {
     const fetchMock = vi.fn(async (..._args: unknown[]) => fakeRes(true, 200));
     vi.stubGlobal("fetch", fetchMock);
     const init = { cache: "no-store" as RequestCache };
@@ -46,8 +47,8 @@ describe("fetchBox", () => {
 
     expect(res?.status).toBe(200);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0][0]).toBe("https://box.lunath.cn/config/a.json");
-    expect(fetchMock.mock.calls[0][1]).toBe(init);
+    expect(fetchMock.mock.calls[0][0]).toBe("https://lunath.top:8445/config/a.json");
+    expect(fetchMock.mock.calls[0][1]).toMatchObject(init);
 
     const st = boxStatus("k-ok");
     expect(st).toMatchObject({ key: "k-ok", ok: true, base: BOX_BASES[0], error: "" });
@@ -55,38 +56,21 @@ describe("fetchBox", () => {
     expect(boxStatus("never-seen")).toBeUndefined();
   });
 
-  it("首址抛错后回退到 .top，并记录实际来源域名", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockRejectedValueOnce(new Error("dns fail"))
-      .mockResolvedValueOnce(fakeRes(true, 200));
-    vi.stubGlobal("fetch", fetchMock);
-    const res = await fetchBox("k-fallback", "/x");
-
-    expect(res).not.toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    const st = boxStatus("k-fallback")!;
-    expect(st.ok).toBe(true);
-    expect(st.base).toBe(BOX_BASES[1]);
+  it("网络错误时返回 null，error 记为失败原因", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("dns fail"); }));
+    expect(await fetchBox("k-err", "/x")).toBeNull();
+    const st = boxStatus("k-err")!;
+    // 原始错误（dns fail / os error 11001 这类）只进 console.debug，状态里只留短中文
+    expect(st).toMatchObject({ ok: false, base: "", error: "网络不可用" });
   });
 
-  it("两址都 500 时返回 null，error 记为最后一次失败原因", async () => {
+  it("HTTP 非 2xx 时返回 null，error 记为状态码", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => fakeRes(false, 500)));
     expect(await fetchBox("k-500", "/x")).toBeNull();
-    const st = boxStatus("k-500")!;
-    expect(st).toMatchObject({ ok: false, base: "", error: "HTTP 500" });
-
-    // 先 404 再网络错误 → 取后面的 message
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(fakeRes(false, 404))
-      .mockRejectedValueOnce(new Error("econnreset"));
-    vi.stubGlobal("fetch", fetchMock);
-    await fetchBox("k-mix", "/x");
-    expect(boxStatus("k-mix")!.error).toBe("econnreset");
+    expect(boxStatus("k-500")!).toMatchObject({ ok: false, base: "", error: "HTTP 500" });
   });
 
-  it("AbortError 归类为“请求超时”，普通错误保留 message", async () => {
+  it("AbortError 归类为“请求超时”，其余网络错误统一成“网络不可用”", async () => {
     const abort = Object.assign(new Error("aborted"), { name: "AbortError" });
     vi.stubGlobal("fetch", vi.fn(async () => { throw abort; }));
     await fetchBox("k-abort", "/x");
@@ -94,7 +78,75 @@ describe("fetchBox", () => {
 
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("boom"); }));
     await fetchBox("k-boom", "/x");
-    expect(boxStatus("k-boom")!.error).toBe("boom");
+    expect(boxStatus("k-boom")!.error).toBe("网络不可用");
+  });
+
+  it("演示构建：官方配置走同源 fetch（不跨域），云更新接口不联网", async () => {
+    const fetchMock = vi.fn(async (url: unknown) => {
+      // 同源站点根的 /config/*.json
+      if (String(url) === "/config/site.json") {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ home_background_url: "", startup_background_url: "", background_images: ["https://x/a.webp"] }),
+          text: async () => "{}",
+        } as unknown as Response;
+      }
+      throw new Error("演示构建不应发起该请求: " + String(url));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubEnv("VITE_DEMO_BUILD", "true");
+    vi.resetModules();
+    const demo = await import("./site");
+
+    const cfg = await demo.fetchBox("site", "/config/site.json");
+    expect(cfg).not.toBeNull();
+    expect((await cfg!.json()).background_images).toEqual(["https://x/a.webp"]);
+    // 同源绝对路径：站点根，不带 /demo 前缀
+    expect(fetchMock.mock.calls[0][0]).toBe("/config/site.json");
+
+    // 云更新接口：返回"当前版本"，且完全不发请求
+    const rel = await demo.fetchBox("update", "/api/releases/latest");
+    expect(rel).not.toBeNull();
+    const tag = (await rel!.json()).tag_name;
+    expect(tag).toMatch(/^v\d+\.\d+\.\d+$/);
+    // 云更新请求不落到 fetch 上
+    expect(fetchMock.mock.calls.every((c) => String(c[0]) !== "/api/releases/latest")).toBe(true);
+
+    vi.unstubAllEnvs();
+  });
+
+  it("演示构建：未命中的业务接口返回万能空对象而不是 null（页面读 .map/.length 不崩）", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("不应发起请求"); }));
+    vi.stubEnv("VITE_DEMO_BUILD", "true");
+    vi.resetModules();
+    const demo = await import("./site");
+
+    const res = await demo.fetchBox("whatever", "/api/loadouts");
+    // 未命中的 /api/* 走 demoHttpResponse → 万能空对象：可迭代、length 为 0，
+    // 不是 null —— 页面拿到 null 再 .map 会直接抛 TypeError 整页崩。
+    expect(res).not.toBeNull();
+    expect(await res!.json()).toBeDefined();
+
+    vi.unstubAllEnvs();
+  });
+
+  it("演示构建：同源配置拉取失败时回退 null（调用方走内置兜底），不抛错", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("offline");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubEnv("VITE_DEMO_BUILD", "true");
+    vi.resetModules();
+    const demo = await import("./site");
+
+    expect(await demo.fetchBox("site", "/config/site.json")).toBeNull();
+    const st = demo.boxStatus("site")!;
+    expect(st.ok).toBe(false);
+    // 界面只看得到短中文，不带原始错误
+    expect(st.error).toBe("暂时没连上服务器");
+
+    vi.unstubAllEnvs();
   });
 
   it("成功后再次失败时保留上次成功时间戳（at 不被清零）", async () => {
@@ -113,7 +165,6 @@ describe("fetchBox", () => {
 
 describe("remoteSource", () => {
   it("命中记录；10 秒内走缓存只 invoke 一次；invoke 抛错/非数组都返回 null", async () => {
-    // remoteSource 有 10 秒模块级缓存，逐场景重置模块拿干净的 rustCache
     let mod = await (async () => {
       vi.resetModules();
       return import("./site");
@@ -143,18 +194,19 @@ describe("remoteSource", () => {
 describe("sourceLine", () => {
   const atMs = new Date(2024, 0, 1, 9, 5).getTime();
 
-  it("已连接拼 域名 · 时间（含兜底标注），未连接给原因", () => {
-    expect(sourceLine({ ok: true, base: "https://box.lunath.cn", at: atMs })).toBe(
-      "来自 https://box.lunath.cn · 09:05"
+  it("已连接拼 域名 · 时间，未连接给原因", () => {
+    expect(sourceLine({ ok: true, base: "https://lunath.top:8445", at: atMs })).toBe(
+      "来自 https://lunath.top:8445 · 09:05"
     );
     expect(sourceLine({ ok: true, host: "h", at: 0 })).toBe("来自 h");
-    expect(sourceLine({ ok: true, host: "h", at: atMs, fallback_used: true })).toBe(
-      "来自 h · 09:05（旧域名兜底）"
-    );
     // base 优先于 host
     expect(sourceLine({ ok: true, base: "B", host: "H", at: 0 })).toBe("来自 B");
-    expect(sourceLine({ ok: false, error: "请求超时" })).toBe("没连上服务器：请求超时");
+    // 未连接时不带任何原始错误文本（以前会把 reqwest / DNS 报错直接拼上来）
+    expect(sourceLine({ ok: false, error: "请求超时" })).toBe("没连上服务器");
     expect(sourceLine({ ok: false })).toBe("没连上服务器");
+    // 连上了但没有来源域名：整行留空，不渲染孤零零的"来自 "
+    expect(sourceLine({ ok: true }) ).toBe("");
+    expect(sourceLine({ ok: true, error: "ignore me" })).toBe("");
   });
 });
 
@@ -164,31 +216,30 @@ describe("announcementSourceLine", () => {
   it("缓存/陈旧/无缓存/正常四种来源说明", () => {
     expect(
       announcementSourceLine({
-        source: "cache", stale: false, host: "", fallback_used: false,
+        source: "cache", stale: false, host: "",
         fetched_at_ms: atMs, error: "timeout",
       })
-    ).toBe("显示 2024-01-02 09:05的缓存内容，没连上服务器：timeout");
+    ).toBe("显示 2024-01-02 09:05的缓存内容（暂时没连上服务器）");
 
-    // stale=true 即使 source 是 server 也按缓存处理
     expect(
       announcementSourceLine({
-        source: "server", stale: true, host: "h", fallback_used: false,
+        source: "server", stale: true, host: "h",
         fetched_at_ms: atMs, error: "",
       })
-    ).toBe("显示 2024-01-02 09:05的缓存内容，没连上服务器");
+    ).toBe("显示 2024-01-02 09:05的缓存内容（暂时没连上服务器）");
 
     expect(
       announcementSourceLine({
-        source: "none", stale: false, host: "", fallback_used: false,
+        source: "none", stale: false, host: "",
         fetched_at_ms: 0, error: "econnrefused",
       })
-    ).toBe("没有缓存，没连上服务器：econnrefused");
+    ).toBe("暂时没连上服务器");
 
     expect(
       announcementSourceLine({
-        source: "server", stale: false, host: "box.lunath.cn", fallback_used: true,
+        source: "server", stale: false, host: "lunath.top",
         fetched_at_ms: atMs, error: "",
       })
-    ).toBe("来自 box.lunath.cn · 09:05（旧域名兜底）");
+    ).toBe("来自 lunath.top · 09:05");
   });
 });

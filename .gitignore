@@ -1,6 +1,7 @@
 # 依赖与构建产物
 node_modules/
 dist/
+dist-demo/
 build/
 target/
 obj/
@@ -28,14 +29,21 @@ token.txt
 .env*
 secrets/
 
-# 打包产物
+# 打包产物（安装包本体不入库，只有源码）
 发布版/
-*.exe
+Lunath_Box_*.exe
 *.apk
 *.msix
+installer/src-tauri/payload.zip
 
 # 编辑器与系统
 .idea/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# 例外：运行时必须随包分发的第三方二进制（显卡/显示器/反作弊配套工具）
+!前端源码/客户端/nvidiaProfileInspector.exe
+!前端源码/客户端/src-tauri/resources/binaries/**
+!前端源码/客户端/src-tauri/resources/qishui-auth/*.dll
+!前端源码/客户端/src-tauri/resources/qishui-auth/*.node

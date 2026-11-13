@@ -1008,11 +1008,10 @@ export default function CrosshairPage() {
                         overflow="hidden"
                         bg="black"
                       >
-                        <img
-                          src={`/crosshair-presets/${preset.file}`}
+                        <img loading="lazy" src={`/crosshair-presets/${preset.file}`}
                           alt={t(preset.labelKey)}
                           style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-                        />
+                         />
                       </Box>
                       <Text fontSize="xs" fontWeight="medium" color={isActive ? getActiveColor() : textColor}>
                         {t(preset.labelKey)}
@@ -1121,8 +1120,7 @@ export default function CrosshairPage() {
                           bg="black"
                           flexShrink={0}
                         >
-                          <img
-                            src={`/crosshair-presets/${PRESET_IMAGE_STYLES.find(p => p.id === settings.style)?.file || ""}`}
+                          <img loading="lazy" src={`/crosshair-presets/${PRESET_IMAGE_STYLES.find(p => p.id === settings.style)?.file || ""}`}
                             alt=""
                             style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                           />

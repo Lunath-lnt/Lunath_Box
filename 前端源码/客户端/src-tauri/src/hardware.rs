@@ -655,7 +655,7 @@ fn get_active_display_infos() -> Vec<MonitorInfo> {
 }
 
 // 静态硬件信息缓存（不会变化的部分）
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 struct StaticHardwareInfo {
     cpu: CpuInfo,
     gpu_static: Vec<GpuStaticInfo>,
@@ -687,6 +687,74 @@ pub(crate) struct GpuStaticInfo {
     inf_filename: String,
     video_architecture: Option<String>,
     video_memory_type: Option<String>,
+}
+
+
+/// 磁盘级静态硬件快照（v12.8.0 启动提速）。
+///
+/// 冷启动时进程内缓存为空，全量 WMI 抓取约 1.2s 且被初始化锁串行化，
+/// 直接压在启动关键路径上。静态硬件信息在两次启动之间几乎不变，
+/// 落一份 JSON 快照，冷启动先加载快照（毫秒级）立即放行首屏，
+/// 后台再异步刷新真实 WMI 并回写。刷新失败不影响本次启动。
+static DISK_SNAPSHOT_LOADED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// 后台刷新线程绕过快照直抓真实 WMI 的开关
+static SNAPSHOT_BYPASS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn disk_snapshot_path() -> Option<std::path::PathBuf> {
+    dirs::cache_dir().map(|p| p.join("LunathBox").join("hardware_static_snapshot.json"))
+}
+
+fn load_static_snapshot_from_disk() -> Option<StaticHardwareInfo> {
+    if DISK_SNAPSHOT_LOADED.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return None; // 本次会话已尝试过，不重复读盘
+    }
+    let path = disk_snapshot_path()?;
+    let content = std::fs::read_to_string(&path).ok()?;
+    let info: StaticHardwareInfo = serde_json::from_str(&content).ok()?;
+    Some(info)
+}
+
+fn save_static_snapshot_to_disk(info: &StaticHardwareInfo) {
+    if let Some(path) = disk_snapshot_path() {
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Ok(json) = serde_json::to_string(info) {
+            let tmp = path.with_extension("json.tmp");
+            if std::fs::write(&tmp, json).is_ok() {
+                let _ = std::fs::rename(&tmp, &path);
+            }
+        }
+    }
+}
+
+/// 后台刷新：抓真实 WMI 更新进程内缓存并落盘。启动后异步跑，不阻塞任何调用方。
+/// 后台刷新：绕过磁盘快照直接全量抓真实 WMI，更新进程内缓存并回写快照。
+/// 启动后异步跑，不阻塞任何调用方；失败保留旧快照。
+pub fn spawn_background_hardware_refresh() {
+    // 先复位"本次会话已读快照"标志，并打开"绕过快照"开关，
+    // 让刷新线程的 get_static_hardware_info 走真实 WMI 路径。
+    SNAPSHOT_BYPASS.store(true, std::sync::atomic::Ordering::SeqCst);
+    std::thread::Builder::new()
+        .name("hw-refresh".into())
+        .spawn(move || {
+            let result = get_static_hardware_info();
+            SNAPSHOT_BYPASS.store(false, std::sync::atomic::Ordering::SeqCst);
+            match result {
+                Ok(info) => {
+                    // get_static_hardware_info 内部已按 LHM 就绪策略写缓存并落盘；
+                    // 若因 LHM 未就绪没写正式缓存，这里也强制落盘一份快照供下次冷启动。
+                    if crate::sensor::LHM_EVER_SUCCEEDED.load(std::sync::atomic::Ordering::Relaxed) {
+                        // 已在正常路径落盘，无需重复
+                    } else {
+                        save_static_snapshot_to_disk(&info);
+                    }
+                    log::info!("后台硬件刷新完成，磁盘快照已更新");
+                }
+                Err(e) => log::debug!("后台硬件刷新失败（保留旧快照）: {:?}", e),
+            }
+        })
+        .ok();
 }
 
 static STATIC_HARDWARE_CACHE: Mutex<Option<StaticHardwareInfo>> = Mutex::new(None);
@@ -1541,6 +1609,16 @@ fn get_static_hardware_info() -> Result<StaticHardwareInfo, HardwareError> {
         return Ok(info);
     }
 
+    // 磁盘快照兜底（v12.8.0 启动提速）：进程内两级缓存都 miss 时，
+    // 先用上次启动落盘的静态快照立即返回（毫秒级），把全量 WMI 从启动关键路径上摘掉。
+    // 后台刷新线程稍后用真实 WMI 更新缓存并回写快照。
+    if !SNAPSHOT_BYPASS.load(std::sync::atomic::Ordering::SeqCst) {
+    if let Some(info) = load_static_snapshot_from_disk() {
+        log::info!("使用磁盘快照快速返回静态硬件信息（后台稍后刷新）");
+        return Ok(info);
+    }
+    }
+
     // 序列化首次初始化，防止并发重复获取
     let _init_guard = HARDWARE_INIT_LOCK.lock().unwrap();
 
@@ -1979,6 +2057,8 @@ fn get_static_hardware_info() -> Result<StaticHardwareInfo, HardwareError> {
         *cache = Some(static_info.clone());
         // 正式缓存已经有了，临时缓存立刻作废，避免过期数据被后续请求命中。
         *PROVISIONAL_HARDWARE_CACHE.lock().unwrap() = None;
+        // 同步落盘一份快照，供下次冷启动快速放行（写临时文件再原子改名，避免半写损坏）。
+        save_static_snapshot_to_disk(&static_info);
     } else {
         // 不写正式缓存，但写一份 3 秒的临时缓存：把启动瞬间的并发全量抓取合并成一轮。
         *PROVISIONAL_HARDWARE_CACHE.lock().unwrap() =

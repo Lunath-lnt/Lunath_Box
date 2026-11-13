@@ -24,6 +24,7 @@ mod display_cache;
 mod display_filter;
 mod downloader;
 mod download_accelerator;
+mod bridge_server;
 mod smtc;
 mod anticheat;
 mod game_fps;
@@ -447,6 +448,14 @@ pub fn run() {
                 }
             });
 
+            // 启动浏览器扩展桥接服务（固定回环端口，接收扩展下载请求）
+            let bridge_app = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                if let Err(e) = bridge_server::start(bridge_app).await {
+                    log::warn!("[Bridge] 启动失败: {}", e);
+                }
+            });
+
             // 手机远程监控：若上次开启则自动重开局域网 HTTP 服务
             remote_monitor::restore_on_startup(app.handle());
 
@@ -555,27 +564,10 @@ pub fn run() {
             // 三角洲战绩分析：启动时恢复持久化登录 cookie（保持扫码登录态）
             df_stats::restore_cookies_from_disk();
 
-            // Main window: intercept taskbar Close / Alt+F4 → hide instead of destroy，
-            // 并通知前端窗口可见性变化（最小化/隐藏到托盘时暂停动态背景视频，降低 CPU 占用）
-            if let Some(main_window) = app.get_webview_window("main") {
-                let main_clone = main_window.clone();
-                main_window.on_window_event(move |event| {
-                    match event {
-                        tauri::WindowEvent::CloseRequested { api, .. } => {
-                            log::info!("[EXIT] 主窗口 CloseRequested → 隐藏到托盘（不是退出）");
-                            api.prevent_close();
-                            main_window::save_current_position(&main_clone.app_handle());
-                            let _ = main_clone.hide();
-                            emit_main_visibility(&main_clone.app_handle(), false);
-                        }
-                        tauri::WindowEvent::Resized(_) => {
-                            let minimized = main_clone.is_minimized().unwrap_or(false);
-                            emit_main_visibility(&main_clone.app_handle(), !minimized);
-                        }
-                        _ => {}
-                    }
-                });
-            }
+            // Main window: 关闭 → 隐藏到托盘（不是退出）、尺寸变化 → 回灌可见性、尺寸兜底。
+            // 这套接线抽到 main_window::wire_main_window，白屏自愈重建主窗口时复用同一份，
+            // 否则重建出来的窗口点关闭会变成真退出。
+            main_window::wire_main_window(app.handle());
 
             // 白屏兜底守护（#35）：OS 真实可见性回灌 + 前端心跳看门狗 + WebView2 进程异常自恢复
             webview_guard::init(app.handle());
@@ -635,6 +627,9 @@ pub fn run() {
                     // 正常启动：确保非跳过任务栏、恢复上次位置（无记录则居中）、正常显示
                     let _ = main_window.set_skip_taskbar(false);
                     main_window::restore_position(app.handle());
+                    // 白盒兜底：真机上出现过可见主窗只有 197x33 的情况，显示前纠正
+                    // （实现见 main_window::enforce_min_size，重建窗口时复用同一份）
+                    main_window::enforce_min_size(app.handle());
                     let _ = main_window.show();
                     emit_main_visibility(app.handle(), true);
                     log::info!("正常启动：主窗口已显示");
@@ -706,6 +701,9 @@ pub fn run() {
             screenshot::init_from_store(app.handle());
             // 定时清理按用户设定的节奏在后台补跑一次
             guardkit::spawn_autoclean(app.handle().clone());
+            // 启动提速（v12.8.0）：后台线程刷新真实硬件信息并回写磁盘快照，
+            // 首屏硬件卡用快照立即放行，不阻塞启动（spawn_background_hardware_refresh 内部自节流）。
+            hardware::spawn_background_hardware_refresh();
             // 监控中心：常驻采样线程（2 秒一次），为温度曲线、占用排行、泄漏与 I/O 告警供数
             monitor_center::spawn(app.handle().clone());
             // 安全中心：每 30 秒比对一次启动项与 Hosts 基线，发现改动只报警不自动处置
@@ -738,6 +736,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
         webview_guard::webview_beat,
+        webview_guard::webview_recovery_status,
         announcement::get_announcements,
         site::remote_sources,
         announcement::get_important_announcements,
@@ -895,6 +894,8 @@ pub fn run() {
         download_accelerator::accel_scan_unfinished,
         download_accelerator::accel_open_file,
         download_accelerator::accel_reveal_file,
+        download_accelerator::accel_history,
+        download_accelerator::accel_history_clear,
         optimization::optimize_memory,
         optimization::get_memory_status,
         optimization::kill_wallpaper_engine,

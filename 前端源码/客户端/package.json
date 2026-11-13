@@ -1,6 +1,7 @@
 {
   "name": "lunathbox",
-  "version": "12.7.0",
+  "version": "12.8.1",
+
   "private": true,
   "type": "module",
   "license": "GPL-3.0",
@@ -22,7 +23,8 @@
     "msix": "powershell -NoProfile -ExecutionPolicy Bypass -File msix/build-msix.ps1",
     "msix:install": "powershell -NoProfile -ExecutionPolicy Bypass -File msix/install-msix.ps1",
     "prepare": "husky",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:demo": "vite build --mode demo --outDir dist-demo"
   },
   "dependencies": {
     "@chakra-ui/react": "^2.10.9",

@@ -32,9 +32,6 @@ pub struct AnnouncementResponse {
     /// 在线成功时实际用到的基址
     #[serde(default)]
     pub host: String,
-    /// 在线成功时是否走了第二个基址
-    #[serde(default)]
-    pub fallback_used: bool,
     /// 数据抓取成功的 epoch 毫秒；缓存兜底时保留原抓取时间
     #[serde(default)]
     pub fetched_at_ms: u64,
@@ -129,7 +126,6 @@ pub async fn fetch_announcements() -> Result<AnnouncementResponse, String> {
         serde_json::from_str(&text).map_err(|e| format!("JSON parse error: {}", e))?;
     data.source = "network".to_string();
     data.stale = false;
-    data.fallback_used = host != crate::site::BASES[0];
     data.host = host;
     data.fetched_at_ms = now_ms();
     data.error.clear();
@@ -159,7 +155,6 @@ pub async fn get_announcements() -> AnnouncementResponse {
                 data.source = "cache".to_string();
                 data.stale = true;
                 data.host.clear();
-                data.fallback_used = false;
                 data.error = e;
                 let cache = get_memory_cache();
                 cache.write().await.set(data.clone());
@@ -169,7 +164,6 @@ pub async fn get_announcements() -> AnnouncementResponse {
                     source: "none".to_string(),
                     stale: false,
                     host: String::new(),
-                    fallback_used: false,
                     fetched_at_ms: 0,
                     error: e,
                     ..AnnouncementResponse::default()

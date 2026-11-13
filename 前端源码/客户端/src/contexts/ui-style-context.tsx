@@ -1,9 +1,17 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { store } from "@/lib/store";
 
-export type UiStyle = "classic" | "dock" | "console" | "mosaic" | "paper" | "glass" | "split";
+export type UiStyle = "classic" | "dock" | "console" | "mosaic" | "paper" | "glass";
 
 export interface UiStyleMeta {
   id: UiStyle;
@@ -14,13 +22,42 @@ export interface UiStyleMeta {
 }
 
 export const UI_STYLES: UiStyleMeta[] = [
-  { id: "classic", name: "经典侧栏", desc: "现有布局：左侧悬浮图标栏 + 顶部标题栏", swatch: ["#3B82F6", "#E5E7EB", "#FFFFFF"] },
-  { id: "dock", name: "悬浮坞", desc: "底部胶囊工具坞，内容全宽铺开，把宽度让给页面", swatch: ["#8B5CF6", "#111827", "#F9FAFB"] },
-  { id: "console", name: "任务控制台", desc: "左侧分组导航 + 等宽字体 + 底部状态栏，像一台调参台", swatch: ["#22D3EE", "#0F172A", "#1E293B"] },
-  { id: "mosaic", name: "磁贴墙", desc: "顶部分段导航，主页改成大磁贴墙，搜索优先", swatch: ["#F59E0B", "#FEF3C7", "#1F2937"] },
-  { id: "paper", name: "素纸", desc: "极窄文字导航、大留白、无玻璃拟态，只留排版", swatch: ["#0F766E", "#FAFAF9", "#A8A29E"] },
-  { id: "glass", name: "次元玻璃", desc: "竖排图标胶囊侧栏 + 全站壁纸透出 + 卡片统一毛玻璃", swatch: ["#F375B5", "#DBEAFE", "#FFFFFF"] },
-  { id: "split", name: "左右分栏", desc: "左侧窄导航常驻，右侧内容区铺满，适合宽屏幕操作", swatch: ["#0EA5E9", "#F8FAFC", "#1E293B"] },
+  {
+    id: "classic",
+    name: "经典侧栏",
+    desc: "现有布局：左侧悬浮图标栏 + 顶部标题栏",
+    swatch: ["#3B82F6", "#E5E7EB", "#FFFFFF"],
+  },
+  {
+    id: "dock",
+    name: "悬浮坞",
+    desc: "底部胶囊工具坞，内容全宽铺开，把宽度让给页面",
+    swatch: ["#8B5CF6", "#111827", "#F9FAFB"],
+  },
+  {
+    id: "console",
+    name: "任务控制台",
+    desc: "左侧分组导航 + 等宽字体 + 底部状态栏，像一台调参台",
+    swatch: ["#22D3EE", "#0F172A", "#1E293B"],
+  },
+  {
+    id: "mosaic",
+    name: "磁贴墙",
+    desc: "顶部分段导航，主页改成大磁贴墙，搜索优先",
+    swatch: ["#F59E0B", "#FEF3C7", "#1F2937"],
+  },
+  {
+    id: "paper",
+    name: "素纸",
+    desc: "极窄文字导航、大留白、无玻璃拟态，只留排版",
+    swatch: ["#0F766E", "#FAFAF9", "#A8A29E"],
+  },
+  {
+    id: "glass",
+    name: "次元玻璃",
+    desc: "竖排图标胶囊侧栏 + 全站壁纸透出 + 卡片统一毛玻璃",
+    swatch: ["#F375B5", "#DBEAFE", "#FFFFFF"],
+  },
 ];
 
 /**

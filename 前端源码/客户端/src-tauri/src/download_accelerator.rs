@@ -8,11 +8,11 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicI32, AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicI64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 use tokio_util::sync::CancellationToken;
 
@@ -61,6 +61,11 @@ pub struct TaskEntry {
     pub error_message: Mutex<String>,
     /// 创建序号（任务注册表裁剪时用作新旧排序，值仅在同锁访问下读写）
     pub created_seq: u64,
+    /// 任务开始时间（用于历史记录的耗时统计）
+    pub started_at: Instant,
+    /// 用户是否点了「移除任务」：用于把「取消」和「暂停」区分开，
+    /// 只有真正的取消才写一条历史记录。
+    pub explicit_cancel: AtomicBool,
     cancel: Mutex<CancellationToken>,
 }
 
@@ -114,6 +119,141 @@ pub struct AccelTaskSnapshot {
     pub status: i32,
     pub error_message: String,
     pub segments: Vec<SegmentDto>,
+}
+
+// ---------------------------------------------------------------------------
+// 历史下载记录（持久化到客户端数据目录 %LOCALAPPDATA%\LunathBox\download-history.json）
+// ---------------------------------------------------------------------------
+
+/// 历史记录最多保留条数（超出后丢弃最旧的）。
+const MAX_HISTORY_ROWS: usize = 200;
+
+/// 历史记录状态：completed=已完成，cancelled=已取消，failed=失败。
+pub const HISTORY_STATUS_COMPLETED: &str = "completed";
+pub const HISTORY_STATUS_CANCELLED: &str = "cancelled";
+pub const HISTORY_STATUS_FAILED: &str = "failed";
+
+/// 一条历史下载记录（序列化给前端，字段 camelCase）。
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadHistoryItem {
+    /// 任务 id（文件名）。
+    pub id: String,
+    /// 文件名。
+    pub file_name: String,
+    /// 来源 URL。
+    pub url: String,
+    /// 文件大小（字节；未知时为 0）。
+    pub size: i64,
+    /// 耗时（秒）。
+    pub elapsed_sec: u64,
+    /// 完成时间（Unix 毫秒）。
+    pub finished_at: i64,
+    /// 终态：completed / cancelled / failed。
+    pub status: String,
+    /// 保存目录（用于「打开所在文件夹」）。
+    pub save_dir: String,
+}
+
+/// 历史记录文件所在目录：%LOCALAPPDATA%\LunathBox
+fn history_dir() -> PathBuf {
+    dirs::data_local_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("LunathBox")
+}
+
+/// 历史记录文件：%LOCALAPPDATA%\LunathBox\download-history.json
+fn history_path() -> PathBuf {
+    history_dir().join("download-history.json")
+}
+
+/// 当前 Unix 毫秒时间戳。
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+/// 读取全部历史记录。文件缺失或损坏时返回空列表（不 panic）。
+fn read_history() -> Vec<DownloadHistoryItem> {
+    let Ok(text) = std::fs::read_to_string(history_path()) else {
+        return Vec::new();
+    };
+    serde_json::from_str::<Vec<DownloadHistoryItem>>(&text).unwrap_or_default()
+}
+
+/// 把一条历史记录并入已有列表：同 id 覆盖，新记录排最前，最多保留 MAX_HISTORY_ROWS 条。
+///
+/// 抽成纯函数是为了能直接测「去重 / 排序 / 截断」这三件事，
+/// 不必真的往磁盘上写。
+fn merge_history_item(
+    mut rows: Vec<DownloadHistoryItem>,
+    item: DownloadHistoryItem,
+) -> Vec<DownloadHistoryItem> {
+    // 同 id 的记录覆盖（任务重试/重名时不要出现两条一样的）
+    rows.retain(|r| r.id != item.id);
+    rows.insert(0, item);
+    if rows.len() > MAX_HISTORY_ROWS {
+        rows.truncate(MAX_HISTORY_ROWS);
+    }
+    rows
+}
+
+/// 把一条历史记录写入磁盘（最新在前，保留最近 MAX_HISTORY_ROWS 条）。
+///
+/// 写盘失败只记日志，不 panic —— 历史记录是辅助信息，不能因为它把下载流程带崩。
+fn write_history_item(item: DownloadHistoryItem) {
+    let dir = history_dir();
+    if std::fs::create_dir_all(&dir).is_err() {
+        log::info!("[accel] 创建历史目录失败，跳过历史记录写入");
+        return;
+    }
+    let rows = merge_history_item(read_history(), item);
+    let Ok(text) = serde_json::to_string_pretty(&rows) else {
+        return;
+    };
+    if let Err(e) = std::fs::write(history_path(), text) {
+        log::info!("[accel] 写入下载历史失败: {e}");
+    }
+}
+
+/// 任务结束时记一条历史（完成 / 取消 / 失败都走这里）。
+fn record_history(entry: &TaskEntry, status: &str, size: i64) {
+    let elapsed = entry.started_at.elapsed().as_secs();
+    write_history_item(DownloadHistoryItem {
+        id: entry.id.clone(),
+        file_name: entry.file_name.clone(),
+        url: entry.url.clone(),
+        size: size.max(0),
+        elapsed_sec: elapsed,
+        finished_at: now_ms(),
+        status: status.to_string(),
+        save_dir: entry.save_dir.to_string_lossy().into_owned(),
+    });
+}
+
+/// 读取历史记录（按完成时间倒序，最多 limit 条）。
+#[tauri::command]
+pub async fn accel_history(limit: Option<usize>) -> Vec<DownloadHistoryItem> {
+    let mut rows = read_history();
+    rows.sort_by(|a, b| b.finished_at.cmp(&a.finished_at));
+    match limit {
+        Some(n) => rows.into_iter().take(n).collect(),
+        None => rows,
+    }
+}
+
+/// 清空历史记录。
+#[tauri::command]
+pub async fn accel_history_clear() -> Result<(), String> {
+    let dir = history_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    let path = history_path();
+    if path.exists() {
+        std::fs::remove_file(&path).map_err(|e| format!("清空下载历史失败: {e}"))?;
+    }
+    Ok(())
 }
 
 fn snapshot(entry: &TaskEntry, speed_bps: i64, segments: Vec<SegmentDto>) -> AccelTaskSnapshot {
@@ -252,6 +392,8 @@ pub async fn accel_start(
         status: AtomicI32::new(5),
         error_message: Mutex::new(String::new()),
         created_seq: SEQ.fetch_add(1, Ordering::Relaxed),
+        started_at: Instant::now(),
+        explicit_cancel: AtomicBool::new(false),
         cancel: Mutex::new(CancellationToken::new()),
     });
     tasks().lock().unwrap().insert(entry.id.clone(), entry.clone());
@@ -325,6 +467,8 @@ pub async fn accel_resume(app: AppHandle, id: String) -> Result<(), String> {
                 status: AtomicI32::new(5),
                 error_message: Mutex::new(String::new()),
                 created_seq: SEQ.fetch_add(1, Ordering::Relaxed),
+                started_at: Instant::now(),
+                explicit_cancel: AtomicBool::new(false),
                 cancel: Mutex::new(CancellationToken::new()),
             });
             tasks().lock().unwrap().insert(entry.id.clone(), entry.clone());
@@ -366,6 +510,11 @@ pub async fn accel_cancel(id: String) -> Result<(), String> {
         Some(entry) => {
             entry.token().cancel();
             entry.status.store(4, Ordering::Relaxed);
+            // 标记为「用户主动取消」：worker 的暂停分支据此不写历史记录
+            entry.explicit_cancel.store(true, Ordering::Relaxed);
+            // 写一条「已取消」历史（写盘失败不影响取消流程）
+            let done = entry.downloaded_bytes.load(Ordering::Relaxed);
+            record_history(&entry, HISTORY_STATUS_CANCELLED, done);
             // 持久层立即清理：worker 后续的段进度写入因行不存在静默失效
             // （与 epoch 守卫同语义），不会复活已删除任务。
             let _ = remove_state_rows(&entry.id).await;
@@ -598,6 +747,8 @@ async fn run_task(
             if !info.last_modified.is_empty() {
                 apply_server_mtime(&entry.final_path, &info.last_modified);
             }
+            // 写一条「已完成」历史（写盘失败不影响下载结果）
+            record_history(&entry, HISTORY_STATUS_COMPLETED, entry.downloaded_bytes.load(Ordering::Relaxed));
             emit_snapshot(&app, &entry, 0, full_segments(done));
             prune_finished_tasks();
         }
@@ -607,6 +758,8 @@ async fn run_task(
             {
                 // 暂停：从持久层读回真实分段布局推送前端。
                 // 推空数组会让 UI 回退成"整文件单块"，视觉上所有线程合并成一个。
+                // 用户主动取消时历史已在 accel_cancel 里写过，这里不重复写；
+                // 纯暂停则完全不写历史（任务还在，可继续下载）。
                 entry.status.store(2, Ordering::Relaxed);
                 let segs = match db.load_segments(&entry.id).await {
                     Ok(rows) => rows,
@@ -648,6 +801,9 @@ async fn run_task(
                             return;
                         }
                         entry.status.store(STATUS_COMPLETED, Ordering::Relaxed);
+                        entry.downloaded_bytes.store(bytes as i64, Ordering::Relaxed);
+                        // 写一条「已完成」历史
+                        record_history(&entry, HISTORY_STATUS_COMPLETED, bytes as i64);
                         emit_snapshot(&app, &entry, 0, Vec::new());
                         prune_finished_tasks();
                         return;
@@ -924,6 +1080,11 @@ async fn finalize_file(temp: &std::path::Path, dest: &std::path::Path) -> std::i
 async fn finish_error(app: &AppHandle, entry: &Arc<TaskEntry>, msg: String) {
     *entry.error_message.lock().unwrap() = msg;
     entry.status.store(4, Ordering::Relaxed);
+    // 失败也记一条历史，但用户主动取消的已经在 accel_cancel 写过，不重复写
+    if !entry.explicit_cancel.load(Ordering::Relaxed) {
+        let done = entry.downloaded_bytes.load(Ordering::Relaxed);
+        record_history(entry, HISTORY_STATUS_FAILED, done);
+    }
     emit_snapshot(app, entry, 0, Vec::new());
     prune_finished_tasks();
 }
@@ -970,4 +1131,101 @@ fn full_segments(total: i64) -> Vec<SegmentDto> {
 fn emit_snapshot(app: &AppHandle, entry: &Arc<TaskEntry>, speed_bps: i64, segments: Vec<SegmentDto>) {
     let snap = snapshot(entry, speed_bps, segments);
     let _ = app.emit(PROGRESS_EVENT, &snap);
+}
+
+// ---------------------------------------------------------------------------
+// 测试
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn item(id: &str, finished_at: i64) -> DownloadHistoryItem {
+        DownloadHistoryItem {
+            id: id.to_string(),
+            file_name: format!("{id}.bin"),
+            url: format!("https://example.com/{id}"),
+            size: 1024,
+            elapsed_sec: 10,
+            finished_at,
+            status: HISTORY_STATUS_COMPLETED.to_string(),
+            save_dir: "C:\\Users\\me\\Downloads".to_string(),
+        }
+    }
+
+    #[test]
+    fn 新记录排在最前() {
+        // 落盘顺序 = 写入顺序（新的插在最前），读取时 accel_history 再按完成时间排序
+        let rows = merge_history_item(vec![item("a", 1), item("b", 2)], item("c", 3));
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[0].id, "c");
+        assert_eq!(rows[1].id, "a");
+        assert_eq!(rows[2].id, "b");
+    }
+
+    #[test]
+    fn 同_id_记录覆盖而不是追加两条() {
+        let mut old = item("a", 1);
+        old.status = HISTORY_STATUS_CANCELLED.to_string();
+        let mut fresh = item("a", 9);
+        fresh.status = HISTORY_STATUS_COMPLETED.to_string();
+        let rows = merge_history_item(vec![old], fresh);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].status, HISTORY_STATUS_COMPLETED);
+        assert_eq!(rows[0].finished_at, 9);
+    }
+
+    #[test]
+    fn 超过上限时截断到最近_200_条() {
+        let rows: Vec<DownloadHistoryItem> = (0..MAX_HISTORY_ROWS + 30)
+            .map(|i| item(&format!("f{i}"), i as i64))
+            .collect();
+        // 先确认写入前本来就超过上限
+        assert!(rows.len() > MAX_HISTORY_ROWS);
+        let merged = merge_history_item(rows, item("new", 9999));
+        assert_eq!(merged.len(), MAX_HISTORY_ROWS);
+        // 最新的在最前，被丢掉的是末尾最旧的那批（f199 及以后）
+        assert_eq!(merged[0].id, "new");
+        assert_eq!(merged[MAX_HISTORY_ROWS - 1].id, "f198");
+        assert!(!merged.iter().any(|r| r.id == "f199"));
+        assert!(!merged.iter().any(|r| r.id == "f229"));
+    }
+
+    #[test]
+    fn 历史记录能序列化成前端要的字段名() {
+        let row = item("x", 42);
+        let json = serde_json::to_value(&row).expect("序列化失败");
+        // Rust 侧是 snake_case 字段，前端拿到的是 camelCase
+        assert_eq!(json["fileName"], "x.bin");
+        assert_eq!(json["elapsedSec"], 10);
+        assert_eq!(json["finishedAt"], 42);
+        assert_eq!(json["saveDir"], "C:\\Users\\me\\Downloads");
+        assert_eq!(json["status"], "completed");
+    }
+
+    #[test]
+    fn 历史记录能反序列化回读() {
+        let raw = r#"[
+            {"id":"a","fileName":"a.zip","url":"https://x/a.zip","size":10,
+             "elapsedSec":3,"finishedAt":100,"status":"completed","saveDir":"C:\\d"}
+        ]"#;
+        let rows: Vec<DownloadHistoryItem> = serde_json::from_str(raw).expect("反序列化失败");
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id, "a");
+        assert_eq!(rows[0].file_name, "a.zip");
+        assert_eq!(rows[0].size, 10);
+        assert_eq!(rows[0].elapsed_sec, 3);
+    }
+
+    #[test]
+    fn 磁盘上的历史文件损坏时按空列表处理() {
+        // read_history 读的是真实路径；这里只验证解析坏 JSON 的行为
+        let bad = "{ not json";
+        let parsed: Result<Vec<DownloadHistoryItem>, _> = serde_json::from_str(bad);
+        assert!(parsed.is_err());
+        // 生产代码用的是 unwrap_or_default，坏文件不会带崩下载流程
+        let rows: Vec<DownloadHistoryItem> = parsed.unwrap_or_default();
+        assert!(rows.is_empty());
+    }
 }

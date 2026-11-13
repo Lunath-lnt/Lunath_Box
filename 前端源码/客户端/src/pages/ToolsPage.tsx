@@ -611,7 +611,11 @@ function OfficialToolSection({
         </Text>
         <Text fontSize={"2xs"} color={descColor} title={recFrom ? sourceLine({ ok: recFrom.ok, host: recFrom.host, last_ok_ms: recFrom.last_ok_ms, error: recFrom.error }) : ""}>
           {catCount("all")}
-          {usingBuiltin ? t("tools.recSourceBuiltin") || "· 内置列表，没连上服务器" : recFrom?.ok ? "· " + sourceLine({ ok: true, host: recFrom.host, last_ok_ms: recFrom.last_ok_ms }) : ""}
+          {usingBuiltin
+            ? t("tools.recSourceBuiltin") || "· 内置列表"
+            : recFrom?.ok
+              ? "· " + sourceLine({ ok: true, host: recFrom.host, last_ok_ms: recFrom.last_ok_ms })
+              : ""}
         </Text>
         <Box flex={1} />
         <InputGroup size="sm" maxW={"240px"}>
@@ -975,7 +979,7 @@ function PeripheralDriverCard({ driver }: { driver: PeripheralDriver }) {
       <VStack align="start" spacing={3} h="full">
         <Flex h={12} w={12} align="center" justify="center" borderRadius="lg" bg={iconBoxBg} overflow="hidden">
           {src ? (
-            <img src={src} alt={driver.name} style={{ width: 28, height: 28, objectFit: "contain" }} />
+            <img loading="lazy" src={src} alt={driver.name} style={{ width: 28, height: 28, objectFit: "contain" }}  />
           ) : (
             <Box
               w={7}

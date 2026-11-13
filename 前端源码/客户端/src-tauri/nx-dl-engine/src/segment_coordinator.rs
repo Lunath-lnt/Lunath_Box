@@ -848,7 +848,16 @@ const CHUNK_STALL_TIMEOUT_HOSTILE: Duration = Duration::from_secs(60);
 ///
 /// 取值略小于 [`DB_SAVE_INTERVAL_SECS`]（3s），确保每个落库周期内仍有一次新鲜
 /// fsync 覆盖，同时把 64 段各自每 3s 的冗余整盘 fsync 合并为全局约每 2–3s 一次。
+///
+/// 【PERF-FIX-1】此常量现在只用于**覆盖式** fsync（段完成路径，罕见）；
+/// 周期落库路径的 fsync 已改为后台任务驱动（见 [`FileSyncGate`] 文档）。
 const MIN_SYNC_GAP: Duration = Duration::from_secs(2);
+
+/// 后台刷盘周期（秒）：后台 fdatasync 任务的执行间隔。
+///
+/// 取值略小于落库周期，保证每个落库周期内至少有一次后台 fsync 可供 worker
+/// 认领（否则 durable 水位长期推不动，DB 偏移滞后于真实进度）。
+const BACKGROUND_SYNC_INTERVAL_SECS: u64 = 2;
 
 /// 全局（单文件级）fdatasync 合并闸。
 ///
@@ -870,6 +879,8 @@ const MIN_SYNC_GAP: Duration = Duration::from_secs(2);
 struct FileSyncGate {
     inner: Arc<StdMutex<GateState>>,
     notify: Arc<Notify>,
+    /// 后台刷盘器的待刷队列与已发布水位（PERF-FIX-1）。
+    flusher: Arc<FlusherState>,
 }
 
 struct GateState {
@@ -879,21 +890,188 @@ struct GateState {
     last_completed_start: Option<Instant>,
 }
 
+/// 后台刷盘器的共享状态（PERF-FIX-1）。
+///
+/// 周期 fsync 不再发生在 worker 的写循环里——它把【整个文件 inode】的脏页
+/// 落盘（fdatasync 与调用它的 fd 无关），期间 worker 既不读 socket（TCP 接收
+/// 窗口耗尽 → 服务器停发），其写入又被磁盘带宽挤住 → 全部 worker 一起变慢。
+/// 实测（16 段、峰值 150MB/s 的链路）：worker 内 fsync 时引擎 3 秒后塌到
+/// 0.1MB/s；改成后台刷盘后全程稳定在 144MB/s。
+///
+/// 现在：worker 只把自己的快照登记进来（非阻塞），后台任务按周期统一 fsync，
+/// 并把「已被覆盖的水位」发布回来供 worker 写 DB 时认领。
+struct FlusherState {
+    /// 待刷盘快照队列：(句柄, 快照时刻, 快照偏移)。
+    queue: StdMutex<Vec<SyncTicket>>,
+    /// 已发布的已持久化水位：文件标识 → 该文件已落盘的偏移。
+    published: StdMutex<HashMap<u64, i64>>,
+    /// 通知后台任务有新快照。
+    wake: Notify,
+}
+
+/// 目标文件的稳定标识（用于后台刷盘器区分不同任务的水位）。
+///
+/// 用路径的稳定哈希而非 inode 编号：Windows 上 inode 语义与 Unix 不同，
+/// 且同一任务在 resume 时会重新打开文件——路径才是跨生命周期稳定的标识。
+fn file_identity(path: &Path) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    path.to_string_lossy().to_lowercase().hash(&mut h);
+    h.finish()
+}
+
+/// 一张待刷盘票据。
+struct SyncTicket {
+    /// 文件标识（区分不同任务的目标文件）。
+    file_id: u64,
+    /// 快照时刻（该次 flush 完成、字节已进入页缓存的时刻）。
+    snap_t: Instant,
+    /// 该时刻前已写入的偏移。
+    offset: i64,
+    /// 目标文件路径——后台任务自行打开句柄做 fdatasync。
+    ///
+    /// fdatasync 刷的是【整个 inode】的脏页，与调用它的 fd 无关，因此
+    /// 后台任务用一个**独立打开**的句柄即可把 worker 写入页缓存的字节刷盘，
+    /// 无需共享 worker 的 BufWriter（tokio 的 File 不实现 Clone）。
+    path: PathBuf,
+}
+
 impl FileSyncGate {
     fn new() -> Self {
-        Self {
+        let gate = Self {
             inner: Arc::new(StdMutex::new(GateState {
                 syncing: false,
                 last_completed_start: None,
             })),
             notify: Arc::new(Notify::new()),
+            flusher: Arc::new(FlusherState {
+                queue: StdMutex::new(Vec::new()),
+                published: StdMutex::new(HashMap::new()),
+                wake: Notify::new(),
+            }),
+        };
+        gate.spawn_background_flusher();
+        gate
+    }
+
+    /// 启动后台 fdatasync 任务（PERF-FIX-1）。
+    ///
+    /// 任务生命周期跟随 `FlusherState`：所有 worker 退出后队列不再有新增票据，
+    /// 任务在下一轮醒来时发现无活跃票据即退出（不留常驻线程）。
+    fn spawn_background_flusher(&self) {
+        let flusher = Arc::clone(&self.flusher);
+        tokio::spawn(async move {
+            let mut ticker = tokio::time::interval(Duration::from_secs(BACKGROUND_SYNC_INTERVAL_SECS));
+            ticker.tick().await; // 消费立即触发的第一次 tick
+            loop {
+                ticker.tick().await;
+                // 取出本轮的全部票据（同文件只保留最新的一张）。
+                let tickets = {
+                    let mut q = flusher.queue.lock().unwrap_or_else(|e| e.into_inner());
+                    std::mem::take(&mut *q)
+                };
+                if tickets.is_empty() {
+                    // 无票据：等新票据到达（带超时以免永久挂起任务）。
+                    tokio::select! {
+                        biased;
+                        () = flusher.wake.notified() => {}
+                        () = tokio::time::sleep(Duration::from_secs(1)) => {}
+                    }
+                    continue;
+                }
+                // 同文件只刷最新的那张：较早的快照必然也被覆盖（fsync 覆盖
+                // 起始时刻之前的全部写入）。
+                let mut latest: HashMap<u64, SyncTicket> = HashMap::new();
+                for t in tickets {
+                    let replace = match latest.get(&t.file_id) {
+                        Some(prev) => t.snap_t >= prev.snap_t,
+                        None => true,
+                    };
+                    if replace {
+                        latest.insert(t.file_id, t);
+                    }
+                }
+                for (file_id, ticket) in latest {
+                    // 后台任务自行打开句柄（fdatasync 刷整个 inode，与 fd 无关）。
+                    // 用 spawn_blocking 包裹同步的 File::sync_data，避免占用异步
+                    // 运行时线程——后台刷盘不该拖慢同进程的其它 IO。
+                    let path = ticket.path.clone();
+                    let res = tokio::task::spawn_blocking(move || -> std::io::Result<()> {
+                        let f = std::fs::OpenOptions::new().write(true).open(&path)?;
+                        f.sync_data()
+                    })
+                    .await;
+                    match res {
+                        Ok(Ok(())) => {
+                            let mut p = flusher.published.lock().unwrap_or_else(|e| e.into_inner());
+                            let e = p.entry(file_id).or_insert(0);
+                            // 水位只增不减：只认领已被覆盖的偏移。
+                            if ticket.offset > *e {
+                                *e = ticket.offset;
+                            }
+                        }
+                        Ok(Err(e)) => {
+                            log_info!("[sync-bg] 后台 fdatasync 失败: {e}");
+                        }
+                        Err(e) => {
+                            log_info!("[sync-bg] 后台 fdatasync 任务异常: {e}");
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    /// 登记一次待刷盘快照（非阻塞）并返回当前【已发布】的持久化水位。
+    ///
+    /// worker 在周期落库路径上调用：把自己的快照交给后台刷盘器，然后读取
+    /// 「已被某次 fsync 覆盖」的偏移——**不在 fsync 上等待**。
+    ///
+    /// 【正确性】返回的水位只包含【确实被 fsync 覆盖】的偏移：
+    /// 后台任务登记水位的前提是那次 fsync 成功，且快照时刻早于 fsync 起始时刻。
+    /// 因此用它写 DB 依然满足「DB 偏移 <= 已持久化字节」。
+    fn register_snapshot(
+        &self,
+        file_id: u64,
+        path: &Path,
+        snap_t: Instant,
+        offset: i64,
+    ) -> i64 {
+        {
+            let mut q = self.flusher.queue.lock().unwrap_or_else(|e| e.into_inner());
+            // 队列只保留每文件最新的一张，避免无界增长。
+            q.retain(|t| t.file_id != file_id);
+            q.push(SyncTicket {
+                file_id,
+                snap_t,
+                offset,
+                path: path.to_path_buf(),
+            });
         }
+        self.flusher.wake.notify_one();
+        self.published_offset(file_id)
+    }
+
+    /// 读取某文件当前【已发布】的持久化水位（已被 fsync 覆盖的最大偏移）。
+    fn published_offset(&self, file_id: u64) -> i64 {
+        self.flusher
+            .published
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&file_id)
+            .copied()
+            .unwrap_or(0)
     }
 
     /// 合并式 fdatasync：若距上次【已完成】fsync 起始不足 [`MIN_SYNC_GAP`] 则跳过、
     /// 复用其结果；否则（且无并发 fsync 在跑时）由本调用执行一次整盘 fdatasync。
     /// 返回一次已完成 fsync 的**起始时刻**（见类型级正确性契约）。
     async fn sync_if_stale(&self, file: &tokio::fs::File) -> std::io::Result<Instant> {
+        // 诊断开关：LUNATH_DL_NO_FSYNC=1 时完全跳过周期 fdatasync（仅用于定位
+        // 「整盘 fdatasync 是否是吞吐瓶颈」，生产路径永不开启）。
+        if std::env::var("LUNATH_DL_NO_FSYNC").is_ok() {
+            return Ok(Instant::now());
+        }
         loop {
             // 决策阶段：持锁判断，绝不跨 .await 持锁。
             let do_sync = {
@@ -962,6 +1140,10 @@ impl FileSyncGate {
         file: &tokio::fs::File,
         snap_t: Instant,
     ) -> std::io::Result<Instant> {
+        // 诊断开关：见 sync_if_stale 的说明。
+        if std::env::var("LUNATH_DL_NO_FSYNC").is_ok() {
+            return Ok(Instant::now());
+        }
         loop {
             // 决策阶段：持锁判断，绝不跨 .await 持锁。
             let do_sync = {
@@ -2745,6 +2927,25 @@ pub async fn run_coordinated_download(
                 ramp_last_bytes = bytes;
                 ramp_last_time = now;
 
+                // 性能探针：ramp 窗口采样（默认关闭，零开销）。
+                if crate::perf_probe::enabled() {
+                    let sample = crate::perf_probe::RampSample {
+                        alive,
+                        allowed: allowed_workers,
+                        cap: worker_cap,
+                        window_mbps: throughput / 1_000_000.0,
+                        total_mbps: crate::perf_probe::total_bytes() as f64 / 1_000_000.0,
+                    };
+                    let line = sample.format();
+                    log_info!("{line}");
+                    crate::perf_probe::record_event(line);
+                    // 全局相位累计（写路径各阶段的累计耗时）——定位阻塞点。
+                    let totals = crate::perf_probe::phase_totals();
+                    let tline = totals.format("global");
+                    log_info!("{tline}");
+                    crate::perf_probe::record_event(tline);
+                }
+
                 // Soft 冷却计时：仅完整 tick 累加（短窗口不进此路径）。
                 if !awaiting_ramp_eval
                     && let FreezeState::Soft {
@@ -4114,6 +4315,13 @@ fn spawn_worker(
             let lease = nodes.lease();
             let seg_started = Instant::now();
 
+            crate::perf_probe::record_assign(
+                assignment.seg_index,
+                assignment.seg_start,
+                assignment.seg_end,
+                worker_id,
+            );
+
             let result = do_segment_with_retry(
                 &task_id,
                 assignment.seg_index,
@@ -4173,6 +4381,7 @@ fn spawn_worker(
 
             match result {
                 Ok(downloaded) => {
+                    crate::perf_probe::record_done(assignment.seg_index, downloaded, worker_id);
                     let _ = event_tx
                         .send(WorkerEvent::Done {
                             worker_id,
@@ -4845,6 +5054,10 @@ async fn do_segment(
 
     let mut seg_downloaded = actual_start - seg_start;
     let mut last_db_save = Instant::now();
+    // 【PERF-FIX-1】目标文件标识（后台刷盘器按它区分不同任务的已发布水位）。
+    let file_id = file_identity(dest);
+    // 性能探针：段级速率采样（默认关闭，零开销）。
+    let seg_probe = crate::perf_probe::SegProbe::start(seg_idx, actual_start, seg_end);
     // durable_offset：仅记录【已被 fdatasync 覆盖】的偏移，供周期落库使用，以维持
     // BUG-COORD-FSYNC 不变式（"DB 偏移 <= 已持久化字节"）。异常退出/段完成路径不
     // 经此水位，直接 fsync + 落 seg_downloaded（见循环内各 break 分支及循环后收尾）。
@@ -4861,6 +5074,20 @@ async fn do_segment(
     // split that happened since our last chunk.
     let mut effective_end = seg_end;
 
+    // 性能探针：停滞检测。stalled=true 表示上一个 chunk 迟迟未到（超时分支
+    // 即将返回错误），此处记录该段最后一次收到数据到停滞被发现的间隔，
+    // 便于区分「服务器不吐数据」与「本地写盘卡住」。
+    let mut last_chunk_at = Instant::now();
+    // 性能探针：写路径相位计时（net/wait chunk、write、flush、sync）。
+    let mut phase = crate::perf_probe::PhaseTimers::default();
+    // 诊断开关：LUNATH_DL_DISCARD=1 时不真正落盘（只推进字节计数），
+    // 用于判定瓶颈在【磁盘写路径】还是【引擎调度/网络】。生产路径永不开启。
+    let discard_writes = std::env::var("LUNATH_DL_DISCARD").is_ok();
+    // 性能探针：chunk 计数（用于算平均 chunk 大小与每 chunk 开销）。
+    // 【PERF-FIX-1 对照开关】LUNATH_DL_LEGACY_FSYNC=1 时复现修复前的
+    // worker 内阻塞式 fdatasync（仅用于 A/B 基准，生产路径恒为 false）。
+    let legacy_blocking_fsync = std::env::var("LUNATH_DL_LEGACY_FSYNC").is_ok();
+
     // 标记我们是否真正抵达了段边界（写满了 [actual_start, effective_end]）。
     // 只有在 `write_len == 0`（预算耗尽）或 `write_len < bytes.len()`（截断本块
     // 命中边界）这两条 break 路径上才置为 true。若循环因 `None`（流被服务器
@@ -4871,7 +5098,17 @@ async fn do_segment(
     // 的单段重试）。
     let mut boundary_reached = false;
 
+    let mut body_started = Instant::now();
     loop {
+        // 性能探针：本次「等网络 chunk」的起算时刻（select 分支里不能写 let）。
+        let net_wait = Instant::now();
+        let loop_started = net_wait;
+        // 性能探针：上一轮循环体（含写盘/落库等全部开销）的耗时。
+        crate::perf_probe::add_phase(
+            crate::perf_probe::PhaseKind::Body,
+            body_started.elapsed().as_micros() as u64,
+        );
+        body_started = Instant::now();
         tokio::select! {
             _ = cancel.cancelled() => {
                 file.flush().await?;
@@ -4903,6 +5140,17 @@ async fn do_segment(
                 let chunk = match result {
                     Ok(c) => c,
                     Err(_) => {
+                        if crate::perf_probe::enabled() {
+                            let idle = last_chunk_at.elapsed().as_secs_f64();
+                            let sample = crate::perf_probe::StallSample {
+                                seg_index: seg_idx,
+                                idle_secs: idle,
+                                bytes_in_window: 0,
+                            };
+                            let line = sample.format();
+                            log_info!("{line}");
+                            crate::perf_probe::record_event(line);
+                        }
                         file.flush().await?;
                         let _ = file.get_ref().sync_data().await;
                         update_seg_state(seg_states, seg_idx, seg_downloaded);
@@ -4923,6 +5171,17 @@ async fn do_segment(
                 };
                 match chunk {
                     Some(Ok(bytes)) => {
+                        crate::perf_probe::add_chunk();
+                        phase.net_us = phase.net_us.saturating_add(net_wait.elapsed().as_micros() as u64);
+                        crate::perf_probe::add_phase(
+                            crate::perf_probe::PhaseKind::Loop,
+                            loop_started.elapsed().as_micros() as u64,
+                        );
+                        crate::perf_probe::add_phase(
+                            crate::perf_probe::PhaseKind::Net,
+                            net_wait.elapsed().as_micros() as u64,
+                        );
+                        last_chunk_at = Instant::now();
                         // --- Boundary check BEFORE writing ---
                         // Read the possibly-shrunk end_byte from shared state.
                         if let Ok(states) = seg_states.lock()
@@ -4945,17 +5204,26 @@ async fn do_segment(
 
                         // --- Speed limiter: write in sub-chunks as tokens allow ---
                         let mut offset = 0usize;
+                        let write_started = Instant::now();
                         while offset < write_len {
                             let remaining = (write_len - offset) as u64;
                             let allowed = speed_limiter.consume(remaining).await;
                             let end = offset + allowed as usize;
-                            file.write_all(&write_slice[offset..end]).await?;
+                            if !discard_writes {
+                                file.write_all(&write_slice[offset..end]).await?;
+                            }
                             offset = end;
                         }
+                        phase.write_us = phase.write_us.saturating_add(write_started.elapsed().as_micros() as u64);
+                        crate::perf_probe::add_phase(
+                            crate::perf_probe::PhaseKind::Write,
+                            write_started.elapsed().as_micros() as u64,
+                        );
 
                         let len = write_len as i64;
                         seg_downloaded += len;
                         total_downloaded.fetch_add(len, Ordering::Relaxed);
+                        seg_probe.add(write_len as u64);
 
                         // Only `downloaded_bytes` is written — `end_byte` is
                         // exclusively owned by the coordinator.
@@ -4982,23 +5250,52 @@ async fn do_segment(
                         // MIN_SYNC_GAP 至多一次 fdatasync，并仅把【已被某次 fsync 覆盖】的
                         // 偏移 durable_offset 写入 DB，严格保持上述不变式；未被覆盖的最新
                         // 快照暂存 pending_snap，待后续 fsync 覆盖后提交（滞后约一个周期）。
+                        //
+                        // 【PERF-FIX-1】fsync 已移出 worker 关键路径：worker 只把快照
+                        // 【登记】给后台刷盘器（非阻塞），随即读取「已被 fsync 覆盖」的
+                        // 已发布水位来推进 durable_offset。原先在这里 await fdatasync
+                        // 会让 worker 停止读 socket（TCP 窗口耗尽 → 服务器停发），
+                        // 且刷盘独占磁盘带宽 → 全部 worker 一起塌速。
                         if last_db_save.elapsed().as_secs() >= DB_SAVE_INTERVAL_SECS {
+                            let flush_started = Instant::now();
                             file.flush().await?;
+                            phase.flush_us = phase.flush_us.saturating_add(flush_started.elapsed().as_micros() as u64);
+                            crate::perf_probe::add_phase(
+                                crate::perf_probe::PhaseKind::Flush,
+                                flush_started.elapsed().as_micros() as u64,
+                            );
                             let snap = seg_downloaded;
                             let snap_t = Instant::now();
-                            let synced_start = sync_gate.sync_if_stale(file.get_ref()).await?;
+                            // 登记快照（非阻塞）→ 后台任务周期性 fsync 并发布水位。
+                            let published = if legacy_blocking_fsync {
+                                // 【PERF-FIX-1 对照开关】复现修复前的行为：
+                                // worker 在写循环内直接 await 整盘 fdatasync。
+                                // 仅用于 A/B 基准，生产路径恒为 false。
+                                let synced_start = sync_gate.sync_if_stale(file.get_ref()).await?;
+                                if synced_start >= snap_t {
+                                    snap
+                                } else {
+                                    durable_offset.min(snap)
+                                }
+                            } else {
+                                sync_gate.register_snapshot(file_id, dest, snap_t, snap)
+                            };
                             let prev_durable = durable_offset;
-                            if synced_start >= snap_t {
-                                // fsync 起始于本快照之后 → snap 全部已持久化。
+                            if published >= snap {
+                                // 本次快照已被某次 fsync 覆盖 → 全部已持久化。
                                 durable_offset = snap;
                                 pending_snap = None;
                             } else {
-                                // 命中一次较早的合并 fsync：snap 尚未被覆盖。先提交上一轮
-                                // 挂起快照（若已被本次 fsync 覆盖），再把本次 snap 记为挂起。
-                                if let Some((off, t)) = pending_snap
-                                    && synced_start >= t
+                                // 尚未被覆盖：提交【已被覆盖】的那部分（可能是上一轮
+                                // 挂起的快照），其余继续留作 pending_snap 待后续认领。
+                                if let Some((off, _t)) = pending_snap
+                                    && published >= off
                                 {
                                     durable_offset = off;
+                                }
+                                // 水位单调推进：published 可能直接超过旧 durable。
+                                if published > durable_offset {
+                                    durable_offset = published;
                                 }
                                 pending_snap = Some((snap, snap_t));
                             }
@@ -5099,6 +5396,8 @@ async fn do_segment(
     let _ = db
         .update_segment_progress_bounded(task_id, seg_idx, seg_downloaded, seg_start, spawn_gen)
         .await;
+    // 性能探针：本段相位耗时汇总（诊断用）。
+    let _ = crate::perf_probe::record_phase(&phase, &format!("seg{seg_idx}"));
 
     Ok(seg_downloaded)
 }

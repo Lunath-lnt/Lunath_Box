@@ -2,17 +2,21 @@ import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
 
-import zh from "@/locales/zh.json";
-import en from "@/locales/en.json";
-import zhTW from "@/locales/zh-TW.json";
-import fr from "@/locales/fr.json";
-import ja from "@/locales/ja.json";
-import de from "@/locales/de.json";
-
 const STORAGE_KEY = "i18nextLng";
 
-// localStorage 在隐私模式/被策略禁用时读写都会抛，直接裸调会让
-// 顶层 initI18n 变成一个未处理的 Promise rejection，i18n 永不初始化、界面全量文案失效
+type TranslationBundle = Record<string, unknown>;
+type LocaleLoader = () => Promise<{ default: TranslationBundle }>;
+
+const localeLoaders: Record<string, LocaleLoader> = {
+  zh: () => import("@/locales/zh.json"),
+  en: () => import("@/locales/en.json"),
+  "zh-TW": () => import("@/locales/zh-TW.json"),
+  fr: () => import("@/locales/fr.json"),
+  ja: () => import("@/locales/ja.json"),
+  de: () => import("@/locales/de.json"),
+};
+const loadedLocales = new Map<string, TranslationBundle>();
+
 function readStoredLang(): string | null {
   try {
     return localStorage.getItem(STORAGE_KEY);
@@ -24,9 +28,7 @@ function readStoredLang(): string | null {
 function writeStoredLang(lang: string): void {
   try {
     localStorage.setItem(STORAGE_KEY, lang);
-  } catch {
-    // 存不上就只在本次会话生效，不影响初始化
-  }
+  } catch {}
 }
 
 async function getSystemLocale(): Promise<string> {
@@ -35,9 +37,9 @@ async function getSystemLocale(): Promise<string> {
     const localeMap: Record<string, string> = {
       "zh-Hans": "zh",
       "zh-Hant": "zh-TW",
-      "fr": "fr",
-      "ja": "ja",
-      "de": "de",
+      fr: "fr",
+      ja: "ja",
+      de: "de",
     };
     return localeMap[locale] || "zh";
   } catch {
@@ -45,22 +47,30 @@ async function getSystemLocale(): Promise<string> {
   }
 }
 
+async function loadLocale(lang: string): Promise<TranslationBundle> {
+  const normalized = localeLoaders[lang] ? lang : "zh";
+  const cached = loadedLocales.get(normalized);
+  if (cached) return cached;
+  const bundle = (await localeLoaders[normalized]()).default;
+  loadedLocales.set(normalized, bundle);
+  if (i18n.isInitialized && typeof i18n.addResourceBundle === "function") {
+    i18n.addResourceBundle(normalized, "translation", bundle, true, true);
+  }
+  return bundle;
+}
+
 async function initI18n() {
   let initialLang = readStoredLang();
-
   if (!initialLang) {
     initialLang = await getSystemLocale();
     writeStoredLang(initialLang);
   }
+  if (!localeLoaders[initialLang]) initialLang = "zh";
 
+  const initialBundle = await loadLocale(initialLang);
   await i18n.use(initReactI18next).init({
     resources: {
-      zh: { translation: zh },
-      en: { translation: en },
-      "zh-TW": { translation: zhTW },
-      fr: { translation: fr },
-      ja: { translation: ja },
-      de: { translation: de },
+      [initialLang]: { translation: initialBundle },
     },
     lng: initialLang,
     fallbackLng: "zh",
@@ -70,6 +80,14 @@ async function initI18n() {
     },
   });
 
+  if (typeof i18n.changeLanguage === "function") {
+    const originalChangeLanguage = i18n.changeLanguage.bind(i18n);
+    i18n.changeLanguage = (async (lng: string) => {
+      await loadLocale(lng);
+      return originalChangeLanguage(lng);
+    }) as typeof i18n.changeLanguage;
+  }
+
   i18n.on("languageChanged", (lng) => {
     writeStoredLang(lng);
   });
@@ -78,7 +96,6 @@ async function initI18n() {
 }
 
 initI18n().catch((err) => {
-  // 初始化失败也必须留痕，否则界面文案静默全空、排查无从下手
   console.error("[i18n] 初始化失败：", err);
 });
 

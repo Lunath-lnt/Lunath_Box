@@ -253,8 +253,7 @@ export function PreviewComparer({
           >
             {/* 原始图（全宽） */}
             <Box position="absolute" inset={0}>
-              <img
-                src={previewImages[previewImageIndex]}
+              <img loading="lazy"                 src={previewImages[previewImageIndex]}
                 alt="Original"
                 style={{
                   width: "100%",
@@ -263,7 +262,7 @@ export function PreviewComparer({
                   objectPosition: "center",
                 }}
                 draggable={false}
-              />
+               />
             </Box>
 
             {/* 滤镜图（从分割线开始向右裁剪） */}
@@ -272,8 +271,7 @@ export function PreviewComparer({
               inset={0}
               style={{ clipPath: `inset(0 0 0 ${splitPosition}%)` }}
             >
-              <img
-                src={previewImages[previewImageIndex]}
+              <img loading="lazy"                 src={previewImages[previewImageIndex]}
                 alt="Filtered"
                 style={{
                   width: "100%",
@@ -288,7 +286,7 @@ export function PreviewComparer({
                     : filterStyle),
                 }}
                 draggable={false}
-              />
+               />
               {/* 色温/ICC/叠加 覆盖层 */}
               {activeIccId ? (
                 iccTintColor ? (

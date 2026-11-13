@@ -2,12 +2,54 @@
 
 // 站点基址与拉取状态。
 //
-// 面向用户的域名是 box.lunath.cn；box.lunath.top 是同机并存的旧后缀。大陆递归解析 .top 偶发失败，
-// .cn 也可能被个别网络掐一次，所以两边都试：先 .cn，失败再 .top。
-// 更关键的是把成败记下来给界面看 —— 以前拉不到就静默用内置列表或旧缓存，
-// 玩家和管理端都分不清"服务器本来就没内容"和"客户端根本没连上"，公告与官方推荐"加了不显示"就是这么来的。
+// 全部连接统一走 lunath.top:8445，加密（HTTPS）连接。
+// 只用 8445 一个端口：服务器近期会迁移，443 不再作为兜底，避免迁移期两边状态不一致。
+// 界面只展示来源与成败，不暴露任何内部连接细节。
+//
+// 性能设计（v12.8.0）：
+// - 单端口直连，不再做竞速兜底，行为可预期
+// - 每个请求带 AbortController 超时（8s），不会因为一个慢请求卡住界面
 
-export const BOX_BASES = ["https://box.lunath.cn", "https://box.lunath.top"];
+export const BOX_BASES = ["https://lunath.top:8445"];
+
+/**
+ * 界面上永远只出现短中文状态，原始错误（URL / DNS / os error / 堆栈）只进 console.debug。
+ * 界面里出现 "error sending request for url ... dns error ... os error 11001" 这种串，
+ * 既不解决问题又让用户以为软件坏了；细节留给需要排查的人在控制台看。
+ */
+function debugRaw(context: string, raw: unknown) {
+  if (raw === undefined || raw === null || raw === "") return;
+  console.debug("[site]", context, raw);
+}
+
+/** 主口无响应多久后并发兜底口（毫秒） */
+/** 单请求总超时（毫秒） */
+const REQUEST_TIMEOUT_MS = 8000;
+
+import { IS_DEMO_BUILD } from "@/lib/build-flags";
+import { demoHttpResponse, fetchDemoJson } from "@/lib/demo-mock";
+
+/** 演示站里"官方来源"的主机名：同源拉的是站点根，来源行显示它而不是本地端口 */
+const DEMO_HOST = "lunath.top";
+
+/**
+ * 演示构建专用：同源拉站点根的一个 /config/*.json。
+ *
+ * 复用 demo-mock 的同源拉取实现（那边还有 60 秒会话缓存），
+ * 把解析后的 JSON 再包成一个只读一次的 Response。
+ */
+async function fetchDemoConfig(file: string, init?: RequestInit): Promise<Response | null> {
+  const data = await fetchDemoJson<unknown>(file, init);
+  if (data === null) return null;
+  const body = JSON.stringify(data);
+  return {
+    ok: true,
+    status: 200,
+    statusText: "OK",
+    json: async () => JSON.parse(body),
+    text: async () => body,
+  } as unknown as Response;
+}
 
 export interface BoxStatus {
   key: string;
@@ -39,26 +81,126 @@ export function boxUrl(path: string): string {
   return BOX_BASES[0] + path;
 }
 
+/** 带超时的单基址请求 */
+async function tryBase(
+  base: string,
+  path: string,
+  init: RequestInit | undefined,
+  timeoutMs: number
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(base + path, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
- * 按基址顺序拉一个接口；全失败返回 null，调用方保留自己的回退逻辑。
+ * 演示构建的站点请求：同源拉 /config/*.json。
+ *
+ * 路径映射（演示站挂在 /demo/ 下，必须显式回到站点根）：
+ *   - path 以 "/config/" 开头 → 去掉 "/demo" 前缀后按站点根的绝对路径请求，
+ *     即 "/config/notice.json"。用站点根而不是 "../config/notice.json"：
+ *     浏览器会把 "../" 折叠掉，../config/notice.json 最终仍落在 /demo/config/notice.json，
+ *     而那条路径被 nginx 的 try_files 回退成 index.html（200 + HTML），解析 JSON 必失败。
+ *   - "/api/*" → 一律走云更新关闭策略（见 demoHttpResponse），不联网。
+ *
+ * 拉不到时返回 null，调用方继续走各自的内置兜底（内置推荐列表 / 内置提示词库 / 内置收款码…），
+ * 界面不出现任何报错。
+ */
+async function demoFetchBox(key: string, path: string, init?: RequestInit): Promise<Response | null> {
+  const route = path.split("?")[0];
+
+  // 云更新在演示站彻底关闭：不联网，接口固定返回"当前版本"。
+  if (route.startsWith("/api/releases")) {
+    const mock = demoHttpResponse(route);
+    if (mock) {
+      note(key, true, DEMO_HOST, "");
+      return mock;
+    }
+    note(key, false, "", "演示模式");
+    return null;
+  }
+
+  // 官方配置：同源拉站点根的同名文件
+  if (route.startsWith("/config/")) {
+    const res = await fetchDemoConfig(route.slice("/config/".length), init);
+    if (res) {
+      note(key, true, DEMO_HOST, "");
+      return res;
+    }
+    note(key, false, "", "暂时没连上服务器");
+    return null;
+  }
+
+  // 其余路径（改枪码等业务接口）：演示环境不连后端，走本地固定数据。
+  const mock = demoHttpResponse(route);
+  if (mock) {
+    note(key, true, DEMO_HOST, "");
+    return mock;
+  }
+  note(key, false, "", "演示模式");
+  return null;
+}
+
+/**
+ * 单端口拉取：只打 lunath.top:8445，超时 8s，失败只进日志。
+ * 哪个先成功用哪个。全失败返回 null，调用方保留自己的回退逻辑。
  * key 用来给界面显示来源（同 key 覆盖，只记最近一次）。
  */
 export async function fetchBox(key: string, path: string, init?: RequestInit): Promise<Response | null> {
-  let lastError = "没发起请求";
-  for (const base of BOX_BASES) {
+  // 演示构建（官网在线体验）：不发跨域请求，改为同源拉站点根的 /config/*.json。
+  //
+  // 为什么改：演示站与官网同源（https://lunath.top:8445/demo/），同源 fetch 不会被 CORS 拦，
+  // 也不会在控制台刷一屏红字。这样公告、官方推荐、赞助码就能和官网保持一致，
+  // 而不是一份写死的演示数据。
+  //
+  // 云更新（/api/releases*）例外：演示站彻底关掉云更新，
+  // 永远返回"当前版本"，界面上不会出现"发现新版本"提示或下载按钮。
+  if (IS_DEMO_BUILD) {
+    return demoFetchBox(key, path, init);
+  }
+
+  const primary = BOX_BASES[0];
+
+  const attempt = async (base: string, timeoutMs: number): Promise<Response | null> => {
     try {
-      const res = await fetch(base + path, init);
+      const res = await tryBase(base, path, init, timeoutMs);
       if (!res.ok) {
-        lastError = "HTTP " + res.status;
-        continue;
+        return null;
       }
       note(key, true, base, "");
       return res;
     } catch (e) {
       const err = e as { name?: string; message?: string };
-      lastError = err?.name === "AbortError" ? "请求超时" : String(err?.message || e);
+      const msg = err?.name === "AbortError" ? "请求超时" : "网络不可用";
+      debugRaw(`fetchBox(${key}) ${base}${path}`, err?.message || e);
+      note(key, false, "", msg);
+      return null;
     }
+  };
+
+  let winner: Response | null = null;
+  let lastError = "没发起请求";
+  // 只用 8445 一个端口：服务器近期会迁移，不再做竞速兜底。
+  // 失败原因只进日志，界面显示友好文案。
+  try {
+    const res = await tryBase(primary, path, init, REQUEST_TIMEOUT_MS);
+    if (res && res.ok) {
+      winner = res;
+      note(key, true, primary, "");
+    } else {
+      lastError = res ? "HTTP " + res.status : lastError;
+    }
+  } catch (e) {
+    const err = e as { name?: string; message?: string };
+    lastError = err?.name === "AbortError" ? "请求超时" : "网络不可用";
+    debugRaw(`fetchBox(${key}) ${primary}${path}`, err?.message || e);
   }
+
+  if (winner) return winner;
   note(key, false, "", lastError);
   return null;
 }
@@ -68,7 +210,6 @@ export interface RemoteSourceState {
   name: string;
   ok: boolean;
   host: string;
-  fallback_used: boolean;
   last_ok_ms: number;
   error: string;
 }
@@ -102,37 +243,48 @@ function ymdhm(ms: number): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-/** 一行来源说明：连上用"来自 域名 · 时间"，连不上直说没连上并给原因 */
-export function sourceLine(s: { ok: boolean; base?: string; host?: string; at?: number; last_ok_ms?: number; error?: string; fallback_used?: boolean }): string {
+/**
+ * 一行来源说明：连上用"来自 域名 · 时间"，连不上只说"没连上服务器"。
+ *
+ * 刻意不带 s.error：这个字段上游是 Rust reqwest / 浏览器 fetch 的原始报错
+ * （"error sending request for url ... dns error ... os error 11001"），
+ * 直接拼进界面就是用户截图里那种"报错显示在界面外"。
+ * 原始细节退到 console.debug，界面只留一句短中文。
+ */
+export function sourceLine(s: { ok: boolean; base?: string; host?: string; at?: number; last_ok_ms?: number; error?: string }): string {
   const host = s.base || s.host || "";
   const time = hhmm(s.at ?? s.last_ok_ms ?? 0);
-  if (s.ok) return `来自 ${host}${time ? " · " + time : ""}${s.fallback_used ? "（旧域名兜底）" : ""}`;
-  return `没连上服务器${s.error ? "：" + s.error : ""}`;
+  if (s.ok) {
+    // 连上了却不知道来源：宁可整行不显示，也不要渲染出一个孤零零的"来自 "
+    if (!host) return "";
+    return `来自 ${host}${time ? " · " + time : ""}`;
+  }
+  debugRaw("sourceLine", s.error);
+  return "没连上服务器";
 }
 
 export interface AnnouncementSource {
   source: string;
   stale: boolean;
   host: string;
-  fallback_used: boolean;
   fetched_at_ms: number;
   error: string;
 }
 
-/** 公告来源说明：缓存兜底要明确标出缓存时间和网络失败原因 */
+/** 公告来源说明：缓存兜底只标缓存时间，任何原始错误串都不进界面（细节进 console.debug） */
 export function announcementSourceLine(s: AnnouncementSource): string {
   const source = (s.source || "").toLowerCase();
+  if (s.error) debugRaw(`announcementSourceLine(${source || "unknown"})`, s.error);
   if (source === "cache" || s.stale) {
     const when = ymdhm(s.fetched_at_ms);
-    return `显示${when ? " " + when : ""}的缓存内容，没连上服务器${s.error ? "：" + s.error : ""}`;
+    return `显示${when ? " " + when : ""}的缓存内容（暂时没连上服务器）`;
   }
   if (source === "none") {
-    return `没有缓存，没连上服务器${s.error ? "：" + s.error : ""}`;
+    return "暂时没连上服务器";
   }
   return sourceLine({
     ok: true,
     host: s.host,
     last_ok_ms: s.fetched_at_ms,
-    fallback_used: s.fallback_used,
   });
 }

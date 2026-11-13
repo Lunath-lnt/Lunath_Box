@@ -448,8 +448,7 @@ function DataSourceLogin({ onLogin }: { onLogin: () => void }) {
             <Box position="relative" p={3} borderRadius="lg" bg="white" border="1px solid" borderColor={cardBorder} boxShadow="sm">
               <QrCorners color={primaryColor} />
               {qr ? (
-                <img
-                  src={`data:${qrImgType};base64,${qr}`}
+                <img loading="lazy" src={`data:${qrImgType};base64,${qr}`}
                   alt="登录二维码"
                   style={{
                     width: 236,
@@ -459,7 +458,7 @@ function DataSourceLogin({ onLogin }: { onLogin: () => void }) {
                     opacity: phase === "expired" ? 0.18 : 1,
                     transition: "opacity 0.3s",
                   }}
-                />
+                 />
               ) : (
                 <Box
                   w="236px"
@@ -723,7 +722,7 @@ function PersonalDetail({
             borderColor={borderColor}
           >
             {avatarUrl ? (
-              <img src={avatarUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }}
+              <img loading="lazy" src={avatarUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }}
                 onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
             ) : (
               <UserRound size={30} color={primaryColor} />
@@ -1029,7 +1028,7 @@ function BattleStats({ onSessionExpired }: { onSessionExpired?: () => void }) {
                   <HStack spacing={3} align="center" wrap="wrap">
                     <Box borderRadius="md" overflow="hidden" bg={imgBg} h="52px" w="72px" flexShrink={0} display="flex" alignItems="center" justifyContent="center">
                       {mapPic ? (
-                        <img src={mapPic} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                        <img loading="lazy" src={mapPic} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }}
                           onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
                       ) : <MapPin size={18} color={subTextColor} />}
                     </Box>
@@ -1040,7 +1039,7 @@ function BattleStats({ onSessionExpired }: { onSessionExpired?: () => void }) {
                       </HStack>
                       <HStack spacing={2} fontSize="xs" color={subTextColor}>
                         {agentAvatar ? (
-                          <img src={agentAvatar} alt="" style={{ width: 14, height: 14, borderRadius: "50%", objectFit: "cover" }}
+                          <img loading="lazy" src={agentAvatar} alt="" style={{ width: 14, height: 14, borderRadius: "50%", objectFit: "cover" }}
                             onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
                         ) : <UserRound size={12} />}
                         <Text>{agentName || "未知干员"}</Text>
@@ -1157,7 +1156,7 @@ function BattleStats({ onSessionExpired }: { onSessionExpired?: () => void }) {
                         {selfCols2.map((c, ci) => (
                           <HStack key={ci} spacing={1.5} bg={rowBg} borderRadius="md" px={2} py={1} border="1px solid" borderColor={rowBorder}>
                             {typeof c.pic === "string" && (
-                              <img src={c.pic} alt="" style={{ width: 28, height: 28, objectFit: "contain" }}
+                              <img loading="lazy" src={c.pic} alt="" style={{ width: 28, height: 28, objectFit: "contain" }}
                                 onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
                             )}
                             <VStack spacing={0} align="flex-start">
@@ -1183,7 +1182,7 @@ function BattleStats({ onSessionExpired }: { onSessionExpired?: () => void }) {
                         return (
                           <HStack key={pi} spacing={3} bg={rowBg} borderRadius="md" p={2.5} border="1px solid" borderColor={rowBorder}>
                             {pAvatar ? (
-                              <img src={pAvatar} alt="" style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "cover" }}
+                              <img loading="lazy" src={pAvatar} alt="" style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "cover" }}
                                 onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
                             ) : <UserRound size={24} color={subTextColor} />}
                             <VStack align="flex-start" spacing={0} flex={1}>
@@ -2082,7 +2081,7 @@ function Collections() {
                 <VStack spacing={1.5} align="stretch">
                   {img ? (
                     <Box h="72px" borderRadius="md" overflow="hidden" bg="rgba(0,0,0,0.18)" display="flex" alignItems="center" justifyContent="center" position="relative">
-                      <img src={img.startsWith("//") ? "https:" + img : img} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
+                      <img loading="lazy" src={img.startsWith("//") ? "https:" + img : img} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
                         onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
                       {total > 1 && (
                         <Badge position="absolute" top={1} right={1} fontSize="xs" borderRadius="full" bg="rgba(0,0,0,0.55)" color="#ffffff">
@@ -2156,8 +2155,7 @@ function Collections() {
             </HStack>
             <Box p={6} display="flex" alignItems="center" justifyContent="center" minH="260px">
               {preview.img ? (
-                <img
-                  src={preview.img.startsWith("//") ? "https:" + preview.img : preview.img}
+                <img loading="lazy" src={preview.img.startsWith("//") ? "https:" + preview.img : preview.img}
                   alt=""
                   style={{ maxWidth: "100%", maxHeight: "320px", objectFit: "contain" }}
                   onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
@@ -2314,7 +2312,7 @@ export default function DeltaStatsPage() {
             >
               <Box w="20px" h="20px" borderRadius="full" overflow="hidden" bg={`${primaryColor}22`} display="flex" alignItems="center" justifyContent="center" flexShrink={0}>
                 {userAvatar ? (
-                  <img src={userAvatar} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  <img loading="lazy" src={userAvatar} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }}
                     onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
                 ) : (
                   <UserRound size={12} color={primaryColor} />

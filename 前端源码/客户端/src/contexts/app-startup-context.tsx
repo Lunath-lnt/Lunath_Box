@@ -1,7 +1,9 @@
 "use client";
 
 import { createContext, useContext, useState, ReactNode, useEffect, useRef } from "react";
+import { IS_DEMO_BUILD } from "@/lib/build-flags";
 import { fetchBox } from "@/lib/site";
+import { isDemoMode } from "@/lib/demo-mock";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { store } from "@/lib/store";
@@ -329,12 +331,15 @@ export function AppStartupProvider({ children }: { children: ReactNode }) {
       const images = rawList
         .map((u: unknown) => (typeof u === "string" ? u.trim() : ""))
         .filter((u: string) => /^https?:\/\//i.test(u));
+      // 演示构建（官网在线体验）：忽略管理端下发的全站壁纸，统一用随包内置的默认背景，
+      // 避免官网访客看到与服务端运营配置绑定的临时壁纸。
+      const demo = IS_DEMO_BUILD;
       const home = cfg?.home_background_url || "";
       setSiteConfig({
         ...cfg,
-        home_background_url: home,
-        startup_background_url: cfg?.startup_background_url || "",
-        background_images: images.length > 0 ? images : home ? [home] : [],
+        home_background_url: demo ? "" : home,
+        startup_background_url: demo ? "" : cfg?.startup_background_url || "",
+        background_images: demo ? [] : images.length > 0 ? images : home ? [home] : [],
       });
     } catch (error) {
       console.warn("Failed to load site config:", error);
@@ -391,6 +396,11 @@ export function AppStartupProvider({ children }: { children: ReactNode }) {
               ...defaultItems.filter((i) => !savedSettings.display_items.some((s) => s.id === i.id)),
             ];
           }
+        } else if (!savedSettings.display_items || typeof savedSettings.display_items !== "object") {
+          // 形状完全不对（Rust 侧还没配置过 / 演示模式给了空壳）：直接用默认项重建，
+          // 以前这里会走到下面的 oldItems.fps 直接抛 TypeError，把整个启动流程打断。
+          needsMigration = true;
+          displayItems = DEFAULT_OVERLAY_SETTINGS.display_items;
         } else {
           // 旧格式：对象，需要迁移
           needsMigration = true;
@@ -1078,7 +1088,7 @@ const saveOverlaySettings = async (settings: OverlaySettings) => {
         setStartupProgress(Math.min(progress, 95));
       };
 
-      await Promise.all(
+      const runAll = Promise.all(
         tasks.map(async (task) => {
           try {
             await task.fn();
@@ -1090,6 +1100,11 @@ const saveOverlaySettings = async (settings: OverlaySettings) => {
           }
         })
       );
+      // 演示模式：任一 mock/网络任务挂起也不能卡死启动屏，4s 强制放行
+      const guarded = isDemoMode()
+        ? Promise.race([runAll, new Promise((r) => setTimeout(r, 4000))])
+        : runAll;
+      await guarded;
 
       setStartupProgress(100);
       setTimeout(() => {

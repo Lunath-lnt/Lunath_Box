@@ -54,8 +54,8 @@ const config: ThemeConfig = {
 const theme = extendTheme({
   config,
   fonts: {
-    heading: 'var(--app-font-family, "Sinter-Regular"), Inter, system-ui, sans-serif',
-    body: 'var(--app-font-family, "Sinter-Regular"), Inter, system-ui, sans-serif',
+    heading: 'var(--app-font-family, system-ui), "Segoe UI", "Microsoft YaHei", sans-serif',
+    body: 'var(--app-font-family, system-ui), "Segoe UI", "Microsoft YaHei", sans-serif',
   },
   colors: {
     brand: {
@@ -74,8 +74,10 @@ const theme = extendTheme({
   styles: {
     global: (props: any) => ({
       body: {
-        bg: props.colorMode === 'dark' ? '#000000' : '#f7fafc',
-        color: props.colorMode === 'dark' ? '#e0e0e0' : '#1a202c',
+        // 深色底与 main-layout 的兜底色保持同一值：原来一处 #000000 一处 #0a0a0a，
+        // 无壁纸时两段深色接缝会看出色差（"一处黑一处不黑"）
+        bg: props.colorMode === "dark" ? "#0a0a0a" : "#fafafa",
+        color: props.colorMode === "dark" ? "#e0e0e0" : "#1a202c",
       },
     }),
   },
@@ -95,7 +97,9 @@ const theme = extendTheme({
     Modal: {
       baseStyle: {
         overlay: { transition: "opacity 0.2s ease-out" },
-        dialogContent: { transition: "opacity 0.2s ease-out, transform 0.22s cubic-bezier(0.22,0.61,0.36,1)" },
+        dialogContent: {
+          transition: "opacity 0.2s ease-out, transform 0.22s cubic-bezier(0.22,0.61,0.36,1)",
+        },
       },
       defaultProps: { motionPreset: "scale" },
     },
@@ -131,12 +135,17 @@ const theme = extendTheme({
     Switch: {
       baseStyle: {
         track: { transition: "background-color 0.2s ease-out" },
-        thumb: { transition: "transform 0.18s cubic-bezier(0.34,1.4,0.64,1), width 0.18s ease-out" },
+        thumb: {
+          transition: "transform 0.18s cubic-bezier(0.34,1.4,0.64,1), width 0.18s ease-out",
+        },
       },
     },
     Input: {
       baseStyle: {
-        field: { transition: "border-color 0.18s ease-out, box-shadow 0.18s ease-out, background-color 0.18s ease-out" },
+        field: {
+          transition:
+            "border-color 0.18s ease-out, box-shadow 0.18s ease-out, background-color 0.18s ease-out",
+        },
       },
     },
     Card: {

@@ -215,8 +215,7 @@ function NetworkSettings() {
                           {(server.hostname || "?").charAt(0).toUpperCase()}
                         </Text>
                       ) : !imgErrors[server.id] ? (
-                        <img
-                          src={server.url}
+                        <img loading="lazy"                           src={server.url}
                           alt=""
                           style={{ width: "20px", height: "20px", objectFit: "contain" }}
                           onError={() => {

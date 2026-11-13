@@ -1,15 +1,15 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Lunath Box 官方更新日志，完整记录游戏工具箱每个版本的发布内容与发展历程：涵盖硬件监控、显示滤镜、游戏准星、悬浮面板、GPU 改名、DLSS 预设管理等内置工具的新增功能、问题修复与性能优化，助你第一时间了解 v12.5.0 等最新版本的变化，为现代玩家提供稳定好用的电脑游戏辅助体验。">
+  <meta name="description" content="Lunath Box 官方更新日志，完整记录游戏工具箱每个版本的发布内容与发展历程：涵盖硬件监控、显示滤镜、游戏准星、悬浮面板、GPU 改名、DLSS 预设管理等内置工具的新增功能、问题修复与性能优化，助你第一时间了解 v12.7.0 等最新版本的变化，为现代玩家提供稳定好用的电脑游戏辅助体验。">
   <link rel="icon" href="logo/LunathBoxB.png" type="image/png">
   <link rel="alternate icon" href="favicon.ico" type="image/x-icon">
   <link rel="shortcut icon" href="logo/LunathBoxB.png" type="image/png">
   <title>更新日志 - Lunath Box 版本更新记录与功能说明</title>
-  <link rel="canonical" href="https://box.lunath.cn/changelog.html">
-  <link rel="stylesheet" href="styles.index.css?v=49">
+  <link rel="canonical" href="https://lunath.top:8445/changelog.html">
+  <link rel="stylesheet" href="styles.index.css?v=60">
   <script>
     (function () {
       /* 进入页面始终回到顶部：避免浏览器恢复滚动位置，导致导航状态(全宽/胶囊)不一致 */
@@ -149,19 +149,23 @@
     var list=document.getElementById('logList'),pager=document.getElementById('logPager');
     if(!list)return;var PER=10,page=1,data=[];
     function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+    const idx=(function(){let i=0;return function(){return ' data-i="'+(i++%10)+'"';};})();
+    let stagger='';
     function entry(e){
+      stagger=idx();
       var badge=e.badge?'<span class="log-badge'+(e.latest?'':' ghost')+'">'+esc(e.badge)+'</span>':'';
       var groups=(e.groups||[]).map(function(g){return '<div class="log-group"><div class="log-group-label">'+esc(g.label)+'</div><ul>'+ (g.items||[]).map(function(i){return '<li>'+esc(i)+'</li>';}).join('') +'</ul></div>';}).join('');
       var body=groups?'<div class="log-body"><div class="log-groups">'+groups+'</div></div>':'';
       /* 只给最新版出下载按钮: 旧版本一律不带, 避免用户下到旧包 */
       var dl=(e.latest&&e.asset&&e.asset.url)?'<div class="log-dl"><button class="btn btn-invert log-dl-btn" data-v="'+esc(e.version)+'">下载 '+esc(e.version)+'</button></div>':'';
-      return '<div class="log-entry'+(e.latest?' latest':'')+' in" style="animation:none">'+
+      return '<div class="log-entry'+(e.latest?' latest':'')+'"'+stagger+'>'+
         '<div class="log-head"><div class="log-version">'+esc(e.version)+'</div><div class="log-date">'+esc(e.date)+'</div>'+badge+'</div>'+body+dl+'</div>';
     }
     function render(){
       var tp=Math.max(1,Math.ceil(data.length/PER));if(page>tp)page=tp;
       var s=(page-1)*PER;
       list.innerHTML=data.slice(s,s+PER).map(entry).join('')||'<div class="log-entry in"><div class="log-body"><div class="log-group"><ul><li>暂无更新日志</li></ul></div></div></div>';
+      list.querySelectorAll('[data-i]').forEach(function(el,i){el.style.animationDelay=(i*70)+'ms';});
       list.querySelectorAll('.log-dl-btn').forEach(function(b){b.addEventListener('click',function(){var v=b.getAttribute('data-v');var e=data.find(function(x){return x.version===v;});if(e&&e.asset&&e.asset.url)window.location.href=e.asset.url;});});
       if(tp>1){
         var b=[];

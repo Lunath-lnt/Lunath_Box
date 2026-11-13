@@ -895,6 +895,7 @@
     "announcementList": "公告列表",
     "loading": "加载中...",
     "noAnnouncement": "暂无公告",
+    "serverOffline": "暂时没连上服务器，稍后会自动重试",
     "important": "重要",
     "importantAnnouncement": "重要公告",
     "confirmAnnouncement": "好的",
@@ -1098,7 +1099,7 @@
     "recSearchPlaceholder": "搜索推荐工具",
     "recShowMore": "显示更多",
     "recNoMatch": "没有符合条件的推荐工具",
-    "recSourceBuiltin": "· 内置列表，没连上服务器",
+    "recSourceBuiltin": "· 内置列表",
     "customDuplicated": "这条链接已经在列表里了",
     "customSaveFailed": "这条没能存到本机，重启后会丢：",
     "customCat": "分类",
@@ -1759,7 +1760,7 @@
   },
   "mood": {
     "title": "心境",
-    "connecting": "正在连接到 box.lunath.cn/love ..."
+    "connecting": "正在连接到 lunath.top/love ..."
   },
   "builtinTools": {
     "securityCenterDesc": "端口监听可视化、启动项与 Hosts 防篡改、计划任务与 WMI 后门扫描、浏览器扩展权限审计、敏感文件基线与新进程捕获",
@@ -2684,7 +2685,49 @@
         "restartInstall": "重启安装",
         "skip": "暂不"
       }
-    }
+    },
+    "extensionSettings": {
+      "title": "浏览器扩展",
+      "description": "查看扩展与桌面端的连接状态，一键获取最新版扩展。",
+      "refresh": "刷新",
+      "refreshing": "刷新中…",
+      "connectionTitle": "桌面端连接",
+      "bridgePort": "桥接端口",
+      "desktopVersion": "桌面端版本",
+      "connectionHint": "连接说明",
+      "stateChecking": "检测中",
+      "stateConnected": "已连接",
+      "stateAppNotRunning": "桌面端未运行",
+      "statePortMismatch": "端口不对",
+      "installTitle": "扩展安装",
+      "installed": "是否已安装",
+      "installedYes": "已安装",
+      "installedNo": "未检测到扩展安装",
+      "localVersion": "扩展当前版本",
+      "versionUnknown": "未知",
+      "installHint": "还没检测到扩展。请先下载扩展包，再运行扩展安装脚本把它装进浏览器。",
+      "cloudTitle": "云端扩展",
+      "newVersion": "有新版本",
+      "cloudLoading": "正在获取最新版本…",
+      "cloudUnavailable": "暂时取不到云端扩展信息，稍后再试。",
+      "cloudVersion": "最新版本",
+      "cloudSize": "安装包大小",
+      "cloudUpdated": "更新时间",
+      "download": "下载扩展",
+      "downloadLatest": "下载最新版扩展",
+      "downloading": "正在下载扩展…",
+      "downloadDone": "扩展已下载到下载文件夹",
+      "downloadFailed": "扩展下载失败",
+      "openInBrowser": "用浏览器打开下载页",
+      "upToDate": "已是最新版本",
+      "hint": {
+        "connected": "扩展可以把浏览器下载交给桌面端加速。",
+        "app_not_running": "桌面端没在运行，先启动 Lunath Box。",
+        "port_mismatch": "扩展里的端口和桌面端不一致，请在扩展设置里改回默认端口。",
+        "unknown": "正在检测桌面端…"
+      }
+    },
+    "extension": "浏览器扩展"
   },
   "resolutionConverter": {
     "title": "分辨率管理",
@@ -3659,7 +3702,23 @@
     "collapseAll": "收起",
     "islandDownloading": "下载中",
     "islandComplete": "下载完成",
-    "islandFailed": "下载失败"
+    "islandFailed": "下载失败",
+    "threadsTitle": "下载线程数",
+    "threadsAuto": "自动线程",
+    "threadsCount": "{{count}} 线程",
+    "historyTitle": "历史下载记录",
+    "historyClear": "清空记录",
+    "historyCleared": "记录已清空",
+    "historyClearFailed": "清空失败，请稍后再试",
+    "historyEmpty": "还没有下载记录，完成或取消的下载会记在这里",
+    "historyLoading": "正在读取记录...",
+    "historyElapsed": "耗时 {{value}}",
+    "historyOpenFailed": "文件已不在原位置",
+    "historyStatus": {
+      "completed": "已完成",
+      "cancelled": "已取消",
+      "failed": "失败"
+    }
   },
   "nvidiaRecording": {
     "title": "N卡录制管理",

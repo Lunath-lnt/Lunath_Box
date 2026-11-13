@@ -62,6 +62,7 @@ import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
 import { useBackground } from "@/contexts/background-context";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import steamIcon from "@/assets/tools/Steam.webp";
+import { IS_DEMO_BUILD } from "@/lib/build-flags";
 
 // ======================== 类型定义 ========================
 
@@ -388,21 +389,26 @@ function UserCard({
 // 分离的游戏封面组件
 const GameCover = memo(function GameCover({ appId, name }: { appId: number; name: string }) {
   const [imgError, setImgError] = useState(false);
-  const [src, setSrc] = useState<string>(() => getGameCoverUrl(appId));
+  // 演示构建跑在纯浏览器里：asset.localhost 是 Tauri 专有协议，转换出来必然连不上
+  // （控制台一串 requestfailed），外链 cdn.cloudflare.steamstatic.com 也会被拦。
+  // 演示模式直接不给图片地址，走下面的占位图标。
+  const demo = IS_DEMO_BUILD;
+  const [src, setSrc] = useState<string>(() => (demo ? "" : getGameCoverUrl(appId)));
   const subTextColor = useColorModeValue("gray.500", "#ffffff");
   const placeholderBg = useColorModeValue("gray.100", "#0a0a0a");
 
   useEffect(() => {
+    if (demo) return;
     let alive = true;
     invoke<string | null>("get_steam_cover", { appId }).then((p) => {
       if (alive && p) setSrc(convertFileSrc(p));
     }).catch(() => {});
     return () => { alive = false; };
-  }, [appId]);
+  }, [appId, demo]);
 
   return (
     <Box position="relative" h="90px" bg={placeholderBg} overflow="hidden" borderRadius="lg">
-      {!imgError ? (
+      {!demo && !imgError ? (
         <Image
           src={src}
           alt={name}
@@ -849,13 +855,23 @@ export default function SteamPage() {
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const result = await invoke<SteamAllData>("get_steam_all_data");
-      setData(result);
+      const result = await invoke<SteamAllData | null>("get_steam_all_data");
+      // 后端没装 Steam / 演示模式拦截 / 读取失败时都可能给回 null 或半截对象，
+      // 直接 result.users.length 会抛 "Cannot read properties of null"，
+      // 页面紧接着弹出"获取 Steam 数据失败"。这里按"没有数据"处理，不进错误分支。
+      const safe: SteamAllData = {
+        install_info: result?.install_info ?? { installed: false, install_path: null, is_running: false },
+        users: Array.isArray(result?.users) ? result.users : [],
+        libraries: Array.isArray(result?.libraries) ? result.libraries : [],
+        games: Array.isArray(result?.games) ? result.games : [],
+      };
+      setData(safe);
       // 异步获取用户头像
-      if (result.users.length > 0) {
-        const userIds = new Set(result.users.map(u => u.steam_id64));
+      if (safe.users.length > 0) {
+        const userIds = new Set(safe.users.map(u => u.steam_id64));
         setLoadingAvatars(userIds);
-        invoke<SteamAvatarInfo[]>("get_steam_user_avatars").then((avatars) => {
+        invoke<SteamAvatarInfo[] | null>("get_steam_user_avatars").then((rawAvatars) => {
+          const avatars = Array.isArray(rawAvatars) ? rawAvatars : [];
           if (avatars.length > 0) {
             const avatarMap = new Map<string, SteamAvatarInfo>();
             for (const a of avatars) {

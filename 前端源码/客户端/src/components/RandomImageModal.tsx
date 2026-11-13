@@ -233,11 +233,10 @@ export default function RandomImageModal({ isOpen, onClose }: RandomImageModalPr
                   <Spinner size="lg" />
                 </Center>
               ) : imageUrl ? (
-                <img
-                  src={imageUrl}
+                <img loading="lazy" src={imageUrl}
                   alt={t("home.randomImage.previewAlt") || "随机图片预览"}
                   style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
-                />
+                 />
               ) : (
                 <Center h="100%" px={4} textAlign="center">
                   <VStack spacing={2} align="center">

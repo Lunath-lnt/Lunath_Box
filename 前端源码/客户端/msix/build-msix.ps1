@@ -1,4 +1,4 @@
-﻿# ============================================================
+# ============================================================
 # LunathBox MSIX 打包脚本
 # 用途：把 payload.zip（完整应用文件集）打包成可侧载测试的 MSIX
 # 流程：解包 payload -> 生成 AppxManifest + Assets + resources.pri -> makeappx -> 自签
@@ -12,7 +12,7 @@ param(
     [string]$IdentityName = "Lunath.LunathBox",
     [string]$Publisher = "CN=30F199CB-855A-42F4-96A9-F43088B508BF",
     [string]$PublisherDisplayName = "Lunath",
-    [string]$CertPassword = "LunathBoxTest",
+    [string]$CertPassword = $env:LUNATHBOX_MSIX_CERT_PASSWORD,
     # 最小能力模式：去掉 unvirtualizedResources（用于排查商店预处理 5001）
     [switch]$MinimalCaps,
     # 最小诊断模式：只保留主程序 exe（零中文文件名/零托管 dll/零资源，用于二分定位 5001）

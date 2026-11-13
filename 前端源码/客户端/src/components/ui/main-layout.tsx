@@ -16,7 +16,6 @@ import { DockShell } from "./shells/dock-shell";
 import { ConsoleShell } from "./shells/console-shell";
 import { MosaicShell } from "./shells/mosaic-shell";
 import { PaperShell } from "./shells/paper-shell";
-import { SplitShell } from "./shells/split-shell";
 import { GlassShell } from "./shells/glass-shell";
 import { usePageReplay } from "./shells/shared";
 import { convertFileSrc } from "@tauri-apps/api/core";
@@ -89,12 +88,18 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
   const videoRef = useRef<HTMLVideoElement>(null);
   const [videoReady, setVideoReady] = useState(false);
   const { siteConfig } = useAppStartup();
-  // 管理端下发的壁纸：background_images 是列表，老配置只有 home_background_url 时也能用
+  // 管理端下发的壁纸：home_background_url 是"默认壁纸"，background_images 是轮播列表。
+  // 顺序很关键：默认壁纸必须排在最前。之前是 [...轮播, 默认]，于是首屏铺出来的是轮播列表
+  // 的第一张（管理端放的是 AI 生成的大草原），用户看到"默认壁纸被换掉了"。
+  // 现在首屏一定是 home_background_url（线上就是随包内置的预设1 教室图），
+  // 轮播图只在用户自己开了"壁纸轮播"、且轮转到时才出现，不再冒充默认。
   const managedUrls = useMemo(() => {
     const list = Array.isArray(siteConfig.background_images) ? siteConfig.background_images : [];
     const single = siteConfig.home_background_url;
-    const all = single ? [...list, single] : [...list];
-    return Array.from(new Set(all.filter((u): u is string => typeof u === "string" && u.length > 0)));
+    const all = single ? [single, ...list] : [...list];
+    return Array.from(
+      new Set(all.filter((u): u is string => typeof u === "string" && u.length > 0)),
+    );
   }, [siteConfig.background_images, siteConfig.home_background_url]);
   const idCounter = useRef(0);
   // 经典外壳的内容层：换页时只重放进入动画，不重挂载（其余五种风格在 ContentFrame 里同款处理）
@@ -233,8 +238,7 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
     //   · 暂停背景视频 —— 看 Rust 的窗口状态就够了。判断错了最多是托盘里多解一会儿码、
     //     或唤回后 2 秒内画面是静止的，代价小得多。
     const sync = () => {
-      const stopPaint =
-        rustHidden && document.visibilityState === "hidden" && !document.hasFocus();
+      const stopPaint = rustHidden && document.visibilityState === "hidden" && !document.hasFocus();
       document.body.style.contentVisibility = stopPaint ? "hidden" : "";
 
       if (!showDynamicBgRef.current) return;
@@ -326,15 +330,11 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
   return (
     <Box position="relative" minHeight="100vh" bg="transparent">
       {/* 背景交叉淡化层：用 <img> 而非 CSS background-image，
-          原因：CSS value 有约 2MB 上限，大图 data URL 会被截断导致黑色 */}
-      <Box
-        sx={{
-          "@keyframes bgFadeIn": {
-            from: { opacity: 0 },
-            to: { opacity: 1 },
-          },
-        }}
-      >
+          原因：CSS value 有约 2MB 上限，大图 data URL 会被截断导致黑色。
+          新图层不做挂载动画（早先的 bgFadeIn 无 fill-mode，合成器偶尔把它
+          冻结在中途帧：整屏半透明灰、甚至停在 opacity:0 全黑），
+          换图的淡入由旧图层 opacity→0 的过渡独自完成，观感仍是交叉淡化。 */}
+      <Box>
         {(bgOn ? bgLayers : []).map((layer) => (
           <Box
             key={layer.id}
@@ -347,9 +347,14 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
             opacity={layer.fading ? 0 : 1}
             overflow="hidden"
             transition={layer.fading ? "opacity 0.4s ease-in-out" : undefined}
-            animation={!layer.fading ? "bgFadeIn 0.4s ease-in-out" : undefined}
+            /* 全屏壁纸层固定提升到合成层：不提升时 Chromium 会在首帧把
+               这张图的光栅化推迟到下一次失效，表现为"启动/换风格后整屏发黑，
+               内容浮在黑底上"（真机与开发模式都复现过）。 */
+            transform="translateZ(0)"
           >
             <img
+              /* 壁纸是全视口唯一背景，懒加载在这里只会让首帧黑屏，必须立即解码 */
+              loading="eager"
               src={layer.url}
               alt=""
               style={{
@@ -395,7 +400,9 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
           />
         </Box>
       )}
-      {bgOn && showMrBg && !showManagedBg && <MRBackground blur={backgroundBlur} colors={mrColors} />}
+      {bgOn && showMrBg && !showManagedBg && (
+        <MRBackground blur={backgroundBlur} colors={mrColors} />
+      )}
       {bgOn && showManagedBg && (
         <ManagedBackground
           urls={managedUrls}
@@ -407,63 +414,61 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
       {chromeOn && <TitleBar />}
       {chromeOn &&
         (style === "classic" ? (
-        <>
-          <Sidebar />
-          <Box
-            id="app-main-scroll"
-            tabIndex={-1}
-            outline="none"
-            position="relative"
-            zIndex={1}
-            ml={isNavTop ? 0 : "96px"}
-            pt={isNavTop ? "120px" : "56px"}
-            pb={8}
-            transition="margin 0.15s ease-out, padding 0.15s ease-out"
-            px={8}
-            pr="40px"
-            overflowY="auto"
-            overflowX="hidden"
-            h="calc(100vh)"
-            sx={{
-              scrollbarGutter: "stable",
-              "&::-webkit-scrollbar": {
-                width: "6px",
-                height: "6px",
-              },
-              "&::-webkit-scrollbar-track": {
-                background: "transparent",
-                margin: "10px 0",
-              },
-              "&::-webkit-scrollbar-thumb": {
-                background: config.primaryColor,
-                borderRadius: "3px",
-                minHeight: "40px",
-              },
-              "&::-webkit-scrollbar-thumb:hover": {
-                background: config.primaryColor,
-                opacity: 0.8,
-                filter: "brightness(0.9)",
-              },
-            }}
-          >
-            {/* 换页只重放进入动画，不重挂载子树（见 usePageReplay） */}
-            <Box ref={pageRef} position="relative" minHeight="100%" className="lunathbox-page">
-              {children}
+          <>
+            <Sidebar />
+            <Box
+              id="app-main-scroll"
+              tabIndex={-1}
+              outline="none"
+              position="relative"
+              zIndex={1}
+              ml={isNavTop ? 0 : "96px"}
+              pt={isNavTop ? "120px" : "56px"}
+              pb={8}
+              transition="margin 0.15s ease-out, padding 0.15s ease-out"
+              px={8}
+              pr="40px"
+              overflowY="auto"
+              overflowX="hidden"
+              h="calc(100vh)"
+              sx={{
+                scrollbarGutter: "stable",
+                "&::-webkit-scrollbar": {
+                  width: "6px",
+                  height: "6px",
+                },
+                "&::-webkit-scrollbar-track": {
+                  background: "transparent",
+                  margin: "10px 0",
+                },
+                "&::-webkit-scrollbar-thumb": {
+                  background: config.primaryColor,
+                  borderRadius: "3px",
+                  minHeight: "40px",
+                },
+                "&::-webkit-scrollbar-thumb:hover": {
+                  background: config.primaryColor,
+                  opacity: 0.8,
+                  filter: "brightness(0.9)",
+                },
+              }}
+            >
+              {/* 换页只重放进入动画，不重挂载子树（见 usePageReplay） */}
+              <Box ref={pageRef} position="relative" minHeight="100%" className="lunathbox-page">
+                {children}
+              </Box>
             </Box>
-          </Box>
-        </>
-      ) : style === "dock" ? (
-        <DockShell>{children}</DockShell>
-      ) : style === "console" ? (
-        <ConsoleShell>{children}</ConsoleShell>
-      ) : style === "mosaic" ? (
-        <MosaicShell>{children}</MosaicShell>
-      ) : style === "paper" ? (
-        <PaperShell>{children}</PaperShell>
-      ) : style === "split" ? (
-        <SplitShell>{children}</SplitShell>
-      ) : (
-        <GlassShell>{children}</GlassShell>
+          </>
+        ) : style === "dock" ? (
+          <DockShell>{children}</DockShell>
+        ) : style === "console" ? (
+          <ConsoleShell>{children}</ConsoleShell>
+        ) : style === "mosaic" ? (
+          <MosaicShell>{children}</MosaicShell>
+        ) : style === "paper" ? (
+          <PaperShell>{children}</PaperShell>
+        ) : (
+          <GlassShell>{children}</GlassShell>
         ))}
       {chromeOn && <FloatingScrollbar targetId="app-main-scroll" />}
     </Box>

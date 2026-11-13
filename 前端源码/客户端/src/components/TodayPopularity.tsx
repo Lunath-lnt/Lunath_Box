@@ -58,24 +58,6 @@ export function TodayPopularity() {
   const cardBg = useColorModeValue("white", "#111111");
   const borderColor = useColorModeValue("gray.200", "#333333");
 
-  useEffect(() => {
-    (async () => {
-      const todayKey = getTodayKey();
-      // 优先从 store 读取，兼容旧 localStorage
-      let savedDate = await store.get<string>("lunathbox_today_popularity_date");
-      let savedValue = await store.get<string>("lunathbox_today_popularity_value");
-      if (!savedDate || !savedValue) {
-        savedDate = localStorage.getItem("lunathbox_today_popularity_date");
-        savedValue = localStorage.getItem("lunathbox_today_popularity_value");
-      }
-
-      if (savedDate === todayKey && savedValue !== null) {
-        setValue(Number(savedValue));
-        generatedRef.current = true;
-      }
-    })();
-  }, []);
-
   const generate = useCallback(async () => {
     // 同一天内只能生成一次
     if (generatedRef.current) return;
@@ -108,6 +90,29 @@ export function TodayPopularity() {
     setTimeout(() => setAnimating(false), 600);
   }, []);
 
+  // 首屏就要有数字：以前没点过就一直是 "?"（演示站上尤其明显 —— 一个问号挂在首页）。
+  // 当天没有记录时读一次就自动生成，用户点它仍然会重播弹跳动画。
+  useEffect(() => {
+    (async () => {
+      const todayKey = getTodayKey();
+      // 优先从 store 读取，兼容旧 localStorage
+      let savedDate = await store.get<string>("lunathbox_today_popularity_date");
+      let savedValue = await store.get<string>("lunathbox_today_popularity_value");
+      if (!savedDate || !savedValue) {
+        savedDate = localStorage.getItem("lunathbox_today_popularity_date");
+        savedValue = localStorage.getItem("lunathbox_today_popularity_value");
+      }
+
+      if (savedDate === todayKey && savedValue !== null) {
+        setValue(Number(savedValue));
+        generatedRef.current = true;
+        return;
+      }
+      await generate();
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const cardContent = (
     <VStack spacing={0} align="center">
       <Text fontSize="2xs" color={labelColor}>
@@ -125,7 +130,7 @@ export function TodayPopularity() {
           color={value !== null ? valueColor : labelColor}
           transition="color 0.3s"
         >
-          {value !== null ? value : "?"}
+          {value !== null ? value : 0}
         </Text>
       </Box>
     </VStack>

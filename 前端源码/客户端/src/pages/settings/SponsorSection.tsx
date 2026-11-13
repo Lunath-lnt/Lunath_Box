@@ -11,6 +11,37 @@ interface SponsorItem {
   amount: string;
 }
 
+/** 随包内置的两张收款码：服务器配的地址失效时的兜底 */
+const BUNDLED_WECHAT = "/sponsor/wechat.png";
+const BUNDLED_ALIPAY = "/sponsor/alipay.png";
+
+/**
+ * 收款码加载失败的处理。
+ *
+ * bug 现场：管理端把 wechat_qr / alipay_qr 配成了失效链接（实测 /downloads/media/wechat_qr_new.jpg 是 404），
+ * 云端地址优先，于是用户看到的一直是占位文字 —— "收款码没法从云端更改同步"。
+ * 现在分两步：云端地址挂了先退回随包内置的那张，内置图也挂了才显示占位文字。
+ */
+function handleQrError(
+  setSrc: (next: string) => void,
+  bundled: string,
+  placeholderColor: string,
+  placeholderText: string
+) {
+  return (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const target = e.target as HTMLImageElement;
+    const current = target.getAttribute("src") || "";
+    if (current !== bundled) {
+      setSrc(bundled);
+      return;
+    }
+    target.style.display = "none";
+    if (target.parentElement) {
+      target.parentElement.innerHTML = `<span style="color: ${placeholderColor}; font-size: 12px;">${placeholderText}</span>`;
+    }
+  };
+}
+
 function SponsorSettings() {
   const { t } = useTranslation();
   const titleColor = useColorModeValue("gray.800", "#ffffff");
@@ -23,8 +54,8 @@ function SponsorSettings() {
   const [sponsorsError, setSponsorsError] = useState(false);
   // 收款码由服务器同步（sponsors.json 的 wechat_qr / alipay_qr）；未配置时回退内置资源
   // 内置文件名必须和 public/sponsor 里实际打包的那两张一致，否则断网时是破图
-  const [wechatQr, setWechatQr] = useState("/sponsor/wechat.png");
-  const [alipayQr, setAlipayQr] = useState("/sponsor/alipay.png");
+  const [wechatQr, setWechatQr] = useState(BUNDLED_WECHAT);
+  const [alipayQr, setAlipayQr] = useState(BUNDLED_ALIPAY);
 
   // 赞助者列表可能很长（远程 sponsors.json），一次性渲染上百张卡片会阻塞主线程并导致滚动卡顿。
   // 这里先渲染前一批，再按帧分批追加剩余条目。
@@ -92,15 +123,10 @@ function SponsorSettings() {
               alignItems="center"
               justifyContent="center"
             >
-              <img
-                src={wechatQr}
+              <img loading="lazy"                 src={wechatQr}
                 alt={t("settings.sponsorSettings.wechat")}
                 style={{ width: "100%", height: "100%", objectFit: "contain" }}
-                onError={(e) => {
-                  const target = e.target as HTMLImageElement;
-                  target.style.display = "none";
-                  target.parentElement!.innerHTML = `<span style="color: ${subLabelColor}; font-size: 12px;">${t("settings.sponsorSettings.placeholder")}</span>`;
-                }}
+                onError={handleQrError(setWechatQr, BUNDLED_WECHAT, subLabelColor, t("settings.sponsorSettings.placeholder"))}
               />
             </Box>
             <Text fontSize="sm" fontWeight="medium" color={labelColor}>
@@ -123,15 +149,10 @@ function SponsorSettings() {
               alignItems="center"
               justifyContent="center"
             >
-              <img
-                src={alipayQr}
+              <img loading="lazy"                 src={alipayQr}
                 alt={t("settings.sponsorSettings.alipay")}
                 style={{ width: "100%", height: "100%", objectFit: "contain" }}
-                onError={(e) => {
-                  const target = e.target as HTMLImageElement;
-                  target.style.display = "none";
-                  target.parentElement!.innerHTML = `<span style="color: ${subLabelColor}; font-size: 12px;">${t("settings.sponsorSettings.placeholder")}</span>`;
-                }}
+                onError={handleQrError(setAlipayQr, BUNDLED_ALIPAY, subLabelColor, t("settings.sponsorSettings.placeholder"))}
               />
             </Box>
             <Text fontSize="sm" fontWeight="medium" color={labelColor}>

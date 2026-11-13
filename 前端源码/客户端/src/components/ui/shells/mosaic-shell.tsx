@@ -24,19 +24,23 @@ export function MosaicShell({ children }: { children: ReactNode }) {
   return (
     <>
       <StyleWash kind="mosaic" />
+      {/* 顶栏与分段导航连成一条完整头部：原来导航条从 48px 起，
+          上面那 48px 是裸壁纸 + 悬浮控件，两截断开、层次乱。
+          现在条子铺到 y=0，搜索框与窗口按钮落在同一张面上，
+          分段项贴着下缘排布（对应 48px 顶栏的下半带）。 */}
       <Flex
         position="fixed"
-        top="48px"
+        top="0"
         left="0"
         right="0"
-        h="56px"
-        align="center"
+        h="104px"
+        align="flex-end"
+        pb="11px"
         gap={1.5}
         px={5}
         overflowX="auto"
         bg={s.panel}
         borderBottom="1px solid"
-        borderColor={s.border}
         backdropFilter="blur(18px) saturate(150%)"
         zIndex={996}
         className="lunath-mosaic-nav"
@@ -45,18 +49,21 @@ export function MosaicShell({ children }: { children: ReactNode }) {
         {items.map((item) => {
           const isActive = item.path === location.pathname;
           return (
-            <Link key={item.path} to={item.path} aria-label={item.ariaLabel} className="lunath-lift">
+            <Link
+              key={item.path}
+              to={item.path}
+              aria-label={item.ariaLabel}
+              className="lunath-lift"
+            >
               <Flex
                 as="span"
                 align="center"
                 gap={2}
                 h="34px"
                 px={3.5}
-                borderRadius="10px"
                 whiteSpace="nowrap"
                 bg={isActive ? s.accent : "transparent"}
                 color={isActive ? (s.dark ? "#0b0b0b" : "#FFFFFF") : s.text}
-                border="1px solid"
                 borderColor={isActive ? "transparent" : s.border}
                 transition="background .15s ease-out, color .15s ease-out, transform .15s ease-out"
                 _hover={{ transform: "translateY(-1px)" }}
@@ -73,35 +80,33 @@ export function MosaicShell({ children }: { children: ReactNode }) {
         })}
       </Flex>
 
-      <ContentFrame paddingTop="120px" paddingBottom="32px" paddingLeft="40px" paddingRight="40px" maxWidth="1440px" centerContent>
+      <ContentFrame
+        paddingTop="120px"
+        paddingBottom="32px"
+        paddingLeft="40px"
+        paddingRight="40px"
+        maxWidth="1440px"
+        centerContent
+      >
         {location.pathname === "/" && tiles.length > 0 && (
-          <Flex gap={3} mb={5} flexWrap="wrap">
+          <Flex gap="1px" mb={5} flexWrap="wrap" overflow="hidden" borderRadius="8px" bg={s.border}>
             {tiles.map((item) => (
-              <Link key={item!.path} to={item!.path} className="lunath-lift">
+              <Link key={item!.path} to={item!.path} style={{ flex: "1 1 220px", minWidth: 0 }}>
+                {/* 磁贴底色提到 0.86/0.8：原来 0.72 的半透面压在花壁纸上发灰发糊，
+                    和下方白卡的「白」对不上（用户说的"一处白一处不白"）。 */}
                 <Flex
                   as="span"
                   align="center"
                   gap={3}
                   h="76px"
-                  minW="200px"
+                  minW="0"
                   px={4}
-                  borderRadius="14px"
-                  bg={s.dark ? "rgba(255,255,255,0.05)" : "rgba(255,255,255,0.75)"}
-                  border="1px solid"
-                  borderColor={s.border}
-                  boxShadow={s.dark ? "none" : "0 6px 18px rgba(15,23,42,0.06)"}
-                  transition="transform .16s ease-out, border-color .16s ease-out"
-                  _hover={{ transform: "translateY(-2px)", borderColor: s.accent }}
+                  borderRadius="0"
+                  bg={s.dark ? "rgba(20,22,26,0.8)" : "rgba(255,255,255,0.86)"}
+                  transition="background-color .15s ease-out"
+                  _hover={{ bg: s.dark ? "rgba(30,33,38,0.88)" : "rgba(255,255,255,0.94)" }}
                 >
-                  <Flex
-                    as="span"
-                    boxSize="38px"
-                    borderRadius="10px"
-                    align="center"
-                    justify="center"
-                    bg={s.accent}
-                    color={s.dark ? "#0b0b0b" : "#FFFFFF"}
-                  >
+                  <Flex as="span" boxSize="32px" align="center" justify="center" color={s.muted}>
                     <NavGlyph item={item!} size={19} />
                   </Flex>
                   <Box>

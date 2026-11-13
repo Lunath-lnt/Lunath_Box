@@ -943,7 +943,7 @@ export default function HardwarePage() {
           />
           <StatCard
             titleContent={gpuSensors.length >= 1 ? (
-              <Menu>
+              <Menu placement="bottom-start" isLazy gutter={4} boundary={typeof document !== "undefined" ? document.body : undefined}>
                 <MenuButton
                   cursor="pointer"
                   color={subTextColor}
@@ -972,7 +972,17 @@ export default function HardwarePage() {
                     <ChevronDown size={12} />
                   </HStack>
                 </MenuButton>
-                <MenuList bg={cardBg} borderColor={btnBorderColor} minW="180px" zIndex={9999}>
+                {/* 下拉必须用 Portal 渲染：卡片外层是 overflow="hidden"（毛玻璃卡片裁剪），
+                    菜单直接挂在卡片里会被裁掉一半，展开的显卡名看不见。 */}
+                <MenuList
+                  bg={cardBg}
+                  borderColor={btnBorderColor}
+                  minW="220px"
+                  maxW="360px"
+                  zIndex={9999}
+                  overflowY="auto"
+                  maxH="240px"
+                >
                   {gpuSensors.map((gpu, i) => (
                     <MenuItem
                       key={i}
@@ -981,6 +991,9 @@ export default function HardwarePage() {
                       color={i === activeGpuIndex ? textColor : subTextColor}
                       fontSize="sm"
                       _hover={{ bg: "whiteAlpha.100" }}
+                      whiteSpace="normal"
+                      lineHeight="1.45"
+                      py={1.5}
                     >
                       {gpu.name || gpu.hardware_type}
                     </MenuItem>

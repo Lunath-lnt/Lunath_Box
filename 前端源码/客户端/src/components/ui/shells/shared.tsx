@@ -15,7 +15,9 @@ export function NavGlyph({ item, size = 20 }: { item: NavItem; size?: number }) 
   }
   const src = colorMode === "dark" && item.customIconDark ? item.customIconDark : item.customIcon;
   if (!src) return null;
-  return <Image src={src} alt="" boxSize={item.customIconSize ?? "20px"} fallbackSrc={item.customIcon} />;
+  return (
+    <Image src={src} alt="" boxSize={item.customIconSize ?? "20px"} fallbackSrc={item.customIcon} />
+  );
 }
 
 interface ContentFrameProps {
@@ -82,7 +84,11 @@ export function ContentFrame({
         scrollbarGutter: "stable",
         "&::-webkit-scrollbar": { width: "6px", height: "6px" },
         "&::-webkit-scrollbar-track": { background: "transparent", margin: "10px 0" },
-        "&::-webkit-scrollbar-thumb": { background: config.primaryColor, borderRadius: "3px", minHeight: "40px" },
+        "&::-webkit-scrollbar-thumb": {
+          background: config.primaryColor,
+          borderRadius: "3px",
+          minHeight: "40px",
+        },
       }}
     >
       <Box
@@ -132,7 +138,7 @@ export function useCardFrost(baseBg: string) {
 
 /**
  * 风格底纹：夹在背景层(zIndex 0，先渲染)与内容(zIndex 1)之间，
- * 让四种风格即使共用同一张背景图也有各自的质感。
+ * 让各套风格即使共用同一张背景图也有各自的质感。
  */
 export function StyleWash({ kind }: { kind: "dock" | "console" | "mosaic" | "paper" | "glass" }) {
   const s = useSurface();

@@ -100,11 +100,13 @@ export function ManagedBackground({ urls, blur, rotate, dim = 1, onReady }: Mana
   }, [src]);
 
   return (
-    <Box position="fixed" inset={0} zIndex={0} overflow="hidden" pointerEvents="none">
-      {/* key={src} 让换图时重新挂载，播放一次淡入，避免生硬跳变 */}
-      <Box key={src} position="absolute" inset={0} className="lunathbox-bg-fade">
-        <img
-          src={src}
+    /* 全屏壁纸层固定提升到合成层：理由同 main-layout 的 bgLayers ——
+       不提升时首帧光栅化会被推迟，表现为"启动后整屏发黑"。 */
+    <Box position="fixed" inset={0} zIndex={0} overflow="hidden" pointerEvents="none" transform="translateZ(0)">
+      {/* key={src} 让换图时重新挂载。不做挂载动画（lunathbox-bg-fade 曾挂在这里，
+          合成器冻结中途帧时会黑屏一整屏），换图瞬间直切最稳。 */}
+      <Box key={src} position="absolute" inset={0}>
+        <img loading="eager" src={src}
           alt=""
           decoding="async"
           // 图片命中缓存时 onLoad 可能不再补发，用 ref 兜底判一次 complete

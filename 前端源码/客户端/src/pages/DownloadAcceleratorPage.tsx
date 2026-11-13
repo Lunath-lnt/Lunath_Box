@@ -33,9 +33,26 @@ import {
   RotateCcw,
   FileCheck2,
   FolderOpen,
+  History,
+  Trash2,
 } from "lucide-react";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
 import { useThemeColor } from "@/contexts/theme-color-context";
+import {
+  ACCEL_THREAD_OPTIONS,
+  ACCEL_THREADS_DEFAULT,
+  loadAccelThreads,
+  saveAccelThreads,
+} from "@/lib/accel-threads";
+import {
+  clearDownloadHistory,
+  fetchDownloadHistory,
+  formatHistoryElapsed,
+  formatHistorySize,
+  formatHistoryTime,
+  shortSourceLabel,
+  type DownloadHistoryItem,
+} from "@/lib/download-history";
 
 interface SegmentDto {
   index: number;
@@ -109,13 +126,17 @@ export default function DownloadAcceleratorPage() {
 
   const [url, setUrl] = useState("");
   // 线程档位：0 = 自动（引擎按文件大小自适应，上限 8）；其余为手动锁定连接数
-  const THREAD_OPTIONS = [0, 1, 2, 4, 8, 16, 24, 32, 64, 128];
-  const [threads, setThreads] = useState(0);
+  const [threads, setThreads] = useState(ACCEL_THREADS_DEFAULT);
   const [tasks, setTasks] = useState<Record<string, AccelTask>>({});
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState("");
   const [resetDone, setResetDone] = useState(false);
   const prevSegmentsRef = useRef<Record<string, SegmentDto[]>>({});
+
+  // 历史下载记录
+  const [history, setHistory] = useState<DownloadHistoryItem[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [clearingHistory, setClearingHistory] = useState(false);
 
   // 终态外的空分段快照不覆盖已有布局（暂停/错误/重启扫描等场景）
   const upsertTask = useCallback((snap: AccelTask) => {
@@ -145,9 +166,37 @@ export default function DownloadAcceleratorPage() {
     });
   }, []);
 
+  // 恢复上次选择的线程数（用户手动设过才恢复，没设过保持「自动」）
   useEffect(() => {
-    invoke<AccelTask[]>("accel_list")
+    let cancelled = false;
+    loadAccelThreads().then((setting) => {
+      if (cancelled) return;
+      setThreads(setting.value);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // 历史下载记录：进页面拉一次
+  useEffect(() => {
+    let cancelled = false;
+    fetchDownloadHistory().then((rows) => {
+      if (cancelled) return;
+      setHistory(rows);
+      setHistoryLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    // 后端返回 null（浏览器模式/命令未实现）时按空列表处理，
+    // 否则 for...of 直接抛 TypeError 把整页带崩。
+    invoke<AccelTask[] | null>("accel_list")
       .then((list) => {
+        if (!Array.isArray(list)) return;
         setTasks((prev) => {
           const next = { ...prev };
           for (const item of list) if (!next[item.id]) next[item.id] = item;
@@ -156,8 +205,9 @@ export default function DownloadAcceleratorPage() {
       })
       .catch(() => {});
 
-    invoke<AccelTask[]>("accel_scan_unfinished")
+    invoke<AccelTask[] | null>("accel_scan_unfinished")
       .then((list) => {
+        if (!Array.isArray(list)) return;
         setTasks((prev) => {
           const next = { ...prev };
           for (const item of list) if (!next[item.id]) next[item.id] = item;
@@ -173,6 +223,12 @@ export default function DownloadAcceleratorPage() {
       unlistenProgress.then((fn: UnlistenFn) => fn());
     };
   }, [upsertTask]);
+
+  // 用户改线程数：立刻记住（含主动选回「自动」），下次进页面恢复
+  const handleThreadsChange = useCallback((next: number) => {
+    setThreads(next);
+    void saveAccelThreads(next);
+  }, []);
 
   const handleStart = async () => {
     if (!url.trim() || starting) return;
@@ -210,6 +266,62 @@ export default function DownloadAcceleratorPage() {
       delete prevSegmentsRef.current[id];
       return next;
     });
+  };
+
+  // 清空历史记录
+  const handleClearHistory = async () => {
+    if (clearingHistory) return;
+    setClearingHistory(true);
+    try {
+      await clearDownloadHistory();
+      setHistory([]);
+      toast({
+        title: t("downloadAccel.historyCleared"),
+        status: "success",
+        duration: 2000,
+        isClosable: true,
+      });
+    } catch {
+      toast({
+        title: t("downloadAccel.historyClearFailed"),
+        status: "error",
+        duration: 2500,
+        isClosable: true,
+      });
+    } finally {
+      setClearingHistory(false);
+    }
+  };
+
+  // 打开历史记录里的文件 / 所在文件夹
+  const handleOpenHistoryFile = async (item: DownloadHistoryItem) => {
+    if (!item.saveDir || !item.fileName) return;
+    try {
+      const p = await join(item.saveDir, item.fileName);
+      await invoke("accel_open_file", { path: p });
+    } catch {
+      toast({
+        title: t("downloadAccel.historyOpenFailed"),
+        status: "error",
+        duration: 2500,
+        isClosable: true,
+      });
+    }
+  };
+
+  const handleRevealHistoryFile = async (item: DownloadHistoryItem) => {
+    if (!item.saveDir || !item.fileName) return;
+    try {
+      const p = await join(item.saveDir, item.fileName);
+      await invoke("accel_reveal_file", { path: p });
+    } catch {
+      toast({
+        title: t("downloadAccel.historyOpenFailed"),
+        status: "error",
+        duration: 2500,
+        isClosable: true,
+      });
+    }
   };
 
   const statusBadge = (status: number) => {
@@ -455,14 +567,136 @@ export default function DownloadAcceleratorPage() {
     );
   };
 
+  // 分隔线颜色（历史区与任务区共用）
+  const dividerColor = useColorModeValue(
+    "rgba(0,0,0,0.08)",
+    "rgba(255,255,255,0.10)"
+  );
+
+  // 历史记录行
+  const historyRow = (item: DownloadHistoryItem, index: number) => {
+    const source = shortSourceLabel(item.url);
+    const badge =
+      item.status === "completed" ? (
+        <Badge bg={themeColor} color={contrastText} borderRadius="full" px={2}>
+          {t("downloadAccel.historyStatus.completed")}
+        </Badge>
+      ) : item.status === "cancelled" ? (
+        <Badge colorScheme="orange" borderRadius="full" px={2}>
+          {t("downloadAccel.historyStatus.cancelled")}
+        </Badge>
+      ) : (
+        <Badge colorScheme="red" borderRadius="full" px={2}>
+          {t("downloadAccel.historyStatus.failed")}
+        </Badge>
+      );
+    return (
+      <Box
+        pt={index === 0 ? 0 : 3}
+        pb={index === history.length - 1 ? 0 : 3}
+        borderTop={index > 0 ? "1px solid" : undefined}
+        borderColor={index > 0 ? dividerColor : undefined}
+      >
+        <HStack justify="space-between" align="center" spacing={3}>
+          <HStack minW={0} flex={1} spacing={2}>
+            <FileCheck2 size={14} color={subTextColor} style={{ flexShrink: 0 }} />
+            <Text
+              fontSize="sm"
+              fontWeight="semibold"
+              color={textColor}
+              isTruncated
+              maxW="300px"
+              title={item.fileName}
+            >
+              {item.fileName}
+            </Text>
+            {badge}
+          </HStack>
+          <HStack spacing={1} flexShrink={0}>
+            <Tooltip label={t("downloadAccel.openFile")} hasArrow>
+              <IconButton
+                aria-label="open file"
+                icon={<FileCheck2 size={14} />}
+                size="xs"
+                variant="ghost"
+                onClick={() => handleOpenHistoryFile(item)}
+              />
+            </Tooltip>
+            <Tooltip label={t("downloadAccel.openFolder")} hasArrow>
+              <IconButton
+                aria-label="open folder"
+                icon={<FolderOpen size={14} />}
+                size="xs"
+                variant="ghost"
+                onClick={() => handleRevealHistoryFile(item)}
+              />
+            </Tooltip>
+          </HStack>
+        </HStack>
+        <HStack spacing={3} mt={1} pl={6} flexWrap="wrap">
+          <Text fontSize="xs" color={subTextColor}>
+            {formatHistorySize(item.size)}
+          </Text>
+          <Text fontSize="xs" color={subTextColor}>
+            {t("downloadAccel.historyElapsed", {
+              value: formatHistoryElapsed(item.elapsedSec),
+            })}
+          </Text>
+          <Text fontSize="xs" color={subTextColor}>
+            {formatHistoryTime(item.finishedAt)}
+          </Text>
+          {source && (
+            <Text fontSize="xs" color={subTextColor} isTruncated maxW="320px" title={source}>
+              {source}
+            </Text>
+          )}
+        </HStack>
+      </Box>
+    );
+  };
+
+  const historySection = (
+    <LiquidGlassCard forceGlass>
+      <VStack align="stretch" spacing={0} p={4}>
+        <HStack justify="space-between" mb={history.length > 0 ? 3 : 0}>
+          <HStack spacing={2}>
+            <History size={15} color={themeColor} />
+            <Text fontSize="sm" fontWeight="semibold" color={textColor}>
+              {t("downloadAccel.historyTitle")}
+            </Text>
+          </HStack>
+          {history.length > 0 && (
+            <Button
+              size="xs"
+              variant="ghost"
+              color={subTextColor}
+              leftIcon={<Trash2 size={12} />}
+              isLoading={clearingHistory}
+              onClick={handleClearHistory}
+            >
+              {t("downloadAccel.historyClear")}
+            </Button>
+          )}
+        </HStack>
+        {historyLoading ? (
+          <Text fontSize="xs" color={subTextColor}>
+            {t("downloadAccel.historyLoading")}
+          </Text>
+        ) : history.length === 0 ? (
+          <Text fontSize="xs" color={subTextColor}>
+            {t("downloadAccel.historyEmpty")}
+          </Text>
+        ) : (
+          history.map((item, i) => historyRow(item, i))
+        )}
+      </VStack>
+    </LiquidGlassCard>
+  );
+
   const taskList = Object.values(tasks).sort(
     (a, b) =>
       b.downloadedBytes / Math.max(1, b.totalBytes) -
       a.downloadedBytes / Math.max(1, a.totalBytes)
-  );
-  const dividerColor = useColorModeValue(
-    "rgba(0,0,0,0.08)",
-    "rgba(255,255,255,0.10)"
   );
 
   return (
@@ -512,8 +746,9 @@ export default function DownloadAcceleratorPage() {
             />
             <select
               value={threads}
-              onChange={(e) => setThreads(Number(e.target.value))}
-              title="下载线程数"
+              onChange={(e) => handleThreadsChange(Number(e.target.value))}
+              title={t("downloadAccel.threadsTitle")}
+              aria-label={t("downloadAccel.threadsTitle")}
               style={{
                 height: "40px",
                 borderRadius: "8px",
@@ -525,9 +760,9 @@ export default function DownloadAcceleratorPage() {
                 cursor: "pointer",
               }}
             >
-              {THREAD_OPTIONS.map((n) => (
+              {ACCEL_THREAD_OPTIONS.map((n) => (
                 <option key={n} value={n} style={{ color: "#111" }}>
-                  {n === 0 ? "自动线程" : `${n} 线程`}
+                  {n === 0 ? t("downloadAccel.threadsAuto") : t("downloadAccel.threadsCount", { count: n })}
                 </option>
               ))}
             </select>
@@ -569,6 +804,8 @@ export default function DownloadAcceleratorPage() {
           </VStack>
         </LiquidGlassCard>
       )}
+
+      {historySection}
     </VStack>
   );
 }

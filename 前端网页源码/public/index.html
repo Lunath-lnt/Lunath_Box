@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
@@ -8,8 +8,8 @@
   <link rel="alternate icon" href="favicon.ico" type="image/x-icon">
   <link rel="shortcut icon" href="logo/LunathBoxB.png" type="image/png">
   <title>Lunath Box - 为现代玩家打造的游戏工具箱</title>
-  <link rel="canonical" href="https://box.lunath.cn/">
-  <link rel="stylesheet" href="styles.index.css?v=51">
+  <link rel="canonical" href="https://lunath.top:8445/">
+  <link rel="stylesheet" href="styles.index.css?v=60">
   <script>
     /* 主题切换：首载跟随系统偏好，之后记忆 localStorage；html 加 .js 标记启用滚动显现 */
     (function () {
@@ -76,7 +76,7 @@
 <section class="hero" data-home-section="hero">
   <div class="container hero-inner">
     <div class="hero-copy">
-      <div class="hero-chip reveal"><span class="dot"></span>v12.5.0 已发布</div>
+      <div class="hero-chip reveal"><span class="dot"></span>v12.7.0 已发布</div>
       <h1 class="hero-title reveal">为现代玩家打造的<em>游戏工具箱</em></h1>
       <p class="hero-sub reveal">硬件监控 · 系统优化 · 显示增强 · 游戏辅助 · 影音娱乐</p>
       <div class="hero-actions reveal">
@@ -93,23 +93,8 @@
 
     <div class="hero-visual reveal">
       <div class="shot-glow"></div>
-      <div class="shot-frame" data-slot="hero">
-        <div class="hero-mockup" aria-hidden="true">
-          <div class="hm-top">
-            <span class="hm-dots"><i></i><i></i><i></i></span>
-            <span class="hm-title"><svg viewBox="0 0 24 24" fill="none" width="15" height="15"><path d="M12 2.6 20.8 7.4v9.2L12 21.4 3.2 16.6V7.4L12 2.6Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg> Lunath Box</span>
-            <span class="hm-pill">游戏模式</span>
-          </div>
-          <div class="hm-body">
-            <div class="hm-tile"><div class="hm-lab">CPU</div><div class="hm-bar"><i style="width:68%"></i></div><b>68%</b></div>
-            <div class="hm-tile"><div class="hm-lab">GPU</div><div class="hm-bar"><i style="width:42%"></i></div><b>42%</b></div>
-            <div class="hm-tile"><div class="hm-lab">内存</div><div class="hm-bar"><i style="width:57%"></i></div><b>57%</b></div>
-            <div class="hm-tile hm-ic"><svg viewBox="0 0 24 24" fill="none" width="22" height="22"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.6"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>准星</span></div>
-            <div class="hm-tile hm-ic"><svg viewBox="0 0 24 24" fill="none" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="9" cy="6" r="2" fill="var(--surface)" stroke="currentColor" stroke-width="1.4"/><circle cx="15" cy="12" r="2" fill="var(--surface)" stroke="currentColor" stroke-width="1.4"/></svg><span>DLSS</span></div>
-            <div class="hm-tile hm-ic"><svg viewBox="0 0 24 24" fill="none" width="22" height="22"><path d="M9 18V5l12-2v13" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="6" cy="18" r="3" stroke="currentColor" stroke-width="1.6"/><circle cx="18" cy="16" r="3" stroke="currentColor" stroke-width="1.6"/></svg><span>音乐</span></div>
-          </div>
-        </div>
-        <img class="slot-img" alt="" />
+      <div class="shot-frame demo-live" data-slot="hero">
+        <iframe class="demo-frame" src="demo/" title="Lunath Box 在线体验（可操作演示）"></iframe>
       </div>
     </div>
   </div>
@@ -383,7 +368,7 @@
 <section data-home-section="cta">
   <div class="container section-pad">
     <div class="band-invert reveal">
-      <div class="band-chip">v12.5.0 最新版本</div>
+      <div class="band-chip">v12.7.0 最新版本</div>
       <div class="band-title">立即体验Lunath Box</div>
       <div class="band-desc">为现代玩家打造的游戏工具箱<br>免费使用，即刻下载</div>
       <div class="hero-actions">
@@ -548,6 +533,39 @@
         });
       }
     }).catch(function(){});
+  })();
+  </script>
+
+  <script>
+  /* Hero 可操作演示：把 1230×771 的客户端界面等比缩放进外框。
+     外框按 1230:771 定比例，iframe 保持客户端设计尺寸(与 tauri.conf.json 一致)，
+     再用 transform 缩放 —— 左右不留黑边、界面不被裁切，点击/滚动命中区由浏览器按变换后映射。 */
+  (function(){
+    var DESIGN_W = 1230, DESIGN_H = 771;
+    function frames(){ return document.querySelectorAll('.demo-frame'); }
+    function fit(f){
+      var box = f.parentElement;
+      if(!box) return;
+      var w = box.clientWidth;
+      if(!w) return;
+      f.style.transform = 'scale(' + (w / DESIGN_W) + ')';
+      f.style.height = DESIGN_H + 'px';
+    }
+    function run(){ var l = frames(); for(var i=0;i<l.length;i++) fit(l[i]); }
+    function init(){
+      if(!frames().length) return;
+      run();
+      window.addEventListener('resize', run, { passive: true });
+      window.addEventListener('orientationchange', run, { passive: true });
+      window.addEventListener('load', run);
+      if(window.ResizeObserver){
+        var ro = new ResizeObserver(run);
+        var l = frames();
+        for(var i=0;i<l.length;i++){ if(l[i].parentElement) ro.observe(l[i].parentElement); }
+      }
+    }
+    if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
   })();
   </script>
   <script>

@@ -16,6 +16,7 @@ import GeneralSettings from "./settings/GeneralSection";
 import AppearanceSettings from "./settings/AppearanceSection";
 import HotkeySettings from "./settings/HotkeysSection";
 import NetworkSettings from "./settings/NetworkSection";
+import ExtensionSettings from "./settings/ExtensionSection";
 import SponsorSettings from "./settings/SponsorSection";
 import AboutSettings from "./settings/AboutSection";
 
@@ -100,6 +101,7 @@ export default function SettingsPage() {
           {activeItem === "advanced" && <AdvancedPage />}
           {activeItem === "hotkeys" && <HotkeySettings />}
           {activeItem === "network" && <NetworkSettings />}
+          {activeItem === "extension" && <ExtensionSettings />}
           {activeItem === "sponsor" && <SponsorSettings />}
           {activeItem === "about" && <AboutSettings />}
         </div>

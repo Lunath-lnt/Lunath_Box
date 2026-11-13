@@ -1001,6 +1001,7 @@
     "announcementList": "Announcements",
     "loading": "Loading...",
     "noAnnouncement": "No announcements",
+    "serverOffline": "Can't reach the server right now, retrying automatically",
     "important": "Important",
     "importantAnnouncement": "Important Announcement",
     "confirmAnnouncement": "OK",
@@ -1200,7 +1201,7 @@
     "recSearchPlaceholder": "Search recommended tools",
     "recShowMore": "Show more",
     "recNoMatch": "No matching recommended tools",
-    "recSourceBuiltin": "· built-in list (server unreachable)",
+    "recSourceBuiltin": "· built-in list",
     "customDuplicated": "This link is already in the list",
     "customSaveFailed": "Couldn't save it on this PC, it will be gone after restart: ",
     "customCat": "Category",
@@ -1830,7 +1831,7 @@
   },
   "mood": {
     "title": "Mood",
-    "connecting": "Connecting to box.lunath.cn/love ..."
+    "connecting": "Connecting to lunath.top/love ..."
   },
   "builtinTools": {
     "securityCenterDesc": "Port listeners, autostart and hosts tamper watch, scheduled task and WMI backdoor scan, browser extension audit, sensitive file baseline, new process capture",
@@ -2723,7 +2724,49 @@
         "restartInstall": "Restart to Install",
         "skip": "Later"
       }
-    }
+    },
+    "extensionSettings": {
+      "title": "Browser Extension",
+      "description": "Check how the extension talks to the desktop app and get the latest extension build.",
+      "refresh": "Refresh",
+      "refreshing": "Refreshing…",
+      "connectionTitle": "Desktop Connection",
+      "bridgePort": "Bridge Port",
+      "desktopVersion": "Desktop Version",
+      "connectionHint": "Status Detail",
+      "stateChecking": "Checking",
+      "stateConnected": "Connected",
+      "stateAppNotRunning": "Desktop App Not Running",
+      "statePortMismatch": "Wrong Port",
+      "installTitle": "Extension Installation",
+      "installed": "Installed",
+      "installedYes": "Installed",
+      "installedNo": "Extension Not Detected",
+      "localVersion": "Current Extension Version",
+      "versionUnknown": "Unknown",
+      "installHint": "No extension detected yet. Download the package, then run the install script to add it to your browser.",
+      "cloudTitle": "Cloud Extension",
+      "newVersion": "Update Available",
+      "cloudLoading": "Checking for the latest version…",
+      "cloudUnavailable": "Can't reach the extension info right now. Try again later.",
+      "cloudVersion": "Latest Version",
+      "cloudSize": "Package Size",
+      "cloudUpdated": "Updated On",
+      "download": "Download Extension",
+      "downloadLatest": "Download Latest Extension",
+      "downloading": "Downloading…",
+      "downloadDone": "Extension saved to your Downloads folder",
+      "downloadFailed": "Extension download failed",
+      "openInBrowser": "Open Download Page",
+      "upToDate": "Already up to date",
+      "hint": {
+        "connected": "The extension can hand browser downloads to the desktop app for acceleration.",
+        "app_not_running": "The desktop app isn't running. Start Lunath Box first.",
+        "port_mismatch": "The extension uses a different port. Reset it to the default in the extension settings.",
+        "unknown": "Checking the desktop app…"
+      }
+    },
+    "extension": "Extension"
   },
   "resolutionConverter": {
     "title": "Resolution Converter",
@@ -3565,7 +3608,23 @@
     "collapseAll": "Collapse",
     "islandDownloading": "Downloading",
     "islandComplete": "Download complete",
-    "islandFailed": "Download failed"
+    "islandFailed": "Download failed",
+    "threadsTitle": "Download threads",
+    "threadsAuto": "Auto threads",
+    "threadsCount": "{{count}} threads",
+    "historyTitle": "Download history",
+    "historyClear": "Clear",
+    "historyCleared": "History cleared",
+    "historyClearFailed": "Could not clear history, try again later",
+    "historyEmpty": "No downloads yet. Finished or cancelled downloads show up here.",
+    "historyLoading": "Loading history...",
+    "historyElapsed": "took {{value}}",
+    "historyOpenFailed": "The file is no longer at that location",
+    "historyStatus": {
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "failed": "Failed"
+    }
   },
   "nvidiaRecording": {
     "title": "NVIDIA Recording Manager",

@@ -26,15 +26,19 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
   return (
     <>
       <StyleWash kind="console" />
+      {/* 左栏铺到 y=0，与透明标题栏连成一条完整的左列：
+          原来从 48px 起板，顶部那条裸壁纸把搜索框和面板截成两段，衔接生硬。
+          内容从 56px 起（顶栏之下），标签不会钻进拖动条。 */}
       <Flex
         position="fixed"
-        top="48px"
+        top="0"
         left="0"
         bottom="26px"
         w="236px"
         direction="column"
         px={3}
-        py={4}
+        pt="56px"
+        pb={4}
         overflowY="auto"
         bg={s.dark ? "rgba(10,14,18,0.86)" : "rgba(248,250,252,0.9)"}
         borderRight="1px solid"
@@ -54,7 +58,13 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
           if (rows.length === 0) return null;
           return (
             <Box key={group} mb={5}>
-              <Text fontFamily={MONO} fontSize="10px" letterSpacing="0.14em" color={s.muted} mb={1.5}>
+              <Text
+                fontFamily={MONO}
+                fontSize="10px"
+                letterSpacing="0.14em"
+                color={s.muted}
+                mb={1.5}
+              >
                 {GROUP_TAG[group]} · {group}
               </Text>
               {rows.map((item) => {
@@ -68,7 +78,13 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
                       pl={2}
                       borderLeft="2px solid"
                       borderColor={isActive ? s.accent : "transparent"}
-                      bg={isActive ? (s.dark ? "rgba(255,255,255,0.06)" : "rgba(15,23,42,0.05)") : "transparent"}
+                      bg={
+                        isActive
+                          ? s.dark
+                            ? "rgba(255,255,255,0.06)"
+                            : "rgba(15,23,42,0.05)"
+                          : "transparent"
+                      }
                       color={isActive ? s.accent : s.text}
                       transition="background .14s ease-out, border-color .14s ease-out"
                       _hover={{ bg: s.dark ? "rgba(255,255,255,0.05)" : "rgba(15,23,42,0.04)" }}
