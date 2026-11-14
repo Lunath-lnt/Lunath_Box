@@ -1,5 +1,18 @@
 Lunath Box 发布上线检查清单
 每次出包完成后，按以下顺序逐项打勾。全部通过才算本次发布完成。
+最后更新：2026-11-15 01:55 适用于 v12.8.2
+
+本版待办（发布时执行，AI 不碰服务器与凭据）：
+  [x] 云端 /config/extension.json 已更新为 1.2.0（2026-11-14，sha256 F899…C3A8 已校验）
+  [x] LunathBox-Extension-1.2.0.crx 已上传 lunath.top:8445/downloads/（公网 200，桥接端到端 verified=true）
+      旧 1.1.0 配置与 crx 备份：服务器 /root/backups/ext-1.1.0-20261114/
+  [x] 双击一键安装 BAT（浏览器扩展/LunathBox-扩展一键安装.bat，交付根亦有副本）：
+      下载→SHA256 校验→四家白名单+外部安装注册表→提示重启浏览器；实测全通（2026-11-14）
+  [x] changelog.json 加 v12.8.2 段并上传（107 条，首条 v12.8.2、latest 唯一；线上 GET 200 已回读）
+      备份 /root/backups/changelog.json.bak-20261115-015437
+  [ ] downloads.json 收敛为 主下载 + 备用 两条直链（等用户给链接后上传）
+  [x] gitcode.com 开源推送：master + tag v12.8.2 → a8df6e5（c0afa82..a8df6e5），远端 ls-remote 回读一致
+每次出包完成后，按以下顺序逐项打勾。全部通过才算本次发布完成。
 最后更新：2026-10-03 03:10 适用于 v11.0.0
 
 一 代码开源（GitCode）
@@ -19,7 +32,7 @@ Lunath Box 发布上线检查清单
   [x] 下载速度实测                64,898,560 字节安装包公网 GET 200，走 nginx sendfile 静态直发
   [x] 管理端 /api/uploads/list    本轮未改上传目录；收款码两张图公网 200 且为裁剪图
   [x] server.cjs 语法无错         node --check 通过；改动只在更新检查接口的兜底正文，重启后 /api/releases/latest 回 11 行分组正文
-  [x] 被替换文件已备份            /root/backups/1100-live-20261003/ 存两份配置、三个公开页与 server.cjs
+  [x] 被替换文件已备份            服务器备份目录/1100-live-20261003/ 存两份配置、三个公开页与 server.cjs
 
 三 更新日志
   [x] 本地 changelog.json          80 条，首条 v11.0.0，latest 唯一，v10.7.3 徽章已摘
