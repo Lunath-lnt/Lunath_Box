@@ -8,9 +8,10 @@ Lunath Box 发布上线检查清单
       旧 1.1.0 配置与 crx 备份：服务器 /root/backups/ext-1.1.0-20261114/
   [x] 双击一键安装 BAT（浏览器扩展/LunathBox-扩展一键安装.bat，交付根亦有副本）：
       下载→SHA256 校验→四家白名单+外部安装注册表→提示重启浏览器；实测全通（2026-11-14）
+  [x] 官网页面已部署 download.html/styles.index.css/love.html/index.html/float-bar.js（备份 /root/backups/web-20261115/）
   [x] changelog.json 加 v12.8.2 段并上传（107 条，首条 v12.8.2、latest 唯一；线上 GET 200 已回读）
       备份 /root/backups/changelog.json.bak-20261115-015437
-  [ ] downloads.json 收敛为 主下载 + 备用 两条直链（等用户给链接后上传）
+  [x] downloads.json 已收敛为 主下载 + 备用 两条直链并上传（zl 主链 / GitCode 备链，均 200、67,051,008 B、SHA256 E18B6094…ACAC68）
   [x] gitcode.com 开源推送：master + tag v12.8.2 → a8df6e5（c0afa82..a8df6e5），远端 ls-remote 回读一致
 每次出包完成后，按以下顺序逐项打勾。全部通过才算本次发布完成。
 最后更新：2026-10-03 03:10 适用于 v11.0.0

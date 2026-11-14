@@ -8,7 +8,8 @@
 
 | 内容 | 链接 |
 | --- | --- |
-| Windows 安装包（12.8.2） | https://lunath.top:8445/download.html（主下载 + 备用两条，随版本更新） |
+| Windows 安装包（12.8.2）· 主下载 | https://zl.lunath.top:8445/lzyyx/lunathbox1282 |
+| Windows 安装包（12.8.2）· 备用 | https://gitcode.com/Lunath/Lunath_Box/releases/download/v12.8.2/Lunath_Box_12.8.2.exe |
 | 浏览器扩展（CRX 1.2.1） | https://lunath.top:8445/downloads/LunathBox-Extension-1.2.1.crx |
 | 官网 / 云更新 | https://lunath.top:8445/download.html |
 | 更新日志 | https://lunath.top:8445/changelog.html |
