@@ -29,3 +29,13 @@ Rust 位于 前端源码\客户端\src-tauri\src\monitor_center.rs，本版新�
 Rust 位于 前端源码\客户端\src-tauri\src\macro_engine.rs，负责宏的定义与存取、步骤执行（点击 移动 按键 输入文本 等待 滚轮 循环）、识图与找色、进度事件与停止控制。
 TypeScript 位于 前端源码\客户端\src\pages\MacroPage.tsx（宏编辑页，含宏列表、步骤编排、单步参数编辑、单步试跑、光标坐标与颜色拾取、延迟启动、导出导入、分享码与运行日志）。
 宏引擎 v12.6.2 起支持 13 种步骤：点击 移动 拖拽 按键 输入文本 等待 滚轮 循环开始 循环结束 识图点击 等待识图 找色点击 等待找色，每一步可单独停用。
+下载加速器（v12.8.2 起）
+Rust 位于 前端源码\客户端\src-tauri\src\download_accelerator.rs，负责多线程分段下载、断点续传、文件名净化与去重、磁盘预检；nx-dl-engine 为其下载引擎。
+Rust 位于 前端源码\客户端\src-tauri\src\dl_popup.rs，负责任务弹窗（NDM 式）、鼠标穿透悬浮窗、进度展示模式（弹窗/悬浮窗/关闭）与下载器小窗就地升级完整版。
+Rust 位于 前端源码\客户端\src-tauri\src\bridge_server.rs，负责浏览器扩展桥接（/download 任务接入、/extension 扩展包分发与一键安装、/version 探测）。
+Rust 位于 前端源码\客户端\src-tauri\src\extension_policy.rs，负责浏览器扩展授权：HKCU 策略白名单、外部安装注册表、浏览器 Preferences 装载状态扫描与一键修复。
+TypeScript 位于 前端源码\客户端\src\pages\DownloadAcceleratorPage.tsx（下载加速器主页：任务列表、线程档位、下载位置、进度展示模式）。
+TypeScript 位于 前端源码\客户端\src\pages\DownloaderMiniPage.tsx（分体式下载器小窗，可单独开机自启）。
+TypeScript 位于 前端源码\客户端\src\pages\DlPopupPage.tsx（单任务弹窗）与 src\pages\AccelFloatPage.tsx（悬浮窗）。
+TypeScript 位于 前端源码\客户端\src\lib\accel-shared.ts（三窗口共享的任务快照订阅与格式化函数）。
+浏览器扩展位于 浏览器扩展\LunathBox-Extension（Manifest V3：background.js 接管下载、popup 最近下载卡、options 桥接设置）。

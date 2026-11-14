@@ -1,0 +1,23 @@
+[Unit]
+Description=Lunath Box backend (lunath.top)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/box-backend
+ExecStart=/usr/bin/node /opt/box-backend/server.cjs
+Restart=always
+RestartSec=3
+Environment=PORT=5216
+Environment=HOST=127.0.0.1
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

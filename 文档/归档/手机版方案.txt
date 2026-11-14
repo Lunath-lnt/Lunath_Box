@@ -1,0 +1,45 @@
+Lunath Box 手机版方案 v1.0
+2026-10-02
+
+一、总体路线
+
+不做原生 App（iOS/Android 原生开发维护成本高），走 PWA + Tauri Mobile 调研路线。
+
+方案 A：PWA（推荐先做）
+  - 把现有 Web 管理端（lunath.top）做 PWA 改造：加 manifest.json + Service Worker
+  - 手机浏览器访问 lunath.top → 添加到主屏幕 → 仿原生体验
+  - 优点：0 额外代码，只改 HTML/CSS 响应式适配
+  - 缺点：无法调用手机传感器/硬件，只能做展示类功能
+
+方案 B：Tauri Mobile（中期）
+  - Tauri v2 支持 Android/iOS 平台，但需要：
+    * Rust 移动端编译链（Android NDK + iOS Xcode）
+    * 用 Capacitor 或自定义 bridge 对接手机 API
+    * 现有 57 个页面需要逐页做触屏适配
+  - 建议只移植核心模块：硬件监控（局域网查看）、系统优化状态、音乐播放器
+  - 缺点：需要真机 + 开发者证书，开发周期至少 2-3 个月
+
+方案 C：局域网远程控制（已有的基础）
+  - 现有「传感器监控窗口」已经可以通过局域网访问
+  - 手机浏览器打开局域网地址即可看实时硬件数据
+  - 优点：已经能用，不需要额外开发
+  - 扩展：加 WebSocket 推送 + 简单控制面板（关机、重启、打开程序）
+
+二、推荐执行顺序
+
+1. PWA 改造（1 周）：现有网站加 manifest + 响应式
+2. WebSocket 远程控制增强（1 周）：在现有硬件监控基础上加控制指令
+3. Tauri Mobile 原型（可选，长期）：如果用户量达到值得投入的阶段
+
+三、技术要点
+
+- PWA：manifest.json 放在 public/ 目录，Service Worker 用 Workbox 生成
+- 响应式：CSS 媒体查询 <768px 改为单栏布局，导航收到底部
+- 远程控制：server.cjs 加 WebSocket 端点，客户端订阅指令通道
+- 安全：远程控制必须鉴权（复用现有 admin key）
+
+四、暂不做的理由
+
+- 原生 App 需要上架审核（App Store / 各安卓市场），时间不可控
+- 现有 57 个页面+6 套壳全部做触屏适配是巨大工程
+- 用户核心需求是「查看」而非「操作」，PWA 足够覆盖

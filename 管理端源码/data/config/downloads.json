@@ -1,0 +1,20 @@
+{
+  "update_time": "2026-11-13",
+  "follow_latest": true,
+  "exe_url": "https://zl.lunath.top:8445/lzyyx/lunathbox1281",
+  "zip_url": "",
+  "version": "12.8.1",
+  "date": "2026-11-13",
+  "req": "Windows 10 / 11 · x86_64",
+  "clone_cmd": "git clone https://gitcode.com/Lunath/Lunath_Box.git\ncd Lunath_Box",
+  "repos": [
+    {
+      "name": "GitCode",
+      "tag": "开源仓库",
+      "url": "https://gitcode.com/Lunath/Lunath_Box"
+    }
+  ],
+  "mirrors": [],
+  "crx_url": "https://zl.lunath.top:8445/lzyyx/lunathboxcrx110",
+  "changelog_url": "https://lunath.top:8445/changelog.html"
+}
