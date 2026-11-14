@@ -228,7 +228,9 @@ section[id] { scroll-margin-top: calc(var(--nav-h) + 12px); }
 }
 .nav.is-pinned {
   top: 12px;
-  width: min(740px, calc(100% - 16px));
+  /* 加了「心境」入口后 740px 放不下品牌 + 7 个链接 + 右侧按钮，品牌被挤成两行；
+     放宽到 880px 并禁止换行，1280 视口下整条仍是单行胶囊 */
+  width: min(880px, calc(100% - 16px));
   height: 50px;
   border-radius: 16px;
   border: none;
@@ -253,8 +255,12 @@ section[id] { scroll-margin-top: calc(var(--nav-h) + 12px); }
 .nav-brand {
   justify-self: start;
   display: flex; align-items: center; gap: 10px;
+  flex-wrap: nowrap;
+  min-width: 0;
   transition: gap .42s cubic-bezier(.22,1,.36,1);
 }
+/* 品牌名必须单行：灵动岛宽度有限时被挤成两行会盖住下方标题 */
+.nav-brand .brand-word { white-space: nowrap; }
 .nav-logo {
   height: 27px; width: auto;
   transition: height .42s cubic-bezier(.22,1,.36,1);
@@ -291,7 +297,10 @@ section[id] { scroll-margin-top: calc(var(--nav-h) + 12px); }
 
 /* 灵动岛收紧：内容仍在，仅紧凑化布局 */
 /* 23：放宽收缩态——间距和字号不再过度收紧，避免拥挤 */
-.nav.is-pinned .nav-inner { padding: 0 16px; gap: 10px; }
+.nav.is-pinned .nav-inner { padding: 0 16px; gap: 10px; white-space: nowrap; }
+.nav.is-pinned .nav-brand,
+.nav.is-pinned .nav-links,
+.nav.is-pinned .nav-right { flex-wrap: nowrap; white-space: nowrap; }
 .nav.is-pinned .nav-logo { height: 25px; }
 .nav.is-pinned .nav-word { height: 20.5px; }
 .nav.is-pinned .nav-brand { gap: 9px; }
