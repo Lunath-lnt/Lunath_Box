@@ -350,9 +350,6 @@
         } else {
           box.appendChild(linkRow('备用地址', '未单独配置', null));
         }
-        if (S.repo) {
-          box.appendChild(linkRow('开源仓库发布页', '第三方线路', function () { openUrl(S.repo); }));
-        }
         if (!box.children.length) {
           box.appendChild(linkRow('下载地址', '暂未配置', null));
         }
@@ -361,7 +358,7 @@
         if (S.primary && (S.mirrors.length || S.fallback)) {
           note.textContent = '主地址 10 秒不可达时会自动打开备用地址，也可以手动选择上面的入口。';
         } else if (S.primary) {
-          note.textContent = '官方当前未单独配置备用地址：主地址不可达时请稍后刷新，或前往开源仓库发布页获取。';
+          note.textContent = '官方当前未单独配置备用地址：主地址不可达时请稍后刷新重试。';
         } else {
           note.textContent = '下载地址暂未配置：请稍后刷新页面。';
         }
@@ -494,8 +491,7 @@
             S.primary = primary;
             S.fallback = fallback;
             S.mirrors = mirrors;
-            S.repo = (dl.repos && dl.repos[0] && dl.repos[0].url) || '';
-
+        
             applyVersion(dl, rel);
             applySize(cl);
             renderChannels();
