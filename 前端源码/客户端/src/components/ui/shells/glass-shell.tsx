@@ -30,9 +30,17 @@ export function GlassShell({ children }: { children: ReactNode }) {
         as="nav"
         position="fixed"
         /* 顶栏 48px，导航紧贴其下：原来 top=104px 会在标题栏和导航之间
-           留出 56px 空壁纸带，看起来就是"导航上方一块空白、衔接断开"。 */
+           留出 56px 空壁纸带，看起来就是"导航上方一块空白、衔接断开"。
+           top=56 只留 8px，第一颗胶囊仍会顶在标题栏下缘；上下各加 10px 内边距
+           （padding 会计入这个滚动容器的可滚动区域，margin 不会），
+           首尾胶囊就有了 18px / 24px 的呼吸间距，滚到两端也不会被裁。
+           短窗口里 10 颗 60px 胶囊放不下，index.css 的 .lunath-glass-nav
+           媒体查询会把胶囊收到 58px、间距 12px，和这里的 padding 一起保证
+           默认窗口首屏能完整看到「首页」和「设置」。 */
         top="56px"
         bottom="14px"
+        pt="10px"
+        pb="10px"
         left="2px"
         w="94px"
         display="flex"

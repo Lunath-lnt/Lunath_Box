@@ -32,22 +32,10 @@ pub struct QqGroupResponse {
     pub groups: Vec<QqGroup>,
 }
 
-/// 内置兜底数据：gitee 拉取失败/为空时使用，保证功能可用
+/// 内置兜底数据：已清空（21：官方群已合并/失效，禁止再显示旧群号；
+/// 是否展示群列表完全由 gitee qq_groups.json 决定，管理端可随时改）
 fn default_groups() -> Vec<QqGroup> {
-    vec![
-        QqGroup {
-            name: "①群".to_string(),
-            number: "526045683".to_string(),
-            link: "https://qm.qq.com/q/atlGEA2tQk".to_string(),
-            icon: String::new(),
-        },
-        QqGroup {
-            name: "②群".to_string(),
-            number: "957472962".to_string(),
-            link: String::new(),
-            icon: String::new(),
-        },
-    ]
+    Vec::new()
 }
 
 struct MemoryCache {
@@ -105,7 +93,7 @@ async fn fetch_qq_groups() -> Result<Vec<QqGroup>, String> {
     Ok(groups)
 }
 
-/// 获取官方 QQ 群列表：优先内存缓存，其次 gitee 配置，最后内置兜底
+/// 获取官方 QQ 群列表：内存缓存 → gitee 配置；失败/为空一律返回空（21：不显示旧群）
 #[tauri::command]
 pub async fn get_qq_groups() -> Vec<QqGroup> {
     {

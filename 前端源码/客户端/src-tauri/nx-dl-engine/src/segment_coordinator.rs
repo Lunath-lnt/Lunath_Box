@@ -78,7 +78,7 @@ const MAX_SIZE_EXPANSIONS: u32 = 3;
 // 更低值（更保守的观察优先）。
 // 正面面（hint）：任务【无任何拒绝信号】成功完成时，把实际维持过的连接
 // 规模记入缓存；同域名后续任务以 min(hint, worker_cap) 作为 ramp 起步额度，
-// 消除对已证明主机的重复爬坡（2→4→8→…，每次翻倍一个评估窗）。hint 只是
+// 消除对已证明主机的重复爬坡（8→16→32→…，每次翻倍一个评估窗）。hint 只是
 // 起点：ramp 评估/冻结/崩塌回滚照常生效，读取时被未过期 cap 钳制（负面
 // 观察恒压制正面提示）。
 // 两面各自持时间戳，独立走 24h TTL——服务器策略可能变化，过期后重新学习。
@@ -453,7 +453,7 @@ const MAX_SEGMENTS: i32 = 64;
 /// LunathBox 偏差（上游 2）：对齐 IDM 的体验——容忍型服务器不必从零爬坡，
 /// 首个评估窗即可观察 4 连接的真实基线；惩罚型服务器由 collapse 回滚
 /// （0.65 判据）+ 域名 cap 记忆兜底，起步即 4 的额外风险有限。
-const RAMP_INITIAL_WORKERS: usize = 4;
+const RAMP_INITIAL_WORKERS: usize = 8;
 
 /// ramp 评估窗口间隔（秒）：每窗口测一次总吞吐，决定扩容/冻结。
 const RAMP_TICK_SECS: u64 = 2;
@@ -466,7 +466,7 @@ const RAMP_MIN_EVAL_WINDOW_MS: u128 = 500;
 /// 软冻结冷却：Freeze 后等待此数量的完整 ramp tick（× [`RAMP_TICK_SECS`]）
 /// 再发起 +1 试探。15 × 2s ≈ 30s，足以让瞬时噪声谷过去，又不会把一次
 /// 误冻结钉死到任务结束。
-const RAMP_SOFT_PROBE_COOLDOWN_TICKS: u32 = 15;
+const RAMP_SOFT_PROBE_COOLDOWN_TICKS: u32 = 6;
 
 /// 单次 Soft 生命周期内最多 +1 试探次数。两次失败即升 Hard——持续无增益
 /// 说明当前规模已是甜点，再探只会空烧连接建立开销。
@@ -474,7 +474,7 @@ const RAMP_SOFT_PROBE_MAX_ATTEMPTS: u32 = 2;
 
 /// 整任务累计软试探次数上限（跨多次进 Soft）。6 次 × 平均冷却覆盖约数分钟
 /// 量级的再探预算；超额后 Freeze 直接进 Hard，防止长任务反复软解冻抖动。
-const RAMP_SOFT_PROBE_TASK_BUDGET: u32 = 6;
+const RAMP_SOFT_PROBE_TASK_BUDGET: u32 = 3;
 
 /// hint 解封天花板：在无负面域名 cap、且存在正面 hint 时，允许把 `worker_cap`
 /// 抬到 `hint × 2`（下一档探索空间），但仍受此平台上限与 [`MAX_SEGMENTS`] 钳制。
@@ -507,7 +507,7 @@ const RANGE_FAMILY_DISCARD_MAX: i64 = 8 * 1024 * 1024;
 /// 新连接建立时的突发额度会让紧随其后的 2s 评估窗虚高，1.05 判据被
 /// 突发噪声骗过、一路爬进惩罚区。提高到 1.25 要求"持续显著增益"
 /// 才继续扩容，代价是甜点估计略保守（可接受：宁少勿罚）。
-const RAMP_IMPROVE_FACTOR: f64 = 1.25;
+const RAMP_IMPROVE_FACTOR: f64 = 1.08;
 
 /// 扩容崩塌判据：扩容后窗口吞吐 < 扩容前吞吐 × 此系数，说明服务器对新增
 /// 连接施加了惩罚性限速（按连接均分带宽并压低单连接速率）。此时仅冻结是
@@ -518,7 +518,7 @@ const RAMP_IMPROVE_FACTOR: f64 = 1.25;
 /// （0.65）：国内服务器更常见的是温和的比例掐流（-30%~-50%），0.5 永远
 /// 触不到回滚，只能 Freeze 在被惩罚规模。0.65 可捕获这类温和惩罚并回滚
 /// + 记忆，误触发风险由 IMPROVE_FACTOR 同步收紧兜底。
-const RAMP_COLLAPSE_FACTOR: f64 = 0.65;
+const RAMP_COLLAPSE_FACTOR: f64 = 0.75;
 
 /// 冻结/到顶后的持续劣化收缩：以任务内观察到的峰值窗口吞吐为参照，连续
 /// 此数量的评估窗口吞吐 < 峰值 × [`RAMP_COLLAPSE_FACTOR`] 时，把连接额度
@@ -4616,7 +4616,8 @@ async fn do_segment_with_retry(
                         return Ok(seg.downloaded_bytes);
                     }
                 }
-                let delay = RETRY_BASE_DELAY * 2u32.saturating_pow(attempts - 1);
+                // Full Jitter：分段重试退避加抖动（调研 §7-E）
+                let delay = crate::downloader::jittered(RETRY_BASE_DELAY * 2u32.saturating_pow(attempts - 1));
                 tokio::select! {
                     _ = cancel.cancelled() => return Err(DownloadError::Cancelled),
                     _ = tokio::time::sleep(delay) => {}

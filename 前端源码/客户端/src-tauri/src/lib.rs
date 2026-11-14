@@ -25,6 +25,8 @@ mod display_filter;
 mod downloader;
 mod download_accelerator;
 mod bridge_server;
+mod dl_popup;
+mod extension_policy;
 mod smtc;
 mod anticheat;
 mod game_fps;
@@ -138,6 +140,10 @@ pub(crate) static WEBVIEW_MEM_LOW: AtomicBool = AtomicBool::new(false);
 
 /// 是否以开机自启(--autostart)方式启动（供前端判断加载完成后是否自隐藏到托盘）
 pub(crate) static AUTOSTART_MODE: AtomicBool = AtomicBool::new(false);
+
+/// 分体式下载器模式（--downloader 参数）：只启动 NDM 式下载器小窗口，
+/// 不加载完整主界面。开机自启可选「仅启动下载器」就是走这个入口。
+pub(crate) static DOWNLOADER_ONLY_MODE: AtomicBool = AtomicBool::new(false);
 
 /// 开机自启(--autostart)模式下前端(WebView2)是否已成功加载就绪。
 /// 由 tray::minimize_to_tray（前端 App.tsx 挂载后必然调用）置位，
@@ -369,9 +375,17 @@ fn set_main_webview_memory_level<R: tauri::Runtime>(app: &tauri::AppHandle<R>, l
 
 /// 当前是否处于开机自启(--autostart)模式。
 /// 前端在主窗口加载完成后据此决定是否调用 minimize_to_tray 隐藏到托盘。
+/// 下载器模式虽然可能同带 --autostart，但它是可见小窗口，不算"自隐藏启动"。
 #[tauri::command]
 fn is_autostart_mode() -> bool {
-    AUTOSTART_MODE.load(Ordering::SeqCst)
+    AUTOSTART_MODE.load(Ordering::SeqCst) && !DOWNLOADER_ONLY_MODE.load(Ordering::SeqCst)
+}
+
+/// 当前是否处于分体式下载器(--downloader)模式。
+/// 前端据此渲染紧凑下载器界面（无侧栏、无启动页），替代完整主布局。
+#[tauri::command]
+fn is_downloader_mode() -> bool {
+    DOWNLOADER_ONLY_MODE.load(Ordering::SeqCst)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -382,6 +396,15 @@ pub fn run() {
     let t_boot = std::time::Instant::now();
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            // 下载器小窗在跑、用户又点了完整版图标：就地升级成完整版（同一进程
+            // 换布局，不留两个实例）。完整版在跑则走常规托盘打开入口。
+            if crate::DOWNLOADER_ONLY_MODE.load(Ordering::SeqCst) {
+                let _ = crate::dl_popup::downloader_switch_to_full(app.clone());
+                if let Some(win) = app.get_webview_window("main") {
+                    let _ = win.eval("window.location.href='/'");
+                }
+                return;
+            }
             // 重复启动时：统一走托盘打开主窗口入口（恢复任务栏、若处于离屏预热则归位到屏幕内）
             crate::tray::show_main_window(app);
         }))
@@ -430,7 +453,14 @@ pub fn run() {
         .setup(|app| {
             // setup 全都在主线程上跑，窗口显示之后的每一步都会影响"点了没反应"的时长
             let t_setup = std::time::Instant::now();
-            // 初始化显示滤镜的会话监控窗口（捕获系统关机/注销广播，避免退出时 xcalib 报错）
+            // 启动模式标志必须在任何窗口接线之前确定：
+            // wire_main_window 的"下载器模式跳过 enforce_min_size"分支要读它。
+            let is_autostart = std::env::args().any(|a| a == "--autostart");
+            AUTOSTART_MODE.store(is_autostart, Ordering::SeqCst);
+            // 分体式下载器模式（--downloader 参数）：开机自启可选「仅启动下载器」，
+            // 也支持手动带参启动。主窗口缩成 NDM 式紧凑下载窗，前端渲染独立下载器页。
+            let is_downloader = std::env::args().any(|a| a == "--downloader");
+            DOWNLOADER_ONLY_MODE.store(is_downloader, Ordering::SeqCst);
             display_filter::init_session_watch();
             // 载入用户配置的社区工具下载位置
             community_tools::init_community_download_dir(app.handle());
@@ -561,6 +591,20 @@ pub fn run() {
             // 确保只保留当前的注册表 Run 键启动项
             auto_start::cleanup_legacy_auto_start();
 
+            // 浏览器扩展授权兜底：Edge/Chrome 的扩展安装白名单缺了就补（幂等，
+            // 修的是"扩展被浏览器以未知来源禁用"的根子）。失败只记日志。
+            tauri::async_runtime::spawn(async move {
+                extension_policy::ensure_allowlist_quiet();
+            });
+
+            // 下载悬浮窗：设置里开着就恢复显示（鼠标穿透聚合条）
+            {
+                let app_handle_float = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    dl_popup::restore_float_if_enabled(&app_handle_float);
+                });
+            }
+
             // 三角洲战绩分析：启动时恢复持久化登录 cookie（保持扫码登录态）
             df_stats::restore_cookies_from_disk();
 
@@ -601,11 +645,24 @@ pub fn run() {
             // 采用「离屏预热」：将主窗口移到屏幕外并显示，强制 WebView2 初始化加载前端（窗口真实存在
             // 但位于屏幕外且临时跳过任务栏，对用户完全不可见、零弹窗）；前端加载完成后自行调用
             // minimize_to_tray 隐藏到托盘；托盘打开时再由 ensure_main_onscreen 归位到屏幕内。
-            let is_autostart = std::env::args().any(|a| a == "--autostart");
-            AUTOSTART_MODE.store(is_autostart, Ordering::SeqCst);
 
+            // 开机自启模式（--autostart 参数）：主窗口在 tauri.conf.json 中已设 visible:false。
+            // 采用「离屏预热」：将主窗口移到屏幕外并显示，强制 WebView2 初始化加载前端（窗口真实存在
+            // 但位于屏幕外且临时跳过任务栏，对用户完全不可见、零弹窗）；前端加载完成后自行调用
+            // minimize_to_tray 隐藏到托盘；托盘打开时再由 ensure_main_onscreen 归位到屏幕内。
             if let Some(main_window) = app.get_webview_window("main") {
-                if is_autostart {
+                if is_downloader {
+                    // 下载器小窗：紧凑尺寸 + 居中，跳过常规恢复位置与最小尺寸兜底
+                    // （那两套按 1140x715 主界面口径工作，会把小窗撑爆）
+                    let _ = main_window.set_min_size(Some(tauri::LogicalSize::new(720.0, 480.0)));
+                    let _ = main_window.set_size(tauri::LogicalSize::new(880.0, 560.0));
+                    let _ = main_window.set_title("Lunath Box 下载器");
+                    let _ = main_window.set_skip_taskbar(false);
+                    let _ = main_window.center();
+                    let _ = main_window.show();
+                    emit_main_visibility(app.handle(), true);
+                    log::info!("下载器模式：紧凑下载窗已显示（无主界面）");
+                } else if is_autostart {
                     let _ = main_window.set_skip_taskbar(true);
                     let _ = main_window.set_position(tauri::Position::Physical(
                         tauri::PhysicalPosition { x: -30000, y: -30000 },
@@ -615,20 +672,44 @@ pub fn run() {
 
                     // 开机自启诊断（只记日志，不自愈）：若一段时间后前端(WebView2)仍未就绪，
                     // 说明出现“只启动后端、前端未起来”的情况，便于从 %LOCALAPPDATA%/LunathBox/lunathbox.log 定位。
-                    tauri::async_runtime::spawn(async move {
-                        tokio::time::sleep(std::time::Duration::from_secs(10)).await;
-                        if !AUTOSTART_FRONTEND_READY.load(Ordering::SeqCst) {
-                            log::warn!(
-                                "[autostart] 前端 10 秒内未就绪：疑似只启动了后端、前端(WebView2)未加载，请检查该机 WebView2 运行时/GPU/登录时序"
-                            );
-                        }
-                    });
+                    // 下载器模式不调用 minimize_to_tray（它是可见小窗），诊断会误报，跳过。
+                    if !DOWNLOADER_ONLY_MODE.load(Ordering::SeqCst) {
+                        let app_for_autostart = app.handle().clone();
+                        tauri::async_runtime::spawn(async move {
+                            tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+                            if !AUTOSTART_FRONTEND_READY.load(Ordering::SeqCst) {
+                                log::warn!(
+                                    "[autostart] 前端 10 秒内未就绪：疑似只启动了后端、前端(WebView2)未加载，请检查该机 WebView2 运行时/GPU/登录时序"
+                                );
+                                // 自愈：把离屏窗口拉回屏幕内并正常显示，避免"开机自启无响应"
+                                if let Some(w) = app_for_autostart.get_webview_window("main") {
+                                    let _ = w.set_skip_taskbar(false);
+                                    if let Some(m) = app_for_autostart.primary_monitor().ok().flatten() {
+                                        let p = m.position();
+                                        let s = m.size();
+                                        if let Ok(ws) = w.outer_size() {
+                                            let x = p.x + (s.width as i32 - ws.width as i32) / 2;
+                                            let y = p.y + (s.height as i32 - ws.height as i32) / 2;
+                                            let _ = w.set_position(tauri::Position::Physical(
+                                                tauri::PhysicalPosition { x: x.max(0), y: y.max(0) },
+                                            ));
+                                        }
+                                    }
+                                    let _ = w.show();
+                                    let _ = w.set_focus();
+                                    log::warn!("[autostart] 自愈：已把主窗口拉回屏幕并显示");
+                                }
+                            }
+                        });
+                    }
                 } else {
                     // 正常启动：确保非跳过任务栏、恢复上次位置（无记录则居中）、正常显示
                     let _ = main_window.set_skip_taskbar(false);
                     main_window::restore_position(app.handle());
                     // 白盒兜底：真机上出现过可见主窗只有 197x33 的情况，显示前纠正
                     // （实现见 main_window::enforce_min_size，重建窗口时复用同一份）
+                    // 用户要求的默认尺寸：物理像素 1450x980（任何显示缩放档都一致）
+                    main_window::enforce_default_physical_size(app.handle());
                     main_window::enforce_min_size(app.handle());
                     let _ = main_window.show();
                     emit_main_visibility(app.handle(), true);
@@ -743,6 +824,7 @@ pub fn run() {
         recommendations::get_recommendations,
         auto_start::set_lunathbox_auto_start,
         auto_start::check_lunathbox_auto_start,
+        auto_start::get_lunathbox_auto_start_mode,
         hardware::get_hardware,
         hardware::get_cpu_load,
         hardware::get_gpu_status,
@@ -889,6 +971,19 @@ pub fn run() {
         download_accelerator::accel_resume,
         download_accelerator::accel_cancel,
         download_accelerator::accel_list,
+        // === 下载进度展示（NDM 式弹窗 + 鼠标穿透悬浮窗） ===
+        dl_popup::accel_popup_open,
+        dl_popup::accel_popup_close,
+        dl_popup::accel_float_set_enabled,
+        dl_popup::accel_float_get_enabled,
+        dl_popup::accel_progress_mode_set,
+        dl_popup::downloader_switch_to_full,
+        bridge_server::bridge_get_port,
+        bridge_server::bridge_set_port,
+        // === 浏览器扩展授权（Edge/Chrome 白名单 + 外部安装注册表） ===
+        extension_policy::extension_policy_status,
+        extension_policy::extension_policy_fix,
+        extension_policy::extension_register_install,
         download_accelerator::accel_clear_learned,
         download_accelerator::accel_set_speed_limit,
         download_accelerator::accel_scan_unfinished,
@@ -1496,6 +1591,7 @@ pub fn run() {
             tray::exit_app,
             tray::check_update_and_show,
             is_autostart_mode,
+            is_downloader_mode,
             // === MCTier 命令 ===
             utils::cursor::get_cursor_position,
             utils::cursor::set_desktop_lyrics_click_through,

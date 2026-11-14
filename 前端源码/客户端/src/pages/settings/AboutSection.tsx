@@ -31,7 +31,10 @@ function AboutSettings() {
   const titleColor = useColorModeValue("gray.800", "#ffffff");
   const labelColor = useColorModeValue("gray.700", "#ffffff");
   const subLabelColor = useColorModeValue("gray.500", "#ffffff");
-  const graphicLogoSrc = useColorModeValue("/logo/LunathBoxB.png", "/logo/LunathBoxW.png");
+  const graphicLogoSrc = useColorModeValue(
+    `${import.meta.env.BASE_URL}logo/LunathBoxB.png`,
+    `${import.meta.env.BASE_URL}logo/LunathBoxW.png`,
+  );
   const changelogScrollColor = getActiveColor();
   // 卡片图标底色（浅色/深色适配）
   const iconBg = useColorModeValue("#f1f2f4", "#262626");
@@ -355,7 +358,7 @@ function AboutSettings() {
           flex="1"
           minW="200px"
           cursor="pointer"
-          onClick={onQqModalOpen}
+          onClick={() => handleOpenLink("https://lunath.top:8445/feedback")}
           tabIndex={0}
           transition="border-color 0.2s"
           _hover={{ borderColor: getActiveColor() }}
@@ -382,7 +385,7 @@ function AboutSettings() {
                 {t("settings.aboutSettings.feedbackTitle")}
               </Text>
               <Text fontSize="sm" color={subLabelColor} noOfLines={1}>
-                点击打开 QQ 群反馈
+                点击打开网页反馈页
               </Text>
             </VStack>
             <Box color={useColorModeValue("gray.400", "#6b7280")} _groupHover={{ color: getActiveColor() }}>
@@ -414,7 +417,8 @@ function AboutSettings() {
               borderColor={hairlineColor}
             >
               <img
-                src="/logo/author.png"
+                loading="lazy"
+                src={`${import.meta.env.BASE_URL}logo/author.png`}
                 alt="Lunath"
                 style={{ width: "100%", height: "100%", objectFit: "cover" }}
               />

@@ -50,6 +50,36 @@ const CARD_PAD = 4;
 const CARD_ICON_BOX = 10;
 const CARD_ICON_PX = 20;
 
+/**
+ * BETA 徽标（§3.10）：原来绝对定位在卡片右上角，窄卡片 + 长标题
+ * （「Windows 隐藏功能」）会直接压在标题上。现在内联进标题行尾部：
+ * 标题先按可用宽度省略，徽标 flexShrink=0 不参与压缩、也不换行，
+ * 卡片高度与网格节奏都不变。10px 加粗 + 12%/22% 主题色底保证可读但不抢标题。
+ */
+function BetaTag({ color, isDark }: { color: string; isDark: boolean }) {
+  return (
+    <Box
+      as="span"
+      flexShrink={0}
+      fontSize="10px"
+      fontWeight="700"
+      lineHeight="1"
+      letterSpacing="0.04em"
+      color={color}
+      bg={hexToRgba(color, isDark ? 0.22 : 0.12)}
+      border="1px solid"
+      borderColor={hexToRgba(color, isDark ? 0.34 : 0.2)}
+      px="6px"
+      py="2px"
+      borderRadius="full"
+      whiteSpace="nowrap"
+      aria-label="BETA"
+    >
+      BETA
+    </Box>
+  );
+}
+
 function SortableGridCard({ tool }: { tool: ViewItem }) {
   const { t } = useTranslation();
   const { liquidGlassEnabled } = useBackground();
@@ -91,23 +121,6 @@ function SortableGridCard({ tool }: { tool: ViewItem }) {
 
   const cardContent = (
     <>
-      {tool.beta && (
-        <Box
-          position="absolute"
-          top={2}
-          right={2}
-          fontSize="10px"
-          fontWeight="700"
-          color={config.primaryColor}
-          bg={hexToRgba(config.primaryColor, isDark ? 0.18 : 0.1)}
-          px={1.5}
-          py={0.5}
-          borderRadius="full"
-          zIndex={1}
-        >
-          BETA
-        </Box>
-      )}
       <HStack spacing={3} align="center" h="full">
         <Box
           w={CARD_ICON_BOX}
@@ -123,9 +136,12 @@ function SortableGridCard({ tool }: { tool: ViewItem }) {
           <IconComponent size={CARD_ICON_PX} />
         </Box>
         <VStack align="start" spacing={0.5} flex={1} minW={0}>
-          <Text color={headingColor} fontSize="sm" fontWeight="bold" noOfLines={1} w="full">
-            {t(tool.titleKey)}
-          </Text>
+          <HStack spacing={1.5} align="center" w="full" minW={0}>
+            <Text color={headingColor} fontSize="sm" fontWeight="bold" noOfLines={1} flex={1} minW={0}>
+              {t(tool.titleKey)}
+            </Text>
+            {tool.beta && <BetaTag color={config.primaryColor} isDark={isDark} />}
+          </HStack>
           <Text color={subTextColor} fontSize="xs" noOfLines={2} lineHeight="1.35" w="full">
             {t(tool.descriptionKey)}
           </Text>
@@ -226,23 +242,6 @@ function StaticGridCard({ tool }: { tool: ViewItem }) {
 
   const cardContent = (
     <>
-      {tool.beta && (
-        <Box
-          position="absolute"
-          top={2}
-          right={2}
-          fontSize="10px"
-          fontWeight="700"
-          color={config.primaryColor}
-          bg={hexToRgba(config.primaryColor, isDark ? 0.18 : 0.1)}
-          px={1.5}
-          py={0.5}
-          borderRadius="full"
-          zIndex={1}
-        >
-          BETA
-        </Box>
-      )}
       <HStack spacing={3} align="center" h="full">
         <Box
           w={CARD_ICON_BOX}
@@ -258,9 +257,12 @@ function StaticGridCard({ tool }: { tool: ViewItem }) {
           <IconComponent size={CARD_ICON_PX} />
         </Box>
         <VStack align="start" spacing={0.5} flex={1} minW={0}>
-          <Text color={headingColor} fontSize="sm" fontWeight="bold" noOfLines={1} w="full">
-            {t(tool.titleKey)}
-          </Text>
+          <HStack spacing={1.5} align="center" w="full" minW={0}>
+            <Text color={headingColor} fontSize="sm" fontWeight="bold" noOfLines={1} flex={1} minW={0}>
+              {t(tool.titleKey)}
+            </Text>
+            {tool.beta && <BetaTag color={config.primaryColor} isDark={isDark} />}
+          </HStack>
           <Text color={subTextColor} fontSize="xs" noOfLines={2} lineHeight="1.35" w="full">
             {t(tool.descriptionKey)}
           </Text>

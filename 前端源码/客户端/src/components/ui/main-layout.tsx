@@ -17,6 +17,7 @@ import { ConsoleShell } from "./shells/console-shell";
 import { MosaicShell } from "./shells/mosaic-shell";
 import { PaperShell } from "./shells/paper-shell";
 import { GlassShell } from "./shells/glass-shell";
+import { PrismShell } from "./shells/prism-shell";
 import { usePageReplay } from "./shells/shared";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
@@ -467,6 +468,8 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
           <MosaicShell>{children}</MosaicShell>
         ) : style === "paper" ? (
           <PaperShell>{children}</PaperShell>
+        ) : style === "prism" ? (
+          <PrismShell>{children}</PrismShell>
         ) : (
           <GlassShell>{children}</GlassShell>
         ))}

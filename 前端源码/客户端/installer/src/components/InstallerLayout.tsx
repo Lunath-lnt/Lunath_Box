@@ -1,33 +1,45 @@
 import type { ReactNode } from "react";
+import TitleBar from "./TitleBar";
+import StepIndicator from "./StepIndicator";
+import type { Theme } from "../App";
 
 interface InstallerLayoutProps {
+  step: number;
+  version: string;
+  theme: Theme;
+  isDemo: boolean;
+  onToggleTheme: () => void;
+  onClose: () => void;
   children: ReactNode;
 }
 
 /**
- * 持久化外壳：左上角小号品牌标（图标 + 中文标准字，绝对定位不占布局），
- * 中间略偏上为居中标语图，下方内容区按安装步骤切换。
+ * 安装器外壳：左侧常驻步骤栏 + 右侧分步内容。
+ * 背景是两团缓慢漂浮的柔光（.orb），给毛玻璃卡片提供层次，不参与交互。
  */
-export default function InstallerLayout({ children }: InstallerLayoutProps) {
+export default function InstallerLayout({
+  step,
+  version,
+  theme,
+  isDemo,
+  onToggleTheme,
+  children,
+}: InstallerLayoutProps) {
   return (
-    <div className="installer-app">
-      <div className="brand-corner">
-        <img
-          className="corner-icon"
-          src="/logo/LunathBoxW.png"
-          alt="LunathBox"
-          draggable={false}
-        />
-        <span className="corner-word" draggable={false}>
-          Lunath Box
-        </span>
+    <div className="app">
+      <div className="backdrop" aria-hidden="true">
+        <span className="orb orb-a" />
+        <span className="orb orb-b" />
+        <span className="orb orb-c" />
+        <span className="backdrop-grid" />
       </div>
 
-      <div className="tagline">
-        <img src="/logo/tagline.png" alt="" draggable={false} />
-      </div>
+      <TitleBar theme={theme} version={version} isDemo={isDemo} onToggleTheme={onToggleTheme} />
 
-      <div className="installer-content">{children}</div>
+      <div className="workspace">
+        <StepIndicator currentStep={step} />
+        <main className="stage">{children}</main>
+      </div>
     </div>
   );
 }

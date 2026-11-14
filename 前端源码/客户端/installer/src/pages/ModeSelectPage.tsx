@@ -1,90 +1,97 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { LuX } from "react-icons/lu";
+import { LuCheck, LuChevronRight, LuFolderCog, LuRocket, LuSlidersHorizontal } from "react-icons/lu";
 import LicensePage from "./LicensePage";
+import { cx } from "../lib/classNames";
+import { demoMode, queryParam } from "../lib/bridge";
 
 interface ModeSelectPageProps {
   onQuick: () => void;
   onCustom: () => void;
   isUpgrade: boolean;
   ready: boolean;
+  defaultDir: string;
 }
 
-export default function ModeSelectPage({ onQuick, onCustom, isUpgrade, ready }: ModeSelectPageProps) {
+export default function ModeSelectPage({ onQuick, onCustom, isUpgrade, ready, defaultDir }: ModeSelectPageProps) {
   const { t } = useTranslation();
   const [agreed, setAgreed] = useState(true);
-  const [showLicense, setShowLicense] = useState(false);
+  // 浏览器预览时 ?license=1 直接展开协议弹窗，方便逐页截图；Tauri 里恒为 false
+  const [showLicense, setShowLicense] = useState(() => demoMode() && queryParam("license") === "1");
 
-  const enabled = agreed && ready;
+  const quickEnabled = agreed && ready;
 
   return (
-    <div
-      style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}
-    >
-      {/* Logo 由外壳固定渲染（中间略偏上），按钮位于中下部 */}
-      <div
-        style={{
-          flex: 1,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <div className="mode-buttons">
+    <section className="page">
+      <header className="page-head">
+        <h1 className="page-title">{isUpgrade ? t("mode_update_title") : t("welcome_title")}</h1>
+        <p className="page-sub">{isUpgrade ? t("mode_update_lead") : t("mode_lead")}</p>
+      </header>
+
+      <div className="page-body">
+        <div className="choice-list">
           <button
             type="button"
-            className={`btn-primary mode-btn${enabled ? "" : " disabled"}`}
-            disabled={!enabled}
+            className={cx("choice", "choice-quick", !quickEnabled && "is-disabled")}
+            disabled={!quickEnabled}
             onClick={onQuick}
           >
-            {isUpgrade ? t("upgrade") : t("quick_install")}
+            <span className="choice-icon">
+              {isUpgrade ? <LuFolderCog size={19} aria-hidden="true" /> : <LuRocket size={19} aria-hidden="true" />}
+            </span>
+            <span className="choice-body">
+              <span className="choice-row">
+                <span className="choice-title">{isUpgrade ? t("upgrade") : t("quick_install")}</span>
+                <span className="badge badge-accent">
+                  {isUpgrade ? t("existing_install") : t("recommended")}
+                </span>
+              </span>
+              <span className="choice-desc">
+                {isUpgrade ? t("mode_update_desc") : t("mode_quick_desc")}
+              </span>
+              <span className="choice-path" title={defaultDir || undefined}>
+                {defaultDir || t("dir_detecting")}
+              </span>
+            </span>
+            <LuChevronRight className="choice-go" size={17} aria-hidden="true" />
           </button>
 
           <button
             type="button"
-            className={`btn-primary mode-btn${enabled ? "" : " disabled"}`}
-            disabled={!enabled}
+            className={cx("choice", !agreed && "is-disabled")}
+            disabled={!agreed}
             onClick={onCustom}
           >
-            {t("custom_install")}
+            <span className="choice-icon">
+              <LuSlidersHorizontal size={19} aria-hidden="true" />
+            </span>
+            <span className="choice-body">
+              <span className="choice-row">
+                <span className="choice-title">{t("custom_install")}</span>
+              </span>
+              <span className="choice-desc">{t("mode_custom_desc")}</span>
+              <span className="choice-path choice-path-muted">{t("mode_custom_hint")}</span>
+            </span>
+            <LuChevronRight className="choice-go" size={17} aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      <div className="agree-row">
-        <label className="checkbox-label">
-          <input
-            type="checkbox"
-            checked={agreed}
-            onChange={(e) => setAgreed(e.target.checked)}
-          />
-          <span className="checkbox-mark" />
-          <span>{t("agree_prefix")}</span>
+      <footer className="page-foot">
+        <label className="check">
+          <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
+          <span className="check-box">
+            <LuCheck size={11} aria-hidden="true" />
+          </span>
+          <span className="check-text">{t("agree_prefix")}</span>
         </label>
-        <span
-          className="agree-link"
-          role="link"
-          onClick={() => setShowLicense(true)}
-        >
+        <button type="button" className="link-btn" onClick={() => setShowLicense(true)}>
           {t("agree_terms_name")}
-        </span>
-      </div>
+        </button>
+        {agreed ? null : <span className="foot-hint">{t("agree_hint")}</span>}
+      </footer>
 
-      {showLicense && (
-        <div className="modal-overlay" onClick={() => setShowLicense(false)}>
-          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-            <button
-              className="modal-close"
-              onClick={() => setShowLicense(false)}
-              aria-label={t("close")}
-            >
-              <LuX size={18} />
-            </button>
-            <LicensePage onAgreed={() => {}} />
-          </div>
-        </div>
-      )}
-    </div>
+      <LicensePage open={showLicense} onClose={() => setShowLicense(false)} />
+    </section>
   );
 }

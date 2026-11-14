@@ -92,6 +92,8 @@ export function useEscBack() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
       if (e.defaultPrevented) return;
+      // 全屏（F11）时 ESC 只退出全屏，不触发页面返回
+      if ((window as unknown as { __lunathboxFullscreen?: boolean }).__lunathboxFullscreen) return;
 
       const target = e.target as HTMLElement | null;
       if (

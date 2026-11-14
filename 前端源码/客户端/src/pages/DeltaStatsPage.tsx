@@ -258,6 +258,8 @@ function DataSourceLogin({ onLogin }: { onLogin: () => void }) {
       if (m === "qq") {
         const r = await invoke<{ qr_base64: string; qrsig: string }>("df_stats_qr_gen");
         if (seq !== genSeqRef.current) return;
+        // 演示站/拦截层会把该命令拦成 null，必须判空，否则整页崩
+        if (!r) return;
         qrsigRef.current = r.qrsig;
         uuidRef.current = "";
         setQrImgType("image/png");
@@ -265,6 +267,7 @@ function DataSourceLogin({ onLogin }: { onLogin: () => void }) {
       } else {
         const r = await invoke<{ qr_base64: string; uuid: string; img_type?: string }>("df_stats_qr_wx_gen");
         if (seq !== genSeqRef.current) return;
+        if (!r) return;
         uuidRef.current = r.uuid;
         qrsigRef.current = "";
         setQrImgType(r.img_type || "image/jpeg");

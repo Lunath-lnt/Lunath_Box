@@ -215,8 +215,16 @@ export function CustomSelect({
                 transition="all 0.15s"
               >
                 <HStack justify="space-between">
-                  <HStack spacing={2}>
-                    <Text fontSize="sm">{option.label}</Text>
+                  <HStack spacing={2} align="start" minW={0}>
+                    <Text
+                      fontSize="sm"
+                      minW={0}
+                      whiteSpace="normal"
+                      wordBreak="break-word"
+                      lineHeight="1.4"
+                    >
+                      {option.label}
+                    </Text>
                     {option.badge && (
                       <Badge
                         fontSize="0.55rem"

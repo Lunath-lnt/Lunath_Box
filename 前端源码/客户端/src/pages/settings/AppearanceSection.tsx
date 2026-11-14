@@ -1032,6 +1032,7 @@ function AppearanceSettings() {
                           position="relative"
                         >
                           <img
+                            loading="lazy"
                             src="/logo/MR.webp"
                             alt="MR"
                             style={{

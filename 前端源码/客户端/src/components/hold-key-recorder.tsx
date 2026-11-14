@@ -112,7 +112,7 @@ export function HoldKeyRecorder({
         if (!escPendingRef.current) return;
         escPendingRef.current = false;
         const heldMs = Date.now() - escDownAtRef.current;
-        onChange(heldMs >= ESC_HOLD_MS ? "Escape" : "");
+        if (heldMs >= ESC_HOLD_MS) onChange("Escape");
         setIsRecording(false);
         setDisplayText("");
         pendingRef.current = [];

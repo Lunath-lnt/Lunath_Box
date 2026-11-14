@@ -322,7 +322,8 @@ export function CommunityToolSection() {
       toast({ title: "下载完成", status: "success", duration: 2000 });
       await refresh();
     } catch (e) {
-      toast({ title: "下载失败", description: String(e), status: "error", duration: 3000 });
+      console.error("community tool download failed:", e);
+      toast({ title: "下载失败，请稍后重试", status: "error", duration: 3000 });
     }
   };
 
@@ -338,7 +339,8 @@ export function CommunityToolSection() {
       const url = await remove(tool);
       setPrLink(url);
     } catch (e) {
-      toast({ title: "删除失败", description: String(e), status: "error", duration: 3000 });
+      console.error("community tool delete failed:", e);
+      toast({ title: "删除失败，请稍后重试", status: "error", duration: 3000 });
     }
   };
 
@@ -348,7 +350,8 @@ export function CommunityToolSection() {
       setSubmitOpen(false);
       setPrLink(url);
     } catch (e) {
-      toast({ title: "提交失败", description: String(e), status: "error", duration: 4000 });
+      console.error("community tool submit failed:", e);
+      toast({ title: "提交失败，请稍后重试", status: "error", duration: 4000 });
     }
   };
 
@@ -411,7 +414,7 @@ export function CommunityToolSection() {
 
       {error && (
         <Text fontSize="sm" color="red.400" mb={3}>
-          {t("tools.community.loadFailed")}：{error}
+          {t("tools.community.loadFailed")}
         </Text>
       )}
 
@@ -572,7 +575,8 @@ export function CommunityToolSection() {
                       try {
                         await openZip(detailLive);
                       } catch (e) {
-                        toast({ title: "打开失败", description: String(e), status: "error", duration: 3000 });
+                        console.error("community tool open failed:", e);
+                        toast({ title: "打开失败，请稍后重试", status: "error", duration: 3000 });
                       }
                     }}
                   >

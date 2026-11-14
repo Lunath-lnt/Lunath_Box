@@ -312,6 +312,8 @@ function demoHardware() {
  * 再由 demo 模式的横幅说明这是演示环境。
  */
 const BLOCKED_EXACT = new Set([
+  // 演示站不能进分体式下载器小窗（未知命令会返回真值空对象，Boolean() 误判为 true）
+  "is_downloader_mode",
   // 云更新在演示站彻底关闭：检查更新 / 下载 / 安装一律不执行，
   // 演示界面不该出现"发现新版本"提示或下载按钮。
   "check_update_and_show", "download_update", "install_update",
@@ -414,11 +416,12 @@ function readOnlyMock(cmd: string): unknown {
       // 磁盘清理页：items / total_size / total_items 一个都不能少（少了就 .length 崩）
       return {
         items: [
-          { id: "temp", name: "系统临时文件", path: "C:\\Windows\\Temp", exists: true, size_bytes: 3_221_225_472, requires_admin: true, description: "Windows 与软件的临时文件" },
-          { id: "user_temp", name: "用户临时文件", path: "C:\\Users\\Lunath\\AppData\\Local\\Temp", exists: true, size_bytes: 2_147_483_648, requires_admin: false, description: "当前用户的临时文件" },
-          { id: "recycle", name: "回收站", path: "C:\\$Recycle.Bin", exists: true, size_bytes: 1_610_612_736, requires_admin: false, description: "已删除但未清空的文件" },
-          { id: "logs", name: "系统日志与转储", path: "C:\\Windows\\Logs", exists: true, size_bytes: 536_870_912, requires_admin: true, description: "事件日志、崩溃转储" },
-          { id: "cache", name: "缩略图与图标缓存", path: "C:\\Users\\Lunath\\AppData\\Local\\Microsoft\\Windows\\Explorer", exists: true, size_bytes: 268_435_456, requires_admin: false, description: "资源管理器缓存" },
+          // id 必须与 locales/zh.json 的 storageClean.items.* 键一致，否则界面会显示原始 i18n 键
+          { id: "temp_system", name: "系统临时文件", path: "C:\\Windows\\Temp", exists: true, size_bytes: 3_221_225_472, requires_admin: true, description: "Windows 与软件的临时文件" },
+          { id: "temp_user", name: "用户临时文件", path: "C:\\Users\\me\\AppData\\Local\\Temp", exists: true, size_bytes: 2_147_483_648, requires_admin: false, description: "当前用户的临时文件" },
+          { id: "recycle_bin", name: "回收站", path: "C:\\$Recycle.Bin", exists: true, size_bytes: 1_610_612_736, requires_admin: false, description: "已删除但未清空的文件" },
+          { id: "windows_logs", name: "系统日志与转储", path: "C:\\Windows\\Logs", exists: true, size_bytes: 536_870_912, requires_admin: true, description: "事件日志、崩溃转储" },
+          { id: "thumbnail_cache", name: "缩略图与图标缓存", path: "C:\\Users\\me\\AppData\\Local\\Microsoft\\Windows\\Explorer", exists: true, size_bytes: 268_435_456, requires_admin: false, description: "资源管理器缓存" },
         ],
         total_size: 7_784_628_224,
         total_items: 5,
@@ -435,8 +438,8 @@ function readOnlyMock(cmd: string): unknown {
             total_size: 1_932_735_283,
             file_count: 4218,
             files: [
-              { path: "C:\\Users\\Lunath\\AppData\\Local\\Microsoft\\Edge\\User Data\\Default\\Cache", name: "Edge Cache", size: 1_073_741_824, modified_time: 1794000000, is_dir: true, category: "browser" },
-              { path: "C:\\Users\\Lunath\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Cache", name: "Chrome Cache", size: 858_993_459, modified_time: 1793900000, is_dir: true, category: "browser" },
+              { path: "C:\\Users\\me\\AppData\\Local\\Microsoft\\Edge\\User Data\\Default\\Cache", name: "Edge Cache", size: 1_073_741_824, modified_time: 1794000000, is_dir: true, category: "browser" },
+              { path: "C:\\Users\\me\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Cache", name: "Chrome Cache", size: 858_993_459, modified_time: 1793900000, is_dir: true, category: "browser" },
             ],
           },
           {
@@ -461,7 +464,7 @@ function readOnlyMock(cmd: string): unknown {
     case "scan_large_files":
       return [
         { path: "D:\\Games\\DeltaForce\\Game\\pakchunk0.pak", size: 21_474_836_480, modified: 1793000000, risk_level: 1, source_label: "游戏" },
-        { path: "C:\\Users\\Lunath\\Videos\\录制\\2026-10-01.mp4", size: 8_589_934_592, modified: 1792000000, risk_level: 1, source_label: "视频" },
+        { path: "C:\\Users\\me\\Videos\\录制\\2026-10-01.mp4", size: 8_589_934_592, modified: 1792000000, risk_level: 1, source_label: "视频" },
       ];
     case "get_winapp2_rule_info":
       return { version: "2026.11", entry_count: 3241, file_size_bytes: 2_411_724, is_bundled: true, effective_path: "C:\\ProgramData\\LunathBox\\winapp2.ini" };
@@ -1050,15 +1053,67 @@ export async function demoAnnouncementsResponse() {
       error: "",
     };
   }
+
+  // 官方公告为空：公告条目改为「真同步」——同源拉官方 changelog.json，
+  // 把最新版本的更新条目作为一条公告展示（版本号与更新日志页一致），
+  // 再补一条演示身份说明。changelog 也拉不到时才回退纯演示说明。
+  const fallback = await demoChangelogAnnouncement();
   return {
     version: 1,
-    announce_list: demoAnnouncements(),
+    announce_list: fallback,
     source: "demo",
     stale: false,
     host: "",
     fetched_at_ms: Date.now(),
     error: "",
   };
+}
+
+/**
+ * 演示公告兜底：优先用官方 changelog.json 的最新版本条目生成一条真同步公告，
+ * 加一条演示身份说明；changelog 拉不到时只保留演示说明。
+ */
+async function demoChangelogAnnouncement(): Promise<DemoAnnouncement[]> {
+  const now = Date.now();
+  const day = 24 * 60 * 60 * 1000;
+  const stamp = (msAgo: number) =>
+    new Date(now - msAgo).toLocaleString("zh-CN", { hour12: false }).replace(/\//g, "-");
+  const demoNote: DemoAnnouncement = {
+    title: "在线演示说明",
+    content:
+      "你现在看到的是 Lunath Box 的网页演示版：数据为演示数据，涉及系统修改、驱动安装、下载一类的操作不会真正执行。\n完整功能请下载安装客户端体验。",
+    important: false,
+    create_time: stamp(6 * day),
+  };
+  try {
+    const changelog = await fetchDemoJson<{
+      version?: string;
+      date?: string;
+      groups?: { label?: string; items?: string[] }[];
+    }[]>("changelog.json");
+    const latest = Array.isArray(changelog) ? changelog[0] : undefined;
+    if (latest && typeof latest.version === "string") {
+      const items = (latest.groups ?? [])
+        .flatMap((g) => g.items ?? [])
+        .filter((s) => typeof s === "string" && s.trim())
+        .slice(0, 6);
+      const content = items.length > 0
+        ? "本次更新：\n" + items.map((s) => "· " + s).join("\n")
+        : "完整更新内容见官网更新日志页。";
+      return [
+        {
+          title: `Lunath Box ${latest.version} 已发布`,
+          content,
+          important: true,
+          create_time: stamp(day),
+        },
+        demoNote,
+      ];
+    }
+  } catch {
+    // changelog 拉不到 → 只留演示说明
+  }
+  return [demoNote];
 }
 
 /** 演示官方推荐响应：优先同源拉官方列表，拉不到回退内置列表 */
@@ -1092,28 +1147,6 @@ export async function demoSponsorsResponse() {
 }
 
 /** 演示公告：绝不能为空，否则公告弹窗只剩一行来源说明（用户看到的"只有来自没内容"） */
-export function demoAnnouncements() {
-  const now = Date.now();
-  const day = 24 * 60 * 60 * 1000;
-  const stamp = (msAgo: number) => new Date(now - msAgo).toLocaleString("zh-CN", { hour12: false }).replace(/\//g, "-");
-  return [
-    {
-      title: `Lunath Box ${APP_VERSION} 已发布`,
-      content:
-        "本次更新：\n· 官方推荐列表支持分类标签与站内搜索，条目多了也不用翻到底\n· 硬件页新增显卡重命名、显存占用明细\n· 修复了连不上服务器时把原始报错直接显示在界面上的问题\n· 启动速度与内存占用进一步优化",
-      important: true,
-      create_time: stamp(day),
-    },
-    {
-      title: "在线演示说明",
-      content:
-        "你现在看到的是 Lunath Box 的网页演示版：数据为固定演示数据，涉及系统修改、驱动安装、下载一类的操作不会真正执行。\n完整功能请下载安装客户端体验。",
-      important: false,
-      create_time: stamp(6 * day),
-    },
-  ];
-}
-
 /** 演示官方推荐：有它才不会落到"内置列表"那种兜底文案上 */
 export function demoRecommendations() {
   return [

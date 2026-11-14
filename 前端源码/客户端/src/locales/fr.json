@@ -81,7 +81,11 @@
     "boostCenter": "Centre de boost",
     "opsCenter": "Centre d'exploitation",
     "macro": "Macro",
-    "ocr": "OCR d'écran"
+    "ocr": "OCR d'écran",
+    "restoreCenter": "Centre de restauration",
+    "screenOff": "Écran éteint",
+    "memoryRank": "Classement mémoire",
+    "pingMonitor": "Surveillance latence"
   },
   "customPage": {
     "title": "Page Personnalisée",
@@ -1274,7 +1278,11 @@
     "boostCenterDesc": "Boost de jeu en un clic avec restauration, sessions de performance et rapport avant/après, comparaison de pilotes, avis de mise à jour",
     "opsCenterDesc": "Rapport quotidien, chaîne de preuves, sauvegarde intelligente, garde bande passante, assistant IA et notification",
     "macroDesc": "Enchaîner clics, touches, attentes, recherche d'image et de couleur dans un script exécuté dans l'ordre",
-    "ocrDesc": "Capturez une zone de l'écran et lisez son texte avec le moteur OCR de Windows"
+    "ocrDesc": "Capturez une zone de l'écran et lisez son texte avec le moteur OCR de Windows",
+    "restoreCenterDesc": "Gérer les points de restauration",
+    "screenOffDesc": "Éteindre l'écran pour économiser",
+    "memoryRankDesc": "Processus les plus gourmands en mémoire",
+    "pingMonitorDesc": "Surveiller la latence réseau"
   },
   "timeSync": {
     "title": "Synchronisation de l'heure",
@@ -1558,7 +1566,12 @@
       "legacyDirMerge": "Ranger maintenant",
       "legacyDirResult": "Dossiers fusionnés/renommés {merged}, dossiers vides supprimés {empty}, éléments déplacés {items}, non traités {failed}",
       "legacyDirDone": "Dossiers hérités rangés",
-      "legacyDirFailed": "Échec du rangement des dossiers hérités"
+      "legacyDirFailed": "Échec du rangement des dossiers hérités",
+      "autoStartModeLabel": "Contenu au démarrage",
+      "autoStartModeDesc": "La version complète charge tout ; « téléchargeur seul » ouvre seulement la fenêtre de téléchargement compacte",
+      "autoStartModeFull": "Version complète",
+      "autoStartModeDownloader": "Téléchargeur seul",
+      "minimizedStartDisabledHint": "En mode téléchargeur, la mini-fenêtre s’ouvre directement au démarrage ; ce réglage ne s’applique pas"
     },
     "appearanceSettings": {
       "title": "Paramètres d'apparence",
@@ -1628,7 +1641,6 @@
       "themeColorDesc": "Définir la couleur du thème pour la barre de navigation, les boutons, les menus et d'autres éléments",
       "presets": "Couleurs prédéfinies",
       "customColor": "Couleur personnalisée",
-      "advancedSettings": "Paramètres avancés",
       "hoverOpacity": "Opacité au survol",
       "activeOpacity": "Opacité active",
       "borderOpacity": "Opacité de la bordure",
@@ -1762,7 +1774,25 @@
         "app_not_running": "L'application n'est pas lancée. Démarrez Lunath Box.",
         "port_mismatch": "L'extension utilise un autre port. Remettez la valeur par défaut dans ses réglages.",
         "unknown": "Vérification de l'application…"
-      }
+      },
+      "policyTitle": "Autorisation navigateur",
+      "policyOk": "Autorisé",
+      "policyFix": "Réparer l'autorisation",
+      "policyFixing": "Réparation…",
+      "policyFixed": "Autorisation ajoutée à la liste blanche du navigateur",
+      "policyFixFailed": "Échec de la réparation. Exécutez en tant qu'administrateur puis réessayez",
+      "policyAllowlist": "Liste blanche d'installation",
+      "policyAllowed": "Autorisé",
+      "policyMissing": "Non autorisé (extension possiblement désactivée)",
+      "policyUnknown": "Inconnu",
+      "browserStateTitle": "État du navigateur",
+      "browserEnabled": "Activée",
+      "browserDisabled": "Désactivée par le navigateur (réactivez l'extension une fois)",
+      "browserNotDetected": "Extension non détectée",
+      "policyHint": "La réparation ajoute l'ID de l'extension à la liste blanche des navigateurs installés afin qu'ils ne la désactivent plus comme « source inconnue ». Si l'interrupteur reste désactivé, réactivez-le une fois sur la page des extensions.",
+      "policyIdLabel": "ID d'extension",
+      "policyRewrite": "Réécrire",
+      "copyIdOk": "ID de l’extension copié"
     },
     "extension": "Extension"
   },
@@ -2033,7 +2063,8 @@
       "completed": "Terminé",
       "error": "Échec",
       "preparing": "Préparation",
-      "paused": "En pause"
+      "paused": "En pause",
+      "pending": "En attente"
     },
     "resetLearned": "Réinitialiser l'apprentissage",
     "resetLearnedTip": "Efface le cache des connexions optimales apprises par domaine (après changement de serveur)",
@@ -2064,6 +2095,52 @@
       "completed": "Terminé",
       "cancelled": "Annulé",
       "failed": "Échec"
+    },
+    "saveDirTitle": "Emplacement de téléchargement",
+    "saveDirDefault": "Par défaut : dossier Téléchargements du système",
+    "saveDirChange": "Modifier",
+    "saveDirResetBtn": "Réinitialiser",
+    "saveDirSaved": "Emplacement enregistré",
+    "saveDirReset": "Rétabli au dossier Téléchargements par défaut",
+    "progressModeTitle": "Affichage de la progression",
+    "progressModePopup": "Fenêtre de tâche",
+    "progressModeFloat": "Barre flottante",
+    "progressModeOff": "Masqué",
+    "progressModePopupDesc": "Chaque téléchargement ouvre sa propre fenêtre compacte ; la fenêtre principale reste intacte",
+    "progressModeFloatDesc": "Barre flottante cliquable-traversante en bas à droite",
+    "progressModeOffDesc": "Aucune fenêtre au démarrage ; la progression s’affiche uniquement sur la page du téléchargeur",
+    "popupUrl": "URL",
+    "popupStatus": "Statut",
+    "popupSize": "Taille",
+    "popupSpeed": "Vitesse",
+    "popupEta": "Temps restant",
+    "popupSegments": "Segments",
+    "popupSegmentsN": "{{count}} segments",
+    "popupTaskGone": "Tâche terminée ou inexistante",
+    "popupClose": "Fermer",
+    "miniTitle": "Téléchargeur",
+    "miniOpenFull": "Ouvrir la version complète",
+    "miniUrlPlaceholder": "Collez un lien puis appuyez sur Entrée",
+    "miniEmpty": "Aucun téléchargement actif. Collez un lien ou reprenez depuis l'extension",
+    "popupSegmentsCount": "{{count}} segments",
+    "popupRetry": "Réessayer",
+    "floatIdle": "Inactif",
+    "floatTaskCount": "{{count}} tâches",
+    "miniInvalidUrl": "Lien invalide - doit commencer par http(s)://",
+    "miniCloseConfirm": "Un téléchargement est en cours ou en pause ; le fermer l’interrompra. Quitter quand même ?",
+    "miniModeOffHint": "Affichage désactivé : aucune fenêtre au téléchargement, progression sur la page du téléchargeur",
+    "removeTask": "Supprimer la ligne",
+    "progressModeSaved": "Mode d’affichage changé",
+    "popupSizeUnknown": "taille inconnue",
+    "miniSizeUnknown": "taille inconnue",
+    "historyDetail": {
+      "link": "Lien",
+      "size": "Taille",
+      "elapsed": "Durée",
+      "finishedAt": "Terminé",
+      "saveDir": "Dossier de sauvegarde",
+      "copied": "Copié",
+      "copyFailed": "Échec de la copie"
     }
   },
   "nvidiaRecording": {
@@ -2150,7 +2227,8 @@
     "dblFast": "Rapide",
     "dblNormal": "Normal",
     "dblSlow": "Lent",
-    "mouseHint": "L'intervalle est le temps en millisecondes entre deux pressions consécutives du même bouton ; un double-clic est généralement inférieur à 500ms"
+    "mouseHint": "L'intervalle est le temps en millisecondes entre deux pressions consécutives du même bouton ; un double-clic est généralement inférieur à 500ms",
+    "rolloverEntry": "Test Rollover"
   },
   "eyeRest": {
     "title": "Pause oculaire",
@@ -3056,7 +3134,8 @@
     "runsClear": "Vider le journal",
     "runsEmpty": "Aucune exécution pour l'instant.",
     "runOk": "OK",
-    "runFail": "Échec"
+    "runFail": "Échec",
+    "autoclickerEntry": "Auto-clicker"
   },
   "ocr": {
     "title": "OCR d'écran",

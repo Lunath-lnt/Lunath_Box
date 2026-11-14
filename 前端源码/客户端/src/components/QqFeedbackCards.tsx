@@ -117,22 +117,17 @@ function FeedbackLinkCard({
   );
 }
 
-/** 首页「问题反馈」卡片：点击打开 QQ 群弹窗（应用内，不跳转浏览器） */
+/** 首页「问题反馈」卡片：点击用系统浏览器新窗口打开网页反馈（与官网同源） */
 export function FeedbackCard() {
   const { t } = useTranslation();
-  const { isOpen, onOpen, onClose } = useDisclosure();
-  const { groups } = useQQGroups();
   const iconColor = useColorModeValue("#1a202c", "#ffffff");
   return (
-    <>
-      <FeedbackLinkCard
-        icon={<FaBug size={18} color={iconColor} />}
-        title={t("home.feedbackCard.title")}
-        subtitle={t("home.feedbackCard.subtitle")}
-        onClick={onOpen}
-      />
-      <QqGroupModal isOpen={isOpen} onClose={onClose} />
-    </>
+    <FeedbackLinkCard
+      icon={<FaBug size={18} color={iconColor} />}
+      title={t("home.feedbackCard.title")}
+      subtitle={t("home.feedbackCard.subtitle")}
+      onClick={() => openExternal(FEEDBACK_URL)}
+    />
   );
 }
 
@@ -152,11 +147,13 @@ export function DocsCard() {
   );
 }
 
-/** 首页「官方QQ群」卡片：图标取①群的 gitee 图标（后端下载显示），打开弹窗 */
+/** 首页「官方QQ群」卡片：gitee 未配置任何群（或拉取失败）时整个卡片隐藏 */
 export function QqGroupCard() {
   const { t } = useTranslation();
   const { isOpen, onOpen, onClose } = useDisclosure();
   const { groups } = useQQGroups();
+
+  if (!groups.length) return null;
 
   return (
     <>

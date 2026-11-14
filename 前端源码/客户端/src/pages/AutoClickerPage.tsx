@@ -38,6 +38,22 @@ interface AutoClickerStatus {
 
 const AUTOCLICKER_STORE_KEY = "autoclicker-settings";
 const HOTKEY_STORE_KEY = "autoclicker-hotkey";
+
+// 6：键盘连点的常用键位（VK 十进制）
+const KEY_PRESETS: Array<{ label: string; vk: number }> = [
+  { label: "Space", vk: 32 },
+  { label: "E", vk: 69 },
+  { label: "R", vk: 82 },
+  { label: "F", vk: 70 },
+  { label: "Q", vk: 81 },
+  { label: "Shift", vk: 16 },
+  { label: "Ctrl", vk: 17 },
+  { label: "1", vk: 49 },
+  { label: "2", vk: 50 },
+  { label: "3", vk: 51 },
+  { label: "4", vk: 52 },
+  { label: "G", vk: 71 },
+];
 const DEFAULT_HOTKEY = "F8";
 
 // 预设：每秒点击次数 → 间隔毫秒
@@ -120,7 +136,8 @@ export default function AutoClickerPage() {
   const { autoclickerHotkeyEnabled, saveAutoclickerHotkeyEnabled } = useAppStartup();
 
   const [running, setRunning] = useState(false);
-  const [button, setButton] = useState<"left" | "right">("left");
+  // 6：目标支持键盘——"left" | "right" | "key:<VK>"
+  const [button, setButton] = useState<string>("left");
   const [intervalMs, setIntervalMs] = useState(100);
   const [hotkey, setHotkey] = useState(DEFAULT_HOTKEY);
 
@@ -139,14 +156,14 @@ export default function AutoClickerPage() {
       try {
         const status = await invoke<AutoClickerStatus>("autoclicker_get_status");
         setRunning(status.running);
-        setButton(status.button === "right" ? "right" : "left");
+        setButton(status.button || "left");
         setIntervalMs(status.interval_ms);
       } catch { /* 忽略，使用默认值 */ }
 
       try {
         const saved = await store.get<{ button: string; interval_ms: number }>(AUTOCLICKER_STORE_KEY);
         if (saved) {
-          setButton(saved.button === "right" ? "right" : "left");
+          setButton(saved.button || "left");
           setIntervalMs(saved.interval_ms);
         }
       } catch { /* ignore */ }
@@ -183,7 +200,7 @@ export default function AutoClickerPage() {
     }
   }, []);
 
-  const selectButton = (btn: "left" | "right") => {
+  const selectButton = (btn: string) => {
     setButton(btn);
     saveSettings(btn, intervalMs);
   };
@@ -332,9 +349,9 @@ export default function AutoClickerPage() {
               <Text fontSize="sm" fontWeight="semibold" color={textColor} mb={2}>
                 {t("autoclicker.button")}
               </Text>
-              <SimpleGrid columns={2} spacing={3}>
-                {(["left", "right"] as const).map((b) => {
-                  const selected = button === b;
+              <SimpleGrid columns={3} spacing={3}>
+                {(["left", "right", "key"] as const).map((b) => {
+                  const selected = b === "key" ? button.startsWith("key:") : button === b;
                   return (
                     <Box
                       key={b}
@@ -347,14 +364,48 @@ export default function AutoClickerPage() {
                       bg={selected ? selectedBg : "transparent"}
                       color={selected ? themeColor : textColor}
                       fontWeight="medium"
-                      onClick={() => selectButton(b)}
+                      onClick={() => {
+                        if (b === "key") {
+                          selectButton("key:32");
+                        } else {
+                          selectButton(b);
+                        }
+                      }}
                     >
-                      {b === "left" ? t("autoclicker.left") : t("autoclicker.right")}
+                      {b === "left"
+                        ? t("autoclicker.left")
+                        : b === "right"
+                          ? t("autoclicker.right")
+                          : t("autoclicker.keyboard") || "键盘按键"}
                     </Box>
                   );
                 })}
               </SimpleGrid>
               <Text fontSize="xs" color={subTextColor} mt={2}>
+              {button.startsWith("key:") && (
+                <SimpleGrid columns={6} spacing={2} mt={3}>
+                  {KEY_PRESETS.map((k) => {
+                    const selected = button === `key:${k.vk}`;
+                    return (
+                      <Box
+                        key={k.vk}
+                        as="button"
+                        py={1.5}
+                        textAlign="center"
+                        borderRadius="md"
+                        border="2px solid"
+                        borderColor={selected ? selectedBorder : "transparent"}
+                        bg={selected ? selectedBg : "transparent"}
+                        color={selected ? themeColor : textColor}
+                        fontSize="xs"
+                        onClick={() => selectButton(`key:${k.vk}`)}
+                      >
+                        {k.label}
+                      </Box>
+                    );
+                  })}
+                </SimpleGrid>
+              )}
                 {t("autoclicker.buttonHint")}
               </Text>
             </Box>

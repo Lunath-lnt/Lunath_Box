@@ -345,6 +345,9 @@ async fn install_core(
     // Extract payload ZIP to target directory
     extract_payload(app, &target)?;
 
+    // 14：随包分发浏览器扩展并写入外部安装注册表（装完即可在浏览器直接启用）
+    register_browser_extension(&target);
+
     // Register uninstaller first (before shortcuts, so registry is always written)
     register_uninstall(&target_dir, env!("NEXBOX_APP_VERSION"))
         .map_err(|e| format!("无法注册卸载信息: {}", e))?;
@@ -390,6 +393,52 @@ pub fn launch_installed_app(target_dir: String) -> Result<(), String> {
         .map_err(|e| format!("无法启动应用: {}", e))?;
 
     Ok(())
+}
+
+// === 浏览器扩展注册（14：随包分发） ===
+
+/// 扩展固定 ID（与扩展 manifest key 一致）
+const EXTENSION_ID: &str = "edmkffcbijnhfjanpnnpifdgfkfgbini";
+/// 随包分发的扩展版本
+const EXTENSION_VERSION: &str = "1.2.1";
+
+/// 把载荷里的 CRX 注册进 Edge/Chrome/Brave/Vivaldi 的外部安装表。
+/// 全部写 HKCU（无需管理员额外提权，安装器本身已是 highest），
+/// 浏览器重启后即可看到扩展；CRX 不存在时静默跳过（非致命）。
+fn register_browser_extension(target_dir: &Path) {
+    let crx = target_dir.join("resources").join("extension").join("LunathBox-Extension.crx");
+    if !crx.exists() {
+        eprintln!("[extension] CRX 不在载荷内，跳过浏览器注册（非致命）");
+        return;
+    }
+    let path_str = crx.to_string_lossy().to_string();
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let browsers = [
+        "Software\\Policies\\Microsoft\\Edge",
+        "Software\\Policies\\Google\\Chrome",
+        "Software\\Policies\\BraveSoftware\\Brave",
+        "Software\\Policies\\Vivaldi",
+    ];
+    let ext_keys = [
+        "Software\\Microsoft\\Edge\\Extensions",
+        "Software\\Google\\Chrome\\Extensions",
+        "Software\\BraveSoftware\\Brave\\Extensions",
+        "Software\\Vivaldi\\Extensions",
+    ];
+    for b in browsers {
+        let allow_path = format!("{}\\ExtensionInstallAllowlist", b);
+        if let Ok(key) = hkcu.create_subkey(&allow_path) {
+            let _ = key.0.set_value("1", &EXTENSION_ID);
+        }
+    }
+    for e in ext_keys {
+        let ext_path = format!("{}\\{}", e, EXTENSION_ID);
+        if let Ok(key) = hkcu.create_subkey(&ext_path) {
+            let _ = key.0.set_value("path", &path_str);
+            let _ = key.0.set_value("version", &EXTENSION_VERSION);
+        }
+    }
+    eprintln!("[extension] 已注册外部安装（Edge/Chrome/Brave/Vivaldi）");
 }
 
 // === Payload extraction ===

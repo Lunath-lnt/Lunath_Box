@@ -324,62 +324,67 @@ pub async fn accel_start(
     save_dir: Option<String>,
     max_segments: Option<i32>,
 ) -> Result<AccelTaskSnapshot, String> {
+    accel_start_impl(app, url, file_name, save_dir, max_segments, "app").await
+}
+
+/// 实际启动逻辑；source 标记任务来源："app"（界面手动）或 "bridge"（浏览器扩展）。
+/// 弹窗策略见 dl_popup：桥接任务自动弹独立下载窗，主窗口保持不动。
+pub async fn accel_start_impl(
+    app: AppHandle,
+    url: String,
+    file_name: Option<String>,
+    save_dir: Option<String>,
+    max_segments: Option<i32>,
+    source: &str,
+) -> Result<AccelTaskSnapshot, String> {
     let url = super::downloader::normalize_gitcode_url(&url);
     if url.is_empty() {
         return Err("URL 不能为空".into());
     }
 
-    // 探测：大小 / Range 能力 / ETag / 文件名
-    let proxy = ProxyConfig {
-        mode: nx_dl_engine::proxy_config::ProxyMode::System,
-        ..Default::default()
-    };
-    let client = build_client(&proxy, "").map_err(|e| e.to_string())?;
-    let spec = RequestSpec::empty_get();
-    let info = resolve_file_info(&client, &url, &spec)
-        .await
-        .map_err(|e| format!("探测失败：{e}"))?;
-
+    // 保存目录优先级：调用方显式指定 > 应用内「下载位置」设置 > 系统下载目录
+    // （同步段就定下来，占位任务立刻有落点；探测挪进异步段不再阻塞弹窗）
     let dir: PathBuf = match save_dir.filter(|s| !s.trim().is_empty()) {
         Some(s) => PathBuf::from(s),
-        None => dirs::download_dir().unwrap_or_else(std::env::temp_dir),
+        None => {
+            let configured = crate::hotkey::read_settings_value(&app, "accel_save_dir")
+                .and_then(|v| v.as_str().map(|s| s.trim().to_string()))
+                .filter(|s| !s.is_empty());
+            configured
+                .map(PathBuf::from)
+                .unwrap_or_else(|| dirs::download_dir().unwrap_or_else(std::env::temp_dir))
+        }
     };
     tokio::fs::create_dir_all(&dir)
         .await
         .map_err(|e| format!("创建目录失败：{e}"))?;
 
-    let raw_name = file_name
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or(info.file_name.clone());
-    let name = dedup_filename(&dir, &raw_name, &HashSet::new(), &HashSet::new(), false).await;
+    // 占位文件名：调用方指定 > URL 末段。探测成功后如发现真实文件名不同（Content-Disposition
+    // 或重定向路径），异步段里重注册任务。占位名必须先过引擎清洗。
+    let url_last = url
+        .split(['?', '#']).next().unwrap_or("")
+        .rsplit('/')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let placeholder_name = Some(file_name.clone().filter(|s| !s.trim().is_empty()))
+        .flatten()
+        .or(if url_last.is_empty() { None } else { Some(url_last) })
+        .unwrap_or_else(|| "download.bin".to_string());
+    let placeholder_name = nx_dl_engine::downloader::sanitize_filename(&placeholder_name);
+    let avoid_ids: HashSet<String> = tasks()
+        .lock()
+        .unwrap()
+        .keys()
+        .map(|k| k.to_lowercase())
+        .collect();
+    let name = dedup_filename(&dir, &placeholder_name, &HashSet::new(), &avoid_ids, false).await;
 
     let final_path = dir.join(&name);
     let temp_path = PathBuf::from(format!("{}{}", final_path.display(), TEMP_EXT));
 
-    // 磁盘空间预检（上游 disk_space 同语义：预分配前确认可用空间）
-    if info.total_bytes > 0 {
-        let needed = info.total_bytes as u64 + 256 * 1024 * 1024;
-        if let Some(free) = free_disk_bytes(&dir) {
-            if free < needed {
-                return Err(format!(
-                    "磁盘空间不足：需要 {}，剩余 {}",
-                    format_bytes_cn(info.total_bytes as u64),
-                    format_bytes_cn(free)
-                ));
-            }
-        }
-    }
-
-    let db = Db::open(&engine_dir()).await.map_err(|e| e.to_string())?;
-    load_domain_conn_caps(&db).await;
-    if !info.etag.is_empty() || !info.last_modified.is_empty() {
-        let _ = db.set_task_validator(&name, &info.etag, &info.last_modified).await;
-    }
-    let _ = db.set_task_range_verified(&name, info.supports_range).await;
-    let _ = db
-        .set_task_meta(&name, &url, &dir.to_string_lossy(), &name)
-        .await;
-
+    // 占位任务：status=5 准备中、total=0。弹窗与界面立刻可见，探测在后台跑。
     let entry = Arc::new(TaskEntry {
         id: name.clone(),
         url: url.clone(),
@@ -387,7 +392,7 @@ pub async fn accel_start(
         save_dir: dir,
         final_path,
         temp_path,
-        total_bytes: AtomicI64::new(info.total_bytes),
+        total_bytes: AtomicI64::new(0),
         downloaded_bytes: AtomicI64::new(0),
         status: AtomicI32::new(5),
         error_message: Mutex::new(String::new()),
@@ -398,13 +403,180 @@ pub async fn accel_start(
     });
     tasks().lock().unwrap().insert(entry.id.clone(), entry.clone());
 
-    spawn_runner(app, entry.clone(), client, info, spec, db, max_segments.unwrap_or(0));
+    // 下载开始即弹独立下载窗（NDM 式）：占位任务一注册就弹，转圈时间不再挡住弹窗
+    crate::dl_popup::show_task_popup(&app, &entry.id, &entry.file_name, source);
+
+    // 异步段：探测 + 规划 + 重注册 + 启动下载。占位任务取消后这里要能感知并退出。
+    let spawn_app = app.clone();
+    let spawn_entry = entry.clone();
+    let spawn_url = url.clone();
+    let spawn_source = source.to_string();
+    let spawn_segments = max_segments.unwrap_or(0);
+    tokio::spawn(async move {
+        if let Err(e) = prepare_and_launch(
+            spawn_app, spawn_entry, spawn_url, spawn_source, spawn_segments, file_name,
+        )
+        .await
+        {
+            log::warn!("[accel] prepare failed: {e}");
+        }
+    });
 
     let snap = {
         let map = tasks().lock().unwrap();
         snapshot(map.get(&entry.id).unwrap(), 0, Vec::new())
     };
     Ok(snap)
+}
+
+/// 异步准备段：探测（最长 ~20s）→ 磁盘预检 → 真实文件名重注册 → 交给 spawn_runner。
+/// 占位任务在探测期间被取消/移除时直接退出，不再复活。
+#[allow(clippy::too_many_arguments)]
+async fn prepare_and_launch(
+    app: AppHandle,
+    placeholder: Arc<TaskEntry>,
+    url: String,
+    source: String,
+    max_segments: i32,
+    file_name_hint: Option<String>,
+) -> Result<(), String> {
+    // 探测前先看占位任务是否还活着（用户可能瞬间取消了）
+    let alive = tasks().lock().unwrap().contains_key(&placeholder.id);
+    if !alive {
+        return Err("任务已取消".into());
+    }
+
+    let proxy = ProxyConfig {
+        mode: nx_dl_engine::proxy_config::ProxyMode::System,
+        ..Default::default()
+    };
+    let client = build_client(&proxy, "").map_err(|e| e.to_string())?;
+    let spec = RequestSpec::empty_get();
+    let info = match resolve_file_info(&client, &url, &spec).await {
+        Ok(i) => i,
+        Err(e) => {
+            // 探测失败：占位任务转错误态并写历史（界面显示失败原因，可重试）
+            let removed = tasks().lock().unwrap().remove(&placeholder.id);
+            if let Some(entry) = removed {
+                entry.token().cancel();
+                entry.status.store(4, Ordering::Relaxed);
+                *entry.error_message.lock().unwrap() = format!("探测失败：{e}");
+                record_history(&entry, HISTORY_STATUS_FAILED, 0);
+                crate::dl_popup::emit_task_removed(&app, &entry.id);
+            }
+            return Err(format!("探测失败：{e}"));
+        }
+    };
+
+    // 占位任务在探测期间被取消？
+    let alive = tasks().lock().unwrap().contains_key(&placeholder.id);
+    if !alive {
+        return Err("任务已取消".into());
+    }
+
+    // 真实文件名：探测结果优先（服务器 Content-Disposition / 重定向路径），
+    // 调用方显式指定 > 探测 > 占位名。一律过引擎清洗。
+    let raw_name = file_name_hint
+        .filter(|s| !s.trim().is_empty())
+        .or(Some(info.file_name.clone()))
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| placeholder.file_name.clone());
+    let raw_name = nx_dl_engine::downloader::sanitize_filename(&raw_name);
+
+    // 磁盘空间预检（上游 disk_space 同语义：预分配前确认可用空间）
+    if info.total_bytes > 0 {
+        let needed = info.total_bytes as u64 + 256 * 1024 * 1024;
+        if let Some(free) = free_disk_bytes(&placeholder.save_dir) {
+            if free < needed {
+                let msg = format!(
+                    "磁盘空间不足：需要 {}，剩余 {}",
+                    format_bytes_cn(info.total_bytes as u64),
+                    format_bytes_cn(free)
+                );
+                let removed = tasks().lock().unwrap().remove(&placeholder.id);
+                if let Some(entry) = removed {
+                    entry.token().cancel();
+                    entry.status.store(4, Ordering::Relaxed);
+                    *entry.error_message.lock().unwrap() = msg.clone();
+                    record_history(&entry, HISTORY_STATUS_FAILED, 0);
+                    crate::dl_popup::emit_task_removed(&app, &entry.id);
+                }
+                return Err(msg);
+            }
+        }
+    }
+
+    // 真实文件名去重（内存现役 id 全部避开；但排除占位任务自身——否则真实名与
+    // 占位名相同时会被去重成 "(1)"，多注册一个任务、多弹一个窗）
+    let placeholder_id_lc = placeholder.id.to_lowercase();
+    let mut avoid_ids: HashSet<String> = tasks()
+        .lock()
+        .unwrap()
+        .keys()
+        .filter(|k| k.to_lowercase() != placeholder_id_lc)
+        .map(|k| k.to_lowercase())
+        .collect();
+    // 磁盘上已存在的同名文件也避开（finalize 直接改名时才允许覆盖语义由引擎管）
+    let name = dedup_filename(&placeholder.save_dir, &raw_name, &HashSet::new(), &avoid_ids, false).await;
+    let _ = avoid_ids;
+
+    let final_path = placeholder.save_dir.join(&name);
+    let temp_path = PathBuf::from(format!("{}{}", final_path.display(), TEMP_EXT));
+
+    let db = Db::open(&engine_dir()).await.map_err(|e| e.to_string())?;
+    load_domain_conn_caps(&db).await;
+    if !info.etag.is_empty() || !info.last_modified.is_empty() {
+        let _ = db.set_task_validator(&name, &info.etag, &info.last_modified).await;
+    }
+    let _ = db.set_task_range_verified(&name, info.supports_range).await;
+    let _ = db
+        .set_task_meta(&name, &url, &placeholder.save_dir.to_string_lossy(), &name)
+        .await;
+
+    // 重注册：探测出的真实名与占位名不同时，换 id/路径重建 entry；
+    // 相同时复用占位 entry（沿用同一 cancel 令牌与 explicit_cancel 状态）。
+    let entry = if name == placeholder.id {
+        placeholder.total_bytes.store(info.total_bytes as i64, Ordering::Relaxed);
+        placeholder.clone()
+    } else {
+        let removed = tasks().lock().unwrap().remove(&placeholder.id);
+        let keep_explicit_cancel = removed
+            .as_ref()
+            .map(|e| e.explicit_cancel.load(Ordering::Relaxed))
+            .unwrap_or(false);
+        let cancelled = removed
+            .as_ref()
+            .map(|e| e.token().is_cancelled())
+            .unwrap_or(false);
+        let fresh = Arc::new(TaskEntry {
+            id: name.clone(),
+            url: url.clone(),
+            file_name: name.clone(),
+            save_dir: placeholder.save_dir.clone(),
+            final_path: final_path.clone(),
+            temp_path: temp_path.clone(),
+            total_bytes: AtomicI64::new(info.total_bytes as i64),
+            downloaded_bytes: AtomicI64::new(0),
+            status: AtomicI32::new(5),
+            error_message: Mutex::new(String::new()),
+            created_seq: SEQ.fetch_add(1, Ordering::Relaxed),
+            started_at: Instant::now(),
+            explicit_cancel: AtomicBool::new(keep_explicit_cancel),
+            cancel: Mutex::new(CancellationToken::new()),
+        });
+        if cancelled {
+            fresh.token().cancel();
+        }
+        tasks().lock().unwrap().insert(fresh.id.clone(), fresh.clone());
+        // 占位弹窗的 id 已失效：发移除事件让旧弹窗自关，新 id 会再弹一个
+        crate::dl_popup::emit_task_removed(&app, &placeholder.id);
+        fresh
+    };
+
+    // 正式任务就绪：弹窗（新 id）+ 启动下载
+    crate::dl_popup::show_task_popup(&app, &entry.id, &entry.file_name, &source);
+    spawn_runner(app, entry.clone(), client, info, spec, db, max_segments);
+    Ok(())
 }
 
 #[tauri::command]
@@ -504,7 +676,7 @@ pub async fn accel_resume(app: AppHandle, id: String) -> Result<(), String> {
 /// 下载中移除同样生效（先取消令牌，worker 逐 chunk 检查取消后很快退出，
 /// 延迟删除避开 Windows 上句柄未释放导致的删除失败）。
 #[tauri::command]
-pub async fn accel_cancel(id: String) -> Result<(), String> {
+pub async fn accel_cancel(app: AppHandle, id: String) -> Result<(), String> {
     let removed = tasks().lock().unwrap().remove(&id);
     match removed {
         Some(entry) => {
@@ -523,6 +695,8 @@ pub async fn accel_cancel(id: String) -> Result<(), String> {
                 tokio::time::sleep(Duration::from_millis(1500)).await;
                 let _ = tokio::fs::remove_file(&temp).await;
             });
+            // 任务已移除：通知所有窗口（下载弹窗据此关闭自己）
+            crate::dl_popup::emit_task_removed(&app, &id);
             Ok(())
         }
         None => Err(format!("任务不存在: {id}")),
@@ -959,7 +1133,11 @@ async fn single_stream(
     let total = resp.content_length().unwrap_or(0);
     entry.total_bytes.store(total as i64, Ordering::Relaxed);
 
-    let mut file = tokio::fs::File::create(&entry.temp_path).await?;
+    // 单流回退也要走 BufWriter：裸 File 逐 chunk 落盘，网络 chunk 只有十几 KB
+    // 时一次高带宽下载就是上万次小写入，磁盘卡顿直接拖慢整体速度。
+    // 256KB 缓冲把小写合并成大写，与多段路径的动态缓冲同口径。
+    let file = tokio::fs::File::create(&entry.temp_path).await?;
+    let mut file = tokio::io::BufWriter::with_capacity(256 * 1024, file);
     let mut stream = resp.bytes_stream();
     let mut downloaded: u64 = 0;
     let mut last_emit = Instant::now() - Duration::from_secs(1);
@@ -998,7 +1176,8 @@ async fn single_stream(
             let _ = app.emit(PROGRESS_EVENT, &snap);
         }
     }
-    file.sync_all().await?;
+    file.flush().await?;
+    file.get_ref().sync_all().await?;
     Ok(downloaded)
 }
 
@@ -1007,10 +1186,12 @@ fn err_is_cancel(e: &DownloadError) -> bool {
 }
 
 /// 网络类瞬态错误（可安全整任务重试，续传接续进度）。
+/// Io 不在列：磁盘满/权限/设备错误重试三次还是同一个结果，属无意义重试，
+/// 直接按失败结束，让用户看到明确错误。
 fn is_transient(result: &Result<u64, DownloadError>) -> bool {
     matches!(
         result,
-        Err(DownloadError::Request(_) | DownloadError::Io(_) | DownloadError::CdnNodeFailed(_))
+        Err(DownloadError::Request(_) | DownloadError::CdnNodeFailed(_))
     )
 }
 

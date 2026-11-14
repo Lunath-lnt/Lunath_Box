@@ -18,7 +18,7 @@ import {
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, ChevronDown, ChevronUp, Circle, Crosshair, Play, Plus, Square, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronUp, Circle, Crosshair, MousePointerClick, Play, Plus, Square, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
 import { useBackground } from "@/contexts/background-context";
@@ -753,6 +753,15 @@ export default function MacroPage() {
             {t("macro.runningStep")} {status.stepIndex}/{status.stepCount}
           </Badge>
         )}
+        <Box flex={1} />
+        <Button
+          size="sm"
+          leftIcon={<MousePointerClick size={16} />}
+          variant="outline"
+          onClick={() => navigate("/autoclicker")}
+        >
+          {t("macro.autoclickerEntry")}
+        </Button>
       </HStack>
 
       <VStack align="stretch" spacing={4}>

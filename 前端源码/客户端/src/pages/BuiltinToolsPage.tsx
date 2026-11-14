@@ -149,14 +149,6 @@ const defaultTools: ViewItem[] = [
     color: "#76B900",
   },
   {
-    id: "autoclicker",
-    path: "/autoclicker",
-    icon: MousePointerClick,
-    titleKey: "sidebar.autoclicker",
-    descriptionKey: "builtinTools.autoclickerDesc",
-    color: "#FF8C00",
-  },
-  {
     id: "macro",
     path: "/macro",
     icon: MousePointerClick,
@@ -391,14 +383,6 @@ const defaultTools: ViewItem[] = [
     color: "#F59E0B",
   },
   {
-    id: "key-rollover",
-    path: "/key-rollover",
-    icon: ListChecks,
-    titleKey: "sidebar.keyRollover",
-    descriptionKey: "builtinTools.keyRolloverDesc",
-    color: "#319795",
-  },
-  {
     id: "pin-window",
     path: "/pin-window",
     icon: Pin,
@@ -413,6 +397,39 @@ const defaultTools: ViewItem[] = [
     titleKey: "sidebar.clipboardHistory",
     descriptionKey: "builtinTools.clipboardHistoryDesc",
     color: "#2F855A",
+  },
+  // 11：把「无优化动作的监测类」工具挂进内置工具（路由仍指向优化面板的子页）
+  {
+    id: "restore-center-entry",
+    path: "/optimize/rollback",
+    icon: ListChecks,
+    titleKey: "sidebar.restoreCenter",
+    descriptionKey: "builtinTools.restoreCenterDesc",
+    color: "#E67E22",
+  },
+  {
+    id: "screen-off-entry",
+    path: "/optimize/screen-off",
+    icon: Monitor,
+    titleKey: "sidebar.screenOff",
+    descriptionKey: "builtinTools.screenOffDesc",
+    color: "#4A90E2",
+  },
+  {
+    id: "memory-rank-entry",
+    path: "/optimize/memory-rank",
+    icon: Gauge,
+    titleKey: "sidebar.memoryRank",
+    descriptionKey: "builtinTools.memoryRankDesc",
+    color: "#8B5CF6",
+  },
+  {
+    id: "ping-monitor-entry",
+    path: "/optimize/ping-monitor",
+    icon: Radar,
+    titleKey: "sidebar.pingMonitor",
+    descriptionKey: "builtinTools.pingMonitorDesc",
+    color: "#0EA5E9",
   },
 ];
 

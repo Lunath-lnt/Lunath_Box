@@ -1,37 +1,98 @@
-import { useState, useCallback, useEffect } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import TitleBar from "./components/TitleBar";
+import { useCallback, useEffect, useState } from "react";
 import InstallerLayout from "./components/InstallerLayout";
 import ModeSelectPage from "./pages/ModeSelectPage";
 import SelectDirPage from "./pages/SelectDirPage";
 import InstallingPage from "./pages/InstallingPage";
 import FinishPage from "./pages/FinishPage";
+import {
+  demoMode,
+  getAppVersion,
+  getDefaultInstallPath,
+  isExistingInstall,
+  queryParam,
+} from "./lib/bridge";
+
+export type Theme = "light" | "dark";
+
+const THEME_KEY = "lunathbox.installer.theme";
+
+function readInitialTheme(): Theme {
+  // index.html 里的内联脚本已经按「URL 参数 → 本地记录 → 系统偏好」算过一次，
+  // 这里优先沿用，避免首帧闪一下再切主题。
+  const preset = document.documentElement.dataset.theme;
+  if (preset === "light" || preset === "dark") return preset;
+  const fromQuery = queryParam("theme");
+  if (fromQuery === "light" || fromQuery === "dark") return fromQuery;
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === "light" || saved === "dark") return saved;
+  } catch {
+    // 隐私模式读不到记录，按系统偏好走
+  }
+  const prefersDark =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-color-scheme: dark)").matches;
+  return prefersDark ? "dark" : "light";
+}
+
+// 纯浏览器预览时允许 ?step=1..4 直接定位页面，方便逐页截图验收；
+// Tauri 窗口里这段永远返回 null，正常流程从第 1 步开始。
+const previewStep = (() => {
+  if (!demoMode()) return null;
+  const n = Number(queryParam("step"));
+  return Number.isInteger(n) && n >= 1 && n <= 4 ? n : null;
+})();
 
 export default function App() {
-  const [step, setStep] = useState(1);
+  const [theme, setTheme] = useState<Theme>(readInitialTheme);
+  const [version, setVersion] = useState("");
+  const [step, setStep] = useState(previewStep ?? 1);
+  const [defaultDir, setDefaultDir] = useState("");
+  const [isUpgrade, setIsUpgrade] = useState(false);
+  const [ready, setReady] = useState(false);
   const [targetDir, setTargetDir] = useState("");
   const [dirValid, setDirValid] = useState(false);
   const [createDesktopShortcut, setCreateDesktopShortcut] = useState(true);
-  const [defaultDir, setDefaultDir] = useState("");
-  const [isExisting, setIsExisting] = useState(false);
-  const [ready, setReady] = useState(false);
-  const [error, setError] = useState("");
 
-  // 启动时获取默认（或已装）安装目录，并检测电脑上是否已安装
+  // 纯浏览器预览时把界面按真实窗口尺寸（720x450）框出来，
+  // 这样截图看到的就是 Tauri 窗口里的样子；Tauri 里这段不会触发。
+  useEffect(() => {
+    const useFrame = demoMode() && window.innerWidth > 820;
+    document.documentElement.classList.toggle("is-preview-frame", useFrame);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // 存不了就只在本次会话生效
+    }
+  }, [theme]);
+
   useEffect(() => {
     let cancelled = false;
-    Promise.all([
-      invoke<string>("get_default_install_path"),
-      invoke<boolean>("is_existing_install"),
-    ])
+    getAppVersion().then((v) => {
+      if (!cancelled) setVersion(v);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // 启动时拿默认（或已装）目录，并判断是不是覆盖更新
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([getDefaultInstallPath(), isExistingInstall()])
       .then(([dir, existing]) => {
         if (cancelled) return;
         setDefaultDir(dir);
-        setIsExisting(existing);
+        setIsUpgrade(existing);
         setReady(true);
       })
       .catch(() => {
-        // 查询失败也放行：SelectDirPage 挂载时会自行查询，仅快速安装按钮暂不可用
+        // 查询失败也放行：目录页挂载时会自行查询，只是「快速安装」暂时不可用
         if (cancelled) return;
         setReady(true);
       });
@@ -40,7 +101,11 @@ export default function App() {
     };
   }, []);
 
-  // 快速安装 / 升级：默认目录 + 创建桌面快捷方式，直接进入安装
+  // 预览模式下直接落到安装/完成页时，用默认目录兜住，避免空路径
+  useEffect(() => {
+    if (step >= 3 && !targetDir && defaultDir) setTargetDir(defaultDir);
+  }, [step, targetDir, defaultDir]);
+
   const handleQuick = useCallback(() => {
     if (!defaultDir) return;
     setTargetDir(defaultDir);
@@ -48,18 +113,15 @@ export default function App() {
     setStep(3);
   }, [defaultDir]);
 
-  // 自定义安装：进入选择安装位置页
   const handleCustom = useCallback(() => {
     setStep(2);
   }, []);
 
-  // 自定义页内点击「安装」：目录合法才进入安装
   const handleInstallFromCustom = useCallback(() => {
     if (!dirValid) return;
     setStep(3);
   }, [dirValid]);
 
-  // 自定义页「返回」：回到首页模式选择
   const handleBackToMode = useCallback(() => {
     setStep(1);
   }, []);
@@ -68,43 +130,54 @@ export default function App() {
     setStep(4);
   }, []);
 
-  const handleInstallError = useCallback((msg: string) => {
-    setError(msg);
-    alert(msg);
+  const handleToggleTheme = useCallback(() => {
+    setTheme((current) => (current === "dark" ? "light" : "dark"));
   }, []);
 
+  const activeDir = step >= 3 ? targetDir || defaultDir : "";
+
   return (
-    <>
-      <TitleBar />
-      <InstallerLayout>
-        {step === 1 && (
-          <ModeSelectPage
-            onQuick={handleQuick}
-            onCustom={handleCustom}
-            isUpgrade={isExisting}
-            ready={ready}
-          />
-        )}
-        {step === 2 && (
-          <SelectDirPage
-            onDirChange={setTargetDir}
-            onValidChange={setDirValid}
-            onShortcutChange={setCreateDesktopShortcut}
-            createDesktopShortcut={createDesktopShortcut}
-            onInstall={handleInstallFromCustom}
-            onBack={handleBackToMode}
-          />
-        )}
-        {step === 3 && (
-          <InstallingPage
-            targetDir={targetDir}
-            createDesktopShortcut={createDesktopShortcut}
-            onComplete={handleInstallComplete}
-            onError={handleInstallError}
-          />
-        )}
-        {step === 4 && <FinishPage targetDir={targetDir} />}
-      </InstallerLayout>
-    </>
+    <InstallerLayout
+      step={step}
+      version={version}
+      theme={theme}
+      isDemo={demoMode()}
+      onToggleTheme={handleToggleTheme}
+      onClose={() => undefined}
+    >
+      {step === 1 && (
+        <ModeSelectPage
+          onQuick={handleQuick}
+          onCustom={handleCustom}
+          isUpgrade={isUpgrade}
+          ready={ready && Boolean(defaultDir)}
+          defaultDir={defaultDir}
+        />
+      )}
+      {step === 2 && (
+        <SelectDirPage
+          onDirChange={setTargetDir}
+          onValidChange={setDirValid}
+          onShortcutChange={setCreateDesktopShortcut}
+          createDesktopShortcut={createDesktopShortcut}
+          onInstall={handleInstallFromCustom}
+          onBack={handleBackToMode}
+        />
+      )}
+      {step === 3 && (
+        <InstallingPage
+          targetDir={activeDir}
+          createDesktopShortcut={createDesktopShortcut}
+          onComplete={handleInstallComplete}
+        />
+      )}
+      {step === 4 && (
+        <FinishPage
+          targetDir={activeDir}
+          version={version}
+          createDesktopShortcut={createDesktopShortcut}
+        />
+      )}
+    </InstallerLayout>
   );
 }

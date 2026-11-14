@@ -160,38 +160,6 @@ const defaultTools: ViewItem[] = [
     descriptionKey: "checkup.description",
     color: "#38B2AC",
   },
-  {
-    id: "ping-monitor",
-    path: "/optimize/ping-monitor",
-    icon: Radio,
-    titleKey: "pingMonitor.title",
-    descriptionKey: "pingMonitor.description",
-    color: "#00B4D8",
-  },
-  {
-    id: "rollback",
-    path: "/optimize/rollback",
-    icon: Undo2,
-    titleKey: "rollbackCenter.title",
-    descriptionKey: "rollbackCenter.description",
-    color: "#E53E3E",
-  },
-  {
-    id: "screen-off",
-    path: "/optimize/screen-off",
-    icon: MonitorOff,
-    titleKey: "screenOff.title",
-    descriptionKey: "screenOff.description",
-    color: "#7C3AED",
-  },
-  {
-    id: "memory-rank",
-    path: "/optimize/memory-rank",
-    icon: BarChart3,
-    titleKey: "memoryRank.title",
-    descriptionKey: "memoryRank.description",
-    color: "#0EA5E9",
-  },
 ];
 
 function loadOrder(): string[] | null {

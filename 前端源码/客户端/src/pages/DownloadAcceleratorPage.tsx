@@ -35,8 +35,16 @@ import {
   FolderOpen,
   History,
   Trash2,
+  Layers,
+  Copy,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { store } from "@/lib/store";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
+import { CustomSelect } from "@/components/special/custom-select";
+import { friendlyStartError } from "@/lib/accel-shared";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import {
   ACCEL_THREAD_OPTIONS,
@@ -50,7 +58,7 @@ import {
   formatHistoryElapsed,
   formatHistorySize,
   formatHistoryTime,
-  shortSourceLabel,
+
   type DownloadHistoryItem,
 } from "@/lib/download-history";
 
@@ -137,6 +145,36 @@ export default function DownloadAcceleratorPage() {
   const [history, setHistory] = useState<DownloadHistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [clearingHistory, setClearingHistory] = useState(false);
+  // 32：历史记录单条展开（同一时间只展开一条，-1 = 全部收起）
+  const [expandedHistory, setExpandedHistory] = useState<number>(-1);
+
+  // 下载位置（settings.json 的 accel_save_dir；空 = 系统下载目录）
+  const [saveDir, setSaveDir] = useState<string | null>(null);
+  // 进度展示模式：弹窗 / 悬浮窗 / 关闭（与 Rust 侧 dl_popup 同源）
+  const [progressMode, setProgressMode] = useState<"popup" | "float" | "off">("popup");
+
+  useEffect(() => {
+    store.get<string | null>("accel_save_dir").then((v) => {
+      if (typeof v === "string" && v.trim()) setSaveDir(v);
+    });
+    store.get<string>("accel_progress_mode").then((v) => {
+      if (v === "popup" || v === "float" || v === "off") setProgressMode(v);
+    });
+  }, []);
+
+  const handlePickSaveDir = async () => {
+    const picked = await openDialog({ directory: true, multiple: false }).catch(() => null);
+    if (typeof picked !== "string" || !picked.trim()) return;
+    await store.set("accel_save_dir", picked);
+    await store.save();
+    setSaveDir(picked);
+    toast({
+      title: t("downloadAccel.saveDirSaved"),
+      status: "success",
+      duration: 1800,
+      isClosable: true,
+    });
+  };
 
   // 终态外的空分段快照不覆盖已有布局（暂停/错误/重启扫描等场景）
   const upsertTask = useCallback((snap: AccelTask) => {
@@ -244,7 +282,7 @@ export default function DownloadAcceleratorPage() {
       upsertTask(snap);
       setUrl("");
     } catch (e) {
-      setError(String(e));
+      setError(friendlyStartError(e));
     } finally {
       setStarting(false);
     }
@@ -365,6 +403,12 @@ export default function DownloadAcceleratorPage() {
             {t("downloadAccel.status.paused")}
           </Badge>
         );
+      case STATUS_PENDING:
+        return (
+          <Badge colorScheme="gray" borderRadius="full" px={2}>
+            {t("downloadAccel.status.pending")}
+          </Badge>
+        );
       default:
         return null;
     }
@@ -406,7 +450,7 @@ export default function DownloadAcceleratorPage() {
                 w={`${fillPct}%`}
                 bg={themeColor}
                 opacity={done ? 1 : 0.65}
-                transition="width 200ms linear"
+                transition="width 500ms linear"
               />
             </Box>
           );
@@ -438,7 +482,6 @@ export default function DownloadAcceleratorPage() {
           </HStack>
           <HStack spacing={1}>
             {(task.status === STATUS_DOWNLOADING ||
-              task.status === STATUS_PREPARING ||
               task.status === STATUS_PENDING) && (
               <Tooltip label={t("downloadAccel.pause")} hasArrow>
                 <IconButton
@@ -451,7 +494,7 @@ export default function DownloadAcceleratorPage() {
               </Tooltip>
             )}
             {(task.status === STATUS_PAUSED || task.status === STATUS_ERROR) && (
-              <Tooltip label={t("downloadAccel.resume")} hasArrow>
+              <Tooltip label={task.status === STATUS_ERROR ? t("downloadAccel.popupRetry") : t("downloadAccel.resume")} hasArrow>
                 <IconButton
                   aria-label="resume"
                   icon={<Play size={14} />}
@@ -508,16 +551,29 @@ export default function DownloadAcceleratorPage() {
                 </Tooltip>
               </>
             )}
-            <Tooltip label={t("downloadAccel.cancel")} hasArrow>
-              <IconButton
-                aria-label="cancel"
-                icon={<X size={14} />}
-                size="xs"
-                variant="ghost"
-                colorScheme="red"
-                onClick={() => handleCancel(task.id)}
-              />
-            </Tooltip>
+            {task.status === STATUS_COMPLETED ? (
+              <Tooltip label={t("downloadAccel.removeTask")} hasArrow>
+                <IconButton
+                  aria-label="remove task"
+                  icon={<X size={14} />}
+                  size="xs"
+                  variant="ghost"
+                  colorScheme="red"
+                  onClick={() => handleCancel(task.id)}
+                />
+              </Tooltip>
+            ) : (
+              <Tooltip label={t("downloadAccel.cancel")} hasArrow>
+                <IconButton
+                  aria-label="cancel"
+                  icon={<X size={14} />}
+                  size="xs"
+                  variant="ghost"
+                  colorScheme="red"
+                  onClick={() => handleCancel(task.id)}
+                />
+              </Tooltip>
+            )}
           </HStack>
         </HStack>
 
@@ -537,7 +593,7 @@ export default function DownloadAcceleratorPage() {
         />
 
         <HStack justify="space-between">
-          <HStack spacing={3}>
+          <HStack spacing={3} sx={{ fontVariantNumeric: "tabular-nums" }}>
             <Text fontSize="xs" color={subTextColor}>
               {formatBytes(task.downloadedBytes)} / {task.totalBytes > 0 ? formatBytes(task.totalBytes) : "?"}
             </Text>
@@ -573,9 +629,28 @@ export default function DownloadAcceleratorPage() {
     "rgba(255,255,255,0.10)"
   );
 
-  // 历史记录行
+  // 历史记录行（32：收起时一行摘要，点击展开看 URL/时间等详情，每项可复制）
+  const copyHistoryField = async (label: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast({
+        title: `${label} ${t("downloadAccel.historyDetail.copied")}`,
+        status: "success",
+        duration: 1400,
+        isClosable: true,
+      });
+    } catch {
+      toast({
+        title: t("downloadAccel.historyDetail.copyFailed"),
+        status: "error",
+        duration: 1400,
+        isClosable: true,
+      });
+    }
+  };
+
   const historyRow = (item: DownloadHistoryItem, index: number) => {
-    const source = shortSourceLabel(item.url);
+    const expanded = expandedHistory === index;
     const badge =
       item.status === "completed" ? (
         <Badge bg={themeColor} color={contrastText} borderRadius="full" px={2}>
@@ -590,6 +665,13 @@ export default function DownloadAcceleratorPage() {
           {t("downloadAccel.historyStatus.failed")}
         </Badge>
       );
+    const detailRows: Array<{ label: string; value: string; mono?: boolean }> = [
+      { label: t("downloadAccel.historyDetail.link"), value: item.url },
+      { label: t("downloadAccel.historyDetail.size"), value: formatHistorySize(item.size) },
+      { label: t("downloadAccel.historyDetail.elapsed"), value: formatHistoryElapsed(item.elapsedSec) },
+      { label: t("downloadAccel.historyDetail.finishedAt"), value: formatHistoryTime(item.finishedAt) },
+      { label: t("downloadAccel.historyDetail.saveDir"), value: item.saveDir },
+    ];
     return (
       <Box
         pt={index === 0 ? 0 : 3}
@@ -598,7 +680,18 @@ export default function DownloadAcceleratorPage() {
         borderColor={index > 0 ? dividerColor : undefined}
       >
         <HStack justify="space-between" align="center" spacing={3}>
-          <HStack minW={0} flex={1} spacing={2}>
+          <HStack
+            minW={0}
+            flex={1}
+            spacing={2}
+            cursor="pointer"
+            onClick={() => setExpandedHistory(expanded ? -1 : index)}
+          >
+            {expanded ? (
+              <ChevronUp size={14} color={subTextColor} style={{ flexShrink: 0 }} />
+            ) : (
+              <ChevronDown size={14} color={subTextColor} style={{ flexShrink: 0 }} />
+            )}
             <FileCheck2 size={14} color={subTextColor} style={{ flexShrink: 0 }} />
             <Text
               fontSize="sm"
@@ -613,6 +706,9 @@ export default function DownloadAcceleratorPage() {
             {badge}
           </HStack>
           <HStack spacing={1} flexShrink={0}>
+            <Text fontSize="xs" color={subTextColor} whiteSpace="nowrap">
+              {formatHistorySize(item.size)} · {formatHistoryTime(item.finishedAt)}
+            </Text>
             <Tooltip label={t("downloadAccel.openFile")} hasArrow>
               <IconButton
                 aria-label="open file"
@@ -633,24 +729,36 @@ export default function DownloadAcceleratorPage() {
             </Tooltip>
           </HStack>
         </HStack>
-        <HStack spacing={3} mt={1} pl={6} flexWrap="wrap">
-          <Text fontSize="xs" color={subTextColor}>
-            {formatHistorySize(item.size)}
-          </Text>
-          <Text fontSize="xs" color={subTextColor}>
-            {t("downloadAccel.historyElapsed", {
-              value: formatHistoryElapsed(item.elapsedSec),
-            })}
-          </Text>
-          <Text fontSize="xs" color={subTextColor}>
-            {formatHistoryTime(item.finishedAt)}
-          </Text>
-          {source && (
-            <Text fontSize="xs" color={subTextColor} isTruncated maxW="320px" title={source}>
-              {source}
-            </Text>
-          )}
-        </HStack>
+        {expanded && (
+          <VStack align="stretch" spacing={1} mt={2} pl={6}>
+            {detailRows
+              .filter((row) => row.value)
+              .map((row) => (
+                <HStack key={row.label} spacing={2} align="center">
+                  <Text fontSize="xs" color={subTextColor} flexShrink={0} w="64px">
+                    {row.label}
+                  </Text>
+                  <Text
+                    fontSize="xs"
+                    color={textColor}
+                    isTruncated
+                    flex={1}
+                    wordBreak="break-all"
+                    title={row.value}
+                  >
+                    {row.value}
+                  </Text>
+                  <IconButton
+                    aria-label={`copy ${row.label}`}
+                    icon={<Copy size={12} />}
+                    size="2xs"
+                    variant="ghost"
+                    onClick={() => void copyHistoryField(row.label, row.value)}
+                  />
+                </HStack>
+              ))}
+          </VStack>
+        )}
       </Box>
     );
   };
@@ -693,11 +801,15 @@ export default function DownloadAcceleratorPage() {
     </LiquidGlassCard>
   );
 
-  const taskList = Object.values(tasks).sort(
-    (a, b) =>
+  const taskList = Object.values(tasks).sort((a, b) => {
+    // 进行中的排前面，新建任务不会被旧进度沉底；同档内按进度
+    const rank = (s: number) => (s === STATUS_DOWNLOADING || s === STATUS_PREPARING || s === STATUS_PENDING ? 1 : 0);
+    if (rank(b.status) !== rank(a.status)) return rank(b.status) - rank(a.status);
+    return (
       b.downloadedBytes / Math.max(1, b.totalBytes) -
       a.downloadedBytes / Math.max(1, a.totalBytes)
-  );
+    );
+  });
 
   return (
     <VStack align="stretch" spacing={5} pb={10}>
@@ -730,6 +842,119 @@ export default function DownloadAcceleratorPage() {
         </Tooltip>
       </HStack>
 
+      {/* 下载位置：应用内统一配置，浏览器扩展交来的任务也落在这里 */}
+      <LiquidGlassCard forceGlass>
+        <Box p={5}>
+          <HStack justify="space-between" align="center" spacing={3}>
+            <HStack spacing={2} minW={0}>
+              <FolderOpen size={15} color={themeColor} style={{ flexShrink: 0 }} />
+              <VStack align="start" spacing={0} minW={0}>
+                <Text fontSize="sm" fontWeight="semibold" color={textColor}>
+                  {t("downloadAccel.saveDirTitle")}
+                </Text>
+                <Text
+                  fontSize="xs"
+                  color={subTextColor}
+                  isTruncated
+                  title={saveDir || ""}
+                  sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                >
+                  {saveDir || t("downloadAccel.saveDirDefault")}
+                </Text>
+              </VStack>
+            </HStack>
+            <HStack spacing={2} flexShrink={0}>
+              {saveDir && (
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  color={subTextColor}
+                  onClick={async () => {
+                    await store.set("accel_save_dir", null);
+                    await store.save();
+                    setSaveDir(null);
+                    toast({
+                      title: t("downloadAccel.saveDirReset"),
+                      status: "success",
+                      duration: 1800,
+                      isClosable: true,
+                    });
+                  }}
+                >
+                  {t("downloadAccel.saveDirResetBtn")}
+                </Button>
+              )}
+              <Button
+                size="xs"
+                leftIcon={<FolderOpen size={12} />}
+                bg={themeColor}
+                color={contrastText}
+                _hover={{ opacity: 0.85 }}
+                onClick={handlePickSaveDir}
+              >
+                {t("downloadAccel.saveDirChange")}
+              </Button>
+            </HStack>
+          </HStack>
+        </Box>
+      </LiquidGlassCard>
+
+      {/* 进度展示：弹窗（NDM 式）/ 鼠标穿透悬浮窗 / 关闭 */}
+      <LiquidGlassCard forceGlass>
+        <Box p={5}>
+          <HStack justify="space-between" align="center" spacing={3}>
+            <HStack spacing={2} minW={0}>
+              <Layers size={15} color={themeColor} style={{ flexShrink: 0 }} />
+              <VStack align="start" spacing={0} minW={0}>
+                <Text fontSize="sm" fontWeight="semibold" color={textColor}>
+                  {t("downloadAccel.progressModeTitle")}
+                </Text>
+                <Text fontSize="xs" color={subTextColor}>
+                  {progressMode === "popup"
+                    ? t("downloadAccel.progressModePopupDesc")
+                    : progressMode === "float"
+                      ? t("downloadAccel.progressModeFloatDesc")
+                      : t("downloadAccel.progressModeOffDesc")}
+                </Text>
+              </VStack>
+            </HStack>
+            <HStack spacing={1} flexShrink={0} bg={trackBg} borderRadius="8px" p={1}>
+              {(["popup", "float", "off"] as const).map((m) => {
+                const selected = progressMode === m;
+                const label =
+                  m === "popup"
+                    ? t("downloadAccel.progressModePopup")
+                    : m === "float"
+                      ? t("downloadAccel.progressModeFloat")
+                      : t("downloadAccel.progressModeOff");
+                return (
+                  <Box
+                    key={m}
+                    as="button"
+                    px={3}
+                    py={1.5}
+                    borderRadius="6px"
+                    fontSize="xs"
+                    fontWeight="medium"
+                    color={selected ? contrastText : subTextColor}
+                    bg={selected ? themeColor : "transparent"}
+                    transition="all 150ms ease-out"
+                    _hover={{ opacity: selected ? 0.85 : 1 }}
+                    onClick={async () => {
+                      setProgressMode(m);
+                      toast({ title: t("downloadAccel.progressModeSaved"), status: "success", duration: 1500, isClosable: true });
+                      await invoke("accel_progress_mode_set", { mode: m }).catch(() => {});
+                    }}
+                  >
+                    {label}
+                  </Box>
+                );
+              })}
+            </HStack>
+          </HStack>
+        </Box>
+      </LiquidGlassCard>
+
       <LiquidGlassCard forceGlass>
         <Box p={5}>
           <HStack spacing={3}>
@@ -744,28 +969,15 @@ export default function DownloadAcceleratorPage() {
               _focus={{ borderColor: themeColor, boxShadow: `0 0 0 1px ${themeColor}` }}
               onKeyDown={(e) => e.key === "Enter" && handleStart()}
             />
-            <select
-              value={threads}
-              onChange={(e) => handleThreadsChange(Number(e.target.value))}
-              title={t("downloadAccel.threadsTitle")}
-              aria-label={t("downloadAccel.threadsTitle")}
-              style={{
-                height: "40px",
-                borderRadius: "8px",
-                padding: "0 10px",
-                border: "1px solid rgba(255,255,255,0.25)",
-                background: "transparent",
-                color: "inherit",
-                fontSize: "14px",
-                cursor: "pointer",
-              }}
-            >
-              {ACCEL_THREAD_OPTIONS.map((n) => (
-                <option key={n} value={n} style={{ color: "#111" }}>
-                  {n === 0 ? t("downloadAccel.threadsAuto") : t("downloadAccel.threadsCount", { count: n })}
-                </option>
-              ))}
-            </select>
+            <CustomSelect
+              value={String(threads)}
+              onChange={(v) => handleThreadsChange(Number(v))}
+              options={ACCEL_THREAD_OPTIONS.map((n) => ({
+                value: String(n),
+                label: n === 0 ? t("downloadAccel.threadsAuto") : t("downloadAccel.threadsCount", { count: n }),
+              }))}
+              width="170px"
+            />
             <Button
               leftIcon={<Link2 size={15} />}
               bg={themeColor}
@@ -797,6 +1009,13 @@ export default function DownloadAcceleratorPage() {
                 pb={i === taskList.length - 1 ? 0 : 4}
                 borderTop={i > 0 ? "1px solid" : undefined}
                 borderColor={i > 0 ? dividerColor : undefined}
+                sx={{
+                  "@keyframes accelCardIn": {
+                    from: { opacity: 0, transform: "translateY(6px)" },
+                    to: { opacity: 1, transform: "translateY(0)" },
+                  },
+                  animation: "accelCardIn 240ms ease-out both",
+                }}
               >
                 {taskCard(task)}
               </Box>

@@ -14,7 +14,16 @@ use std::collections::HashMap;
 use std::sync::{OnceLock, RwLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-pub const BASES: [&str; 1] = ["https://lunath.top:8445"];
+/// 服务器基址清单（顺序即优先级）：全部走 HTTPS + 8445 备用口。
+/// 域名切换指南（2026-11-14 起）：lunath.top 的 .top 注册商在境外，解析/请求不稳定。
+/// 今晚若更换主域名：把新域名放在数组第一位，lunath.top 挪到第二位当兜底，
+/// 同时服务器 nginx 站点 server_name 加上新域名并重签证书；客户端全部请求
+/// （fetch_text / primary / 桥接白名单 url_allowed）都从这里取值，改这一处即可。
+/// 注意：数组必须至少 1 项；域名不带尾斜杠；只允许 https。
+pub const BASES: [&str; 2] = [
+    "https://lunath.top:8445",
+    "https://lunath.top:2053",
+];
 
 
 #[derive(Debug, Clone, Serialize)]

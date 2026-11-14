@@ -2,15 +2,21 @@
 
 // 站点基址与拉取状态。
 //
-// 全部连接统一走 lunath.top:8445，加密（HTTPS）连接。
-// 只用 8445 一个端口：服务器近期会迁移，443 不再作为兜底，避免迁移期两边状态不一致。
+// 全部连接统一走 lunath.top:8445（HTTPS），2053 为同机备用口。
+// 443 不再作为兜底：服务器迁移期两边状态不一致，客户端只认 8445/2053。
 // 界面只展示来源与成败，不暴露任何内部连接细节。
 //
 // 性能设计（v12.8.0）：
 // - 单端口直连，不再做竞速兜底，行为可预期
 // - 每个请求带 AbortController 超时（8s），不会因为一个慢请求卡住界面
 
-export const BOX_BASES = ["https://lunath.top:8445"];
+/**
+ * 服务器基址清单（顺序即优先级），与 Rust 侧 site.rs BASES 保持一致。
+ * 全部走 HTTPS；8445 为主口，2053 为同服务器第二条备用口。
+ * 域名切换指南：lunath.top 的 .top 注册商在境外、请求不稳；换主域名时把新域名
+ * 放第一位、旧域名挪后面当兜底，改这一处即可（fetchBox 顺序兜底、boxUrl 取第一项）。
+ */
+export const BOX_BASES = ["https://lunath.top:8445", "https://lunath.top:2053"];
 
 /**
  * 界面上永远只出现短中文状态，原始错误（URL / DNS / os error / 堆栈）只进 console.debug。
@@ -163,8 +169,6 @@ export async function fetchBox(key: string, path: string, init?: RequestInit): P
     return demoFetchBox(key, path, init);
   }
 
-  const primary = BOX_BASES[0];
-
   const attempt = async (base: string, timeoutMs: number): Promise<Response | null> => {
     try {
       const res = await tryBase(base, path, init, timeoutMs);
@@ -184,20 +188,22 @@ export async function fetchBox(key: string, path: string, init?: RequestInit): P
 
   let winner: Response | null = null;
   let lastError = "没发起请求";
-  // 只用 8445 一个端口：服务器近期会迁移，不再做竞速兜底。
+  // 顺序兜底：主口失败（网络/超时/HTTP 错误）再依次试备用基址。
   // 失败原因只进日志，界面显示友好文案。
-  try {
-    const res = await tryBase(primary, path, init, REQUEST_TIMEOUT_MS);
-    if (res && res.ok) {
-      winner = res;
-      note(key, true, primary, "");
-    } else {
+  for (const base of BOX_BASES) {
+    try {
+      const res = await tryBase(base, path, init, REQUEST_TIMEOUT_MS);
+      if (res && res.ok) {
+        winner = res;
+        note(key, true, base, "");
+        break;
+      }
       lastError = res ? "HTTP " + res.status : lastError;
+    } catch (e) {
+      const err = e as { name?: string; message?: string };
+      lastError = err?.name === "AbortError" ? "请求超时" : "网络不可用";
+      debugRaw(`fetchBox(${key}) ${base}${path}`, err?.message || e);
     }
-  } catch (e) {
-    const err = e as { name?: string; message?: string };
-    lastError = err?.name === "AbortError" ? "请求超时" : "网络不可用";
-    debugRaw(`fetchBox(${key}) ${primary}${path}`, err?.message || e);
   }
 
   if (winner) return winner;

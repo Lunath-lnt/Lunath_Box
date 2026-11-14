@@ -12,8 +12,8 @@
 
 import { fetchBox } from "@/lib/site";
 
-/** 桥接端口：与 Rust 端 bridge_server::BRIDGE_PORT 保持一致 */
-export const BRIDGE_PORT = 5217;
+/** 桥接端口：与 Rust 端 bridge_server::BRIDGE_PORT 保持一致（默认 5212） */
+export const BRIDGE_PORT = 5212;
 
 /** 桥接探测超时（毫秒）：本地回环很快，超时说明桌面端没在监听 */
 const PROBE_TIMEOUT_MS = 2500;
@@ -23,7 +23,7 @@ const EXTENSION_CONFIG_PATH = "/config/extension.json";
 
 /** 桌面端没放配置时的兜底包地址（同一台自建服务器） */
 export const EXTENSION_FALLBACK_URL =
-  "https://lunath.top:8445/downloads/LunathBox-Extension-1.1.0.crx";
+  "https://lunath.top:8445/downloads/LunathBox-Extension-1.2.1.crx";
 
 /** 云端扩展包信息，字段与服务器 /config/extension.json 一致 */
 export interface ExtensionPackage {

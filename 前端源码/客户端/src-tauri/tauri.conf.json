@@ -1,45 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Lunath Box",
-  "version": "12.8.1",
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+  "version": "12.8.2",
 
   "identifier": "LunathBox",
   "build": {
@@ -52,10 +14,10 @@
     "windows": [
       {
         "title": "Lunath Box",
-        "width": 1230,
-        "height": 771,
-        "minWidth": 1140,
-        "minHeight": 715,
+        "width": 1160,
+        "height": 784,
+        "minWidth": 1000,
+        "minHeight": 640,
         "resizable": true,
         "fullscreen": false,
         "decorations": false,

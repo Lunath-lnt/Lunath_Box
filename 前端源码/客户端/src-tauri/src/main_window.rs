@@ -17,8 +17,24 @@ pub fn read_saved_position<R: Runtime>(app: &AppHandle<R>) -> Option<(i32, i32)>
     Some((x, y))
 }
 
-/// 将主窗口位置写入 settings.json 的 `main-window` 键（仅更新位置，保留其他 key）
-pub fn persist_position<R: Runtime>(app: &AppHandle<R>, x: i32, y: i32) {
+/// 读取保存的主窗口客户区尺寸（物理像素）。
+fn read_saved_size<R: Runtime>(app: &AppHandle<R>) -> Option<(u32, u32)> {
+    let dir = app.path().app_data_dir().ok()?;
+    let json: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(dir.join("settings.json")).ok()?,
+    )
+    .ok()?;
+    let main = json.get("main-window")?;
+    let w = main.get("width")?.as_u64()? as u32;
+    let h = main.get("height")?.as_u64()? as u32;
+    if w < 400 || h < 300 {
+        return None;
+    }
+    Some((w, h))
+}
+
+/// 将主窗口位置与客户区尺寸写入 settings.json 的 `main-window` 键（保留其他 key）
+pub fn persist_position<R: Runtime>(app: &AppHandle<R>, x: i32, y: i32, width: u32, height: u32) {
     let Ok(dir) = app.path().app_data_dir() else {
         return;
     };
@@ -32,11 +48,13 @@ pub fn persist_position<R: Runtime>(app: &AppHandle<R>, x: i32, y: i32) {
         if let Some(m) = main.as_object_mut() {
             m.insert("position_x".to_string(), serde_json::json!(x));
             m.insert("position_y".to_string(), serde_json::json!(y));
+            m.insert("width".to_string(), serde_json::json!(width));
+            m.insert("height".to_string(), serde_json::json!(height));
         }
     }
     if let Ok(content) = serde_json::to_string_pretty(&json) {
         let _ = std::fs::write(&path, content);
-        log::info!("[main-window] save position x={x} y={y}");
+        log::info!("[main-window] save position x={x} y={y} size={width}x{height}");
     }
 }
 
@@ -96,20 +114,63 @@ pub fn save_current_position<R: Runtime>(app: &AppHandle<R>) {
         return;
     }
     if let Ok(pos) = window.outer_position() {
-        persist_position(app, pos.x, pos.y);
+        let (w, h) = window
+            .inner_size()
+            .map(|s| (s.width, s.height))
+            .unwrap_or((1450, 980));
+        persist_position(app, pos.x, pos.y, w, h);
     }
 }
 // ============================== 主窗口接线与尺寸兜底 ==============================
 
 /// 主窗口尺寸下限（与 tauri.conf.json 的 minWidth / minHeight 一致）
-const MIN_WINDOW_W: f64 = 1140.0;
-const MIN_WINDOW_H: f64 = 715.0;
-/// 判定尺寸异常后纠正到的目标尺寸（tauri.conf.json 的默认值）
-const FIX_WINDOW_W: f64 = 1230.0;
-const FIX_WINDOW_H: f64 = 771.0;
+const MIN_WINDOW_W: f64 = 1000.0;
+const MIN_WINDOW_H: f64 = 640.0;
+/// 判定尺寸异常后纠正到的目标尺寸（用户指定 1450x980 屏幕物理像素，任何缩放档一致）
+const FIX_WINDOW_W: f64 = 1450.0;
+const FIX_WINDOW_H: f64 = 980.0;
+
+/// 22：默认窗口 1450x980 屏幕物理像素（用户指定），按物理像素钉定，任何缩放档一致。
+/// 次元玻璃侧栏为弹性布局，任何高度都能完整显示。
+
+
+pub fn enforce_default_physical_size<R: Runtime>(app: &AppHandle<R>) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    if window.is_maximized().unwrap_or(false) || window.is_minimized().unwrap_or(false) {
+        return;
+    }
+    let scale = window.scale_factor().unwrap_or(1.0);
+    // 有保存的合法客户区尺寸就用它（用户手动调过的窗口大小要记住），否则用默认 1450x980
+    let min_w = (1000.0 * scale).round() as u32;
+    let min_h = (640.0 * scale).round() as u32;
+    let (w, h) = match read_saved_size(app) {
+        Some((w, h)) if w >= min_w && h >= min_h => (w, h),
+        _ => (1450u32, 980u32),
+    };
+    let _ = window.set_size(tauri::PhysicalSize::new(w, h));
+    log::info!("[main-window] default size ensured: {w}x{h} physical (scale={scale})");
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        for delay in [3u64, 10u64] {
+            std::thread::sleep(std::time::Duration::from_secs(delay));
+            let Some(w) = handle.get_webview_window("main") else { return };
+            if w.is_maximized().unwrap_or(false) || w.is_minimized().unwrap_or(false) {
+                return;
+            }
+            // 22：只在窗口异常缩小时纠正（197x33 老毛病），正常时不动用户手动调整的尺寸
+            let scale = w.scale_factor().unwrap_or(1.0);
+            let Ok(size) = w.outer_size() else { return };
+            if (size.width as f64) < 560.0 * scale || (size.height as f64) < 380.0 * scale {
+                let _ = w.set_size(tauri::PhysicalSize::new(1450, 980));
+            }
+        }
+    });
+}
 
 /// 尺寸兜底：可见主窗比声明的下限还小时强制纠正。
-/// 真机上出现过 197x33 的主窗（tauri.conf 写的是 1230x771、minWidth 1140 / minHeight 715，
+/// 真机上出现过 197x33 的主窗（tauri.conf 的 min 是 1000x640，
 /// 而全仓没有别处 set_size 主窗），属于窗口被以异常尺寸创建或被系统改小。
 /// 显示前直接纠正，免得用户拿到一个针尖大的窗口。
 pub fn enforce_min_size<R: Runtime>(app: &AppHandle<R>) {
@@ -132,8 +193,10 @@ pub fn enforce_min_size<R: Runtime>(app: &AppHandle<R>) {
                     FIX_WINDOW_W,
                     FIX_WINDOW_H
                 );
-                if let Err(e) = window.set_size(tauri::LogicalSize::new(FIX_WINDOW_W, FIX_WINDOW_H))
-                {
+                if let Err(e) = window.set_size(tauri::PhysicalSize::new(
+                    FIX_WINDOW_W.round() as u32,
+                    FIX_WINDOW_H.round() as u32,
+                )) {
                     log::warn!("[main-window] 纠正主窗口尺寸失败: {e}");
                 }
             }
@@ -152,6 +215,15 @@ pub fn wire_main_window<R: Runtime>(app: &AppHandle<R>) {
     let win = window.clone();
     window.on_window_event(move |event| match event {
         tauri::WindowEvent::CloseRequested { api, .. } => {
+            // 分体式下载器小窗没有"主界面"可以藏：点关闭就是退出整个进程
+            // （与 NDM 行为一致；托盘里仍可重新打开下载窗）。
+            // 事件发生时实时读模式 —— 用户在小窗里点了「打开完整版」后，
+            // 同一个窗口要恢复"关闭=隐藏到托盘"的完整版语义。
+            if crate::DOWNLOADER_ONLY_MODE.load(std::sync::atomic::Ordering::SeqCst) {
+                log::info!("[EXIT] 下载器小窗 CloseRequested → 退出进程");
+                let _ = win.app_handle().exit(0);
+                return;
+            }
             log::info!("[EXIT] 主窗口 CloseRequested → 隐藏到托盘（不是退出）");
             api.prevent_close();
             save_current_position(win.app_handle());
@@ -164,5 +236,7 @@ pub fn wire_main_window<R: Runtime>(app: &AppHandle<R>) {
         }
         _ => {}
     });
-    enforce_min_size(app);
+    if !crate::DOWNLOADER_ONLY_MODE.load(std::sync::atomic::Ordering::SeqCst) {
+        enforce_min_size(app);
+    }
 }

@@ -81,7 +81,11 @@
     "boostCenter": "Boost-Center",
     "opsCenter": "Ops-Center",
     "macro": "Makro",
-    "ocr": "Screenshot-OCR"
+    "ocr": "Screenshot-OCR",
+    "restoreCenter": "Wiederherstellungszentrum",
+    "screenOff": "Bildschirm aus",
+    "memoryRank": "Speicher-Rangliste",
+    "pingMonitor": "Netzwerk-Latenz"
   },
   "customPage": {
     "title": "Benutzerdefinierte Seite",
@@ -1283,7 +1287,11 @@
     "boostCenterDesc": "Ein-Klick-Boost mit Wiederherstellung, Leistungsmessung und Vorher/Nachher-Bericht, Treibervergleich, Dienst- und Treiber-Updates",
     "opsCenterDesc": "Tagesbericht, Beweiskette, intelligente Sicherung, Bandbreiten-Wächter, KI-Assistent und Push",
     "macroDesc": "Klicks, Tasten, Wartezeiten, Bild- und Farbsuche zu einem Skript verketten und der Reihe nach ausführen",
-    "ocrDesc": "Bildschirmbereich aufnehmen und mit der Windows-OCR-Engine in Text umwandeln"
+    "ocrDesc": "Bildschirmbereich aufnehmen und mit der Windows-OCR-Engine in Text umwandeln",
+    "restoreCenterDesc": "Systemwiederherstellungspunkte verwalten",
+    "screenOffDesc": "Bildschirm ausschalten und Strom sparen",
+    "memoryRankDesc": "Prozesse nach Speicherverbrauch anzeigen",
+    "pingMonitorDesc": "Netzwerklatenz überwachen"
   },
   "timeSync": {
     "title": "Zeitsynchronisierung",
@@ -1567,7 +1575,12 @@
       "legacyDirMerge": "Jetzt aufräumen",
       "legacyDirResult": "Umbenannt/zusammengeführt {merged}, leere Ordner entfernt {empty}, Einträge verschoben {items}, offen {failed}",
       "legacyDirDone": "Alt-Ordner aufgeräumt",
-      "legacyDirFailed": "Aufräumen der Alt-Ordner fehlgeschlagen"
+      "legacyDirFailed": "Aufräumen der Alt-Ordner fehlgeschlagen",
+      "autoStartModeLabel": "Startinhalt",
+      "autoStartModeDesc": "Vollversion lädt alles; „nur Downloader“ öffnet nur das kompakte Download-Fenster",
+      "autoStartModeFull": "Vollversion",
+      "autoStartModeDownloader": "Nur Downloader",
+      "minimizedStartDisabledHint": "Im Downloader-Modus öffnet sich das Mini-Fenster direkt beim Start; dieser Schalter ist nicht anwendbar"
     },
     "appearanceSettings": {
       "title": "Darstellungseinstellungen",
@@ -1637,7 +1650,6 @@
       "themeColorDesc": "Designfarbe für Navigationsleiste, Schaltflächen, Menüs und andere Elemente festlegen",
       "presets": "Voreingestellte Farben",
       "customColor": "Benutzerdefinierte Farbe",
-      "advancedSettings": "Erweiterte Einstellungen",
       "hoverOpacity": "Hover-Deckkraft",
       "activeOpacity": "Aktive Deckkraft",
       "borderOpacity": "Randdeckkraft",
@@ -1771,7 +1783,25 @@
         "app_not_running": "Die Desktop-App läuft nicht. Starte zuerst Lunath Box.",
         "port_mismatch": "Die Erweiterung nutzt einen anderen Port. Setze sie in den Erweiterungseinstellungen zurück.",
         "unknown": "Desktop-App wird geprüft…"
-      }
+      },
+      "policyTitle": "Browser-Autorisierung",
+      "policyOk": "Autorisiert",
+      "policyFix": "Autorisierung reparieren",
+      "policyFixing": "Wird repariert…",
+      "policyFixed": "Autorisierung in Browser-Allowlist eingetragen",
+      "policyFixFailed": "Reparatur fehlgeschlagen. Als Administrator ausführen und erneut versuchen",
+      "policyAllowlist": "Installations-Allowlist",
+      "policyAllowed": "Erlaubt",
+      "policyMissing": "Nicht erlaubt (Erweiterung evtl. deaktiviert)",
+      "policyUnknown": "Unbekannt",
+      "browserStateTitle": "Browser-Status",
+      "browserEnabled": "Aktiviert",
+      "browserDisabled": "Vom Browser deaktiviert (Schalter einmal neu einschalten)",
+      "browserNotDetected": "Erweiterung nicht erkannt",
+      "policyHint": "Die Reparatur trägt die Erweiterungs-ID in die Installations-Allowlist aller installierten Browser ein, damit sie nicht mehr als „unbekannte Quelle“ deaktiviert wird. Falls der Schalter noch aus ist, einmal in der Erweiterungsseite einschalten.",
+      "policyIdLabel": "Erweiterungs-ID",
+      "policyRewrite": "Neu schreiben",
+      "copyIdOk": "Erweiterungs-ID kopiert"
     },
     "extension": "Erweiterung"
   },
@@ -2042,7 +2072,8 @@
       "completed": "Abgeschlossen",
       "error": "Fehlgeschlagen",
       "preparing": "Wird vorbereitet",
-      "paused": "Angehalten"
+      "paused": "Angehalten",
+      "pending": "Wartend"
     },
     "resetLearned": "Gelernte Werte zurücksetzen",
     "resetLearnedTip": "Leert den gelernten Cache optimaler Verbindungen pro Domain (nach Serveränderungen)",
@@ -2073,6 +2104,52 @@
       "completed": "Abgeschlossen",
       "cancelled": "Abgebrochen",
       "failed": "Fehlgeschlagen"
+    },
+    "saveDirTitle": "Download-Speicherort",
+    "saveDirDefault": "Standard: System-Download-Ordner",
+    "saveDirChange": "Ändern",
+    "saveDirResetBtn": "Zurücksetzen",
+    "saveDirSaved": "Speicherort gespeichert",
+    "saveDirReset": "Auf Standard-Download-Ordner zurückgesetzt",
+    "progressModeTitle": "Download-Fortschritt",
+    "progressModePopup": "Aufgabenfenster",
+    "progressModeFloat": "Schwebeleiste",
+    "progressModeOff": "Ausgeblendet",
+    "progressModePopupDesc": "Jeder Download öffnet ein eigenes Kompaktfenster; das Hauptfenster bleibt unberührt",
+    "progressModeFloatDesc": "Mausdurchlässige Schwebeleiste unten rechts",
+    "progressModeOffDesc": "Beim Start öffnet sich kein Fenster; der Fortschritt erscheint nur auf der Downloader-Seite",
+    "popupUrl": "URL",
+    "popupStatus": "Status",
+    "popupSize": "Größe",
+    "popupSpeed": "Tempo",
+    "popupEta": "Restzeit",
+    "popupSegments": "Segmente",
+    "popupSegmentsN": "{{count}} Segmente",
+    "popupTaskGone": "Aufgabe beendet oder nicht vorhanden",
+    "popupClose": "Schließen",
+    "miniTitle": "Downloader",
+    "miniOpenFull": "Vollversion öffnen",
+    "miniUrlPlaceholder": "Download-Link einfügen und Enter drücken",
+    "miniEmpty": "Keine aktiven Downloads. Link einfügen oder per Browser-Erweiterung übernehmen",
+    "popupSegmentsCount": "{{count}} Segmente",
+    "popupRetry": "Wiederholen",
+    "floatIdle": "Inaktiv",
+    "floatTaskCount": "{{count}} Aufgaben",
+    "miniInvalidUrl": "Ungültiger Link - muss mit http(s):// beginnen",
+    "miniCloseConfirm": "Ein Download läuft oder ist pausiert; das Schließen bricht ihn ab. Trotzdem beenden?",
+    "miniModeOffHint": "Anzeige aus: kein Fenster beim Download, Fortschritt auf der Downloader-Seite",
+    "removeTask": "Eintrag entfernen",
+    "progressModeSaved": "Anzeigeart gewechselt",
+    "popupSizeUnknown": "Größe unbekannt",
+    "miniSizeUnknown": "Größe unbekannt",
+    "historyDetail": {
+      "link": "Link",
+      "size": "Größe",
+      "elapsed": "Dauer",
+      "finishedAt": "Abgeschlossen",
+      "saveDir": "Speicherort",
+      "copied": "Kopiert",
+      "copyFailed": "Kopieren fehlgeschlagen"
     }
   },
   "nvidiaRecording": {
@@ -2159,7 +2236,8 @@
     "dblFast": "Schnell",
     "dblNormal": "Normal",
     "dblSlow": "Langsam",
-    "mouseHint": "Das Intervall ist die Zeit in Millisekunden zwischen zwei aufeinanderfolgenden Klicks derselben Taste; Doppelklicks liegen meist unter 500ms"
+    "mouseHint": "Das Intervall ist die Zeit in Millisekunden zwischen zwei aufeinanderfolgenden Klicks derselben Taste; Doppelklicks liegen meist unter 500ms",
+    "rolloverEntry": "Rollover-Test"
   },
   "eyeRest": {
     "title": "Augenpause",
@@ -3065,7 +3143,8 @@
     "runsClear": "Protokoll leeren",
     "runsEmpty": "Noch keine Ausführungen.",
     "runOk": "OK",
-    "runFail": "Fehlgeschlagen"
+    "runFail": "Fehlgeschlagen",
+    "autoclickerEntry": "Auto-Klicker"
   },
   "ocr": {
     "title": "Screenshot-OCR",

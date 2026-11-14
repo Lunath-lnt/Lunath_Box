@@ -11,7 +11,7 @@ import {
 } from "react";
 import { store } from "@/lib/store";
 
-export type UiStyle = "classic" | "dock" | "console" | "mosaic" | "paper" | "glass";
+export type UiStyle = "classic" | "dock" | "console" | "mosaic" | "paper" | "glass" | "prism";
 
 export interface UiStyleMeta {
   id: UiStyle;
@@ -57,6 +57,12 @@ export const UI_STYLES: UiStyleMeta[] = [
     name: "次元玻璃",
     desc: "竖排图标胶囊侧栏 + 全站壁纸透出 + 卡片统一毛玻璃",
     swatch: ["#F375B5", "#DBEAFE", "#FFFFFF"],
+  },
+  {
+    id: "prism",
+    name: "棱镜晶体",
+    desc: "斜切棱柱导航 + 菱形导航节点 + 顶部色散光带，晶体切面质感",
+    swatch: ["#22D3EE", "#C4B5FD", "#F0FDFA"],
   },
 ];
 

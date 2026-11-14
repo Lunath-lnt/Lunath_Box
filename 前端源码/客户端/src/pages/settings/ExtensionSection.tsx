@@ -25,12 +25,21 @@ import {
   LuCheck,
   LuPuzzle,
   LuTriangleAlert,
+  LuShieldCheck,
+  LuCopy,
 } from "react-icons/lu";
 import { useCallback, useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
 import { LiquidGlassButton } from "@/components/special/liquid-glass-button";
+import { CustomSelect } from "@/components/special/custom-select";
 import { useDynamicIsland } from "@/components/ui/dynamic-island";
+import {
+  ACCEL_THREAD_OPTIONS,
+  loadAccelThreads,
+  saveAccelThreads,
+} from "@/lib/accel-threads";
 import {
   BRIDGE_PORT,
   EXTENSION_FALLBACK_URL,
@@ -45,6 +54,13 @@ import {
   type ExtensionPackage,
 } from "@/lib/extension";
 import { APP_VERSION } from "@/lib/app-version";
+
+/** 浏览器授权状态（Rust extension_policy::extension_policy_status） */
+interface ExtensionPolicyStatus {
+  extension_id: string;
+  policies: { browser: string; allowlisted: boolean; registered: boolean }[];
+  browsers: { browser: string; profile: string; installed: boolean; enabled: boolean; version: string }[];
+}
 
 /** 状态徽章配色：好 / 提醒 / 异常 */
 function statusColors(state: BridgeState) {
@@ -107,6 +123,13 @@ function ExtensionSettings() {
   const [bridgeState, setBridgeState] = useState<BridgeState>("unknown");
   const [desktopVersion, setDesktopVersion] = useState("");
   const [bridgePort, setBridgePort] = useState(BRIDGE_PORT);
+  const [portDraft, setPortDraft] = useState(String(BRIDGE_PORT));
+  const [portSaving, setPortSaving] = useState(false);
+  // 并发分段（0 = 自动），与下载器共用同一份设置
+  const [threadValue, setThreadValue] = useState(0);
+  useEffect(() => {
+    void loadAccelThreads().then((s) => setThreadValue(s.value));
+  }, []);
 
   const [installed, setInstalled] = useState(false);
   const [installedVersion, setInstalledVersion] = useState("");
@@ -117,6 +140,41 @@ function ExtensionSettings() {
 
   const [refreshing, setRefreshing] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [installing, setInstalling] = useState(false);
+
+  // 浏览器授权状态（Edge/Chrome 白名单 + 扩展启用情况）
+  const [policy, setPolicy] = useState<ExtensionPolicyStatus | null>(null);
+  const [policyFixing, setPolicyFixing] = useState(false);
+
+  const refreshPolicy = useCallback(async () => {
+    const st = await invoke<ExtensionPolicyStatus>("extension_policy_status").catch(() => null);
+    setPolicy(st);
+  }, []);
+
+  /** 一键修复授权：把扩展 ID 写进全部已装浏览器的安装白名单 */
+  const handlePolicyFix = async () => {
+    if (policyFixing) return;
+    setPolicyFixing(true);
+    try {
+      await invoke("extension_policy_fix");
+      await refreshPolicy();
+      toast({
+        title: t("settings.extensionSettings.policyFixed"),
+        status: "success",
+        duration: 2200,
+        isClosable: true,
+      });
+    } catch {
+      toast({
+        title: t("settings.extensionSettings.policyFixFailed"),
+        status: "error",
+        duration: 2600,
+        isClosable: true,
+      });
+    } finally {
+      setPolicyFixing(false);
+    }
+  };
 
   /** 当前已安装版本（装了才是权威版本；没装就看云端） */
   const localVersion = installedVersion || "";
@@ -129,14 +187,19 @@ function ExtensionSettings() {
   const refresh = useCallback(async (silent?: boolean) => {
     if (!silent) setRefreshing(true);
     try {
+      // 0) 先问后端当前实际端口（用户可能改过，重启生效）
+      const current = await invoke<number>("bridge_get_port").catch(() => BRIDGE_PORT);
+      setBridgePort(current);
+      setPortDraft(String(current));
+
       // 1) 桥接连通情况（三态）
-      const probe = await probeBridge(BRIDGE_PORT);
+      const probe = await probeBridge(current);
       setBridgeState(probe.state);
       setDesktopVersion(probe.appVersion);
-      setBridgePort(probe.port);
+      setBridgePort(probe.port || current);
 
       // 2) 桥接的 /extension 端点：带本机安装情况与云端信息
-      const info = await fetchBridgeExtensionInfo(BRIDGE_PORT);
+      const info = await fetchBridgeExtensionInfo(current);
       if (info) {
         setInstalled(Boolean(info.installed?.installed));
         setInstalledVersion(String(info.installed?.version || ""));
@@ -170,7 +233,8 @@ function ExtensionSettings() {
 
   useEffect(() => {
     void refresh(true);
-  }, [refresh]);
+    void refreshPolicy();
+  }, [refresh, refreshPolicy]);
 
   /** 下载最新版扩展：普通下载落盘到下载目录，再打开所在文件夹 */
   const handleDownload = async () => {
@@ -181,7 +245,7 @@ function ExtensionSettings() {
       status: "loading",
     });
     try {
-      const result = await downloadExtensionPackage(BRIDGE_PORT);
+      const result = await downloadExtensionPackage(bridgePort);
       if (!result.ok) {
         toast({
           title: t("settings.extensionSettings.downloadFailed"),
@@ -189,7 +253,7 @@ function ExtensionSettings() {
         });
         return;
       }
-      await revealExtensionPackage(result.path, BRIDGE_PORT);
+      await revealExtensionPackage(result.path, bridgePort);
       toast({
         title: t("settings.extensionSettings.downloadDone"),
         status: "success",
@@ -201,6 +265,33 @@ function ExtensionSettings() {
       });
     } finally {
       setDownloading(false);
+    }
+  };
+
+  /** 下载并直接注册安装到浏览器（白名单 + 外部安装注册表） */
+  const handleInstall = async () => {
+    if (installing) return;
+    setInstalling(true);
+    try {
+      const result = await downloadExtensionPackage(bridgePort);
+      if (!result.ok || !result.path) {
+        toast({ title: "扩展包下载失败", status: "error", duration: 2400 });
+        return;
+      }
+      await invoke("extension_register_install", {
+        crxPath: result.path,
+        version: cloudPackage?.version || installedVersion || "",
+      });
+      await refresh(true);
+      toast({
+        title: "已安装到浏览器，重新打开浏览器后生效",
+        status: "success",
+        duration: 3200,
+      });
+    } catch {
+      toast({ title: "安装失败，请稍后重试", status: "error", duration: 2600 });
+    } finally {
+      setInstalling(false);
     }
   };
 
@@ -275,10 +366,63 @@ function ExtensionSettings() {
         </HStack>
 
         <VStack spacing={3} align="stretch">
-          <InfoRow
-            label={t("settings.extensionSettings.bridgePort")}
-            value={String(bridgePort)}
-          />
+          <HStack justify="space-between" align="center">
+            <Text fontSize="sm" color={labelColor}>
+              {t("settings.extensionSettings.bridgePort")}
+            </Text>
+            <HStack spacing={2}>
+              <input
+                value={portDraft}
+                onChange={(e) => setPortDraft(e.target.value.replace(/[^0-9]/g, ""))}
+                style={{ width: 90, height: 30, borderRadius: 6, border: "1px solid " + hairline, background: "transparent", color: "inherit", fontSize: 13, textAlign: "right", padding: "0 8px" }}
+                aria-label={t("settings.extensionSettings.bridgePort")}
+              />
+              <LiquidGlassButton
+                px={3}
+                py={1.5}
+                fontSize="xs"
+                disabled={portSaving || portDraft === String(bridgePort)}
+                onClick={async () => {
+                  const port = parseInt(portDraft, 10);
+                  if (!(port >= 1024 && port <= 65535)) {
+                    toast({ title: "端口需在 1024-65535", status: "error", duration: 2200, isClosable: true });
+                    return;
+                  }
+                  setPortSaving(true);
+                  try {
+                    await invoke("bridge_set_port", { port });
+                    setBridgePort(port);
+                    toast({ title: `已保存：重启应用后生效（新端口 ${port}）`, status: "success", duration: 3200, isClosable: true });
+                  } catch (e: any) {
+                    toast({ title: String(e || "保存失败"), status: "error", duration: 2600, isClosable: true });
+                  } finally {
+                    setPortSaving(false);
+                  }
+                }}
+              >
+                保存
+              </LiquidGlassButton>
+            </HStack>
+          </HStack>
+          <HStack justify="space-between" align="center">
+            <Text fontSize="sm" color={labelColor}>
+              并发分段（0 = 自动）
+            </Text>
+            <CustomSelect
+              width="120px"
+              value={String(threadValue)}
+              options={ACCEL_THREAD_OPTIONS.map((v) => ({
+                value: String(v),
+                label: v === 0 ? "自动" : `${v} 段`,
+              }))}
+              onChange={(v) => {
+                const n = parseInt(v, 10);
+                setThreadValue(n);
+                void saveAccelThreads(n);
+              }}
+            />
+          </HStack>
+          <Box h="1px" bg={hairline} />
           <Box h="1px" bg={hairline} />
           <InfoRow
             label={t("settings.extensionSettings.desktopVersion")}
@@ -327,6 +471,110 @@ function ExtensionSettings() {
                 </Text>
               </HStack>
             </>
+          )}
+        </VStack>
+      </LiquidGlassCard>
+
+      {/* 浏览器授权：扩展被 Edge/Chrome 以"未知来源"禁用的根治卡 */}
+      <LiquidGlassCard p={5} boxShadow="sm" mb={4}>
+        <HStack spacing={3} align="center" mb={4}>
+          <LuShieldCheck size={16} color={subLabelColor} />
+          <Text fontSize="sm" fontWeight="bold" color={labelColor}>
+            {t("settings.extensionSettings.policyTitle")}
+          </Text>
+          {policy && policy.policies.some((p) => p.allowlisted) && (
+            <Badge bg="rgba(56,161,105,0.14)" color="#38a169" borderRadius="md" px={2} py={0.5} fontSize="xs">
+              {t("settings.extensionSettings.policyOk")}
+            </Badge>
+          )}
+          <LiquidGlassButton
+            size="sm"
+            variant="solid"
+            borderRadius="lg"
+            ml="auto"
+            onClick={() => void handlePolicyFix()}
+            isDisabled={policyFixing}
+            leftIcon={
+              policyFixing ? (
+                <LuRefreshCw className="animate-spin" size={14} />
+              ) : (
+                <LuShieldCheck size={14} />
+              )
+            }
+          >
+            {policyFixing
+              ? t("settings.extensionSettings.policyFixing")
+              : policy?.policies.length && policy.policies.every((p) => p.allowlisted)
+                ? t("settings.extensionSettings.policyRewrite")
+                : t("settings.extensionSettings.policyFix")}
+          </LiquidGlassButton>
+        </HStack>
+
+        <VStack spacing={3} align="stretch">
+          {policy && policy.policies.length > 0 ? (
+            policy.policies.map((p) => (
+              <InfoRow
+                key={p.browser}
+                label={`${t("settings.extensionSettings.policyAllowlist")} · ${p.browser}`}
+                value={p.allowlisted ? t("settings.extensionSettings.policyAllowed") : t("settings.extensionSettings.policyMissing")}
+                valueColor={p.allowlisted ? "#38a169" : "#d69e2e"}
+              />
+            ))
+          ) : (
+            <InfoRow
+              label={t("settings.extensionSettings.policyAllowlist")}
+              value={t("settings.extensionSettings.policyUnknown")}
+            />
+          )}
+          <Box h="1px" bg={hairline} />
+          {policy && policy.browsers.length > 0 ? (
+            policy.browsers.map((b, i) => (
+              <InfoRow
+                key={`${b.browser}-${b.profile}-${i}`}
+                label={`${b.browser} · ${b.profile}`}
+                value={
+                  b.enabled
+                    ? t("settings.extensionSettings.browserEnabled")
+                    : t("settings.extensionSettings.browserDisabled")
+                }
+                valueColor={b.enabled ? "#38a169" : "#d69e2e"}
+              />
+            ))
+          ) : (
+            <InfoRow
+              label={t("settings.extensionSettings.browserStateTitle")}
+              value={t("settings.extensionSettings.browserNotDetected")}
+            />
+          )}
+          <Box h="1px" bg={hairline} />
+          <HStack spacing={2} align="start">
+            <LuTriangleAlert size={14} color="#d69e2e" style={{ marginTop: 2 }} />
+            <Text fontSize="sm" color={subLabelColor} lineHeight="1.6">
+              {t("settings.extensionSettings.policyHint")}
+            </Text>
+          </HStack>
+          {policy && (
+            <HStack spacing={2} align="center">
+              <Text fontSize="xs" color={subLabelColor} flexShrink={0}>
+                {t("settings.extensionSettings.policyIdLabel")}
+              </Text>
+              <Text fontSize="xs" color={subLabelColor} wordBreak="break-all">
+                {policy.extension_id}
+              </Text>
+              <Box
+                as="button"
+                aria-label="copy id"
+                onClick={() => {
+                  void navigator.clipboard
+                    ?.writeText(policy.extension_id)
+                    .then(() => toast({ title: t("settings.extensionSettings.copyIdOk"), status: "success", duration: 1500, isClosable: true }))
+                    .catch(() => {});
+                }}
+                flexShrink={0}
+              >
+                <LuCopy size={12} color={subLabelColor} />
+              </Box>
+            </HStack>
           )}
         </VStack>
       </LiquidGlassCard>
@@ -419,6 +667,16 @@ function ExtensionSettings() {
                 leftIcon={<LuFolderOpen size={14} />}
               >
                 {t("settings.extensionSettings.openInBrowser")}
+              </LiquidGlassButton>
+              <LiquidGlassButton
+                size="sm"
+                variant="outline"
+                borderRadius="lg"
+                isDisabled={installing}
+                onClick={() => void handleInstall()}
+                leftIcon={<LuPuzzle size={14} />}
+              >
+                一键安装到浏览器
               </LiquidGlassButton>
             </HStack>
             {!hasUpdate && localVersion && (

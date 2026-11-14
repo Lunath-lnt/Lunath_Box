@@ -31,8 +31,8 @@ afterEach(() => {
 });
 
 describe("BOX_BASES / boxUrl", () => {
-  it("主基址 8445 + 443 兜底；boxUrl 固定用主域名拼接", () => {
-    expect(BOX_BASES).toEqual(["https://lunath.top:8445"]);
+  it("主基址 8445 + 2053 兜底；boxUrl 固定用主域名拼接", () => {
+    expect(BOX_BASES).toEqual(["https://lunath.top:8445", "https://lunath.top:2053"]);
     expect(boxUrl("/download")).toBe("https://lunath.top:8445/download");
     expect(boxUrl("")).toBe("https://lunath.top:8445");
   });

@@ -82,7 +82,11 @@
     "boostCenter": "加速センター",
     "opsCenter": "運用センター",
     "macro": "マクロ",
-    "ocr": "スクリーン OCR"
+    "ocr": "スクリーン OCR",
+    "restoreCenter": "復元センター",
+    "screenOff": "画面オフ",
+    "memoryRank": "メモリランキング",
+    "pingMonitor": "レイテンシ監視"
   },
   "customPage": {
     "title": "カスタムページ",
@@ -1332,7 +1336,11 @@
     "boostCenterDesc": "ワンクリック加速と復元、パフォーマンス計測と前後比較、ドライバー比較、サービスとドライバーの更新通知",
     "opsCenterDesc": "日次レポート、証跡チェーン、スマートバックアップ、帯域ガード、AI アシスタント、プッシュ通知",
     "macroDesc": "クリック・キー・待機・画像検索・色検索を台本にして順番に実行。ループ対応",
-    "ocrDesc": "画面の一部をキャプチャし、Windows 標準 OCR で文字にします"
+    "ocrDesc": "画面の一部をキャプチャし、Windows 標準 OCR で文字にします",
+    "restoreCenterDesc": "システム復元ポイントを管理します",
+    "screenOffDesc": "画面をオフにして省電力にします",
+    "memoryRankDesc": "メモリ使用量の多いプロセスを表示します",
+    "pingMonitorDesc": "ネットワーク遅延を監視します"
   },
   "timeSync": {
     "title": "時刻校正",
@@ -2002,7 +2010,12 @@
       "legacyDirMerge": "今すぐ整理",
       "legacyDirResult": "統合・改名 {merged} 件、空フォルダ削除 {empty} 件、移動 {items} 件、未処理 {failed} 件",
       "legacyDirDone": "古いダウンロードフォルダを整理しました",
-      "legacyDirFailed": "古いフォルダの整理に失敗しました"
+      "legacyDirFailed": "古いフォルダの整理に失敗しました",
+      "autoStartModeLabel": "起動時に開く内容",
+      "autoStartModeDesc": "完全版は全機能を読み込みます。ダウンローダーのみの場合はコンパクトなダウンロードウィンドウだけを開きます",
+      "autoStartModeFull": "完全版",
+      "autoStartModeDownloader": "ダウンローダーのみ",
+      "minimizedStartDisabledHint": "ダウンローダーモードでは起動時にミニウィンドウを直接開くため、このスイッチは無効です"
     },
     "appearanceSettings": {
       "title": "外観設定",
@@ -2072,7 +2085,6 @@
       "themeColorDesc": "ナビゲーションバー、ボタン、メニューなどの要素のテーマカラーを設定",
       "presets": "プリセットカラー",
       "customColor": "カスタムカラー",
-      "advancedSettings": "詳細設定",
       "hoverOpacity": "ホバー時の不透明度",
       "activeOpacity": "アクティブ時の不透明度",
       "borderOpacity": "ボーダーの不透明度",
@@ -2206,7 +2218,25 @@
         "app_not_running": "デスクトップが動いていません。先に Lunath Box を起動してください。",
         "port_mismatch": "拡張機能のポートがデスクトップと異なります。既定値に戻してください。",
         "unknown": "デスクトップを確認中…"
-      }
+      },
+      "policyTitle": "ブラウザー認可",
+      "policyOk": "許可済み",
+      "policyFix": "認可を修復",
+      "policyFixing": "修復中…",
+      "policyFixed": "許可をブラウザーの許可リストに書き込みました",
+      "policyFixFailed": "修復に失敗しました。管理者として実行して再試行してください",
+      "policyAllowlist": "インストール許可リスト",
+      "policyAllowed": "許可",
+      "policyMissing": "未許可（拡張機能が無効の可能性）",
+      "policyUnknown": "不明",
+      "browserStateTitle": "ブラウザーの状態",
+      "browserEnabled": "有効",
+      "browserDisabled": "ブラウザーにより無効化（拡張機能のスイッチを再度オンにしてください）",
+      "browserNotDetected": "拡張機能が見つかりません",
+      "policyHint": "修復すると拡張機能の ID がインストール済みブラウザーの許可リストに書き込まれ、「不明なソース」による無効化を防止します。スイッチがオフのままの場合は、拡張機能ページで一度オンにしてください。",
+      "policyIdLabel": "拡張 ID",
+      "policyRewrite": "再書き込み",
+      "copyIdOk": "拡張 ID をコピーしました"
     },
     "extension": "拡張機能"
   },
@@ -2574,7 +2604,8 @@
       "completed": "完了",
       "error": "失敗",
       "preparing": "準備中",
-      "paused": "一時停止中"
+      "paused": "一時停止中",
+      "pending": "待機中"
     },
     "resetLearned": "学習データをリセット",
     "resetLearnedTip": "ドメインごとに学習した最適接続数のキャッシュをクリアします（サーバー挙動が変わった後に使用）",
@@ -2605,6 +2636,52 @@
       "completed": "完了",
       "cancelled": "取り消し",
       "failed": "失敗"
+    },
+    "saveDirTitle": "保存先",
+    "saveDirDefault": "既定：システムのダウンロードフォルダー",
+    "saveDirChange": "変更",
+    "saveDirResetBtn": "既定に戻す",
+    "saveDirSaved": "保存先を登録しました",
+    "saveDirReset": "既定のダウンロードフォルダーに戻しました",
+    "progressModeTitle": "ダウンロード進捗の表示",
+    "progressModePopup": "タスクウィンドウ",
+    "progressModeFloat": "フローティングバー",
+    "progressModeOff": "表示しない",
+    "progressModePopupDesc": "タスクごとに独立した小ウィンドウを表示し、メインウィンドウはそのまま",
+    "progressModeFloatDesc": "画面右下に常駐するマウス透過のフローティングバー",
+    "progressModeOffDesc": "開始時にウィンドウを表示せず、ダウンロードページでのみ進捗を確認",
+    "popupUrl": "URL",
+    "popupStatus": "状態",
+    "popupSize": "サイズ",
+    "popupSpeed": "速度",
+    "popupEta": "残り時間",
+    "popupSegments": "セグメント",
+    "popupSegmentsN": "分割 × {{count}}",
+    "popupTaskGone": "タスクは終了したか存在しません",
+    "popupClose": "閉じる",
+    "miniTitle": "ダウンローダー",
+    "miniOpenFull": "完全版を開く",
+    "miniUrlPlaceholder": "ダウンロードリンクを貼り付けて Enter",
+    "miniEmpty": "進行中のタスクはありません。リンクを貼るかブラウザー拡張から引き継げます",
+    "popupSegmentsCount": "分割 × {{count}}",
+    "popupRetry": "再試行",
+    "floatIdle": "アイドル",
+    "floatTaskCount": "{{count}} 件",
+    "miniInvalidUrl": "リンク形式が正しくありません。http(s):// で始めてください",
+    "miniCloseConfirm": "ダウンロード中または一時停止中のタスクがあります。閉じると中断されます。終了しますか？",
+    "miniModeOffHint": "「表示しない」選択中：ダウンロード時にウィンドウを開かず、進捗はダウンローダーページで確認",
+    "removeTask": "記録を削除",
+    "progressModeSaved": "進捗表示を切り替えました",
+    "popupSizeUnknown": "サイズ不明",
+    "miniSizeUnknown": "サイズ不明",
+    "historyDetail": {
+      "link": "リンク",
+      "size": "サイズ",
+      "elapsed": "経過時間",
+      "finishedAt": "完了日時",
+      "saveDir": "保存先",
+      "copied": "コピーしました",
+      "copyFailed": "コピーに失敗しました"
     }
   },
   "nvidiaRecording": {
@@ -2691,7 +2768,8 @@
     "dblFast": "速い",
     "dblNormal": "普通",
     "dblSlow": "遅い",
-    "mouseHint": "間隔は同じボタンを連続して押した間のミリ秒。ブラウザのダブルクリック判定は通常 500ms 以内です"
+    "mouseHint": "間隔は同じボタンを連続して押した間のミリ秒。ブラウザのダブルクリック判定は通常 500ms 以内です",
+    "rolloverEntry": "ロールオーバーテスト"
   },
   "eyeRest": {
     "title": "目の休憩",
@@ -3597,7 +3675,8 @@
     "runsClear": "ログを消す",
     "runsEmpty": "まだ実行記録がありません。",
     "runOk": "成功",
-    "runFail": "失敗"
+    "runFail": "失敗",
+    "autoclickerEntry": "オートクリッカー"
   },
   "ocr": {
     "title": "スクリーン OCR",

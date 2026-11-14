@@ -13,7 +13,7 @@ import {
 } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, RotateCcw } from "lucide-react";
+import { ArrowLeft, Layers, RotateCcw } from "lucide-react";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import { useAdaptiveTextColor } from "@/hooks/use-adaptive-text-color";
 import {
@@ -195,6 +195,15 @@ function KeyboardTestPage() {
         <Heading size="lg" color={adaptiveTitle.text} textShadow={adaptiveTitle.shadow}>
           {t("keyboardTest.title")}
         </Heading>
+        <Box flex={1} />
+        <Button
+          size="sm"
+          leftIcon={<Layers size={16} />}
+          variant="outline"
+          onClick={() => navigate("/key-rollover")}
+        >
+          {t("keyboardTest.rolloverEntry")}
+        </Button>
       </Flex>
 
       <VStack spacing={6} align="stretch">

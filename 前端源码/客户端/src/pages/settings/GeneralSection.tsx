@@ -95,7 +95,7 @@ function SortableNavItem({
 function GeneralSettings() {
   const { t, i18n } = useTranslation();
   const toast = useDynamicIsland("settings");
-  const { config, getContrastTextColor } = useThemeColor();
+  const { config, getContrastTextColor, getActiveColor } = useThemeColor();
   const { liquidGlassEnabled, liquidGlassBlur } = useBackground();
   // 模糊立即生效
   const effectiveBlur = liquidGlassEnabled ? liquidGlassBlur : 0;
@@ -134,6 +134,8 @@ function GeneralSettings() {
   const [autoStart, setAutoStart] = useState(false);
   const [autoStartLoading, setAutoStartLoading] = useState(true);
   const [minimizedStart, setMinimizedStart] = useState(false);
+  // 开机启动内容："full" = 完整版主程序；"downloader" = 仅分体式下载器小窗
+  const [autoStartMode, setAutoStartMode] = useState<"full" | "downloader">("full");
 
   // 社区工具下载位置：原版（NexBox）会往「下载」里建 nxbox / NexBox 文件夹，
   // 二改版统一放到 LunathBox\社区工具，并且这里提供"改路径 / 恢复默认 / 干脆不建子文件夹"三条出口。
@@ -234,6 +236,8 @@ function GeneralSettings() {
   const titleColor = useColorModeValue("gray.800", "#ffffff");
   const labelColor = useColorModeValue("gray.700", "#ffffff");
   const subLabelColor = useColorModeValue("gray.500", "#ffffff");
+  const themeActiveColor = getActiveColor();
+  const segmentBg = useColorModeValue("gray.100", "#26282f");
   const cardBorder = useColorModeValue("gray.200", "#333333");
   const inputBg = useColorModeValue("white", "#1a1a1a");
   const inputBorder = useColorModeValue("gray.200", "#333333");
@@ -506,6 +510,21 @@ function GeneralSettings() {
       .then((enabled) => setAutoStart(enabled))
       .catch(() => {})
       .finally(() => setAutoStartLoading(false));
+
+    // 读取自启任务的启动内容；自启未开启时读持久化的预选，避免用户先选好"仅下载器"再开自启时被静默丢回完整版
+    invoke<string>("get_lunathbox_auto_start_mode")
+      .then(async (mode) => {
+        if (mode === "downloader" || mode === "full") {
+          setAutoStartMode(mode);
+        } else {
+          const saved = await store.get<"full" | "downloader">("lunathbox_auto_start_mode").catch(() => null);
+          if (saved === "downloader" || saved === "full") setAutoStartMode(saved);
+        }
+      })
+      .catch(async () => {
+        const saved = await store.get<"full" | "downloader">("lunathbox_auto_start_mode").catch(() => null);
+        if (saved === "downloader" || saved === "full") setAutoStartMode(saved);
+      });
 
     // 读取"开机最小化启动"设置
     store
@@ -787,6 +806,35 @@ function GeneralSettings() {
       });
   };
 
+  // 切换自启内容（完整版 / 仅下载器）：自启开启时立即重写计划任务；
+  // 未开启自启时也要持久化预选，之后开启自启才不会把选择静默丢回完整版
+  const handleAutoStartModeChange = (mode: "full" | "downloader") => {
+    if (autoStartLoading) return;
+    const prev = autoStartMode;
+    setAutoStartMode(mode);
+    store
+      .set("lunathbox_auto_start_mode", mode)
+      .then(() => store.save())
+      .catch(() => {});
+    if (!autoStart) return;
+    invoke("set_lunathbox_auto_start", {
+      enable: true,
+      minimizedStart: mode === "full" ? minimizedStart : false,
+      startMode: mode,
+    })
+      .catch((err) => {
+        setAutoStartMode(prev);
+        const errMsg = typeof err === "string" ? err : String(err);
+        toast({
+          title: t("settings.generalSettings.autoStartError", "开机自启设置失败"),
+          description: errMsg,
+          status: "error",
+          duration: 4000,
+          isClosable: true,
+        });
+      });
+  };
+
   // 切换"开机最小化启动"：保存设置；若自启已开启，则重写 Run 键以应用/移除 --autostart
   const handleMinimizedStartToggle = () => {
     const newValue = !minimizedStart;
@@ -855,20 +903,63 @@ function GeneralSettings() {
               isDisabled={autoStartLoading}
             />
           </HStack>
+          {autoStart && (
+            <HStack justify="space-between" py={2}>
+              <Box flex={1}>
+                <Text fontSize="sm" color={labelColor} fontWeight="medium">
+                  {t("settings.generalSettings.autoStartModeLabel", "开机启动内容")}
+                </Text>
+                <Text fontSize="xs" color={subLabelColor} mt={1}>
+                  {t("settings.generalSettings.autoStartModeDesc", "完整版加载全部功能；仅下载器只开分体式下载窗口（NDM 式）")}
+                </Text>
+              </Box>
+              <HStack spacing={1} bg={segmentBg} borderRadius="8px" p={1} flexShrink={0}>
+                {(["full", "downloader"] as const).map((m) => {
+                  const selected = autoStartMode === m;
+                  const label = m === "full"
+                    ? t("settings.generalSettings.autoStartModeFull", "完整版")
+                    : t("settings.generalSettings.autoStartModeDownloader", "仅下载器");
+                  return (
+                    <Box
+                      key={m}
+                      as="button"
+                      px={3}
+                      py={1.5}
+                      borderRadius="6px"
+                      fontSize="xs"
+                      fontWeight="medium"
+                      color={selected ? "#ffffff" : subLabelColor}
+                      bg={selected ? themeActiveColor : "transparent"}
+                      transition="all 150ms ease-out"
+                      _hover={{ opacity: selected ? 0.85 : 1 }}
+                      onClick={() => handleAutoStartModeChange(m)}
+                    >
+                      {label}
+                    </Box>
+                  );
+                })}
+              </HStack>
+            </HStack>
+          )}
           <HStack justify="space-between" py={2}>
             <Box flex={1}>
               <Text fontSize="sm" color={labelColor} fontWeight="medium">
                 {t("settings.generalSettings.minimizedStartLabel", "开机最小化启动")}
               </Text>
               <Text fontSize="xs" color={subLabelColor} mt={1}>
-                {t("settings.generalSettings.minimizedStartDesc", "开机时不显示主窗口，仅后台运行并保留托盘")}
+                {t(
+                  autoStartMode === "downloader"
+                    ? "settings.generalSettings.minimizedStartDisabledHint"
+                    : "settings.generalSettings.minimizedStartDesc",
+                  "开机时不显示主窗口，仅后台运行并保留托盘"
+                )}
               </Text>
             </Box>
             <ThemeSwitch
               size="md"
               isChecked={minimizedStart}
               onChange={handleMinimizedStartToggle}
-              isDisabled={autoStartLoading || !autoStart}
+              isDisabled={autoStartLoading || !autoStart || autoStartMode === "downloader"}
             />
           </HStack>
           {/* 商店版不提供应用内更新开关（版本由微软商店更新） */}
@@ -1229,6 +1320,7 @@ function GeneralSettings() {
                 flexShrink={0}
               >
                 <img
+                  loading="lazy"
                   src={splashLogo || "/logo/LunathBoxB.png"}
                   alt="Splash Logo"
                   style={{ width: "100%", height: "100%", objectFit: "contain" }}

@@ -6,7 +6,7 @@
 
 # 交付安装器全链路 (TASK-4 入口):
 #   client      -> 前端 dist (tsc && vite build)
-#   main        -> 主程序 release exe (tauri build --no-bundle)
+#   main        -> 主程序 release exe (tauri build --no-bundle) 仅作 payload 载荷, 不作为交付物
 #   uninstaller -> 卸载器 release exe (tauri build --no-bundle)  <== 上一轮漏掉这一步,
 #                  pack-payload 找不到 uninstlunathbox.exe, 只能沿用旧 payload, 于是
 #                  12.8.0 安装包里装的还是 12.7.0。这里把它固定成流水线的一环。
@@ -90,7 +90,9 @@ if ($All -or ($Stage -contains 'main')) {
     Invoke-Stage 'main app release' {
         Ensure-NodeModules $ClientRoot
         Invoke-Npm $ClientRoot @('run', 'tauri:build', '--', '--no-bundle')
-        $mainExe = Join-Path $Root 'src-tauri\target\release\lunathbox.exe'
+        # 与 pack-payload / build-installer 一致: 设了 CARGO_TARGET_DIR 时产物在共享目标目录里
+        $mainTargetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $Root 'src-tauri\target' }
+        $mainExe = Join-Path $mainTargetDir 'release\lunathbox.exe'
         if (-not (Test-Path -LiteralPath $mainExe)) { throw ('主程序产物缺失: ' + $mainExe) }
         Write-Host ('主程序: ' + $mainExe + ' FileVersion=' + (Get-Item -LiteralPath $mainExe).VersionInfo.FileVersion)
     }
@@ -100,7 +102,8 @@ if ($All -or ($Stage -contains 'uninstaller')) {
     Invoke-Stage 'uninstaller release' {
         Ensure-NodeModules $UninstallerProject
         Invoke-Npm $UninstallerProject @('run', 'tauri:build', '--', '--no-bundle')
-        $uninstExe = Join-Path $UninstallerProject 'src-tauri\target\release\uninstlunathbox.exe'
+        $uninstTargetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $UninstallerProject 'src-tauri\target' }
+        $uninstExe = Join-Path $uninstTargetDir 'release\uninstlunathbox.exe'
         if (-not (Test-Path -LiteralPath $uninstExe)) { throw ('卸载器产物缺失: ' + $uninstExe) }
         Write-Host ('卸载器: ' + $uninstExe + ' FileVersion=' + (Get-Item -LiteralPath $uninstExe).VersionInfo.FileVersion)
     }

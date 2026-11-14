@@ -1,3 +1,16 @@
+/* 大小未知时的不确定态进度条：色块来回扫，不假装真实进度 */
+@keyframes accelIndeterminate {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(480%); }
+}
+.accel-indeterminate > div {
+  animation: accelIndeterminate 1.6s ease-in-out infinite;
+  border-radius: 6px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .accel-indeterminate > div { animation: none; width: 100% !important; opacity: 0.35; }
+}
+
 /* 自定义字体 */
 @font-face {
   font-family: "Sinter-Regular";
@@ -548,6 +561,47 @@ input.lyrics-vol-slider::-webkit-slider-thumb {
   animation-delay: calc(var(--nav-i, 0) * 22ms);
 }
 
+/* 次元玻璃侧栏（§3.5）：首尾胶囊的呼吸间距。
+   组件给 nav 加了上下各 10px 的 padding（滚动容器里 padding 会计入可滚动区域，
+   margin 不会；::before/::after 在 flex column 里又会变成带 gap 的额外项）。
+   这里补上短窗口下的节奏压缩：默认 1160×784 的可用高度 = 784 - 56 - 14 = 714，
+   10 颗 60px 胶囊 + 9×14 间距 = 726，正好差 12px，首尾会同时被裁掉一点。
+   高度 ≤860 时收到 58px / 12px 后，总高 10×58 + 9×12 + 20(组件 padding) = 708，
+   首屏就能完整放下「首页」和「设置」；更高的窗口保持 60/14 原节奏。
+   注意 .lunath-glass-nav 也被 prism 壳复用，prism 的 gap:10 靠更高权重生效，
+   这里不要加 !important 去覆盖它。 */
+.lunath-glass-nav {
+  overscroll-behavior-y: contain;
+  scroll-padding-block: 10px;
+}
+/* 逐档压缩：11 颗胶囊在矮窗口里必须整列放得下，否则首屏底部会出现半颗被裁的胶囊
+   （用户 Box1 圈的就是这个）。可用高度 = 窗口高 - 56(顶栏) - 14(底边) - 20(上下 padding)：
+   60/14 需 ≥816，58/12 需 ≥778，52/10 需 ≥700，46/8 需 ≥622（最小窗口 640 逻辑高正好放得下）。 */
+@media (max-height: 820px) {
+  .lunath-glass-nav {
+    gap: 12px;
+  }
+  .lunath-glass-nav .lunath-glass-pill > span {
+    height: 58px;
+  }
+}
+@media (max-height: 780px) {
+  .lunath-glass-nav {
+    gap: 10px;
+  }
+  .lunath-glass-nav .lunath-glass-pill > span {
+    height: 52px;
+  }
+}
+@media (max-height: 700px) {
+  .lunath-glass-nav {
+    gap: 8px;
+  }
+  .lunath-glass-nav .lunath-glass-pill > span {
+    height: 46px;
+  }
+}
+
 /* 悬停"弹起"的元件必须浮在邻居上面。
    DOM 里靠后的兄弟后画，抬起 2px 就会把上一个的描边和投影压住，
    看起来正是"弹起来反而有遮挡"。抬起的地方一律 position: relative，
@@ -581,6 +635,37 @@ input.lyrics-vol-slider::-webkit-slider-thumb {
 }
 
 /* 次元玻璃下的页面卡片：透出壁纸 + 毛玻璃（底色由 useCardFrost 给成半透明） */
+
+/* ── 棱镜晶体（prism）风格：斜切棱柱导航、菱形节点、顶部色散光带 ──
+   与次元玻璃共用导航骨架，这里只做晶体化差异，全部走 data-ui-style="prism" 作用域。 */
+:root[data-ui-style="prism"] .lunath-prism-aura {
+  background: linear-gradient(
+    90deg,
+    rgba(34, 211, 238, 0.55),
+    rgba(139, 92, 246, 0.55),
+    rgba(243, 117, 181, 0.55),
+    rgba(34, 211, 238, 0.55)
+  );
+  filter: blur(1px);
+  opacity: 0.9;
+}
+
+:root[data-ui-style="prism"] .lunath-glass-pill {
+  clip-path: polygon(10% 0, 100% 0, 90% 100%, 0 100%);
+}
+
+:root[data-ui-style="prism"] .lunath-glass-pill > span {
+  border-radius: 6px;
+}
+
+:root[data-ui-style="prism"] .lunath-glass-pill[aria-current="page"] > span {
+  border-radius: 4px;
+  box-shadow: 0 0 14px rgba(34, 211, 238, 0.45);
+}
+
+:root[data-ui-style="prism"] .lunath-glass-nav {
+  gap: 10px;
+}
 :root[data-ui-style="glass"][data-bg-on="1"] .lunath-frost {
   backdrop-filter: blur(12px) saturate(150%);
   -webkit-backdrop-filter: blur(12px) saturate(150%);
@@ -723,70 +808,96 @@ input.lyrics-vol-slider::-webkit-slider-thumb {
   border-color: rgba(255, 255, 255, 0.22) !important;
 }
 
-/* 顶栏在玻璃风格下完全透明，只留一颗颗磨砂控件 */
+/* 顶栏玻璃风格：不再完全透明——13 用户实测「按钮显得有遮挡」：
+   未滚动时页面标题会顶进透明顶栏与窗口圆钮硬叠。给一层向下渐隐的
+   常亮薄纱（浅/深两态，比 scrolled 遮罩淡），内容在按钮下方自然淡出，
+   按钮保持磨砂圆钮的观感 */
 :root[data-ui-style="glass"] .lunathbox-titlebar {
-  background: transparent;
+  background: linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0.5) 62%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+:root[data-ui-style="glass"][data-color-mode="dark"] .lunathbox-titlebar {
+  background: linear-gradient(
+    to bottom,
+    rgba(14, 17, 24, 0.72) 0%,
+    rgba(14, 17, 24, 0.5) 62%,
+    rgba(14, 17, 24, 0) 100%
+  );
 }
 
 /* 次元玻璃：窗口控制圆钮与卡片同一张面。
    原来按钮是 whiteAlpha.800，比 0.5 的卡片白一整档，
    顶栏一排白钮 + 半透卡片就是"一处白一处不白"。有壁纸时才接管，
-   无壁纸的纯色底仍用原来的实心钮保证可见。 */
+   无壁纸的纯色底仍用原来的实心钮保证可见。
+
+   §3.6：接管背景时连 hover/active 一起接管。原来只写了基态 background
+   !important，emotion 的悬停背景被压掉，关闭键最后是"白底 + 白图标 +
+   一圈红影"，在浅色壁纸上等于看不见。现在四个窗口钮共用一套悬停态
+   （抬起 + 更实的面 + 深色图标），关闭键额外整颗变红、图标转白、阴影加深。 */
 :root[data-ui-style="glass"][data-bg-on="1"] .lunath-window-btn {
   background: rgba(255, 255, 255, 0.5) !important;
   border: 1px solid rgba(255, 255, 255, 0.62);
+  color: #1f2937 !important;
+}
+:root[data-ui-style="glass"][data-bg-on="1"] .lunath-window-btn:hover {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(255, 255, 255, 0.95);
+  color: #0f172a !important;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18);
+}
+:root[data-ui-style="glass"][data-bg-on="1"] .lunath-window-btn:active {
+  background: rgba(15, 23, 42, 0.12) !important;
+  border-color: rgba(15, 23, 42, 0.2);
+  color: #0f172a !important;
 }
 :root[data-ui-style="glass"][data-bg-on="1"][data-color-mode="dark"] .lunath-window-btn {
   background: rgba(14, 17, 24, 0.5) !important;
   border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.86) !important;
+}
+:root[data-ui-style="glass"][data-bg-on="1"][data-color-mode="dark"] .lunath-window-btn:hover {
+  background: rgba(255, 255, 255, 0.2) !important;
+  border-color: rgba(255, 255, 255, 0.38);
+  color: #ffffff !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+:root[data-ui-style="glass"][data-bg-on="1"][data-color-mode="dark"] .lunath-window-btn:active {
+  background: rgba(0, 0, 0, 0.55) !important;
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #ffffff !important;
+}
+/* 关闭键：浅色/深色壁纸下都用同一颗实红，图标转白才看得出"这是关闭" */
+:root[data-ui-style="glass"][data-bg-on="1"] .lunath-window-close:hover,
+:root[data-ui-style="glass"][data-bg-on="1"][data-color-mode="dark"] .lunath-window-close:hover {
+  background: #e5484d !important;
+  border-color: #e5484d;
+  color: #ffffff !important;
+  box-shadow:
+    0 8px 20px rgba(220, 38, 38, 0.52),
+    0 2px 6px rgba(15, 23, 42, 0.22);
+}
+:root[data-ui-style="glass"][data-bg-on="1"] .lunath-window-close:active,
+:root[data-ui-style="glass"][data-bg-on="1"][data-color-mode="dark"] .lunath-window-close:active {
+  background: #c22f36 !important;
+  border-color: #c22f36;
+  color: #ffffff !important;
 }
 
 /* ============================================================
-   顶栏遮罩（板块重叠修复）
-   主滚动区从 y=0 开始，顶栏是浮在上面的 48px 透明条：页面一下滚，
-   卡片标题就滑进这条带子里，和搜索框、窗口按钮硬叠在一起
-   （真机截图里"无字"下拉框压在最大化键上就是这个）。
-   这里不挪布局，只在"已下滚"时点亮一层向下渐隐的遮罩，
-   让内容在顶栏底下自然消失。顶栏本体保持透明，尺寸和拖动区不动。
-   遮罩用 z-index:-1 落在顶栏自己的层叠上下文里：压得住页面内容，
-   又不会盖住搜索框和窗口按钮。
+   顶栏遮罩已移除（§3.9）
+   原来下滚时会在标题栏下方点亮一层 0.94 白 + 模糊、再向下多铺 26px 的
+   .lunathbox-titlebar-scrim。真机截图（Box3）里那 26px 在浅色壁纸上就是
+   一道明显白带，与壁纸/卡片的接缝也很硬。真实截图对比过「保留（融合）」
+   与「删除」：保留的模糊层会在卡片标题上留下一条拖影，删除后内容清晰、
+   没有白条也没有切边。顶栏自身的常亮渐变薄纱（上面的 .lunathbox-titlebar
+   规则）仍然承担"内容在按钮下方淡出"的职责。
+   data-scrolled 标记保留：以后要加滚动反馈（阴影/描边）直接用它，
+   不要再铺白色填充。
    ============================================================ */
-.lunathbox-titlebar-scrim {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: -26px;
-  z-index: -1;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.18s ease-out;
-}
-.lunathbox-titlebar[data-scrolled="1"] .lunathbox-titlebar-scrim {
-  opacity: 1;
-  background: linear-gradient(
-    to bottom,
-    rgba(255, 255, 255, 0.94) 0%,
-    rgba(255, 255, 255, 0.88) 58%,
-    rgba(255, 255, 255, 0) 100%
-  );
-}
-:root[data-bg-on="1"] .lunathbox-titlebar[data-scrolled="1"] .lunathbox-titlebar-scrim {
-  /* 有壁纸时才加模糊：纯色底下模糊是白烧 GPU（见 4.13 的长任务实测） */
-  backdrop-filter: blur(12px) saturate(150%);
-  -webkit-backdrop-filter: blur(12px) saturate(150%);
-  /* 模糊层本身也要跟着渐隐，否则底下那条边会切成硬边 */
-  mask-image: linear-gradient(to bottom, #000 0%, #000 62%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 62%, transparent 100%);
-}
-:root[data-color-mode="dark"] .lunathbox-titlebar[data-scrolled="1"] .lunathbox-titlebar-scrim {
-  background: linear-gradient(
-    to bottom,
-    rgba(16, 20, 28, 0.94) 0%,
-    rgba(16, 20, 28, 0.88) 58%,
-    rgba(16, 20, 28, 0) 100%
-  );
-}
 :root[data-ui-style="glass"][data-bg-on="1"] #global-search input {
   background: rgba(255, 255, 255, 0.5) !important;
   border-color: rgba(255, 255, 255, 0.66) !important;
@@ -820,7 +931,12 @@ input.lyrics-vol-slider::-webkit-slider-thumb {
   transform: translateY(0) scale(0.94);
 }
 .lunath-window-close:hover {
-  box-shadow: 0 6px 18px rgba(239, 68, 68, 0.4);
+  box-shadow:
+    0 8px 20px rgba(220, 38, 38, 0.55),
+    0 2px 6px rgba(0, 0, 0, 0.18);
+}
+.lunath-window-close:active {
+  box-shadow: 0 3px 10px rgba(220, 38, 38, 0.38);
 }
 
 /* 细滚动条：跟随主题强调色，玻璃风格下再压一点存在感 */

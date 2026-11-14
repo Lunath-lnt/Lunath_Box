@@ -7,7 +7,6 @@ import { useRef, useState, useEffect } from "react";
 import { Box, Flex, VStack } from "@chakra-ui/react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import AdvancedPage from "@/pages/AdvancedPage";
 import { LiquidGlassMenuItem } from "@/components/special/liquid-glass-menu-item";
 import { useBackground } from "@/contexts/background-context";
 import { useThemeColor } from "@/contexts/theme-color-context";
@@ -98,7 +97,6 @@ export default function SettingsPage() {
         <div key={activeItem} style={{ position: 'relative', zIndex: 1 }}>
           {activeItem === "general" && <GeneralSettings />}
           {activeItem === "appearance" && <AppearanceSettings />}
-          {activeItem === "advanced" && <AdvancedPage />}
           {activeItem === "hotkeys" && <HotkeySettings />}
           {activeItem === "network" && <NetworkSettings />}
           {activeItem === "extension" && <ExtensionSettings />}

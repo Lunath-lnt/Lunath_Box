@@ -14,7 +14,9 @@ import { useThemeMode } from "@/contexts/theme-mode-context";
 export function TitleBar() {
   const iconColor = useColorModeValue("gray.600", "gray.400");
   const hoverColor = useColorModeValue("gray.800", "gray.200");
-  const closeHoverColor = useColorModeValue("red.500", "red.500");
+  // 关闭键悬停统一用这个红：与 index.css 的 .lunath-window-close:hover 同色，
+  // 浅/深两种主题下都保证"红底 + 白图标"，不再依赖主题色推导。
+  const closeHoverColor = "#e5484d";
   const minimizeHoverBg = useColorModeValue("gray.100", "gray.700");
   const bgColor = useColorModeValue("whiteAlpha.800", "blackAlpha.800");
   const logoSrc = useColorModeValue("/logo/LunathBoxB.png", "/logo/LunathBoxW.png");
@@ -168,6 +170,50 @@ export function TitleBar() {
     };
   }, []);
 
+  // F11 全屏（29）：进入/退出全屏；全屏时隐藏最大化按钮；Esc/F11 退出
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  // 全局标记：ESC 返回钩子据此判断"当前是全屏，ESC 只退出全屏"。
+  const applyFullscreen = (fs: boolean) => {
+    setIsFullscreen(fs);
+    (window as unknown as { __lunathboxFullscreen?: boolean }).__lunathboxFullscreen = fs;
+  };
+  useEffect(() => {
+    const appWindow = getCurrentWindow();
+    let disposed = false;
+    const sync = async () => {
+      try {
+        if (!disposed) applyFullscreen(await appWindow.isFullscreen());
+      } catch { /* noop */ }
+    };
+    void sync();
+    const un = appWindow.onResized(() => void sync());
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "F11") {
+        e.preventDefault();
+        void (async () => {
+          const fs = await appWindow.isFullscreen().catch(() => false);
+          await appWindow.setFullscreen(!fs);
+          applyFullscreen(!fs);
+        })();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        void (async () => {
+          const fs = await appWindow.isFullscreen().catch(() => false);
+          if (fs) {
+            await appWindow.setFullscreen(false);
+            applyFullscreen(false);
+          }
+        })();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      disposed = true;
+      void un.then((f) => f());
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
   const handleMaximize = async () => {
     try {
       const appWindow = getCurrentWindow();
@@ -240,10 +286,11 @@ export function TitleBar() {
         data-scrolled={scrolled ? "1" : "0"}
         onMouseDown={handleMouseDown}
       >
-        {/* 遮罩层：只在有壁纸且页面已下滚时由 CSS 点亮，向下多铺 20px 做渐隐。
-            z-index 用 -1：它落在顶栏这个层叠上下文内部，压得住底下的页面内容，
-            又不会盖住搜索框和窗口按钮。 */}
-        <Box className="lunathbox-titlebar-scrim" aria-hidden />
+        {/* 这里原来有一层 .lunathbox-titlebar-scrim：下滚后铺 0.94 白 + 模糊，
+            再向下多铺 26px 做渐隐。浅色壁纸下那 26px 就是用户圈出来的白带（§3.9），
+            现已删除。顶栏自身的常亮渐变薄纱（index.css 的 .lunathbox-titlebar）
+            仍然让内容在按钮下方淡出；data-scrolled 标记保持原样，后续要做滚动反馈
+            请直接用它加阴影/描边，不要再铺白色填充。 */}
         <Flex justify="space-between" align="center" h="full" pl={4} pr={4}>
           <Flex
             align="center"
@@ -293,6 +340,10 @@ export function TitleBar() {
                 color: hoverColor,
                 bg: minimizeHoverBg,
               }}
+              _active={{
+                color: hoverColor,
+                bg: minimizeHoverBg,
+              }}
               onClick={() => setThemeMode(colorMode === "dark" ? "light" : "dark")}
             />
             <IconButton
@@ -311,8 +362,13 @@ export function TitleBar() {
                 color: hoverColor,
                 bg: minimizeHoverBg,
               }}
+              _active={{
+                color: hoverColor,
+                bg: minimizeHoverBg,
+              }}
               onClick={handleMinimize}
             />
+            {!isFullscreen && (
             <IconButton
               icon={isMaximized ? <LuCopy size={15} /> : <LuSquare size={15} />}
               aria-label={isMaximized ? "还原" : "最大化"}
@@ -329,8 +385,13 @@ export function TitleBar() {
                 color: hoverColor,
                 bg: minimizeHoverBg,
               }}
+              _active={{
+                color: hoverColor,
+                bg: minimizeHoverBg,
+              }}
               onClick={handleMaximize}
             />
+            )}
             <IconButton
               icon={<LuX size={18} />}
               aria-label="关闭"
@@ -346,6 +407,12 @@ export function TitleBar() {
               _hover={{
                 color: "white",
                 bg: closeHoverColor,
+              }}
+              // 按下时保持红底白图标，只收一点亮度；顶部有壁纸时 index.css 的
+              // 玻璃态规则会接管颜色与阴影（那边的选择器权重更高）。
+              _active={{
+                color: "white",
+                bg: "#c22f36",
               }}
               onClick={handleClose}
             />

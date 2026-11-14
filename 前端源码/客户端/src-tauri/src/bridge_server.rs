@@ -30,12 +30,13 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::AppHandle;
 
 /// 固定监听端口（仅回环，供浏览器扩展发现）
-pub const BRIDGE_PORT: u16 = 5217;
+pub static BRIDGE_PORT: std::sync::atomic::AtomicU16 =
+    std::sync::atomic::AtomicU16::new(5212);
 
 /// 服务器还没放扩展配置时用的兜底包地址（同一台自建服务器，仍然受主机白名单约束）
 const EXTENSION_FALLBACK_URL: &str =
-    "https://lunath.top:8445/downloads/LunathBox-Extension-1.1.0.crx";
-const EXTENSION_FALLBACK_VERSION: &str = "1.1.0";
+    "https://lunath.top:8445/downloads/LunathBox-Extension-1.2.1.crx";
+const EXTENSION_FALLBACK_VERSION: &str = "1.2.1";
 
 /// 云端扩展信息缓存时长：弹窗与设置页会反复问，别把服务器打爆
 const EXTENSION_CACHE_TTL: Duration = Duration::from_secs(60);
@@ -65,6 +66,10 @@ pub struct DownloadRequest {
 pub struct DownloadResponse {
     pub success: bool,
     pub task_id: String,
+    /// 实际落盘文件名（去重后）
+    pub file_name: String,
+    /// 实际保存目录（应用内「下载位置」设置决定，扩展端只做展示）
+    pub save_dir: String,
     pub error: Option<String>,
 }
 
@@ -166,7 +171,7 @@ fn manifest_is_lunath(dir: &Path) -> bool {
     let Ok(text) = std::fs::read_to_string(dir.join("manifest.json")) else {
         return false;
     };
-    text.contains("Lunath Box") || text.contains("127.0.0.1:5217")
+    text.contains("Lunath Box") || text.contains("127.0.0.1:5212")
 }
 
 fn manifest_info(dir: &Path, source: &str) -> Option<ExtensionInstallInfo> {
@@ -334,11 +339,14 @@ fn fallback_package() -> ExtensionPackageInfo {
     }
 }
 
-/// 下载地址白名单：只允许自建服务器，避免这个接口被当成"任意 URL 下载器"
+/// 下载地址白名单：只允许自建服务器，避免这个接口被当成"任意 URL 下载器"。
+/// BASES 不带尾斜杠，纯前缀匹配会被 https://lunath.top:8445.evil.com 绕过，
+/// 所以后面必须紧跟 "/" 或行尾（查询串/路径都以 / 起头）。
 fn url_allowed(url: &str) -> bool {
-    crate::site::BASES
-        .iter()
-        .any(|base| url.starts_with(base))
+    crate::site::BASES.iter().any(|base| {
+        url.starts_with(base)
+            && url[base.len()..].starts_with('/')
+    })
 }
 
 /// 从 URL 里取文件名。
@@ -412,7 +420,18 @@ async fn download_to_downloads(url: &str, file_name: &str) -> Result<ExtensionDo
 
     let dir = dirs::download_dir().ok_or_else(|| "找不到系统下载目录".to_string())?;
     std::fs::create_dir_all(&dir).map_err(|_| "无法创建下载目录".to_string())?;
-    let target = dir.join(file_name);
+    // 目标重名时追加序号（下载(1).crx），不覆盖用户已有的同名文件
+    let base = file_name.trim_end_matches(|c| c == '.').to_string();
+    let stem = match base.rfind('.') { Some(i) => base[..i].to_string(), None => base.clone() };
+    let ext = match base.rfind('.') { Some(i) => base[i..].to_string(), None => String::new() };
+    let mut target_path = dir.join(file_name);
+    let mut n = 1u32;
+    while target_path.exists() {
+        target_path = dir.join(format!("{}({}){}", stem, n, ext));
+        n += 1;
+    }
+    let target = target_path.clone();
+    let used_name = target.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| file_name.to_string());
 
     let mut file = std::fs::File::create(&target).map_err(|_| "无法写入下载目录".to_string())?;
     let mut hasher = Sha256::new();
@@ -464,15 +483,35 @@ fn reveal_in_explorer(path: &Path) -> Result<(), String> {
     }
 }
 
-/// 启动桥接服务
+/// 读取用户自定义桥接端口（settings.json `bridge_port`）；未设置返回 0
+pub fn read_custom_port(app: &AppHandle) -> u16 {
+    crate::hotkey::read_settings_value(app, "bridge_port")
+        .and_then(|v| v.as_u64())
+        .filter(|p| (1024..=65535).contains(p))
+        .map(|p| p as u16)
+        .unwrap_or(0)
+}
+
+/// 设置自定义桥接端口（写 settings.json；重启应用后生效，
+/// 扩展侧用「自动同步端口」探测新端口即可跟随）
+pub fn write_custom_port(app: &AppHandle, port: u16) -> Result<(), String> {
+    if !(1024..=65535).contains(&port) {
+        return Err(format!("端口 {} 不在 1024-65535 范围", port));
+    }
+    crate::hotkey::save_settings_value(app, "bridge_port", serde_json::json!(port));
+    Ok(())
+}
+
+/// 启动桥接服务（优先用户自定义端口；默认 5212）
 pub async fn start(app: AppHandle) -> Result<u16, String> {
+    let port = if read_custom_port(&app) > 0 { read_custom_port(&app) } else { 5212 };
     if BRIDGE_RUNNING.load(Ordering::SeqCst) {
-        return Ok(BRIDGE_PORT);
+        return Ok(port);
     }
 
-    let listener = tokio::net::TcpListener::bind(("127.0.0.1", BRIDGE_PORT))
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
         .await
-        .map_err(|e| format!("绑定 127.0.0.1:{} 失败: {}", BRIDGE_PORT, e))?;
+        .map_err(|e| format!("绑定 127.0.0.1:{} 失败: {}", port, e))?;
 
     let state = BridgeState { app };
     let router = Router::new()
@@ -486,11 +525,12 @@ pub async fn start(app: AppHandle) -> Result<u16, String> {
         .layer(cors_layer())
         .with_state(state);
 
+    BRIDGE_PORT.store(port, Ordering::SeqCst);
     BRIDGE_RUNNING.store(true, Ordering::SeqCst);
 
     let running = BRIDGE_RUNNING.clone();
     tokio::spawn(async move {
-        log::info!("[Bridge] 浏览器扩展桥接服务启动于 127.0.0.1:{}", BRIDGE_PORT);
+        log::info!("[Bridge] 浏览器扩展桥接服务启动于 127.0.0.1:{}", port);
         let _ = axum::serve(listener, router)
             .await
             .map_err(|e| log::error!("[Bridge] 服务结束: {}", e));
@@ -498,12 +538,30 @@ pub async fn start(app: AppHandle) -> Result<u16, String> {
         log::info!("[Bridge] 浏览器扩展桥接服务已停止");
     });
 
-    Ok(BRIDGE_PORT)
+    Ok(port)
+}
+
+/// 当前桥接端口（含自定义端口后的实时值）
+pub fn current_port() -> u16 {
+    BRIDGE_PORT.load(Ordering::SeqCst)
 }
 
 /// 是否运行中
 pub fn is_running() -> bool {
     BRIDGE_RUNNING.load(Ordering::SeqCst)
+}
+
+/// 前端读当前桥接端口（自定义端口后实时变化）
+#[tauri::command]
+pub fn bridge_get_port() -> u16 {
+    current_port()
+}
+
+/// 前端设置自定义桥接端口（写 settings.json，重启应用生效；
+/// 扩展侧用「自动同步端口」探测新端口即可跟随）
+#[tauri::command]
+pub fn bridge_set_port(app: tauri::AppHandle, port: u16) -> Result<(), String> {
+    write_custom_port(&app, port)
 }
 
 async fn handle_download(
@@ -516,22 +574,29 @@ async fn handle_download(
         return Err((StatusCode::BAD_REQUEST, "URL 不能为空".into()));
     }
 
-    match crate::download_accelerator::accel_start(
+    match crate::download_accelerator::accel_start_impl(
         state.app,
         req.url,
         req.file_name,
-        req.save_dir,
+        // 扩展端不允许指定保存目录：统一走应用内「下载位置」设置，
+        // 否则任何本地网页都能借扩展之手把文件写到任意路径
+        None,
         req.max_segments,
+        "bridge",
     )
     .await
     {
         Ok(snap) => Ok(Json(DownloadResponse {
             success: true,
+            file_name: snap.file_name.clone(),
+            save_dir: snap.save_dir.clone(),
             task_id: snap.id,
             error: None,
         })),
         Err(e) => Ok(Json(DownloadResponse {
             success: false,
+            file_name: String::new(),
+            save_dir: String::new(),
             task_id: String::new(),
             error: Some(e),
         })),
@@ -541,7 +606,7 @@ async fn handle_download(
 async fn handle_status() -> Json<BridgeStatus> {
     Json(BridgeStatus {
         running: is_running(),
-        port: BRIDGE_PORT,
+        port: current_port(),
     })
 }
 
@@ -567,7 +632,7 @@ fn cors_layer() -> CorsLayer {
 async fn handle_version() -> Json<serde_json::Value> {
     Json(serde_json::json!({
         "running": is_running(),
-        "port": BRIDGE_PORT,
+        "port": current_port(),
         "app_version": env!("CARGO_PKG_VERSION"),
     }))
 }
@@ -584,7 +649,7 @@ async fn handle_extension() -> Json<ExtensionBridgeInfo> {
     };
     Json(ExtensionBridgeInfo {
         running: is_running(),
-        port: BRIDGE_PORT,
+        port: current_port(),
         app_version: env!("CARGO_PKG_VERSION").to_string(),
         available: cloud.is_some(),
         package: Some(package),
@@ -604,19 +669,22 @@ struct ExtensionPingQuery {
 async fn handle_extension_ping(Query(query): Query<ExtensionPingQuery>) -> Json<serde_json::Value> {
     LAST_EXTENSION_PING_MS.store(now_ms(), Ordering::SeqCst);
     LAST_EXTENSION_PING_PORT.store(
-        u64::from(query.port.unwrap_or(BRIDGE_PORT)),
+        u64::from(query.port.unwrap_or(current_port())),
         Ordering::SeqCst,
     );
     Json(serde_json::json!({
         "ok": true,
-        "port": BRIDGE_PORT,
+        "port": current_port(),
         "app_version": env!("CARGO_PKG_VERSION"),
     }))
 }
 
 /// 下载扩展包到系统下载目录。
 /// 地址一律来自服务器配置（或内置占位），不接受调用方自带的 URL。
+static EXT_DL_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 async fn handle_extension_download() -> Json<ExtensionDownloadResult> {
+    // 下载落盘 → 校验 → 原子换名到一键安装目录：整段互斥，防止并发下载互相覆盖
+    let _guard = EXT_DL_LOCK.lock().await;
     let cloud = fetch_extension_package().await;
     let package = cloud.clone().unwrap_or_else(fallback_package);
     let file_name = file_name_from_url(&package.url);
@@ -626,6 +694,23 @@ async fn handle_extension_download() -> Json<ExtensionDownloadResult> {
             // 服务器给了 sha256 才校验；没给就不谎报"校验通过"
             if !package.sha256.is_empty() {
                 result.verified = result.sha256.eq_ignore_ascii_case(&package.sha256);
+            }
+            // 校验通过的包才进一键安装链（空 sha 的包不复制）：
+            // 「一键安装到浏览器」从固定路径注册外部安装，Downloads 里的
+            // 带版本文件名会随升级漂移，不适合做注册表 path。
+            if result.verified {
+                let dest = extension_install_dir().join("LunathBox-Extension.crx");
+                // 临时文件 + 原子替换：复制中途被读不会拿到半个包
+                let tmp = extension_install_dir().join("LunathBox-Extension.crx.tmp");
+                match std::fs::copy(&result.path, &tmp).and_then(|_| std::fs::rename(&tmp, &dest)) {
+                    Ok(_) => {
+                        log::info!("[Bridge] 扩展包已就位: {}", dest.display());
+                    }
+                    Err(e) => {
+                        log::warn!("[Bridge] 扩展包复制到安装目录失败: {}", e);
+                        let _ = std::fs::remove_file(&tmp);
+                    }
+                }
             }
             Json(result)
         }
@@ -694,6 +779,8 @@ mod tests {
         assert!(!url_allowed("https://lunath.top:9445/x.crx"));
         assert!(!url_allowed("http://lunath.top:8445/x.crx"));
         assert!(!url_allowed(""));
+        // 前缀伪装域名（lunath.top:8445.evil.com）不得绕过
+        assert!(!url_allowed("https://lunath.top:8445.evil.com/x.crx"));
     }
 
     #[test]

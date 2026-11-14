@@ -34,6 +34,7 @@ secrets/
 Lunath_Box_*.exe
 *.apk
 *.msix
+*.crx
 installer/src-tauri/payload.zip
 
 # 编辑器与系统

@@ -1,36 +1,59 @@
 import { useTranslation } from "react-i18next";
+import { LuCheck, LuShieldCheck } from "react-icons/lu";
+import { cx } from "../lib/classNames";
 
 interface StepIndicatorProps {
   currentStep: number;
 }
 
-const steps = [
-  "step_welcome",
-  "step_license",
-  "step_directory",
-  "step_install",
-  "step_finish",
-] as const;
+const STEPS = [
+  { n: 1, key: "step_mode" },
+  { n: 2, key: "step_directory" },
+  { n: 3, key: "step_install" },
+  { n: 4, key: "step_finish" },
+];
 
+/** 左侧常驻步骤栏：编号 + 名称，已完成打勾，当前项高亮并带一条竖线连到下一项。 */
 export default function StepIndicator({ currentStep }: StepIndicatorProps) {
   const { t } = useTranslation();
+  const padded = String(Math.min(4, Math.max(1, currentStep))).padStart(2, "0");
 
   return (
-    <div>
-      {steps.map((stepKey, index) => {
-        const stepNum = index + 1;
-        const isActive = currentStep === stepNum;
-        const isDone = currentStep > stepNum;
+    <aside className="rail">
+      <div className="rail-head">
+        <span className="rail-eyebrow">{t("wizard_label")}</span>
+        <span className="rail-count">
+          {padded}
+          <span className="rail-count-total"> / 04</span>
+        </span>
+      </div>
 
-        return (
-          <div key={stepKey} className={`step-item ${isActive ? "active" : ""} ${isDone ? "done" : ""}`}>
-            <div className="step-number">
-              {isDone ? "✓" : stepNum}
-            </div>
-            <div className="step-label">{t(stepKey)}</div>
-          </div>
-        );
-      })}
-    </div>
+      <ol className="steps">
+        {STEPS.map((item) => {
+          const isActive = currentStep === item.n;
+          const isDone = currentStep > item.n;
+          return (
+            <li
+              key={item.key}
+              className={cx("step", isActive && "is-active", isDone && "is-done")}
+              aria-current={isActive ? "step" : undefined}
+            >
+              <span className="step-dot">
+                {isDone ? <LuCheck size={13} aria-hidden="true" /> : String(item.n).padStart(2, "0")}
+              </span>
+              <span className="step-label">{t(item.key)}</span>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="rail-foot">
+        <span className="rail-note">
+          <LuShieldCheck size={13} aria-hidden="true" />
+          {t("rail_note")}
+        </span>
+        <span className="rail-license">{t("rail_license")}</span>
+      </div>
+    </aside>
   );
 }

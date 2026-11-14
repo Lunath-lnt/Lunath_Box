@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Lunath Box 官方更新日志，完整记录游戏工具箱每个版本的发布内容与发展历程：涵盖硬件监控、显示滤镜、游戏准星、悬浮面板、GPU 改名、DLSS 预设管理等内置工具的新增功能、问题修复与性能优化，助你第一时间了解 v12.7.0 等最新版本的变化，为现代玩家提供稳定好用的电脑游戏辅助体验。">
+  <meta name="description" content="Lunath Box 官方更新日志，完整记录游戏工具箱每个版本的发布内容与发展历程：涵盖硬件监控、显示滤镜、游戏准星、悬浮面板、GPU 改名、DLSS 预设管理等内置工具的新增功能、问题修复与性能优化，助你第一时间了解 最新版本的变化，为现代玩家提供稳定好用的电脑游戏辅助体验。">
   <link rel="icon" href="logo/LunathBoxB.png" type="image/png">
   <link rel="alternate icon" href="favicon.ico" type="image/x-icon">
   <link rel="shortcut icon" href="logo/LunathBoxB.png" type="image/png">
@@ -77,7 +77,7 @@
     <div class="sec-head reveal">
       <div class="sec-eyebrow">Release Log</div>
       <h1 class="sec-title">更新日志</h1>
-      <p class="sec-desc">记录Lunath Box每个版本的发展历程</p>
+      <p class="sec-desc">记录 Lunath Box 每个版本的发展历程</p>
     </div>
 
         <div class="log" id="logList"></div>
@@ -169,7 +169,7 @@
       list.querySelectorAll('.log-dl-btn').forEach(function(b){b.addEventListener('click',function(){var v=b.getAttribute('data-v');var e=data.find(function(x){return x.version===v;});if(e&&e.asset&&e.asset.url)window.location.href=e.asset.url;});});
       if(tp>1){
         var b=[];
-        b.push('<span class="log-pager-label">第'+page+'/'+tp+'页</span>');
+        b.push('<span class="log-pager-label">第 '+page+' / '+tp+' 页</span>');
         b.push('<button class="pg pg-prev" data-p="prev" '+(page<=1?'disabled':'')+' aria-label="上一页"><span class="pg-txt">上一页</span><span class="pg-arr">‹</span></button>');
         for(var i=1;i<=tp;i++)b.push('<button class="pg num'+(i===page?' on':'')+'" data-p="'+i+'">'+i+'</button>');
         b.push('<button class="pg pg-next" data-p="next" '+(page>=tp?'disabled':'')+' aria-label="下一页"><span class="pg-txt">下一页</span><span class="pg-arr">›</span></button>');
@@ -207,7 +207,7 @@
     }).catch(function(){});
   })();
   </script>
-  <script src="assets/dl-nav.js?v=2"></script>
-  <script src="assets/hidden-links.js?v=2"></script>
+  <script src="assets/dl-nav.js?v=2" defer></script>
+  <script src="assets/hidden-links.js?v=2" defer></script>
 </body>
 </html>

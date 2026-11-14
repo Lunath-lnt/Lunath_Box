@@ -813,11 +813,11 @@ fn build_client_inner(
         .tcp_keepalive(Duration::from_secs(60))
         // Redirects — follow up to 30 hops like Chrome
         .redirect(reqwest::redirect::Policy::limited(30))
-        // Timeouts — 15 s is sufficient for initial TCP+TLS handshake;
-        // the stall detector handles mid-transfer
-        // hangs separately.  Shorter timeout lets failed segments retry
-        // faster instead of blocking a worker for 30 s.
-        .connect_timeout(Duration::from_secs(15))
+        // Timeouts — 10 s for initial TCP+TLS handshake（调研 §7-D3：curl 默认 300s、
+        // aria2 60s 都太长；10s 快速失败并进入重试）。IPv6 死路径由 reqwest 底层
+        // hyper-util 内置的 Happy Eyeballs（默认 300ms 后并行 IPv4）兜底。
+        // mid-transfer 停滞由 stall detector 单独处理。
+        .connect_timeout(Duration::from_secs(10))
         // No global timeout — downloads can be very long
         // Connection pool — keep enough idle connections to cover all
         // segments of a multi-segment download so workers reuse warm
@@ -829,7 +829,7 @@ fn build_client_inner(
         // starved the idle pool on many-core hosts, forcing re-handshakes
         // for every segment beyond the 16th.  90 s idle timeout reclaims
         // the extra connections shortly after the download finishes.
-        .pool_idle_timeout(Duration::from_secs(90))
+        .pool_idle_timeout(Duration::from_secs(600))
         .pool_max_idle_per_host(64)
         // Cookies — needed for session-based downloads (Google Drive, etc.).
         // reqwest follows RFC 6265: cookies are scoped to their domain.
@@ -942,9 +942,8 @@ fn build_client_inner(
 // ---------------------------------------------------------------------------
 
 /// Timeout for the probe requests (HEAD / GET Range:0-0).
-/// 15 seconds is sufficient for most servers; the retry mechanism handles
-/// transient failures without making users wait excessively.
-const PROBE_TIMEOUT: Duration = Duration::from_secs(15);
+/// 15 → 10s（15：用户反馈探测等待久）；瞬断靠重试兜底，不让用户干等。
+const PROBE_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Maximum retries for the probe phase (HEAD + GET).
 ///
@@ -960,6 +959,22 @@ const PROBE_MAX_RETRIES: u32 = 3;
 /// Base delay for probe retries (used with exponential backoff).
 const PROBE_RETRY_BASE_DELAY: Duration = Duration::from_secs(1);
 
+/// Full Jitter（调研 §7-E，AWS Exponential Backoff and Jitter）：
+/// sleep = random(0, min(cap, base·2^n))。退化实现：以当前亚秒纳秒做熵源，
+/// 把退避值缩放到 [0, delay) 的近似均匀值，不引入 rand 依赖；避免探测/段
+/// 重试在多任务同时失败时形成对齐的重试风暴。
+pub(crate) fn jittered(delay: Duration) -> Duration {
+    if delay.is_zero() {
+        return delay;
+    }
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.subsec_nanos() as u128)
+        .unwrap_or(0);
+    let scaled = (delay.as_nanos() * nanos) / 1_000_000_000;
+    Duration::from_nanos(scaled.max(1) as u64)
+}
+
 /// Resolve file info with automatic retry on transient failures.
 ///
 /// On Windows, the very first HTTPS request from a new process can fail due to
@@ -970,6 +985,17 @@ pub async fn resolve_file_info(
     url: &str,
     spec: &RequestSpec,
 ) -> Result<FileInfo, DownloadError> {
+    // DNS 预热（调研 §6.2/§7-D1）：Windows DNS 客户端单服务器超时序列最长
+    // ~10s，冷解析是「有概率连不上」的首因。进入探测立即后台预解析填充 OS
+    // DNS 缓存，不阻塞主流程；解析失败也不打断——真正的失败由下方 3 次
+    // 退避重试兜底。结果不直接使用（首连仍走系统解析器，命中热缓存）。
+    if let Ok(u) = url::Url::parse(url)
+        && let Some(host) = u.host_str().map(|h| h.to_string())
+    {
+        tokio::spawn(async move {
+            let _ = tokio::net::lookup_host((host.as_str(), 0)).await;
+        });
+    }
     // Prepare a fallback spec that strips browser-like User-Agent.
     // On the last attempt we use this to avoid Cloudflare JA3-vs-UA mismatch.
     let headers_without_browser_ua: std::collections::HashMap<String, String> = spec
@@ -1028,7 +1054,8 @@ pub async fn resolve_file_info(
                 last_err = Some(e);
                 if attempt + 1 < PROBE_MAX_RETRIES {
                     let delay = PROBE_RETRY_BASE_DELAY * 2u32.saturating_pow(attempt);
-                    tokio::time::sleep(delay).await;
+                    // Full Jitter：多任务同时探测失败时退避不重叠
+                    tokio::time::sleep(jittered(delay)).await;
                 }
             }
         }

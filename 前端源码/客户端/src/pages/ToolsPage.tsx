@@ -280,7 +280,6 @@ function ThirdPartyToolCard({
       console.error("Failed to run tool:", error);
       toast({
         title: t("tools.messages.runFailed"),
-        description: String(error),
         status: "error",
         duration: 3000,
         isClosable: true,
@@ -541,7 +540,8 @@ function OfficialToolSection({
       setCustomSaveError("");
     } catch (e) {
       // 静默失败是这段最难查的地方：条目当场看得见，重启就没了
-      setCustomSaveError(String((e as { message?: string })?.message || e));
+      console.error("Failed to save custom tool:", e);
+      setCustomSaveError("保存失败，请稍后重试");
     }
   }, []);
 

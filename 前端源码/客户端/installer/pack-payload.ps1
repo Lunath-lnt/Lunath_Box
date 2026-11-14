@@ -93,6 +93,16 @@ if (Test-Path $aqRegistryRestore) {
     Write-Host "  [OK] aq_registry_restore/*"
 }
 
+# 10. 浏览器扩展 CRX（14：安装包内置扩展，装完即可在应用内一键启用）
+$crxSrc = Get-ChildItem "$Root\浏览器扩展\LunathBox-Extension-*.crx" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if ($crxSrc) {
+    New-Item -ItemType Directory -Path "$TempDir\resources\extension" -Force | Out-Null
+    Copy-Item $crxSrc.FullName "$TempDir\resources\extension\LunathBox-Extension.crx" -Force
+    Write-Host ("  [OK] extension crx = " + $crxSrc.Name)
+} else {
+    Write-Warning "  [WARN] 浏览器扩展目录里没有 CRX，安装包将不含扩展（应用内仍可云端下载）"
+}
+
 # 7. Flat root files
 $rootFiles = @(
     "nvidiaProfileInspector.exe",

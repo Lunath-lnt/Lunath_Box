@@ -5,8 +5,10 @@ use std::time::Duration;
 
 /// 连点器运行状态
 static RUNNING: AtomicBool = AtomicBool::new(false);
-/// 当前点击键位: 0=左键, 1=右键
+/// 当前点击键位: 0=左键, 1=右键, 2=键盘虚拟键（KEY_VK 生效）
 static BUTTON: AtomicU8 = AtomicU8::new(0);
+/// 键盘模式的虚拟键码（BUTTON==2 时使用）
+static KEY_VK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 /// 点击间隔（毫秒）
 static INTERVAL_MS: AtomicU64 = AtomicU64::new(100);
 /// 点击工作线程句柄
@@ -43,27 +45,51 @@ fn simulate_click() {
     }
 }
 
+/// 6：键盘按键模拟（keybd_event 下压+抬升；扩展到鼠标之外）
+fn simulate_key(vk: u32) {
+    #[cfg(target_os = "windows")]
+    unsafe {
+        use winapi::um::winuser::{keybd_event, KEYEVENTF_KEYUP};
+        keybd_event(vk as u8, 0, 0, 0);
+        keybd_event(vk as u8, 0, KEYEVENTF_KEYUP, 0);
+    }
+}
+
 fn click_loop() {
     // 使用 spin_sleep 保证高频点击时定时精度（std::thread::sleep 误差可达 10ms+）
     let sleeper = spin_sleep::SpinSleeper::default();
     while RUNNING.load(Ordering::SeqCst) {
-        simulate_click();
+        if BUTTON.load(Ordering::SeqCst) == 2 {
+            simulate_key(KEY_VK.load(Ordering::SeqCst));
+        } else {
+            simulate_click();
+        }
         let interval = INTERVAL_MS.load(Ordering::SeqCst).max(1);
         sleeper.sleep(Duration::from_millis(interval));
     }
 }
 
 pub fn get_status() -> AutoClickerStatus {
+    let button = if BUTTON.load(Ordering::SeqCst) == 2 {
+        format!("key:{}", KEY_VK.load(Ordering::SeqCst))
+    } else {
+        current_button_label().to_string()
+    };
     AutoClickerStatus {
         running: RUNNING.load(Ordering::SeqCst),
-        button: current_button_label().to_string(),
+        button,
         interval_ms: INTERVAL_MS.load(Ordering::SeqCst),
     }
 }
 
-/// 更新键位与间隔（运行中也会实时生效）
+/// 更新键位与间隔（运行中也会实时生效）。button 支持 "left"/"right"/"key:<VK 十进制>"
 pub fn update_settings(button: &str, interval_ms: u64) {
-    BUTTON.store(if button == "right" { 1 } else { 0 }, Ordering::SeqCst);
+    if let Some(vk) = button.strip_prefix("key:").and_then(|s| s.parse::<u32>().ok()) {
+        BUTTON.store(2, Ordering::SeqCst);
+        KEY_VK.store(vk, Ordering::SeqCst);
+    } else {
+        BUTTON.store(if button == "right" { 1 } else { 0 }, Ordering::SeqCst);
+    }
     INTERVAL_MS.store(interval_ms.max(1), Ordering::SeqCst);
 }
 

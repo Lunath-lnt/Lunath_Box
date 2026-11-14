@@ -40,6 +40,9 @@ const NvidiaDriverDownloadPage = lazy(() => import("./pages/NvidiaDriverDownload
 const EpicFreePage = lazy(() => import("./pages/EpicFreePage"));
 const SteamPage = lazy(() => import("./pages/SteamPage"));
 const TrayMenuPage = lazy(() => import("./pages/TrayMenuPage"));
+const DlPopupPage = lazy(() => import("./pages/DlPopupPage"));
+const AccelFloatPage = lazy(() => import("./pages/AccelFloatPage"));
+const DownloaderMiniPage = lazy(() => import("./pages/DownloaderMiniPage"));
 const DesktopLyricsPage = lazy(() => import("./pages/DesktopLyricsPage"));
 const VerticalOverlayPage = lazy(() => import("./pages/VerticalOverlayPage"));
 const SensorMonitorPage = lazy(() => import("./pages/SensorMonitorPage"));
@@ -48,7 +51,7 @@ const AppManagerPage = lazy(() => import("./pages/AppManagerPage"));
 const VtxVirtualizationPage = lazy(() => import("./pages/VtxVirtualizationPage"));
 const HiddenFeaturesPage = lazy(() => import("./pages/HiddenFeaturesPage"));
 const AudioEqPage = lazy(() => import("./pages/AudioEqPage"));
-const AutoClickerPage = lazy(() => import("./pages/AutoClickerPage"));
+const AutoclickerPage = lazy(() => import("./pages/AutoclickerPage"));
 const MacroPage = lazy(() => import("./pages/MacroPage"));
 const StartupProcessOptimizePage = lazy(() => import("./pages/GameProcessOptimizePage"));
 const CpuSchedulerPage = lazy(() => import("./pages/CpuSchedulerPage"));
@@ -98,6 +101,7 @@ import { EyeRestOverlay } from "./components/special/eye-rest-overlay";
 const KeyboardTestPage = lazy(() => import("./pages/KeyboardTestPage"));
 const EyeRestPage = lazy(() => import("./pages/EyeRestPage"));
 import { AccelIslandBridge } from "./components/ui/accel-island-bridge";
+import { IS_DEMO_BUILD } from "./lib/build-flags";
 
 /** 启动完成后展示一次开屏广告弹窗（ads 为空时不显示任何内容） */
 function StartupAdHost() {
@@ -109,6 +113,17 @@ function App() {
   const { isStartupComplete } = useAppStartup();
   const location = useLocation();
 
+  // 分体式下载器小窗（--downloader 启动）：不进完整启动流程（无启动页/主布局），
+  // 直接渲染紧凑下载器。后端已把窗口缩成小窗并显示。
+  // 注意：判定必须在所有 hooks 声明之后才能 early-return，否则 hooks 数量在
+  // 第二帧骤减会直接违反 React 规则白屏。
+  const [downloaderMode, setDownloaderMode] = useState<boolean | null>(null);
+  useEffect(() => {
+    invoke<boolean>("is_downloader_mode")
+      .then((v) => setDownloaderMode(Boolean(v)))
+      .catch(() => setDownloaderMode(false));
+  }, []);
+
   // 启动揭示时序：startup(只有启动页，背景与主界面都不挂载)
   //   → bg(初始化彻底完成，先把背景铺出来)
   //   → ui(背景就位，再进入主界面)
@@ -118,10 +133,91 @@ function App() {
     else setPhase("startup");
   }, [isStartupComplete]);
   const enterUi = useCallback(() => setPhase((p) => (p === "bg" ? "ui" : p)), []);
+  // 常驻挂载的首页/工具页：离开 10 分钟后卸载，避免长期驻留导致内存只增不减
+  const [homeMounted, setHomeMounted] = useState(true);
+  const [toolsMounted, setToolsMounted] = useState(true);
+  useEffect(() => {
+    if (location.pathname === "/") {
+      setHomeMounted(true);
+      return;
+    }
+    const t = setTimeout(() => setHomeMounted(false), 10 * 60 * 1000);
+    return () => clearTimeout(t);
+  }, [location.pathname]);
+  useEffect(() => {
+    if (location.pathname === "/tools") {
+      setToolsMounted(true);
+      return;
+    }
+    const t = setTimeout(() => setToolsMounted(false), 10 * 60 * 1000);
+    return () => clearTimeout(t);
+  }, [location.pathname]);
+
+  // 开机自启(--autostart)模式：后端已离屏预热加载本窗口，前端初始化完成后隐藏到托盘，
+  // 复用 minimize_to_tray 正确更新后端可见性并触发 EcoQoS。
+  useEffect(() => {
+    (async () => {
+      try {
+        const autostart = await invoke<boolean>("is_autostart_mode");
+        if (autostart) await invoke("minimize_to_tray");
+      } catch (e) {
+        console.error("autostart hide check failed:", e);
+        // 自愈：自启模式下隐藏偶发失败，2 秒后重试一次
+        const w = window as unknown as { __lunathboxAutostartRetry?: boolean };
+        if (!w.__lunathboxAutostartRetry) {
+          w.__lunathboxAutostartRetry = true;
+          setTimeout(() => {
+            invoke("minimize_to_tray").catch(() => {});
+          }, 2000);
+        }
+      }
+    })();
+  }, []);
+
+  // 白屏兜底心跳（#35）：每 5 秒告诉后端「渲染进程还活着、JS 还跑得动」，并带上页面自报的可见性。
+  // 后端发现窗口可见却 30 秒没心跳（渲染进程崩了 / JS 死循环卡死），就把主窗口 Reload 拉回来。
+  // 必须挂在 early-return 之前：下载器小窗同样跑在 main 窗口里，也要跳心跳，
+  // 否则看门狗会把正常的小窗当成"渲染进程死了"连环自愈。
+  useEffect(() => {
+    const beat = () => {
+      invoke("webview_beat", { pageVisible: document.visibilityState === "visible" }).catch(
+        () => {},
+      );
+    };
+    beat();
+    const timer = window.setInterval(beat, 5000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // ===== 以下为各独立窗口形态的 early-return（全部 hooks 已声明完毕）=====
+
+  // 分体式下载器小窗：判定未回来前先不渲染，避免闪一下完整版启动流程
+  if (downloaderMode === null) {
+    return null;
+  }
+  // 下载器模式下，独立窗口路由（任务弹窗/悬浮窗等）必须照常渲染：
+  // 任务弹窗由后端在下载器模式下同样创建，不能被 mini 页吞掉
+  if (downloaderMode && !location.pathname.startsWith("/dl-popup") && !location.pathname.startsWith("/accel-float")) {
+    return (
+      <Suspense fallback={null}>
+        <DownloaderMiniPage />
+      </Suspense>
+    );
+  }
 
   // Tray menu: render standalone, no main layout
   if (location.pathname === "/tray-menu") {
     return (<Suspense fallback={null}><TrayMenuPage /></Suspense>);
+  }
+
+  // 下载任务弹窗（NDM 式）：每个任务一个独立小窗
+  if (location.pathname === "/dl-popup") {
+    return (<Suspense fallback={null}><DlPopupPage /></Suspense>);
+  }
+
+  // 下载悬浮窗：鼠标穿透聚合条，常驻右下角
+  if (location.pathname === "/accel-float") {
+    return (<Suspense fallback={null}><AccelFloatPage /></Suspense>);
   }
 
   // Desktop lyrics window: render standalone, no main layout
@@ -146,32 +242,6 @@ function App() {
     return (<Suspense fallback={null}><MoodPage /></Suspense>);
   }
 
-  // 开机自启(--autostart)模式：后端已离屏预热加载本窗口，前端初始化完成后隐藏到托盘，
-  // 复用 minimize_to_tray 正确更新后端可见性并触发 EcoQoS。
-  useEffect(() => {
-    (async () => {
-      try {
-        const autostart = await invoke<boolean>("is_autostart_mode");
-        if (autostart) await invoke("minimize_to_tray");
-      } catch (e) {
-        console.error("autostart hide check failed:", e);
-      }
-    })();
-  }, []);
-
-  // 白屏兜底心跳（#35）：每 5 秒告诉后端「渲染进程还活着、JS 还跑得动」，并带上页面自报的可见性。
-  // 后端发现窗口可见却 30 秒没心跳（渲染进程崩了 / JS 死循环卡死），就把主窗口 Reload 拉回来。
-  useEffect(() => {
-    const beat = () => {
-      invoke("webview_beat", { pageVisible: document.visibilityState === "visible" }).catch(
-        () => {},
-      );
-    };
-    beat();
-    const timer = window.setInterval(beat, 5000);
-    return () => window.clearInterval(timer);
-  }, []);
-
   return (
     <MusicProvider>
       <>
@@ -179,23 +249,46 @@ function App() {
             不会出现"啪"地跳一下。主界面依旧只在完全启动成功后挂载。 */}
         {phase !== "ui" && <SplashScreen />}
         {phase === "ui" && <StartupAdHost />}
+        {IS_DEMO_BUILD && (
+          <Box
+            position="fixed"
+            bottom="6px"
+            left="50%"
+            transform="translateX(-50%)"
+            zIndex={10000}
+            px={3}
+            py={1}
+            borderRadius="full"
+            bg="rgba(0,0,0,0.62)"
+            color="white"
+            fontSize="11px"
+            pointerEvents="none"
+            boxShadow="0 4px 16px rgba(0,0,0,0.25)"
+          >
+            演示模式 · 部分操作不会真正执行
+          </Box>
+        )}
         {/* <MiniMusicPlayer /> */}
         <MainLayout phase={phase} onBackgroundReady={enterUi}>
           {/* 主界面在背景就位之后才挂载：启动期不渲染页面树，冷启动明显更稳 */}
           {phase === "ui" && (
           <>
           {/* 主页常驻挂载：路由切换只隐藏、不卸载，避免每次回到主页重新加载硬件信息与快捷启动 */}
+          {homeMounted && (
           <Box display={location.pathname === "/" ? "block" : "none"}>
             <PageErrorBoundary>
               <HomePage />
             </PageErrorBoundary>
           </Box>
+          )}
           {/* 工具页常驻挂载：路由切换只隐藏、不卸载，避免每次进入工具页时各栏目（官方/社区/第三方）重新加载 */}
+          {toolsMounted && (
           <Box display={location.pathname === "/tools" ? "block" : "none"}>
             <PageErrorBoundary>
               <ToolsPage />
             </PageErrorBoundary>
           </Box>
+          )}
           {location.pathname !== "/" && location.pathname !== "/tools" && (
               <PageErrorBoundary resetKey={location.pathname}>
               <Suspense fallback={null}>
@@ -279,7 +372,7 @@ function App() {
                   <Route
                     path="/autoclicker"
                     element={
-                      <AutoClickerPage />
+                      <AutoclickerPage />
                     }
                   />
                   <Route

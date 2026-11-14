@@ -36,13 +36,18 @@ fn get_startup_folder() -> Result<PathBuf, String> {
 /// 必须指定 /rl highest：LunathBox 的 manifest 是 requireAdministrator，
 /// 计划任务以最高权限静默启动，避免开机弹 UAC 导致不自启。
 /// minimized_start 为 true 时追加 --autostart，主程序据此隐藏窗口静默启动。
+/// start_mode = "downloader" 时追加 --downloader：开机只启动分体式下载器
+/// 小窗口（NDM 式），不加载完整主界面。
 #[cfg(windows)]
-fn create_scheduled_task(exe_path: &str, minimized_start: bool) -> Result<(), String> {
-    let run_cmd = if minimized_start {
-        format!("\"{}\" --autostart", exe_path)
-    } else {
-        format!("\"{}\"", exe_path)
-    };
+fn create_scheduled_task(exe_path: &str, minimized_start: bool, start_mode: &str) -> Result<(), String> {
+    let mut args = format!("\"{}\"", exe_path);
+    if start_mode == "downloader" {
+        // 下载器模式本身就是可见的小窗口，--autostart 的"隐藏到托盘"语义不适用
+        args.push_str(" --downloader");
+    } else if minimized_start {
+        args.push_str(" --autostart");
+    }
+    let run_cmd = args;
 
     // /delay 增加约 5 秒启动延迟：登录瞬间桌面合成器/GPU 驱动尚未就绪时，
     // 若立刻以最高权限拉起 WebView2 主窗口，个别机器会出现前端初始化失败、
@@ -179,19 +184,32 @@ fn check_startup_shortcut() -> bool {
 // ========== Tauri Commands ==========
 
 #[tauri::command]
-pub async fn set_lunathbox_auto_start(enable: bool, minimized_start: bool) -> Result<(), String> {
+pub async fn set_lunathbox_auto_start(
+    enable: bool,
+    minimized_start: bool,
+    start_mode: Option<String>,
+) -> Result<(), String> {
     #[cfg(windows)]
     {
+        // start_mode 未传时先沿用计划任务里已有的模式，防止前端漏传把 downloader 覆盖回 full
+        let current_mode = get_lunathbox_auto_start_mode_sync();
+        let mode = start_mode
+            .filter(|m| m == "full" || m == "downloader")
+            .unwrap_or(current_mode);
         if enable {
             let app_path = std::env::current_exe()
                 .map_err(|e| format!("获取程序路径失败: {}", e))?
                 .to_string_lossy()
                 .replace("/", "\\");
 
-            log::info!("准备设置开机自启（计划任务），最小化启动={}", minimized_start);
+            log::info!(
+                "准备设置开机自启（计划任务），最小化启动={}, 启动内容={}",
+                minimized_start,
+                mode
+            );
 
             // 主方案：任务计划程序（管理员静默启动，不弹 UAC）
-            create_scheduled_task(&app_path, minimized_start)?;
+            create_scheduled_task(&app_path, minimized_start, &mode)?;
 
             // 清理旧版方案残留（注册表 Run 键、启动快捷方式），确保只保留一个启动项
             match remove_registry_run() {
@@ -273,6 +291,65 @@ pub async fn check_lunathbox_auto_start() -> Result<bool, String> {
     }
 }
 
+/// 当前自启任务的启动内容："full" = 完整版，"downloader" = 仅下载器。
+/// 从计划任务的 XML 里直接找命令行参数，用户在系统侧改过任务也能如实反映。
+#[tauri::command]
+pub async fn get_lunathbox_auto_start_mode() -> Result<String, String> {
+    #[cfg(windows)]
+    {
+        if !check_scheduled_task() {
+            return Ok("full".to_string());
+        }
+        match exec_hidden("schtasks", &["/query", "/tn", TASK_NAME, "/xml"]) {
+            Ok(output) => {
+                // schtasks /xml 在部分系统输出夹带 NUL，先剥离再匹配，防止误判 full
+                let raw = String::from_utf8_lossy(&output.stdout);
+                let xml: String = raw.chars().filter(|c| *c != '\u{0}').collect();
+                let xml = xml.to_lowercase();
+                if xml.contains("--downloader") {
+                    Ok("downloader".to_string())
+                } else {
+                    Ok("full".to_string())
+                }
+            }
+            Err(e) => {
+                log::warn!("读取自启任务 XML 失败: {}，按完整版处理", e);
+                Ok("full".to_string())
+            }
+        }
+    }
+
+    #[cfg(not(windows))]
+    {
+        Ok("full".to_string())
+    }
+}
+
+/// 同步版：读取当前计划任务的启动内容（供 set_lunathbox_auto_start 内部使用）。
+/// 与 get_lunathbox_auto_start_mode 命令同源：命令版走 async，这里同步阻塞
+/// schtasks 一次（约几十毫秒），换取“漏传参数时不覆盖已有模式”。
+#[cfg(windows)]
+fn get_lunathbox_auto_start_mode_sync() -> String {
+    match exec_hidden("schtasks", &["/query", "/tn", TASK_NAME, "/xml"]) {
+        Ok(output) => {
+            // 同步版同样剥 NUL（schtasks /xml 编码问题防误报）
+            let raw = String::from_utf8_lossy(&output.stdout);
+            let xml: String = raw.chars().filter(|c| *c != '\u{0}').collect();
+            let xml = xml.to_lowercase();
+            if xml.contains("--downloader") {
+                "downloader".to_string()
+            } else {
+                "full".to_string()
+            }
+        }
+        Err(_) => "full".to_string(),
+    }
+}
+
+#[cfg(not(windows))]
+fn get_lunathbox_auto_start_mode_sync() -> String {
+    "full".to_string()
+}
 /// 应用启动时调用：自动清理旧版方案残留（注册表 Run 键、启动快捷方式）
 /// 用于从旧版（Run 键/快捷方式自启）升级到新版（计划任务）时，
 /// 检测到残留即自动删除，确保只保留当前的计划任务启动项。

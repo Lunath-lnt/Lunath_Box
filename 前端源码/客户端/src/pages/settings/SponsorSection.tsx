@@ -12,8 +12,9 @@ interface SponsorItem {
 }
 
 /** 随包内置的两张收款码：服务器配的地址失效时的兜底 */
-const BUNDLED_WECHAT = "/sponsor/wechat.png";
-const BUNDLED_ALIPAY = "/sponsor/alipay.png";
+// 演示站部署在 /demo/ 子路径，绝对路径会 404；用 BASE_URL 前缀（桌面端为 "/"）
+const BUNDLED_WECHAT = `${import.meta.env.BASE_URL}sponsor/wechat.png`;
+const BUNDLED_ALIPAY = `${import.meta.env.BASE_URL}sponsor/alipay.png`;
 
 /**
  * 收款码加载失败的处理。

@@ -1,6 +1,7 @@
 import { Box as ChakraBox, Flex, IconButton, Text, useColorModeValue, Badge, Image, useColorMode } from "@chakra-ui/react";
 import { Home, Wrench, Settings, Cpu, TrendingUp, Package, Music, LayoutGrid, Gamepad2 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { IS_DEMO_BUILD } from "@/lib/build-flags";
 import { useTranslation } from "react-i18next";
 import { useBackground } from "@/contexts/background-context";
 import { useThemeColor } from "@/contexts/theme-color-context";
@@ -64,6 +65,17 @@ interface DragState {
 }
 
 const NAV_ORDER_KEY = "lunathbox_nav_order";
+
+// 12.8.2：旧版"工具推荐/内置工具入口互换"留下的自定义排序缓存一次性清除，
+// 让老用户升级后回到默认顺序（更新日志里承诺过清理）。
+try {
+  if (!localStorage.getItem("lunathbox_nav_order_cleared_v1282")) {
+    localStorage.removeItem(NAV_ORDER_KEY);
+    localStorage.setItem("lunathbox_nav_order_cleared_v1282", "1");
+  }
+} catch {
+  /* localStorage 不可用时忽略 */
+}
 const NAV_DRAG_LONG_PRESS_MS = 300;
 const NAV_DRAG_MOVE_ACTIVATE_PX = 12;
 
@@ -80,6 +92,7 @@ function NavButton({ item, isActive, isDropTarget, hoverBg, iconColor, activeIco
   onNavClick?: (e: React.MouseEvent) => void;
   shouldBlockBurst?: () => boolean;
 }) {
+  const demoNavigate = useNavigate();
   const isCustom = !!item.customIcon || !!item.customIconDark;
   // 文字是否显示完全跟随全局设置（无字模式下不显示文字）；alwaysShowLabel 仅用于控制图标放大
   const showText = showLabel;
@@ -112,6 +125,13 @@ function NavButton({ item, isActive, isDropTarget, hoverBg, iconColor, activeIco
     <Link
       ref={registerRef}
       to={item.path}
+      {...(IS_DEMO_BUILD
+        ? {
+            // 演示站：Link 会用 to 生成 /demo 前缀的 href（自定义 href 会被覆盖），
+            // 主站真实地址改由 title 提供，悬停即可看到，点击仍在演示站内跳转。
+            title: `${window.location.origin}${item.path}`,
+          }
+        : {})}
       className="jelly-bounce-nav-button"
       draggable={false}
       onDragStart={(e) => e.preventDefault()}

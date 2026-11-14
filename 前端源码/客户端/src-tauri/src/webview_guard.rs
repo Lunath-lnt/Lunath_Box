@@ -607,7 +607,18 @@ fn start_rebuild(app: &tauri::AppHandle, reason: &str) {
                 Ok(_) => {
                     // 重建出来的窗口缺接线就麻烦了（点关闭会真退出），所以接线复用同一份
                     crate::main_window::wire_main_window(&app_for_build);
-                    crate::main_window::restore_position(&app_for_build);
+                    if crate::DOWNLOADER_ONLY_MODE.load(std::sync::atomic::Ordering::SeqCst) {
+                        // 下载器小窗白屏自愈：恢复紧凑尺寸，不走主界面的位置/尺寸口径
+                        if let Some(w) = app_for_build.get_webview_window(MAIN_LABEL) {
+                            let _ = w.set_min_size(Some(tauri::LogicalSize::new(720.0, 480.0)));
+                            let _ = w.set_size(tauri::LogicalSize::new(880.0, 560.0));
+                            let _ = w.set_title("Lunath Box 下载器");
+                            let _ = w.center();
+                        }
+                    } else {
+                        crate::main_window::restore_position(&app_for_build);
+                        crate::main_window::enforce_default_physical_size(&app_for_build);
+                    }
                     if let Some(w) = app_for_build.get_webview_window(MAIN_LABEL) {
                         let _ = w.set_skip_taskbar(false);
                         let _ = w.show();

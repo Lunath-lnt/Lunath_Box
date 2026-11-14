@@ -64,6 +64,15 @@ $outputName = "Lunath_Box_$ClientVersion.exe"
 $outputPath = Join-Path $ReleaseDir $outputName
 Copy-Item -LiteralPath $builtExe -Destination $outputPath -Force
 
+# §3.3 交付只保留安装程序: 历史上手工拷进 发布版 的免安装 exe 一律清掉(进回收站, 可还原)。
+# pack-payload.ps1 仍然需要主程序 exe 当载荷, 所以只清交付目录, 不动构建中间产物。
+$staleMain = @(Get-ChildItem -LiteralPath $ReleaseDir -Filter '*_主程序.exe' -File -ErrorAction SilentlyContinue)
+foreach ($stale in $staleMain) {
+    Add-Type -AssemblyName Microsoft.VisualBasic
+    [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($stale.FullName, 'OnlyErrorDialogs', 'SendToRecycleBin')
+    Write-Host ("已移除非交付物(进回收站): " + $stale.Name) -ForegroundColor Yellow
+}
+
 $hash = (Get-FileHash -LiteralPath $outputPath -Algorithm SHA256).Hash
 $size = (Get-Item -LiteralPath $outputPath).Length
 $nl = [Environment]::NewLine
