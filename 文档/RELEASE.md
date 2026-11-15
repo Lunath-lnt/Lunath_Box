@@ -45,3 +45,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File installer/build-release.ps1
 - 安装包：保留上一版 exe 与 SHA；回滚即把云端 `downloads.json` 指回旧包
 - 官网：从 `/root/backups/` 取回被替换文件
 - 源码：`git revert` 对应提交，或切回上一个 tag
+
+## 本版直链（v12.8.5，2026-11-16）
+
+| 用途 | 地址 |
+|---|---|
+| 主链（网盘直链） | https://dl.lunath.top:8445/lzyyx/lunathbox1285 |
+| 备用（GitCode Release） | https://gitcode.com/Lunath/Lunath_Box/releases/download/v12.8.5/Lunath_Box_12.8.5.exe |
+| 官网下载页 | https://lunath.top:8445/download.html |
+| 校验值 | `发布版/SHA256_12.8.5.txt`（66,211,840 字节，sha256 5D6CBA73…B0A7C） |
+
+实测（2026-11-16）：主链 302 → CDN，206 分片可取，Content-Range 总长 66,211,840 与本地一致，文件名 `Lunath_Box_12.8.5.exe`；备用链同为 206，总长一致。
+云端 `downloads.json` 的 `exe_url` 指主链、`mirrors[0].url` 指备用链；`changelog.json` 首条 v12.8.5 带 `asset.size`，下载页「文件大小」由它渲染。

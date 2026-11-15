@@ -5,6 +5,8 @@
 
 ## v12.8.5 · 2026-11-16
 
+> 下载：主链 https://dl.lunath.top:8445/lzyyx/lunathbox1285 ｜ 备用 https://gitcode.com/Lunath/Lunath_Box/releases/download/v12.8.5/Lunath_Box_12.8.5.exe ｜ 66,211,840 字节
+
 - **新增** 设置-外观新增「每行卡片数量」三/四切换，内置工具与系统优化页共用，默认每行 4 个。
 - **新增** 界面字号四档：紧凑、标准、较大、特大，默认标准。
 - **新增** 字体粗细三档：常规、标准、加粗，默认标准。

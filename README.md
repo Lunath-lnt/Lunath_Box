@@ -8,8 +8,13 @@
 
 ## 下载
 
-安装包：`发布版/Lunath_Box_12.8.5.exe`，校验值见 `发布版/SHA256_12.8.5.txt`。
-官网下载页提供主链与备用链（自动探测切换）。
+| | 地址 |
+|---|---|
+| 主链 | https://dl.lunath.top:8445/lzyyx/lunathbox1285 |
+| 备用 | https://gitcode.com/Lunath/Lunath_Box/releases/download/v12.8.5/Lunath_Box_12.8.5.exe |
+| 官网下载页 | https://lunath.top:8445/download.html （主链 10 秒不可达自动切备用） |
+
+安装包本地副本 `发布版/Lunath_Box_12.8.5.exe`（66,211,840 字节），校验值见 `发布版/SHA256_12.8.5.txt`。
 
 ## 目录
 
