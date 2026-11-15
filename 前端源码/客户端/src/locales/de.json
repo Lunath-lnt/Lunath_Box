@@ -1249,7 +1249,21 @@
   },
   "mood": {
     "title": "Stimmung",
-    "connecting": "Verbinde mit lunath.top/love..."
+    "connecting": "Verbinde mit lunath.top/love...",
+    "appSubtitle": "Write down how you feel and read what others share.",
+    "refresh": "Refresh",
+    "share": "Share",
+    "writeTitle": "Right now",
+    "namePlaceholder": "Nickname (optional)",
+    "textPlaceholder": "Write a thought (up to 300 characters)",
+    "submit": "Share mood",
+    "submitted": "Your mood is now on the wall.",
+    "submitOffline": "Could not reach the server.",
+    "submitFailed": "Could not submit. Try again.",
+    "linkCopied": "Link copied.",
+    "offline": "Server unavailable. Showing cached content.",
+    "badData": "The server returned unreadable data.",
+    "empty": "No moods yet. Be the first."
   },
   "builtinTools": {
     "securityCenterDesc": "Port-Listener, Autostart- und hosts-Überwachung, Aufgaben- und WMI-Backdoor-Scan, Erweiterungsprüfung, Baseline sensibler Dateien, neue Prozesse",
@@ -1665,7 +1679,8 @@
         "green": "Grün",
         "red": "Rot",
         "yellow": "Gelb"
-      }
+      },
+      "resetQualityDefaults": "Reset to defaults"
     },
     "sponsorSettings": {
       "title": "Entwickler unterstützen",

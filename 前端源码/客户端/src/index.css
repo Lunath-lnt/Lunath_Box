@@ -1121,3 +1121,47 @@ input.lyrics-vol-slider::-webkit-slider-thumb {
     0 18px 34px -10px rgba(0, 0, 0, 0.62),
     inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
 }
+
+
+/* ============================================================
+   v12.8.5 可调整性：字号 / 字重 / 卡片列数 / 四档动效
+   全部挂在 <html> 的 dataset 上；standard(100%, 500, 4, normal)
+   不覆盖任何旧规则，确保“当前所有配置默认”就是升级前的观感。
+   ============================================================ */
+
+/* 字号：只缩放文字，不改变布局单位，避免整页尺寸失控 */
+:root[data-font-size="compact"] { font-size: 14px; }
+:root[data-font-size="standard"] { font-size: 16px; }
+:root[data-font-size="large"] { font-size: 17.5px; }
+:root[data-font-size="xlarge"] { font-size: 19px; }
+
+/* 字重：只抬高/收敛正文与标题的可见粗细，不动字体族 */
+:root[data-font-weight="regular"] :is(h1,h2,h3,h4,h5,h6) { font-weight: 500 !important; }
+:root[data-font-weight="regular"] :is(button,p,label,span) { font-weight: 400; }
+:root[data-font-weight="standard"] :is(h1,h2,h3,h4,h5,h6) { font-weight: 700; }
+:root[data-font-weight="bold"] :is(h1,h2,h3,h4,h5,h6) { font-weight: 800 !important; }
+:root[data-font-weight="bold"] :is(button,p,label) { font-weight: 550; }
+
+/* 四档动效：normal 即原 standard。 */
+:root[data-motion="max"] .lunathbox-page {
+  animation-duration: 0.54s;
+  animation-timing-function: cubic-bezier(0.16, 0.84, 0.28, 1);
+}
+:root[data-motion="max"] .lunathbox-panel,
+:root[data-motion="max"] .lunathbox-shell { animation-duration: 0.46s; }
+:root[data-motion="max"] .lunathbox-pop,
+:root[data-motion="max"] .chakra-menu__menu-list,
+:root[data-motion="max"] .chakra-popover__popper,
+:root[data-motion="max"] .chakra-tooltip__popper { animation-duration: 0.3s; }
+:root[data-motion="max"] .jelly-bounce-card {
+  transition:
+    filter 0.28s ease-out,
+    box-shadow 0.32s ease-out,
+    border-color 0.32s ease-out,
+    background 0.6s ease !important;
+}
+:root[data-motion="max"] .jelly-bounce-nav-button,
+:root[data-motion="max"] .jelly-bounce-button,
+:root[data-motion="max"] .lunath-window-btn {
+  transition-duration: 0.26s !important;
+}

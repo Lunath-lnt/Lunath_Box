@@ -38,9 +38,9 @@ pub struct SourceStatus {
 }
 
 /// 连接超时：8445 稳定链路 1.5s 内必然完成 TLS 握手
-const CONNECT_TIMEOUT_SECS: u64 = 2;
+const CONNECT_TIMEOUT_SECS: u64 = 4;
 /// 请求总超时
-const REQUEST_TIMEOUT_SECS: u64 = 6;
+const REQUEST_TIMEOUT_SECS: u64 = 12;
 /// 连接池空闲连接保活时间（期间复用同一 TCP/TLS 连接，免重复握手）
 const POOL_IDLE_TIMEOUT_SECS: u64 = 90;
 

@@ -1835,7 +1835,21 @@
   },
   "mood": {
     "title": "Mood",
-    "connecting": "Connecting to lunath.top/love ..."
+    "connecting": "Connecting to lunath.top/love ...",
+    "appSubtitle": "Write down how you feel and read what others share.",
+    "refresh": "Refresh",
+    "share": "Share",
+    "writeTitle": "Right now",
+    "namePlaceholder": "Nickname (optional)",
+    "textPlaceholder": "Write a thought (up to 300 characters)",
+    "submit": "Share mood",
+    "submitted": "Your mood is now on the wall.",
+    "submitOffline": "Could not reach the server.",
+    "submitFailed": "Could not submit. Try again.",
+    "linkCopied": "Link copied.",
+    "offline": "Server unavailable. Showing cached content.",
+    "badData": "The server returned unreadable data.",
+    "empty": "No moods yet. Be the first."
   },
   "builtinTools": {
     "securityCenterDesc": "Port listeners, autostart and hosts tamper watch, scheduled task and WMI backdoor scan, browser extension audit, sensitive file baseline, new process capture",
@@ -2651,7 +2665,8 @@
         "green": "Green",
         "red": "Red",
         "yellow": "Yellow"
-      }
+      },
+      "resetQualityDefaults": "Reset to defaults"
     },
     "networkSettings": {
       "title": "Network Latency Test",

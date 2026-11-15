@@ -391,10 +391,23 @@ export default function CrosshairPage() {
     try {
       const path = await invoke<string | null>("pick_crosshair_image");
       if (path) {
-        updateSetting("custom_image_path", path);
+        // 选完立即切到「自定义图片」并启用。旧实现只写路径，若当前仍是
+        // 程序准星或预设，use_custom_image/style 没有同步，看起来就像没设置成功。
+        await updateSettings({
+          ...settings,
+          use_custom_image: true,
+          style: "Custom",
+          custom_image_path: path,
+        });
       }
     } catch (error) {
       console.error("Failed to pick image:", error);
+      toast({
+        title: t("crosshair.updateFailed") || "无法读取图片",
+        status: "error",
+        duration: 2500,
+        isClosable: true,
+      });
     }
   };
 
@@ -806,7 +819,7 @@ export default function CrosshairPage() {
                   if (!settings.use_custom_image) {
                     lastProceduralStyle.current = settings.style;
                   }
-                  updateSettings({ ...settings, use_custom_image: true, style: "Custom", custom_image_path: null });
+                  void selectImage();
                 }}
                 opacity={settings.use_custom_image && !settings.style.startsWith("Preset_") ? 1 : 0.5}
                 border={settings.use_custom_image && !settings.style.startsWith("Preset_") ? `1px solid ${getActiveColor()}` : "1px solid transparent"}

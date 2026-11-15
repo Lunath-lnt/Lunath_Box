@@ -1,10 +1,10 @@
 {
-  "update_time": "2026-11-13",
+  "update_time": "2026-11-15",
   "follow_latest": true,
-  "exe_url": "https://zl.lunath.top:8445/lzyyx/lunathbox1281",
+  "exe_url": "https://zl.lunath.top:8445/lzyyx/lunathbox1282",
   "zip_url": "",
-  "version": "12.8.1",
-  "date": "2026-11-13",
+  "version": "12.8.2",
+  "date": "2026-11-14",
   "req": "Windows 10 / 11 · x86_64",
   "clone_cmd": "git clone https://gitcode.com/Lunath/Lunath_Box.git\ncd Lunath_Box",
   "repos": [
@@ -14,7 +14,13 @@
       "url": "https://gitcode.com/Lunath/Lunath_Box"
     }
   ],
-  "mirrors": [],
+  "mirrors": [
+    {
+      "name": "GitCode 备用下载",
+      "tag": "备用",
+      "url": "https://gitcode.com/Lunath/Lunath_Box/releases/download/v12.8.2/Lunath_Box_12.8.2.exe"
+    }
+  ],
   "crx_url": "https://zl.lunath.top:8445/lzyyx/lunathboxcrx110",
   "changelog_url": "https://lunath.top:8445/changelog.html"
 }

@@ -10,8 +10,7 @@
    用法:
      window.LunathFloatBar.mount({
        title: '新境', home: 'index.html',
-       modes: [{ id: 'web', label: '官网版', href: '#web' },
-               { id: 'app', label: '程序版', href: '#app' }],
+
        source: '同一内容源',
        download: true,           // 是否显示「极速下载」
        downloadFallback: 'download.html'

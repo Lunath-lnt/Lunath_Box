@@ -7,6 +7,9 @@ import {
   defaultMotionLevel,
   readMotionLevel,
   readShadowLevel,
+  readFontSizeLevel,
+  readFontWeightLevel,
+  readGridColumns,
   applyMotionLevel,
   applyShadowLevel,
   initAppearanceQuality,
@@ -39,7 +42,7 @@ afterEach(() => {
 
 describe("常量与键名", () => {
   it("档位集合与存储键固定", () => {
-    expect(MOTION_LEVELS).toEqual(["off", "standard", "rich"]);
+    expect(MOTION_LEVELS).toEqual(["off", "standard", "rich", "max"]);
     expect(SHADOW_LEVELS).toEqual(["soft", "standard", "bold"]);
     expect(MOTION_KEY).toBe("lunathbox_motion_level");
     expect(SHADOW_KEY).toBe("lunathbox_shadow_level");
@@ -101,13 +104,26 @@ describe("应用档位到 <html> 属性", () => {
     expect(document.documentElement.dataset.shadow).toBe("bold");
   });
 
-  it("initAppearanceQuality 按存档一次性写入两个属性", () => {
+  it("initAppearanceQuality 按存档一次性写入全部属性", () => {
     stubEnv(false);
     ls.set(MOTION_KEY, "off");
     ls.set(SHADOW_KEY, "soft");
     initAppearanceQuality();
     expect(document.documentElement.dataset.motion).toBe("off");
     expect(document.documentElement.dataset.shadow).toBe("soft");
+    expect(document.documentElement.dataset.fontSize).toBe("standard");
+    expect(document.documentElement.dataset.fontWeight).toBe("standard");
+    expect(document.documentElement.dataset.gridColumns).toBe("4");
+  });
+
+  it("v12.8.5 新增档位默认值保持现状", () => {
+    stubEnv(false);
+    expect(readMotionLevel()).toBe("standard");
+    expect(readFontSizeLevel()).toBe("standard");
+    expect(readFontWeightLevel()).toBe("standard");
+    expect(readGridColumns()).toBe("4");
+    applyMotionLevel("max");
+    expect(document.documentElement.dataset.motion).toBe("max");
   });
 });
 

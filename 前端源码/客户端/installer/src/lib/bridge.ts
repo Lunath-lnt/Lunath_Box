@@ -92,11 +92,11 @@ export async function pickDirectory(title: string): Promise<string | null> {
 }
 
 export async function getAppVersion(): Promise<string> {
-  if (demoMode()) return "12.8.2";
+  if (demoMode()) return "12.8.5";
   try {
     return await getVersion();
   } catch {
-    return "12.8.2";
+    return "12.8.5";
   }
 }
 

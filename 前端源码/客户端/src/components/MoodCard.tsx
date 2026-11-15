@@ -5,7 +5,7 @@ import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
 import { FaHeart } from "react-icons/fa6";
 import { invoke } from "@tauri-apps/api/core";
 
-/** 主页「心境」卡片：图标 + 标题 + 介绍，点击打开独立心境窗口（非浏览器） */
+/** 主页「心境」卡片：图标 + 标题 + 介绍，点击打开客户端内的独立心境窗口 */
 export default function MoodCard() {
   const { t } = useTranslation();
   // react-icons 的 color 不经 Chakra 解析，必须用真实色值（token 在浅色下会退化成白色）
@@ -29,7 +29,7 @@ export default function MoodCard() {
             {t("home.mood.title") || "心境"}
           </Text>
           <Text fontSize="xs" color={subTextColor} noOfLines={1}>
-            {t("home.mood.subtitle") || "点击打开心境"}
+            {t("home.mood.subtitle") || "记录此刻，看看心得"}
           </Text>
         </VStack>
       </HStack>

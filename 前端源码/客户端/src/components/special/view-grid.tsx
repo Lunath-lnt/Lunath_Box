@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Box,
   SimpleGrid,
@@ -34,6 +34,7 @@ import { PressTilt } from "./press-tilt";
 import { useBackground } from "@/contexts/background-context";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import { hexToRgba } from "@/lib/color-utils";
+import { readGridColumns } from "@/lib/appearance-quality";
 import type { ViewItem } from "./view-types";
 
 interface ViewGridProps {
@@ -80,7 +81,7 @@ function BetaTag({ color, isDark }: { color: string; isDark: boolean }) {
   );
 }
 
-function SortableGridCard({ tool }: { tool: ViewItem }) {
+function SortableGridCard({ tool, columns }: { tool: ViewItem; columns: 3 | 4 }) {
   const { t } = useTranslation();
   const { liquidGlassEnabled } = useBackground();
   const { config } = useThemeColor();
@@ -223,7 +224,7 @@ function SortableGridCard({ tool }: { tool: ViewItem }) {
   );
 }
 
-function StaticGridCard({ tool }: { tool: ViewItem }) {
+function StaticGridCard({ tool, columns }: { tool: ViewItem; columns: 3 | 4 }) {
   const { t } = useTranslation();
   const { liquidGlassEnabled } = useBackground();
   const { config } = useThemeColor();
@@ -318,6 +319,15 @@ function StaticGridCard({ tool }: { tool: ViewItem }) {
 }
 
 export function ViewGrid({ tools, onReorder }: ViewGridProps) {
+  const [columns, setColumns] = useState<3 | 4>(() => (readGridColumns() === "3" ? 3 : 4));
+  useEffect(() => {
+    const sync = () => setColumns(document.documentElement.dataset.gridColumns === "3" ? 3 : 4);
+    sync();
+    const obs = new MutationObserver(sync);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-grid-columns"] });
+    return () => obs.disconnect();
+  }, []);
+
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: { distance: 8 },
@@ -374,9 +384,9 @@ export function ViewGrid({ tools, onReorder }: ViewGridProps) {
   // Without onReorder, render a simple static grid (no drag-and-drop overhead)
   if (!onReorder) {
     return (
-      <SimpleGrid columns={{ base: 1, sm: 2, md: 3, lg: 4, xl: 4 }} spacing={4} w="full">
+      <SimpleGrid columns={{ base: 1, sm: 2, md: 3, lg: columns, xl: columns }} spacing={4} w="full">
         {tools.map((tool) => (
-          <StaticGridCard key={tool.id} tool={tool} />
+          <StaticGridCard key={tool.id} tool={tool} columns={columns} />
         ))}
       </SimpleGrid>
     );
@@ -395,9 +405,9 @@ export function ViewGrid({ tools, onReorder }: ViewGridProps) {
     >
       <SortableContext items={toolIds} strategy={rectSortingStrategy}>
         <Box ref={containerRef} overflow="hidden" w="full">
-          <SimpleGrid columns={{ base: 1, sm: 2, md: 3, lg: 4, xl: 4 }} spacing={4} w="full">
+          <SimpleGrid columns={{ base: 1, sm: 2, md: 3, lg: columns, xl: columns }} spacing={4} w="full">
             {tools.map((tool) => (
-              <SortableGridCard key={tool.id} tool={tool} />
+              <SortableGridCard key={tool.id} tool={tool} columns={columns} />
             ))}
           </SimpleGrid>
         </Box>

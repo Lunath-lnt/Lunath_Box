@@ -11,7 +11,7 @@ import { useUiStyle } from "@/contexts/ui-style-context";
 import { useFont } from "@/contexts/font-context";
 import { PRESET_COLORS } from "@/lib/color-utils";
 import { CustomColorPicker } from "@/components/special/custom-color-picker";
-import { MOTION_KEY, MOTION_LEVELS, SHADOW_KEY, SHADOW_LEVELS, applyMotionLevel, applyShadowLevel, defaultMotionLevel, pickSaved, readMotionLevel, readShadowLevel, type MotionLevel, type ShadowLevel, } from "@/lib/appearance-quality";
+import { MOTION_KEY, MOTION_LEVELS, SHADOW_KEY, SHADOW_LEVELS, FONT_SIZE_KEY, FONT_SIZE_LEVELS, FONT_WEIGHT_KEY, FONT_WEIGHT_LEVELS, GRID_COLUMNS_KEY, GRID_COLUMNS, applyMotionLevel, applyShadowLevel, applyFontSizeLevel, applyFontWeightLevel, applyGridColumns, defaultMotionLevel, pickSaved, readMotionLevel, readShadowLevel, readFontSizeLevel, readFontWeightLevel, readGridColumns, type MotionLevel, type ShadowLevel, type FontSizeLevel, type FontWeightLevel, type GridColumns } from "@/lib/appearance-quality";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
 import { LiquidGlassButton } from "@/components/special/liquid-glass-button";
 import { ThemeSwitch } from "@/components/special/theme-switch";
@@ -149,14 +149,26 @@ function AppearanceSettings() {
    */
   const [motionLevel, setMotionLevel] = useState<MotionLevel>(readMotionLevel);
   const [shadowLevel, setShadowLevel] = useState<ShadowLevel>(readShadowLevel);
+  const [fontSizeLevel, setFontSizeLevel] = useState<FontSizeLevel>(readFontSizeLevel);
+  const [fontWeightLevel, setFontWeightLevel] = useState<FontWeightLevel>(readFontWeightLevel);
+  const [gridColumnsSetting, setGridColumnsSetting] = useState<GridColumns>(readGridColumns);
   useEffect(() => {
     (async () => {
       const m = pickSaved<MotionLevel>(await store.get<string>(MOTION_KEY), MOTION_KEY, MOTION_LEVELS, defaultMotionLevel());
       const s = pickSaved<ShadowLevel>(await store.get<string>(SHADOW_KEY), SHADOW_KEY, SHADOW_LEVELS, "standard");
+      const fs = pickSaved<FontSizeLevel>(await store.get<string>(FONT_SIZE_KEY), FONT_SIZE_KEY, FONT_SIZE_LEVELS, "standard");
+      const fw = pickSaved<FontWeightLevel>(await store.get<string>(FONT_WEIGHT_KEY), FONT_WEIGHT_KEY, FONT_WEIGHT_LEVELS, "standard");
+      const gc = pickSaved<GridColumns>(await store.get<string>(GRID_COLUMNS_KEY), GRID_COLUMNS_KEY, GRID_COLUMNS, "4");
       setMotionLevel(m);
       setShadowLevel(s);
+      setFontSizeLevel(fs);
+      setFontWeightLevel(fw);
+      setGridColumnsSetting(gc);
       applyMotionLevel(m);
       applyShadowLevel(s);
+      applyFontSizeLevel(fs);
+      applyFontWeightLevel(fw);
+      applyGridColumns(gc);
     })();
   }, []);
   const changeMotionLevel = (next: string) => {
@@ -175,11 +187,89 @@ function AppearanceSettings() {
     localStorage.setItem(SHADOW_KEY, v);
     store.set(SHADOW_KEY, v).then(() => store.save());
   };
+  const resetQualityDefaults = () => {
+    const next = {
+      motion: "standard" as MotionLevel,
+      shadow: "standard" as ShadowLevel,
+      fontSize: "standard" as FontSizeLevel,
+      fontWeight: "standard" as FontWeightLevel,
+      columns: "4" as GridColumns,
+    };
+    setMotionLevel(next.motion);
+    setShadowLevel(next.shadow);
+    setFontSizeLevel(next.fontSize);
+    setFontWeightLevel(next.fontWeight);
+    setGridColumnsSetting(next.columns);
+    applyMotionLevel(next.motion);
+    applyShadowLevel(next.shadow);
+    applyFontSizeLevel(next.fontSize);
+    applyFontWeightLevel(next.fontWeight);
+    applyGridColumns(next.columns);
+    localStorage.setItem(MOTION_KEY, next.motion);
+    localStorage.setItem(SHADOW_KEY, next.shadow);
+    localStorage.setItem(FONT_SIZE_KEY, next.fontSize);
+    localStorage.setItem(FONT_WEIGHT_KEY, next.fontWeight);
+    localStorage.setItem(GRID_COLUMNS_KEY, next.columns);
+    store.set(MOTION_KEY, next.motion);
+    store.set(SHADOW_KEY, next.shadow);
+    store.set(FONT_SIZE_KEY, next.fontSize);
+    store.set(FONT_WEIGHT_KEY, next.fontWeight);
+    store.set(GRID_COLUMNS_KEY, next.columns).then(() => store.save());
+  };
+  const changeFontSizeLevel = (next: string) => {
+    if (!FONT_SIZE_LEVELS.includes(next as FontSizeLevel)) return;
+    const v = next as FontSizeLevel;
+    setFontSizeLevel(v);
+    applyFontSizeLevel(v);
+    localStorage.setItem(FONT_SIZE_KEY, v);
+    store.set(FONT_SIZE_KEY, v).then(() => store.save());
+  };
+  const changeFontWeightLevel = (next: string) => {
+    if (!FONT_WEIGHT_LEVELS.includes(next as FontWeightLevel)) return;
+    const v = next as FontWeightLevel;
+    setFontWeightLevel(v);
+    applyFontWeightLevel(v);
+    localStorage.setItem(FONT_WEIGHT_KEY, v);
+    store.set(FONT_WEIGHT_KEY, v).then(() => store.save());
+  };
+  const changeGridColumns = (next: string) => {
+    if (!GRID_COLUMNS.includes(next as GridColumns)) return;
+    const v = next as GridColumns;
+    setGridColumnsSetting(v);
+    applyGridColumns(v);
+    localStorage.setItem(GRID_COLUMNS_KEY, v);
+    store.set(GRID_COLUMNS_KEY, v).then(() => store.save());
+  };
   const motionOptions = useMemo(
     () => [
       { value: "off", label: t("settings.appearanceSettings.motionOff") },
       { value: "standard", label: t("settings.appearanceSettings.motionStandard") },
       { value: "rich", label: t("settings.appearanceSettings.motionRich") },
+      { value: "max", label: t("settings.appearanceSettings.motionMax") },
+    ],
+    [t]
+  );
+  const fontSizeOptions = useMemo(
+    () => [
+      { value: "compact", label: t("settings.appearanceSettings.fontSizeCompact") },
+      { value: "standard", label: t("settings.appearanceSettings.fontSizeStandard") },
+      { value: "large", label: t("settings.appearanceSettings.fontSizeLarge") },
+      { value: "xlarge", label: t("settings.appearanceSettings.fontSizeXlarge") },
+    ],
+    [t]
+  );
+  const fontWeightOptions = useMemo(
+    () => [
+      { value: "regular", label: t("settings.appearanceSettings.fontWeightRegular") },
+      { value: "standard", label: t("settings.appearanceSettings.fontWeightStandard") },
+      { value: "bold", label: t("settings.appearanceSettings.fontWeightBold") },
+    ],
+    [t]
+  );
+  const gridColumnsOptions = useMemo(
+    () => [
+      { value: "3", label: t("settings.appearanceSettings.gridColumnsThree") },
+      { value: "4", label: t("settings.appearanceSettings.gridColumnsFour") },
     ],
     [t]
   );
@@ -405,6 +495,48 @@ function AppearanceSettings() {
                 </Text>
               </Box>
               <CustomSelect value={shadowLevel} onChange={changeShadowLevel} options={shadowOptions} width="140px" />
+            </HStack>
+            <Divider />
+            <HStack justify="space-between" py={2}>
+              <Box flex={1}>
+                <Text fontSize="sm" color={labelColor} fontWeight="medium">
+                  {t("settings.appearanceSettings.fontSizeLabel")}
+                </Text>
+                <Text fontSize="xs" color={subLabelColor} mt={0.5}>
+                  {t("settings.appearanceSettings.fontSizeDesc")}
+                </Text>
+              </Box>
+              <CustomSelect value={fontSizeLevel} onChange={changeFontSizeLevel} options={fontSizeOptions} width="140px" />
+            </HStack>
+            <Divider />
+            <HStack justify="space-between" py={2}>
+              <Box flex={1}>
+                <Text fontSize="sm" color={labelColor} fontWeight="medium">
+                  {t("settings.appearanceSettings.fontWeightLabel")}
+                </Text>
+                <Text fontSize="xs" color={subLabelColor} mt={0.5}>
+                  {t("settings.appearanceSettings.fontWeightDesc")}
+                </Text>
+              </Box>
+              <CustomSelect value={fontWeightLevel} onChange={changeFontWeightLevel} options={fontWeightOptions} width="140px" />
+            </HStack>
+            <Divider />
+            <HStack justify="space-between" py={2}>
+              <Box flex={1}>
+                <Text fontSize="sm" color={labelColor} fontWeight="medium">
+                  {t("settings.appearanceSettings.gridColumnsLabel")}
+                </Text>
+                <Text fontSize="xs" color={subLabelColor} mt={0.5}>
+                  {t("settings.appearanceSettings.gridColumnsDesc")}
+                </Text>
+              </Box>
+              <CustomSelect value={gridColumnsSetting} onChange={changeGridColumns} options={gridColumnsOptions} width="140px" />
+            </HStack>
+            <Divider />
+            <HStack justify="flex-end" py={2}>
+              <Button size="xs" variant="ghost" onClick={resetQualityDefaults}>
+                {t("settings.appearanceSettings.resetQualityDefaults") || "恢复默认配置"}
+              </Button>
             </HStack>
           </VStack>
         </LiquidGlassCard>

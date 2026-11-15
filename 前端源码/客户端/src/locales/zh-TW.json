@@ -1234,7 +1234,21 @@
   },
   "mood": {
     "title": "心境",
-    "connecting": "正在連線到 lunath.top/love ..."
+    "connecting": "正在連線到 lunath.top/love ...",
+    "appSubtitle": "Write down how you feel and read what others share.",
+    "refresh": "Refresh",
+    "share": "Share",
+    "writeTitle": "Right now",
+    "namePlaceholder": "Nickname (optional)",
+    "textPlaceholder": "Write a thought (up to 300 characters)",
+    "submit": "Share mood",
+    "submitted": "Your mood is now on the wall.",
+    "submitOffline": "Could not reach the server.",
+    "submitFailed": "Could not submit. Try again.",
+    "linkCopied": "Link copied.",
+    "offline": "Server unavailable. Showing cached content.",
+    "badData": "The server returned unreadable data.",
+    "empty": "No moods yet. Be the first."
   },
   "builtinTools": {
     "securityCenterDesc": "連接埠監聽視覺化、啟動項與 Hosts 防篡改、計畫任務與 WMI 後門掃描、瀏覽器擴充權限審計、敏感檔案基線與新行程捕獲",
@@ -1650,7 +1664,8 @@
         "green": "綠色",
         "red": "紅色",
         "yellow": "黃色"
-      }
+      },
+      "resetQualityDefaults": "恢復預設設定"
     },
     "sponsorSettings": {
       "title": "支持開發者",
