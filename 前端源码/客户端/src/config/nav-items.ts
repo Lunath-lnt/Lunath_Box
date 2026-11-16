@@ -1,8 +1,6 @@
-import { Home, Wrench, Settings, Cpu, TrendingUp, Package, Music, LayoutGrid } from "lucide-react";
+import { Home, Wrench, Settings, Cpu, TrendingUp, Package, Music, LayoutGrid, Monitor } from "lucide-react";
 import type { ComponentType } from "react";
 import { IS_STORE_BUILD } from "@/lib/build-flags";
-import deltaForceIconLight from "@/assets/deltaforce-light.webp";
-import deltaForceIconDark from "@/assets/deltaforce-dark.webp";
 import epicGamesIcon from "@/assets/epic-games.webp";
 import steamIconLight from "@/assets/tools/Steam-light.webp";
 import steamIconDark from "@/assets/tools/Steam-dark.webp";
@@ -28,7 +26,7 @@ export const HIDEABLE_NAV_PATHS = [
   "/builtin-tools",
   "/optimization",
   "/music",
-  "/delta-force",
+  "/wallpaper-engine",
   "/steam",
   "/epic-free",
   "/custom",
@@ -64,13 +62,11 @@ export function buildNavItems(t: TFunc): NavItem[] {
     { path: "/optimization", icon: TrendingUp, ariaLabel: t("sidebar.optimization"), shortLabel: "系统优化", group: "优化" },
     { path: "/music", icon: Music, ariaLabel: t("sidebar.music"), shortLabel: "在线音乐", group: "娱乐" },
     {
-      path: "/delta-force",
-      icon: null,
-      customIcon: deltaForceIconLight,
-      customIconDark: deltaForceIconDark,
-      customIconSize: "20px",
-      ariaLabel: t("sidebar.deltaForce"),
-      shortLabel: "三角洲",
+      // v13：三角洲板块下线，这个入口让给桌面动态壁纸
+      path: "/wallpaper-engine",
+      icon: Monitor,
+      ariaLabel: t("sidebar.wallpaperEngine"),
+      shortLabel: "动态壁纸",
       group: "娱乐",
     },
     {

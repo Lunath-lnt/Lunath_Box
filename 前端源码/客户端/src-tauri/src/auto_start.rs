@@ -38,12 +38,16 @@ fn get_startup_folder() -> Result<PathBuf, String> {
 /// minimized_start 为 true 时追加 --autostart，主程序据此隐藏窗口静默启动。
 /// start_mode = "downloader" 时追加 --downloader：开机只启动分体式下载器
 /// 小窗口（NDM 式），不加载完整主界面。
+/// start_mode = "music" 时追加 --music：开机只拉起独立在线音乐窗口，同样不出主界面。
 #[cfg(windows)]
 fn create_scheduled_task(exe_path: &str, minimized_start: bool, start_mode: &str) -> Result<(), String> {
     let mut args = format!("\"{}\"", exe_path);
     if start_mode == "downloader" {
         // 下载器模式本身就是可见的小窗口，--autostart 的"隐藏到托盘"语义不适用
         args.push_str(" --downloader");
+    } else if start_mode == "music" {
+        // 在线音乐模式：只出独立音乐窗口，主窗口保持隐藏
+        args.push_str(" --music");
     } else if minimized_start {
         args.push_str(" --autostart");
     }
@@ -291,7 +295,7 @@ pub async fn check_lunathbox_auto_start() -> Result<bool, String> {
     }
 }
 
-/// 当前自启任务的启动内容："full" = 完整版，"downloader" = 仅下载器。
+/// 当前自启任务的启动内容："full" = 完整版，"downloader" = 仅下载器，"music" = 仅在线音乐。
 /// 从计划任务的 XML 里直接找命令行参数，用户在系统侧改过任务也能如实反映。
 #[tauri::command]
 pub async fn get_lunathbox_auto_start_mode() -> Result<String, String> {
@@ -306,7 +310,10 @@ pub async fn get_lunathbox_auto_start_mode() -> Result<String, String> {
                 let raw = String::from_utf8_lossy(&output.stdout);
                 let xml: String = raw.chars().filter(|c| *c != '\u{0}').collect();
                 let xml = xml.to_lowercase();
-                if xml.contains("--downloader") {
+                // 先判 --music：两种受限模式都必须优先于 full
+                if xml.contains("--music") {
+                    Ok("music".to_string())
+                } else if xml.contains("--downloader") {
                     Ok("downloader".to_string())
                 } else {
                     Ok("full".to_string())
@@ -336,7 +343,9 @@ fn get_lunathbox_auto_start_mode_sync() -> String {
             let raw = String::from_utf8_lossy(&output.stdout);
             let xml: String = raw.chars().filter(|c| *c != '\u{0}').collect();
             let xml = xml.to_lowercase();
-            if xml.contains("--downloader") {
+            if xml.contains("--music") {
+                "music".to_string()
+            } else if xml.contains("--downloader") {
                 "downloader".to_string()
             } else {
                 "full".to_string()

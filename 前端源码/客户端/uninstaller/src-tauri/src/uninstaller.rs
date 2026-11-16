@@ -1,11 +1,83 @@
 use serde::Serialize;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
 use winreg::enums::*;
 use winreg::RegKey;
+
+// ===== 卸载残留清理所需的常量（卸载器是独立 crate，无法引用主程序 src-tauri，
+//        因此这里按 src-tauri 中的同名常量复制一份，改动时两边必须同步） =====
+
+/// 计划任务名（对应 src-tauri/src/auto_start.rs 的 TASK_NAME）。
+/// 开机自启用 schtasks 建计划任务，不删会留下一个指向已删除 exe 的登录任务。
+const SCHEDULED_TASK_NAME: &str = "LunathBox";
+
+/// 需要结束的进程（主程序 + 硬件监控子进程）
+const APP_PROCESS_NAMES: &[&str] = &["lunathbox.exe", "LunathBoxMonitor.exe"];
+
+/// 随包分发的浏览器扩展 id（对应 installer 的 EXTENSION_ID，与扩展 manifest 的 key 一致）
+const BROWSER_EXTENSION_ID: &str = "edmkffcbijnhfjanpnnpifdgfkfgbini";
+
+/// 安装器写入 ExtensionInstallAllowlist 的四家浏览器策略根键（HKCU）
+const BROWSER_POLICY_KEYS: &[&str] = &[
+    r"Software\Policies\Microsoft\Edge",
+    r"Software\Policies\Google\Chrome",
+    r"Software\Policies\BraveSoftware\Brave",
+    r"Software\Policies\Vivaldi",
+];
+
+/// 安装器写入外部安装表的四家浏览器扩展键（HKCU）
+const BROWSER_EXTENSION_KEYS: &[&str] = &[
+    r"Software\Microsoft\Edge\Extensions",
+    r"Software\Google\Chrome\Extensions",
+    r"Software\BraveSoftware\Brave\Extensions",
+    r"Software\Vivaldi\Extensions",
+];
+
+/// 本产品在 HKLM\SOFTWARE\Classes 下登记的右键菜单项（对应 src-tauri/src/context_menu.rs
+/// 的 APP_CONTEXT_MENU_ENTRIES）：(相对路径, 默认值 CLSID)
+const CONTEXT_MENU_ENTRIES: &[(&str, &str)] = &[
+    (
+        r"AllFilesystemObjects\shellex\ContextMenuHandlers\Copy To",
+        "{C2FBB630-2971-11D1-A18C-00C04FD75D13}",
+    ),
+    (
+        r"AllFilesystemObjects\shellex\ContextMenuHandlers\Move To",
+        "{C2FBB631-2971-11D1-A18C-00C04FD75D13}",
+    ),
+];
+
+/// 「隐藏右键菜单项」功能的旁路备份键（HKCR 下），卸载时要把里面的 verb 还原回 shell
+const CONTEXT_MENU_SHELL_HIDDEN_ROOTS: &[&str] = &[
+    "*",
+    "Directory",
+    r"Directory\Background",
+    "Drive",
+    "AllFilesystemObjects",
+];
+
+
+/// 本产品可导入的内置电源计划显示名（对应 src-tauri/src/optimization/power_plans.rs
+/// 的 BUILTIN_POWER_PLAN_IDS 经 get_builtin_plan_metadata 得到的显示名）
+const BUILTIN_POWER_PLAN_NAMES: &[&str] = &[
+    "ACMEPCAMD",
+    "AMD电源计划",
+    "ggOS Desktop Gaming",
+    "Intel大核心电源计划",
+    "PowerX v2",
+    "卓越性能",
+];
+
+/// 音频 EQ 虚拟声卡的服务名（对应 src-tauri/src/audio_eq.rs 的 FXVAD_SERVICE）
+const FXVAD_SERVICE: &str = "FXVAD";
+
+/// 卸载后可能残留的驱动文件（驱动未加载时才可安全删除）
+const DRIVER_RESIDUE_FILES: &[(&str, &str)] = &[
+    (r"C:\Windows\System32\drivers\fxvad.sys", FXVAD_SERVICE),
+    (r"C:\Windows\System32\drivers\pawnio.sys", "PawnIO"),
+];
 
 #[derive(Serialize)]
 pub struct UninstallInfo {
@@ -102,33 +174,475 @@ pub fn get_install_info() -> Result<UninstallInfo, String> {
     })
 }
 
+// ===== 卸载清理辅助函数 =====
+
+/// 隐藏窗口执行命令（失败返回 Err，不静默吞掉）
+fn exec_hidden(cmd: &str, args: &[&str]) -> Result<std::process::Output, String> {
+    #[cfg(target_os = "windows")]
+    {
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        Command::new(cmd)
+            .args(args)
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .map_err(|e| format!("执行 {} 失败: {}", cmd, e))
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Command::new(cmd)
+            .args(args)
+            .output()
+            .map_err(|e| format!("执行 {} 失败: {}", cmd, e))
+    }
+}
+
+/// 通过 cmd + chcp 65001 调 powercfg，避免中文计划名乱码（与主程序一致）
+fn run_powercfg(args: &[&str]) -> Option<std::process::Output> {
+    let cmdline = format!("chcp 65001 >nul && powercfg {}", args.join(" "));
+    exec_hidden("cmd", &["/C", &cmdline]).ok()
+}
+
+/// 注册表键是否存在（不存在/无权限都返回 false，不视作失败）
+fn reg_key_exists(root: RegKey, path: &str) -> bool {
+    root.open_subkey_with_flags(path, KEY_READ).is_ok()
+}
+
+/// 结束主程序与监控进程：不结束会因文件占用导致程序文件删不干净
+fn stop_running_processes(failures: &mut Vec<String>) {
+    for name in APP_PROCESS_NAMES {
+        // taskkill 在"进程本来就不存在"时也返回非 0，这不算失败，只看是否启动成功
+        if let Err(e) = exec_hidden("taskkill", &["/f", "/im", name]) {
+            failures.push(format!("结束进程 {} 失败: {}", name, e));
+        }
+    }
+    std::thread::sleep(std::time::Duration::from_millis(800));
+}
+
+/// 删除开机自启的计划任务（先 query 判断是否存在，避免把"任务不存在"误报成失败）
+fn remove_scheduled_task(failures: &mut Vec<String>) {
+    let exists = exec_hidden("schtasks", &["/query", "/tn", SCHEDULED_TASK_NAME])
+        .map(|o| o.status.success())
+        .unwrap_or(false);
+    if !exists {
+        return;
+    }
+    match exec_hidden("schtasks", &["/delete", "/tn", SCHEDULED_TASK_NAME, "/f"]) {
+        Ok(out) if out.status.success() => {}
+        Ok(out) => {
+            let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            let detail = if stderr.is_empty() { stdout } else { stderr };
+            failures.push(format!("删除计划任务 {} 失败: {}", SCHEDULED_TASK_NAME, detail));
+        }
+        Err(e) => failures.push(format!("删除计划任务 {} 失败: {}", SCHEDULED_TASK_NAME, e)),
+    }
+}
+
+/// 用户启动文件夹路径（与 src-tauri/src/auto_start.rs 的 get_startup_folder 一致）
+fn get_startup_folder() -> Option<PathBuf> {
+    dirs::config_dir().map(|p| {
+        p.join("Microsoft")
+            .join("Windows")
+            .join("Start Menu")
+            .join("Programs")
+            .join("Startup")
+    })
+}
+
+/// 删除启动文件夹里的自启快捷方式（旧版方案遗留的 Startup\LunathBox.lnk）
+fn remove_startup_shortcut(failures: &mut Vec<String>) {
+    let Some(startup) = get_startup_folder() else {
+        failures.push("无法定位用户启动文件夹，启动项快捷方式未清理".to_string());
+        return;
+    };
+    for name in ["LunathBox.lnk", "Lunath Box.lnk"] {
+        let lnk = startup.join(name);
+        if lnk.is_file() {
+            if let Err(e) = fs::remove_file(&lnk) {
+                failures.push(format!("删除启动快捷方式 {} 失败: {}", lnk.display(), e));
+            }
+        }
+    }
+}
+
+/// 补漏删除快捷方式：用户开始菜单、公共桌面，以及公共开始菜单下的 Lunath Box 文件夹。
+/// 既有 delete_shortcut 只覆盖「公共开始菜单 + 用户桌面」，这里补齐其余位置。
+fn remove_extra_shortcuts(failures: &mut Vec<String>) {
+    let mut dirs_to_scan: Vec<PathBuf> = Vec::new();
+    if let Some(data) = dirs::data_dir() {
+        dirs_to_scan.push(
+            data.join("Microsoft")
+                .join("Windows")
+                .join("Start Menu")
+                .join("Programs"),
+        );
+    }
+    if let Ok(public) = std::env::var("PUBLIC") {
+        dirs_to_scan.push(PathBuf::from(public).join("Desktop"));
+    }
+    for dir in dirs_to_scan {
+        for name in ["Lunath Box.lnk", "LunathBox.lnk"] {
+            let lnk = dir.join(name);
+            if lnk.is_file() {
+                if let Err(e) = fs::remove_file(&lnk) {
+                    failures.push(format!("删除快捷方式 {} 失败: {}", lnk.display(), e));
+                }
+            }
+        }
+    }
+    if let Ok(pd) = std::env::var("ProgramData") {
+        let folder = PathBuf::from(pd)
+            .join("Microsoft")
+            .join("Windows")
+            .join("Start Menu")
+            .join("Programs")
+            .join("Lunath Box");
+        if folder.is_dir() {
+            if let Err(e) = fs::remove_dir_all(&folder) {
+                failures.push(format!("删除开始菜单文件夹 {} 失败: {}", folder.display(), e));
+            }
+        }
+    }
+}
+
+/// 删除 HKCU 下四家浏览器的扩展白名单值与外部安装表（按本产品扩展 id 精确删值）
+fn cleanup_browser_extension(failures: &mut Vec<String>) {
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+
+    for base in BROWSER_POLICY_KEYS {
+        let allow = format!(r"{}\ExtensionInstallAllowlist", base);
+        let Ok(key) = hkcu.open_subkey_with_flags(&allow, KEY_READ | KEY_SET_VALUE) else {
+            continue;
+        };
+        // 只删值等于本产品扩展 id 的条目，用户自己配的白名单不动
+        let ours: Vec<String> = key
+            .enum_values()
+            .filter_map(|v| v.ok())
+            .filter(|(_, val)| val.bytes == BROWSER_EXTENSION_ID.as_bytes())
+            .map(|(name, _)| name)
+            .collect();
+        for name in &ours {
+            if let Err(e) = key.delete_value(name) {
+                failures.push(format!("删除浏览器策略 {}\\{} 失败: {}", allow, name, e));
+            }
+        }
+        drop(key);
+        // 本产品写入的值已删完且白名单已空 → 连空壳键一起删，不留痕迹
+        if !ours.is_empty() {
+            let empty = hkcu
+                .open_subkey_with_flags(&allow, KEY_READ)
+                .ok()
+                .map(|k| k.enum_values().filter_map(|v| v.ok()).next().is_none())
+                .unwrap_or(false);
+            if empty {
+                if let Err(e) = hkcu.delete_subkey(&allow) {
+                    failures.push(format!("删除空策略键 {} 失败: {}", allow, e));
+                }
+            }
+        }
+    }
+
+    for base in BROWSER_EXTENSION_KEYS {
+        let ext = format!(r"{}\{}", base, BROWSER_EXTENSION_ID);
+        if let Err(e) = hkcu.delete_subkey_all(&ext) {
+            // 键本来就不存在（os error 2）视为已清理
+            if e.raw_os_error() != Some(2) {
+                failures.push(format!("删除扩展注册 {} 失败: {}", ext, e));
+            }
+        }
+    }
+}
+
+/// 删除 HKCU 下的 Lunath 卸载登记项（部分安装方式只写 HKCU，不写 HKLM）
+fn cleanup_user_uninstall_entries(failures: &mut Vec<String>) {
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let base = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
+    let Ok(uninstall) = hkcu.open_subkey_with_flags(base, KEY_ALL_ACCESS) else {
+        return;
+    };
+    let targets: Vec<String> = uninstall
+        .enum_keys()
+        .flatten()
+        .filter(|name| name.to_lowercase().contains("lunath"))
+        .collect();
+    for name in targets {
+        if let Err(e) = uninstall.delete_subkey_all(&name) {
+            failures.push(format!("删除 HKCU 卸载登记 {} 失败: {}", name, e));
+        }
+    }
+}
+
+/// 删除本产品登记的 HKLM\SOFTWARE\Classes 右键菜单项，并还原 shell_hidden 备份
+fn cleanup_context_menu(failures: &mut Vec<String>) {
+    match RegKey::predef(HKEY_LOCAL_MACHINE)
+        .open_subkey_with_flags(r"SOFTWARE\Classes", KEY_ALL_ACCESS)
+    {
+        Ok(classes) => {
+            for (sub, clsid) in CONTEXT_MENU_ENTRIES {
+                let (parent, leaf) = match sub.rfind('\\') {
+                    Some(p) => (&sub[..p], &sub[p + 1..]),
+                    None => ("", *sub),
+                };
+                let parent_key = match parent.is_empty() {
+                    true => RegKey::predef(HKEY_LOCAL_MACHINE)
+                        .open_subkey_with_flags(r"SOFTWARE\Classes", KEY_ALL_ACCESS),
+                    false => classes.open_subkey_with_flags(parent, KEY_ALL_ACCESS),
+                };
+                let Ok(parent_key) = parent_key else {
+                    continue; // 父键不存在 → 没有登记过
+                };
+                // 精确判定：默认值仍是本产品的 CLSID 才删，避免误删第三方同名项
+                let is_ours = parent_key
+                    .open_subkey_with_flags(leaf, KEY_READ)
+                    .ok()
+                    .and_then(|k| k.get_value::<String, _>("").ok())
+                    .map(|v| v.eq_ignore_ascii_case(clsid))
+                    .unwrap_or(false);
+                if !is_ours {
+                    continue;
+                }
+                if let Err(e) = parent_key.delete_subkey_all(leaf) {
+                    failures.push(format!("删除右键菜单项 {} 失败: {}", sub, e));
+                }
+            }
+        }
+        Err(e) => failures.push(format!("打开 HKLM SOFTWARE Classes 失败: {}", e)),
+    }
+
+    // 还原「隐藏右键菜单项」造成的旁路备份，否则用户被隐藏的项永久回不来
+    let root = RegKey::predef(HKEY_CLASSES_ROOT);
+    for assoc in CONTEXT_MENU_SHELL_HIDDEN_ROOTS {
+        let hidden_path = format!(r"{}\shell_hidden", assoc);
+        let shell_path = format!(r"{}\shell", assoc);
+        let Ok(hidden) = root.open_subkey_with_flags(&hidden_path, KEY_READ) else {
+            continue;
+        };
+        let verbs: Vec<String> = hidden.enum_keys().flatten().collect();
+        drop(hidden);
+        if verbs.is_empty() {
+            let _ = root.delete_subkey_all(&hidden_path);
+            continue;
+        }
+        if let Err(e) = root.create_subkey(&shell_path) {
+            failures.push(format!("还原右键菜单项失败（无法打开 {}）: {}", shell_path, e));
+            continue;
+        }
+        for verb in verbs {
+            let src = format!(r"{}\{}", hidden_path, verb);
+            let dst = format!(r"{}\{}", shell_path, verb);
+            if reg_key_exists(RegKey::predef(HKEY_CLASSES_ROOT), &dst) {
+                let _ = root.delete_subkey_all(&dst);
+            }
+            if let Err(e) = copy_key(&root, &src, &dst) {
+                failures.push(format!("还原右键菜单项 {} 失败: {}", verb, e));
+            } else {
+                let _ = root.delete_subkey_all(&src);
+            }
+        }
+        let _ = root.delete_subkey_all(&hidden_path);
+    }
+}
+
+/// 递归复制注册表键（winreg 的 copy_tree 只复制值不复制子键，这里自行递归）
+fn copy_key(root: &RegKey, src_path: &str, dst_path: &str) -> Result<(), String> {
+    let src = root
+        .open_subkey_with_flags(src_path, KEY_READ)
+        .map_err(|e| e.to_string())?;
+    let (dst, _) = root.create_subkey(dst_path).map_err(|e| e.to_string())?;
+    for (name, value) in src.enum_values().filter_map(|v| v.ok()) {
+        let _ = dst.set_raw_value(&name, &value);
+    }
+    for child in src.enum_keys().flatten() {
+        copy_key(root, &format!(r"{}\{}", src_path, child), &format!(r"{}\{}", dst_path, child))?;
+    }
+    Ok(())
+}
+
+/// 从 powercfg 输出行里提取 GUID（与主程序 optimization/power_plans.rs 同一判据）
+fn extract_power_guid(line: &str) -> Option<String> {
+    for part in line.split_whitespace() {
+        let segs: Vec<&str> = part.split('-').collect();
+        if segs.len() == 5
+            && segs[0].len() == 8
+            && segs[1].len() == 4
+            && segs[2].len() == 4
+            && segs[3].len() == 4
+            && segs[4].len() == 12
+            && segs.iter().all(|s| s.chars().all(|c| c.is_ascii_hexdigit()))
+        {
+            return Some(part.to_string());
+        }
+    }
+    None
+}
+
+/// 检测并删除残留的内置电源计划，返回 (已删除数, 残留描述)。
+/// 活动计划 powercfg 不允许删除，此时不擅自改用户的电源设置，只如实报告。
+fn cleanup_power_plans() -> (usize, Vec<String>) {
+    let mut removed = 0usize;
+    let mut left: Vec<String> = Vec::new();
+    let Some(out) = run_powercfg(&["/list"]) else {
+        return (0, left);
+    };
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let Some(guid) = extract_power_guid(trimmed) else {
+            continue;
+        };
+        let after = trimmed
+            .find(&guid)
+            .map(|p| &trimmed[p + guid.len()..])
+            .unwrap_or("");
+        let name = after
+            .trim()
+            .trim_start_matches('(')
+            .trim_end_matches(')')
+            .trim()
+            .to_string();
+        if !BUILTIN_POWER_PLAN_NAMES.iter().any(|w| name.contains(w)) {
+            continue;
+        }
+        if trimmed.contains('*') {
+            left.push(format!("{}（正在使用，需手动切换电源计划后再删）", name));
+            continue;
+        }
+        match run_powercfg(&["/delete", &guid]) {
+            Some(o) if o.status.success() => removed += 1,
+            _ => left.push(name),
+        }
+    }
+    (removed, left)
+}
+
+/// 检测残留驱动：服务已不存在、只剩文件的直接删；
+/// 服务仍在的只提示（强行删服务会留下坏掉的设备节点，属于危险操作）。
+fn cleanup_drivers() -> Vec<String> {
+    let mut left: Vec<String> = Vec::new();
+
+    if reg_key_exists(
+        RegKey::predef(HKEY_LOCAL_MACHINE),
+        &format!(r"SYSTEM\CurrentControlSet\Services\{}", FXVAD_SERVICE),
+    ) {
+        left.push(format!(
+            "音频 EQ 虚拟声卡驱动服务 {} 仍在（请先在音频均衡器里卸载驱动，或重启后手动清理）",
+            FXVAD_SERVICE
+        ));
+    }
+
+    let pawnio = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO";
+    if reg_key_exists(RegKey::predef(HKEY_LOCAL_MACHINE), pawnio)
+        || reg_key_exists(
+            RegKey::predef(HKEY_LOCAL_MACHINE),
+            r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO",
+        )
+    {
+        left.push("检测到 PawnIO 驱动仍在（传感器功能使用，可能被其他软件共用，未自动卸载）".to_string());
+    }
+
+    for (file, service) in DRIVER_RESIDUE_FILES {
+        let p = Path::new(file);
+        if !p.is_file() {
+            continue;
+        }
+        let service_left = reg_key_exists(
+            RegKey::predef(HKEY_LOCAL_MACHINE),
+            &format!(r"SYSTEM\CurrentControlSet\Services\{}", service),
+        );
+        if service_left {
+            continue; // 服务在用，文件不能删
+        }
+        if let Err(e) = fs::remove_file(p) {
+            left.push(format!("遗留驱动文件 {} 删除失败: {}", file, e));
+        }
+    }
+
+    left
+}
+
 #[tauri::command]
 pub fn start_uninstall() -> Result<UninstallProgress, String> {
     let exe_path = std::env::current_exe().map_err(|e| format!("获取路径失败: {}", e))?;
-    // 安装目录以注册表为准，并强制校验目录内确有 lunathbox.exe，避免误删其他软件目录
-    let install_dir = resolve_install_dir(true)?;
 
-    // 1. Delete all files recursively (except self)
-    delete_directory_contents(&install_dir, &exe_path)?;
+    // 失败项与残留项分开统计：
+    // - failures：真的没删掉/没清干净 → 不允许报"卸载完成/100%"
+    // - residue ：检测到但仍需用户手动处理的残留（活动电源计划、在用驱动）→ 提示
+    let mut failures: Vec<String> = Vec::new();
+    let mut residue: Vec<String> = Vec::new();
 
-    // 1b. Delete user data directories (entire tree, no per-file logging)
-    delete_user_data_dirs();
+    // 安装目录以注册表为准；若 lunathbox.exe 已被上一轮卸载删掉则降级为只做关键目录护栏，
+    // 否则重跑卸载会在第一步就中止，残留永远清不掉
+    let install_dir = match resolve_install_dir(true) {
+        Ok(d) => d,
+        Err(e) => {
+            let d = resolve_install_dir(false)?;
+            residue.push(format!("未找到 lunathbox.exe（{}），已跳过程序文件强校验继续清理", e));
+            d
+        }
+    };
 
-    // 2. Delete Start Menu shortcut
-    delete_shortcut("Lunath Box", "StartMenu")
-        .map_err(|e| eprintln!("删除开始菜单快捷方式失败: {}", e)).ok();
+    // 0. 先结束主程序与监控进程，避免 exe/dll 被占用导致文件删不干净
+    stop_running_processes(&mut failures);
 
-    // 3. Delete Desktop shortcut
-    delete_shortcut("Lunath Box", "Desktop")
-        .map_err(|e| eprintln!("删除桌面快捷方式失败: {}", e)).ok();
+    // 1. 删除安装目录内容（除自身）：失败逐条记录，不再用 let _ 吞错
+    delete_directory_contents(&install_dir, &exe_path, &mut failures);
 
-    // 4. Delete registry entry
-    unregister_uninstall()
-        .map_err(|e| eprintln!("删除注册表项失败: {}", e)).ok();
+    // 1b. 删除用户数据目录
+    delete_user_data_dirs(&mut failures);
+
+    // 2. 删除开机自启：计划任务 LunathBox + 启动文件夹快捷方式
+    remove_scheduled_task(&mut failures);
+    remove_startup_shortcut(&mut failures);
+
+    // 3. 快捷方式：公共开始菜单 + 用户桌面（沿用既有实现），再补漏用户开始菜单/公共桌面
+    if let Err(e) = delete_shortcut("Lunath Box", "StartMenu") {
+        failures.push(format!("删除开始菜单快捷方式失败: {}", e));
+    }
+    if let Err(e) = delete_shortcut("Lunath Box", "Desktop") {
+        failures.push(format!("删除桌面快捷方式失败: {}", e));
+    }
+    remove_extra_shortcuts(&mut failures);
+
+    // 4. 注册表：HKLM 卸载登记、HKCU 卸载登记、浏览器扩展策略、右键菜单项
+    if let Err(e) = unregister_uninstall() {
+        failures.push(format!("删除注册表项失败: {}", e));
+    }
+    cleanup_user_uninstall_entries(&mut failures);
+    cleanup_browser_extension(&mut failures);
+    cleanup_context_menu(&mut failures);
+
+    // 5. 电源计划与驱动：能安全删的删掉，删不掉的如实提示
+    let (plans_removed, plans_left) = cleanup_power_plans();
+    if plans_removed > 0 {
+        eprintln!("[uninstall] 已删除残留电源计划 {} 个", plans_removed);
+    }
+    residue.extend(plans_left);
+    residue.extend(cleanup_drivers());
+
+    // 6. 只要有删除失败就不报"卸载完成/100%"：把失败清单返回给界面
+    if !failures.is_empty() {
+        return Err(format!(
+            "卸载未完全成功，共 {} 项失败：\n{}\n\n请关闭 Lunath Box 后重新运行卸载程序重试。",
+            failures.len(),
+            failures.join("\n")
+        ));
+    }
+
+    let mut message = "卸载完成".to_string();
+    if !residue.is_empty() {
+        message.push_str(&format!(
+            "（{} 项残留需手动处理：{}）",
+            residue.len(),
+            residue.join("；")
+        ));
+    }
 
     Ok(UninstallProgress {
         percent: 100,
-        message: "卸载完成".to_string(),
+        message,
         done: true,
     })
 }
@@ -181,37 +695,53 @@ F.DeleteFolder "{}", True
     Ok(())
 }
 
-fn delete_directory_contents(dir: &Path, exclude: &Path) -> Result<(), String> {
+/// 删除安装目录下除自身以外的全部内容。
+/// 改：原先用 let _ 吞掉删除错误，导致"卸载完成"但文件还在；
+/// 现在逐条把失败原因收集到 failures，交给 start_uninstall 决定是否允许报成功。
+fn delete_directory_contents(dir: &Path, exclude: &Path, failures: &mut Vec<String>) {
     if !dir.exists() {
-        return Ok(());
+        return;
     }
 
-    let entries = fs::read_dir(dir)
-        .map_err(|e| format!("无法读取目录: {}", e))?;
+    let entries = match fs::read_dir(dir) {
+        Ok(e) => e,
+        Err(e) => {
+            failures.push(format!("无法读取目录 {}: {}", dir.display(), e));
+            return;
+        }
+    };
 
     for entry in entries {
-        let entry = entry.map_err(|e| format!("读取目录项失败: {}", e))?;
+        let entry = match entry {
+            Ok(e) => e,
+            Err(e) => {
+                failures.push(format!("读取目录项失败: {}", e));
+                continue;
+            }
+        };
         let path = entry.path();
 
         if path == exclude {
             continue;
         }
 
-        if path.is_dir() {
-            let _ = fs::remove_dir_all(&path);
+        let result = if path.is_dir() {
+            fs::remove_dir_all(&path)
         } else {
-            let _ = fs::remove_file(&path);
+            fs::remove_file(&path)
+        };
+        if let Err(e) = result {
+            failures.push(format!("删除 {} 失败: {}", path.display(), e));
         }
     }
-
-    Ok(())
 }
 
 /// 直接删除整个用户数据目录树（不逐文件枚举），避免 EBWebView 等上千个小文件逐个删。
-fn delete_user_data_dirs() {
+fn delete_user_data_dirs(failures: &mut Vec<String>) {
     let local_appdata = std::env::var("LOCALAPPDATA").unwrap_or_default();
     let appdata = std::env::var("APPDATA").unwrap_or_default();
     if local_appdata.is_empty() || appdata.is_empty() {
+        failures.push("无法定位用户数据目录（APPDATA/LOCALAPPDATA 为空）".to_string());
         return;
     }
     let targets = [
@@ -223,7 +753,10 @@ fn delete_user_data_dirs() {
     for t in &targets {
         let p = Path::new(t);
         if p.is_dir() {
-            let _ = fs::remove_dir_all(p);
+            // 改：不再静默忽略失败，删不掉要能如实报出来（例如 WebView2 目录仍被占用）
+            if let Err(e) = fs::remove_dir_all(p) {
+                failures.push(format!("删除用户数据目录 {} 失败: {}", p.display(), e));
+            }
         }
     }
 }
@@ -289,10 +822,20 @@ fn get_common_programs_path() -> Option<String> {
 
 fn unregister_uninstall() -> Result<(), String> {
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
-    let uninstall_path = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\LunathBox";
-
-    hklm.delete_subkey_all(uninstall_path)
-        .map_err(|e| format!("无法删除注册表键: {}", e))?;
+    // 改：64 位与 WOW6432Node 两处卸载登记都要删（安装器按位数可能只写一处，
+    // 旧版只删 64 位路径，32 位残留会继续出现在「应用和功能」里）
+    let uninstall_paths = [
+        r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\LunathBox",
+        r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\LunathBox",
+    ];
+    for uninstall_path in uninstall_paths {
+        if let Err(e) = hklm.delete_subkey_all(uninstall_path) {
+            // 键本来就不存在（os error 2）视为已清理
+            if e.raw_os_error() != Some(2) {
+                return Err(format!("无法删除注册表键 {}: {}", uninstall_path, e));
+            }
+        }
+    }
 
     // Also clean up old Inno Setup registry entries
     cleanup_old_innosetup_registry();

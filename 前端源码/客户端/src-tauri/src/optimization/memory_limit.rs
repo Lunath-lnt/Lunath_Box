@@ -526,7 +526,8 @@ fn clean_items_inner(items: &[String]) -> u64 {
         }
         if has_working_set {
             s.spawn(|| {
-                trim_working_set_inner();
+                // 勾选项里的 working_set 也只收紧本程序：不再动无关进程的工作集
+                trim_working_set_inner(&[]);
             });
         }
     });
@@ -550,57 +551,49 @@ fn is_protected_process_name(name: &str) -> bool {
         .any(|p| name == p.to_lowercase())
 }
 
-/// 原生遍历所有进程并 EmptyWorkingSet（收紧工作集），无需 PowerShell
-/// 跳过：自身、游戏进程（滤镜名单）、受保护的系统关键进程
-/// 按 CPU 核数分块多线程并行处理，大幅缩短全进程收紧耗时
-pub(crate) fn trim_working_set_inner() -> u64 {
+/// 收紧工作集：只处理「本程序自己 + 用户显式勾选的 PID」，其余进程一律不碰。
+/// 跳过的还有正在运行的游戏进程（滤镜名单）与受保护的系统关键进程（名单二次保险）。
+/// 以前这里遍历全部 PID 无差别 EmptyWorkingSet，会把无关进程的热页换出，
+/// 用户体感就是「清理完之后系统更卡」，本次改动把这个行为彻底去掉。
+pub(crate) fn trim_working_set_inner(target_pids: &[u32]) -> u64 {
     // 收集正在运行的滤镜名单游戏进程，避免游戏刚启动就被砍工作集
     let mut sys = System::new();
     sys.refresh_processes();
     let game_pids = crate::game_filter::running_game_pids(&sys);
 
-    unsafe {
-        let mut pids: [u32; 4096] = [0; 4096];
-        let mut needed: u32 = 0;
-        if K32EnumProcesses(
-            pids.as_mut_ptr(),
-            std::mem::size_of_val(&pids) as u32,
-            &mut needed,
-        ) == 0
-        {
-            return 0;
-        }
-        let count = ((needed as usize) / std::mem::size_of::<u32>()).min(pids.len());
-        let access = PROCESS_QUERY_INFORMATION | PROCESS_SET_QUOTA | PROCESS_VM_READ;
-        let pmc_size = std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
-        let self_pid = std::process::id();
-
-        // 预过滤：跳过 0 / 自身 / 游戏进程，只留待处理 pid
-        let mut targets: Vec<u32> = Vec::with_capacity(count);
-        for &pid in &pids[..count] {
-            if pid == 0 || pid == self_pid || game_pids.contains(&pid) {
-                continue;
-            }
+    let self_pid = std::process::id();
+    // 处理队列 = 自身 + 用户显式勾选（去重、去掉 0）
+    let mut targets: Vec<u32> = vec![self_pid];
+    for &pid in target_pids {
+        if pid != 0 && !targets.contains(&pid) {
             targets.push(pid);
         }
-        if targets.is_empty() {
-            return 0;
-        }
+    }
 
-        // 多线程并行收紧（最多 8 路），各线程本地累加释放量
+    unsafe {
+        let access = PROCESS_QUERY_INFORMATION | PROCESS_SET_QUOTA | PROCESS_VM_READ;
+        let pmc_size = std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
+
+        // 多线程并行收紧（最多 8 路，目标很少时自动收敛成单路），各线程本地累加释放量
         let worker_count = std::thread::available_parallelism()
             .map(|n| n.get())
             .unwrap_or(4)
-            .clamp(1, 8);
+            .clamp(1, 8)
+            .min(targets.len());
         let chunk_size = (targets.len() + worker_count - 1) / worker_count;
         let freed: Mutex<u64> = Mutex::new(0);
 
+        let game_pids_ref = &game_pids;
         std::thread::scope(|s| {
             for chunk in targets.chunks(chunk_size.max(1)) {
                 let freed_ref = &freed;
                 s.spawn(move || {
                     let mut local_freed: u64 = 0;
                     for &pid in chunk {
+                        // 勾选的进程也避开正在运行的游戏：刚启动就被砍工作集会掉帧
+                        if pid != self_pid && game_pids_ref.contains(&pid) {
+                            continue;
+                        }
                         let handle = OpenProcess(access, 0, pid);
                         if handle.is_null() {
                             continue;
@@ -666,23 +659,116 @@ pub async fn clean_standby_memory() -> Result<MemoryCleanupResult, String> {
     })
 }
 
+/// 收紧工作集。为兼容旧前端保留了原命令名，但语义已收敛为「只清本程序自己」，
+/// 想清别的进程必须走 trim_memory_selected_pids 显式传 PID。
 #[tauri::command]
 pub async fn trim_system_working_set() -> Result<MemoryCleanupResult, String> {
     if !cfg!(target_os = "windows") {
         return Err("此功能仅支持 Windows 系统".to_string());
     }
 
-    let freed = trim_working_set_inner();
+    let freed = trim_working_set_inner(&[]);
 
     Ok(MemoryCleanupResult {
         success: true,
         message: if freed > 0 {
-            format!("系统工作集已收紧，释放 {} MB", freed)
+            format!("本程序工作集已收紧，释放 {} MB", freed)
         } else {
-            "系统工作集已收紧".to_string()
+            "本程序工作集已收紧".to_string()
         },
         freed_mb: freed,
     })
+}
+
+/// 工作集收紧的可选目标（供「清理前先预览将影响的进程数」使用）
+#[derive(serde::Serialize)]
+pub struct MemoryTrimTarget {
+    pub pid: u32,
+    pub name: String,
+    pub memory_mb: f64,
+    /// 是否为当前程序自身（自身总是会被清理）
+    pub is_self: bool,
+}
+
+/// 列出可以被安全收紧工作集的进程：跳过系统关键进程与运行中的游戏进程。
+/// 前端拿它做勾选列表，并在执行前展示「将影响 N 个进程」的预览。
+#[tauri::command]
+pub async fn get_memory_trim_targets() -> Result<Vec<MemoryTrimTarget>, String> {
+    if !cfg!(target_os = "windows") {
+        return Err("此功能仅支持 Windows 系统".to_string());
+    }
+    let mut sys = System::new();
+    sys.refresh_processes_specifics(sysinfo::ProcessRefreshKind::everything().with_memory());
+    let self_pid = std::process::id();
+    let mut out: Vec<MemoryTrimTarget> = Vec::new();
+    for (pid, proc_) in sys.processes() {
+        let pid = pid.as_u32();
+        let name = proc_.name().to_string();
+        if name.is_empty() || is_protected_process_name(&name) {
+            continue;
+        }
+        out.push(MemoryTrimTarget {
+            pid,
+            name,
+            memory_mb: proc_.memory() as f64 / 1024.0 / 1024.0,
+            is_self: pid == self_pid,
+        });
+    }
+    // 占用大的排前面，用户一眼能看到「清了能省最多内存」的进程
+    out.sort_by(|a, b| {
+        b.memory_mb
+            .partial_cmp(&a.memory_mb)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    out.truncate(300);
+    Ok(out)
+}
+
+/// 只对「本程序自己 + pids 里显式勾选的进程」收紧工作集；pids 为空即只清本程序
+#[tauri::command]
+pub async fn trim_memory_selected_pids(pids: Vec<u32>) -> Result<MemoryCleanupResult, String> {
+    if !cfg!(target_os = "windows") {
+        return Err("此功能仅支持 Windows 系统".to_string());
+    }
+    let freed = trim_working_set_inner(&pids);
+    Ok(MemoryCleanupResult {
+        success: true,
+        message: if freed > 0 {
+            format!("已收紧本程序与所选进程的工作集，释放 {} MB", freed)
+        } else {
+            "工作集已收紧".to_string()
+        },
+        freed_mb: freed,
+    })
+}
+
+/// 本程序自身的内存占用（工作集 / 私有提交 / 峰值工作集），单位 MB
+#[derive(serde::Serialize)]
+pub struct SelfMemoryUsage {
+    pub working_set_mb: u64,
+    pub private_mb: u64,
+    pub peak_working_set_mb: u64,
+}
+
+#[tauri::command]
+pub async fn get_self_memory_usage() -> Result<SelfMemoryUsage, String> {
+    if !cfg!(target_os = "windows") {
+        return Err("此功能仅支持 Windows 系统".to_string());
+    }
+    unsafe {
+        let handle = GetCurrentProcess();
+        let mut pmc: PROCESS_MEMORY_COUNTERS = std::mem::zeroed();
+        let size = std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
+        if K32GetProcessMemoryInfo(handle, &mut pmc, size) == 0 {
+            return Err("读取本程序内存占用失败".to_string());
+        }
+        Ok(SelfMemoryUsage {
+            working_set_mb: (pmc.WorkingSetSize / 1024 / 1024) as u64,
+            // PagefileUsage 即私有提交（Private Bytes），反映本程序真实占用的物理内存
+            private_mb: (pmc.PagefileUsage / 1024 / 1024) as u64,
+            peak_working_set_mb: (pmc.PeakWorkingSetSize / 1024 / 1024) as u64,
+        })
+    }
 }
 
 /// 按勾选项执行内存清理。items 支持：
@@ -740,7 +826,8 @@ fn auto_clean_loop(config: AutoCleanConfig, generation: u64) {
                             clean_standby_memory_inner();
                         });
                         s.spawn(|| {
-                            trim_working_set_inner();
+                            // 自动清理同样只收紧本程序的工作集（目标由用户显式指定时走 Pro 页）
+                            trim_working_set_inner(&[]);
                         });
                     });
                 }
@@ -748,7 +835,7 @@ fn auto_clean_loop(config: AutoCleanConfig, generation: u64) {
                     clean_standby_memory_inner();
                 }
                 "working_set" => {
-                    trim_working_set_inner();
+                    trim_working_set_inner(&[]);
                 }
                 "items" => {
                     // 跟随用户勾选的清理项

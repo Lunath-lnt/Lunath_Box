@@ -13,6 +13,7 @@ import { BellOff, Copy, RefreshCw, ScanSearch, ShieldCheck, ShieldOff, Trash2 } 
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
 import { CustomSelect } from "@/components/special/custom-select";
 import { useThemeColor } from "@/contexts/theme-color-context";
+import { useVisibleInterval } from "@/hooks/use-visible-interval";
 
 interface MenuEntry {
   id: string;
@@ -141,11 +142,10 @@ export default function ContextGuardPanel() {
     };
   }, [loadState]);
 
-  // 面板开着时每 5 秒回读一次总览（扫描间隔本身由后端控制）
-  useEffect(() => {
-    const id = window.setInterval(loadState, 5000);
-    return () => window.clearInterval(id);
-  }, [loadState]);
+  // 面板开着时每 5 秒回读一次总览（扫描间隔本身由后端控制）。
+  // 改用 useVisibleInterval：文档隐藏/窗口失焦时暂停，恢复时立即补一次 ——
+  // 用户切进游戏后这 5s 一次的 guard_get_state 就是纯浪费（后台 CPU 与 IPC）。
+  useVisibleInterval(loadState, 5000);
 
   const filtered = useMemo(() => {
     const kw = keyword.trim().toLowerCase();

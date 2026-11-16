@@ -48,6 +48,7 @@ import {
   fetchExtensionPackage,
   formatBytes,
   isNewerVersion,
+  pickAuthoritativeInstall,
   probeBridge,
   revealExtensionPackage,
   type BridgeState,
@@ -146,9 +147,11 @@ function ExtensionSettings() {
   const [policy, setPolicy] = useState<ExtensionPolicyStatus | null>(null);
   const [policyFixing, setPolicyFixing] = useState(false);
 
-  const refreshPolicy = useCallback(async () => {
+  // 返回状态本身：一键安装后要立刻拿这份回读结果决定提示文案
+  const refreshPolicy = useCallback(async (): Promise<ExtensionPolicyStatus | null> => {
     const st = await invoke<ExtensionPolicyStatus>("extension_policy_status").catch(() => null);
     setPolicy(st);
+    return st;
   }, []);
 
   /** 一键修复授权：把扩展 ID 写进全部已装浏览器的安装白名单 */
@@ -176,11 +179,20 @@ function ExtensionSettings() {
     }
   };
 
-  /** 当前已安装版本（装了才是权威版本；没装就看云端） */
-  const localVersion = installedVersion || "";
-  /** 云端有版本且比本地新 */
+  // 比对基准改为浏览器策略里的权威版本：先取 enabled 且版本最大者，
+  // 否则取所有命中里版本最大者；桥接的文件扫描结果只在策略完全没命中时兜底
+  const policyBest = pickAuthoritativeInstall(policy?.browsers);
+  /** 到底装没装：策略命中优先，其次桥接的文件扫描 */
+  const installedAny = policyBest.installed || installed;
+  /** 当前已安装版本：策略里的最大版本优先，没有命中才退回文件扫描的版本 */
+  const localVersion = policyBest.installed ? policyBest.version : installedVersion;
+  // 未检测到安装、或版本读不出来时不判"有新版本"：去掉 || "0.0.0" 退化后
+  // 空版本不再被当成 0.0.0 而误报更新
   const hasUpdate = Boolean(
-    cloudPackage?.version && isNewerVersion(localVersion || "0.0.0", cloudPackage.version),
+    installedAny &&
+      localVersion.trim() !== "" &&
+      cloudPackage?.version &&
+      isNewerVersion(localVersion, cloudPackage.version),
   );
 
   /** 刷新一次：桥接状态 + 安装情况 + 云端版本 */
@@ -268,28 +280,66 @@ function ExtensionSettings() {
     }
   };
 
-  /** 下载并直接注册安装到浏览器（白名单 + 外部安装注册表） */
+  /** 下载并直接注册安装到浏览器（白名单 + 外部安装注册表），装完回读真实状态 */
   const handleInstall = async () => {
     if (installing) return;
     setInstalling(true);
     try {
       const result = await downloadExtensionPackage(bridgePort);
       if (!result.ok || !result.path) {
-        toast({ title: "扩展包下载失败", status: "error", duration: 2400 });
+        toast({
+          title: t("settings.extensionSettings.installDownloadFailed"),
+          status: "error",
+          duration: 2400,
+        });
         return;
       }
+      // 必须过云端 sha256 校验：verified=false 一律报错，绝不提示"已安装"
+      if (!result.verified) {
+        toast({
+          title: result.expectedSha256
+            ? t("settings.extensionSettings.installVerifyFailed")
+            : t("settings.extensionSettings.installVerifyMissing"),
+          status: "error",
+          duration: 3600,
+        });
+        return;
+      }
+      // 后端 register_install 内已顺带写白名单，这里失败要给出后端的具体原因
       await invoke("extension_register_install", {
         crxPath: result.path,
         version: cloudPackage?.version || installedVersion || "",
       });
+      // 注册成功 ≠ 装好：回读 Secure Preferences 的 installed/enabled/version 再出文案
+      const st = await refreshPolicy();
+      const best = pickAuthoritativeInstall(st?.browsers);
+      if (!best.installed) {
+        toast({
+          title: t("settings.extensionSettings.installNotDetected"),
+          status: "warning",
+          duration: 4200,
+        });
+      } else if (!best.enabled) {
+        toast({
+          title: t("settings.extensionSettings.installDisabled"),
+          status: "warning",
+          duration: 4200,
+        });
+      } else {
+        toast({
+          title: t("settings.extensionSettings.installDone"),
+          status: "success",
+          duration: 3200,
+        });
+      }
       await refresh(true);
-      toast({
-        title: "已安装到浏览器，重新打开浏览器后生效",
-        status: "success",
-        duration: 3200,
-      });
-    } catch {
-      toast({ title: "安装失败，请稍后重试", status: "error", duration: 2600 });
+    } catch (e) {
+      // 失败要给出具体原因：后端返回的中文原因直接用，取不到才退回通用文案
+      const reason =
+        typeof e === "string" && e.trim()
+          ? e
+          : t("settings.extensionSettings.installFailed");
+      toast({ title: reason, status: "error", duration: 3600 });
     } finally {
       setInstalling(false);
     }
@@ -450,18 +500,18 @@ function ExtensionSettings() {
           <InfoRow
             label={t("settings.extensionSettings.installed")}
             value={
-              installed
+              installedAny
                 ? t("settings.extensionSettings.installedYes")
                 : t("settings.extensionSettings.installedNo")
             }
-            valueColor={installed ? "#38a169" : "#d69e2e"}
+            valueColor={installedAny ? "#38a169" : "#d69e2e"}
           />
           <Box h="1px" bg={hairline} />
           <InfoRow
             label={t("settings.extensionSettings.localVersion")}
             value={localVersion || t("settings.extensionSettings.versionUnknown")}
           />
-          {!installed && (
+          {!installedAny && (
             <>
               <Box h="1px" bg={hairline} />
               <HStack spacing={2} align="start">

@@ -20,6 +20,12 @@ interface MouseProbeStats {
   estimatedHz: number;
   peakHz: number;
   medianIntervalMs: number;
+  /** 相邻间隔标准差（ms），越小越稳 */
+  jitterMs: number;
+  /** 间隔 95 分位（ms），反映卡顿时的最坏体感 */
+  p95Ms: number;
+  /** 超过「标称周期 × 1.5」的间隔次数，即迟到/丢帧采样数 */
+  lateIntervals: number;
   idleMs: number;
   recentIntervals: number[];
 }
@@ -193,6 +199,9 @@ export default function MousePollingPage() {
             { label: t("mousePolling.peak"), value: stats && stats.peakHz > 0 ? `${Math.round(stats.peakHz)} Hz` : "--" },
             { label: t("mousePolling.windowEvents"), value: stats ? String(stats.windowEvents) : "--" },
             { label: t("mousePolling.sessionEvents"), value: stats ? String(stats.sessionEvents) : "--" },
+            { label: t("mousePolling.jitter"), value: stats && stats.jitterMs > 0 ? `${stats.jitterMs.toFixed(3)} ms` : "--" },
+            { label: t("mousePolling.p95"), value: stats && stats.p95Ms > 0 ? `${stats.p95Ms.toFixed(3)} ms` : "--" },
+            { label: t("mousePolling.lateIntervals"), value: stats ? String(stats.lateIntervals) : "--" },
           ].map((cell) => (
             <LiquidGlassCard key={cell.label} p={3}>
               <VStack spacing={0.5} align="start">
@@ -241,6 +250,17 @@ export default function MousePollingPage() {
                 ))
               )}
             </Box>
+          </VStack>
+        </LiquidGlassCard>
+
+        <LiquidGlassCard p={3}>
+          <VStack align="stretch" spacing={1}>
+            <Text fontSize="xs" fontWeight="semibold" color={mainTextColor}>
+              {t("mousePolling.lateNoteTitle")}
+            </Text>
+            <Text fontSize="xs" color={subColor}>
+              {t("mousePolling.lateNote")}
+            </Text>
           </VStack>
         </LiquidGlassCard>
 

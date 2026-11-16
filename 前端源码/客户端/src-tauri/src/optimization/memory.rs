@@ -51,7 +51,8 @@ pub async fn optimize_memory() -> Result<OptimizationResult, String> {
                 clean_standby_memory_inner();
             });
             s.spawn(|| {
-                trim_working_set_inner();
+                // 一键优化只收紧本程序的工作集：不再把无关进程的热页换出
+                trim_working_set_inner(&[]);
             });
         });
 

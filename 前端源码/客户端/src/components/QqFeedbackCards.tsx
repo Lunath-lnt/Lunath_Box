@@ -1,4 +1,5 @@
 import { Box, Text, HStack, VStack, useDisclosure, useColorModeValue } from "@chakra-ui/react";
+import { asset } from "@/lib/asset-path";
 import { FaBug, FaBook } from "react-icons/fa6";
 import type { ReactNode } from "react";
 import { useState, useEffect } from "react";
@@ -13,7 +14,7 @@ import { store } from "@/lib/store";
 const FEEDBACK_URL = "https://lunath.top:8445/feedback";
 const DOCS_URL = "https://lunath.top:8445/docs.html";
 /** 本地兜底的 QQ 群图标 */
-const LOCAL_QQ_ICON = "/icons/qq.webp";
+const LOCAL_QQ_ICON = asset("/icons/qq.webp");
 
 /** 读取持久化开关（兼容旧 localStorage），并订阅设置页变更事件 */
 function useCardEnabled(key: string, event: string) {

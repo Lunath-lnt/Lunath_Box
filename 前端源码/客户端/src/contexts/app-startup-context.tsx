@@ -497,7 +497,9 @@ export function AppStartupProvider({ children }: { children: ReactNode }) {
     try {
       // 热键已由 Rust 端在启动时读取持久化配置注册，这里只同步 UI 显示值
       const saved = await invoke<string>("get_overlay_hotkey");
-      if (saved) {
+      // 空串是「用户主动解绑」，必须原样回填；旧实现用 if (saved) 把空串当没读到，
+      // 界面就退回显示默认快捷键（表现为"保存不上未设置"）
+      if (typeof saved === "string") {
         setOverlayHotkey(saved);
       }
     } catch (error) {
@@ -523,7 +525,7 @@ export function AppStartupProvider({ children }: { children: ReactNode }) {
     try {
       // 热键已由 Rust 端在启动时读取持久化配置注册，这里只同步 UI 显示值
       const saved = await invoke<string>("get_crosshair_hotkey");
-      if (saved) {
+      if (typeof saved === "string") {
         setCrosshairHotkey(saved);
       }
     } catch (error) {
@@ -567,7 +569,7 @@ export function AppStartupProvider({ children }: { children: ReactNode }) {
     try {
       // 热键已由 Rust 端在启动时读取持久化配置注册，这里只同步 UI 显示值
       const saved = await invoke<string>("get_filter_hotkey");
-      if (saved) {
+      if (typeof saved === "string") {
         setFilterHotkey(saved);
       }
     } catch (error) {
@@ -592,7 +594,7 @@ export function AppStartupProvider({ children }: { children: ReactNode }) {
     try {
       // 热键已由 Rust 端在启动时读取持久化配置注册，这里只同步 UI 显示值
       const saved = await invoke<string>("get_autoclicker_hotkey");
-      if (saved) {
+      if (typeof saved === "string") {
         setAutoclickerHotkey(saved);
       }
     } catch (error) {
@@ -709,7 +711,7 @@ export function AppStartupProvider({ children }: { children: ReactNode }) {
   const loadScreenshotHotkey = async () => {
     try {
       const saved = await invoke<string>("get_screenshot_hotkey");
-      if (saved) setScreenshotHotkey(saved);
+      if (typeof saved === "string") setScreenshotHotkey(saved);
     } catch (error) {
       console.error("Failed to load screenshot hotkey:", error);
     }
@@ -730,7 +732,7 @@ export function AppStartupProvider({ children }: { children: ReactNode }) {
   const loadLongShotHotkey = async () => {
     try {
       const saved = await invoke<string>("get_long_shot_hotkey");
-      if (saved) setLongShotHotkey(saved);
+      if (typeof saved === "string") setLongShotHotkey(saved);
     } catch (error) {
       console.error("Failed to load long screenshot hotkey:", error);
     }

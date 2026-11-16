@@ -467,7 +467,12 @@ pub fn syscheck_hags() -> Result<HagsState, String> {
 
 #[tauri::command]
 pub fn syscheck_set_hags(enable: bool) -> Result<String, String> {
-    write_dword(&hklm(), GFX_PATH, "HwSchMode", if enable { 2 } else { 1 })?;
+    // HwSchMode 同时也由 aq_registry/hags.reg 写入（写 2）。这里与 .reg 批量下发
+    // 共用同一把 (hive\key) 级互斥锁，避免两条入口并发写同一键时结果随机。
+    let keys = vec![crate::optimization::hklm_key_signature(GFX_PATH)];
+    crate::optimization::with_reg_key_locks(&keys, || {
+        write_dword(&hklm(), GFX_PATH, "HwSchMode", if enable { 2 } else { 1 })
+    })?;
     Ok(if enable {
         "已设为开启，重启后生效。"
     } else {
@@ -508,13 +513,27 @@ pub fn syscheck_mpo() -> Result<MpoState, String> {
 
 #[tauri::command]
 pub fn syscheck_set_mpo(disable: bool) -> Result<String, String> {
-    if disable {
-        write_dword(&hklm(), DWM_PATH, "OverlayTestMode", 5)?;
-        Ok("已关闭 MPO，注销或重启桌面后生效；可以随时恢复。".to_string())
+    // OverlayTestMode 同时也由 aq_registry/disableMpo.reg（写 5）与其 restore（删值）写入。
+    // 两条入口共用同一把 (hive\key) 级互斥锁，避免并发写同一键导致结果随机。
+    let keys = vec![crate::optimization::hklm_key_signature(DWM_PATH)];
+    crate::optimization::with_reg_key_locks(&keys, || -> Result<(), String> {
+        if disable {
+            write_dword(&hklm(), DWM_PATH, "OverlayTestMode", 5)
+        } else {
+            // 改：不再用 let _ 吞掉删除失败，失败要如实上报（否则界面显示已恢复但注册表里还留着）
+            match delete_value(&hklm(), DWM_PATH, "OverlayTestMode") {
+                Ok(()) => Ok(()),
+                // 值本来就不存在（ERROR_FILE_NOT_FOUND）视为已达到恢复目标
+                Err(e) if e.contains("找不到") || e.contains("os error 2") => Ok(()),
+                Err(e) => Err(e),
+            }
+        }
+    })?;
+    Ok(if disable {
+        "已关闭 MPO，注销或重启桌面后生效；可以随时恢复。".to_string()
     } else {
-        let _ = delete_value(&hklm(), DWM_PATH, "OverlayTestMode");
-        Ok("已恢复系统默认的 MPO 状态。".to_string())
-    }
+        "已恢复系统默认的 MPO 状态。".to_string()
+    })
 }
 
 // ---------- 6 USB 选择性挂起 ----------

@@ -1,7 +1,10 @@
 // 自 MusicPageView.tsx 拆出：全部歌手列表视图（原 viewMode === "fullArtistList" 分支整体搬移）
 import { Box, HStack, IconButton, Image as ChakraImage, Text, Tooltip, VStack } from "@chakra-ui/react";
+import { useCallback } from "react";
 import { ArrowLeft, MicVocal, User } from "lucide-react";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
+// 「全部歌手」可能上千条：虚拟列表只挂载可视区行，避免全量渲染卡住首屏
+import { VirtualList } from "@/components/VirtualList";
 import { coverProxyUrl } from "@/stores/music-store";
 import type { Artist } from "@/types/music";
 import { PlayerBar } from "./PlayerBar";
@@ -51,6 +54,54 @@ export function FullArtistList({
   onExpandPlayer,
   onCloseExpandedPlayer,
 }: FullArtistListProps) {
+  // 单行渲染：useCallback 稳定引用，否则每次渲染都是新函数，VirtualList 的 memo 会失效
+  const renderArtistRow = useCallback(
+    (artist: Artist) => (
+      <HStack
+        spacing={3}
+        p={3}
+        h="100%"
+        borderRadius="lg"
+        cursor="pointer"
+        _hover={{ bg: itemHoverBg }}
+        onClick={() => onArtistClick(artist)}
+        transition="background 0.15s"
+      >
+        <Box w="48px" h="48px" borderRadius="md" overflow="hidden" flexShrink={0}>
+          <ChakraImage
+            src={coverProxyUrl(artist.pic_url || "", proxyPort)}
+            alt=""
+            w="48px"
+            h="48px"
+            objectFit="cover"
+            fallback={
+              <Box
+                w="48px"
+                h="48px"
+                bg="gray.700"
+                display="flex"
+                alignItems="center"
+                justifyContent="center"
+              >
+                <User size={20} color={subTextColor} />
+              </Box>
+            }
+          />
+        </Box>
+        <VStack spacing={0} align="start" flex={1} minW={0}>
+          <Text color={textColor} fontSize="sm" fontWeight="medium" noOfLines={1}>
+            {artist.name}
+          </Text>
+          <Text color={subTextColor} fontSize="xs">
+            {artist.music_size != null ? `${artist.music_size} 首歌曲` : "点击查看热门歌曲"}
+          </Text>
+        </VStack>
+        <MicVocal size={16} color={subTextColor} />
+      </HStack>
+    ),
+    [itemHoverBg, onArtistClick, proxyPort, subTextColor, textColor]
+  );
+
   return (
     <VStack
       spacing={4}
@@ -85,53 +136,15 @@ export function FullArtistList({
       />
 
       <LiquidGlassCard p={4} flex={1} display="flex" flexDirection="column" overflow="hidden">
-        <Box flex={1} overflowY="scroll" sx={memoScrollbarSx}>
-          <VStack spacing={2} align="stretch">
-            {artistSearchResults.map((artist) => (
-              <HStack
-                key={artist.id || artist.name}
-                spacing={3}
-                p={3}
-                borderRadius="lg"
-                cursor="pointer"
-                _hover={{ bg: itemHoverBg }}
-                onClick={() => onArtistClick(artist)}
-                transition="background 0.15s"
-              >
-                <Box w="48px" h="48px" borderRadius="md" overflow="hidden" flexShrink={0}>
-                  <ChakraImage
-                    src={coverProxyUrl(artist.pic_url || "", proxyPort)}
-                    alt=""
-                    w="48px"
-                    h="48px"
-                    objectFit="cover"
-                    fallback={
-                      <Box
-                        w="48px"
-                        h="48px"
-                        bg="gray.700"
-                        display="flex"
-                        alignItems="center"
-                        justifyContent="center"
-                      >
-                        <User size={20} color={subTextColor} />
-                      </Box>
-                    }
-                  />
-                </Box>
-                <VStack spacing={0} align="start" flex={1} minW={0}>
-                  <Text color={textColor} fontSize="sm" fontWeight="medium" noOfLines={1}>
-                    {artist.name}
-                  </Text>
-                  <Text color={subTextColor} fontSize="xs">
-                    {artist.music_size != null ? `${artist.music_size} 首歌曲` : "点击查看热门歌曲"}
-                  </Text>
-                </VStack>
-                <MicVocal size={16} color={subTextColor} />
-              </HStack>
-            ))}
-          </VStack>
-        </Box>
+        <VirtualList
+          items={artistSearchResults}
+          itemHeight={72}
+          renderItem={renderArtistRow}
+          getKey={(artist) => artist.id || artist.name}
+          emptyText="未找到相关歌手"
+          resetKey={searchInput}
+          scrollbarSx={memoScrollbarSx}
+        />
       </LiquidGlassCard>
 
       <PlayerBar onExpand={onExpandPlayer} hidden={expandedPlayer} />

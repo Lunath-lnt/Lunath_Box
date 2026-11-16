@@ -1417,7 +1417,10 @@ pub(crate) fn read_settings_value(app: &tauri::AppHandle, key: &str) -> Option<s
 /// 读取保存的快捷键，未保存或值无效时使用默认值
 pub fn load_saved_hotkey(app: &tauri::AppHandle, key: &str, default: &str) -> String {
     match read_settings_value(app, key) {
-        Some(serde_json::Value::String(s)) if !s.trim().is_empty() => s,
+        // 键存在就原样返回，空串也一样：空串是「用户主动解绑（设为未设置）」，
+        // 不是「从没保存过」。旧实现把空串当未保存而回退默认值，
+        // 于是每次重启「未设置」都会变回默认快捷键（用户反馈的快捷键无法设置为未设置）。
+        Some(serde_json::Value::String(s)) => s,
         _ => default.to_string(),
     }
 }

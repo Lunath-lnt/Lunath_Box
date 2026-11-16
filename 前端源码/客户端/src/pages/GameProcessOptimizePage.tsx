@@ -1090,15 +1090,17 @@ export default function StartupProcessOptimizePage() {
       const newEntry: UnifiedEntry = {
         ...emptyGame(`game_${Date.now()}`, p.name, [p.name]),
         startup_id: null,
-        exe_path: "",
+        // 保留后端给出的 exe 路径：列表靠它取进程图标，图形设置登记也要用它，
+        // 以前这里写死空串，导致从进程列表添加的游戏一律没有图标
+        exe_path: p.exe_path ?? "",
         monitor_enabled: true,
         permanent: false,
         boost_io: true,
         boost_gpu: true,
         boost_memory: true,
         disable_eco: true,
-        // 没有 exe 路径（从进程列表/过滤游戏添加）就登记不了图形设置，保持关闭
-        gpu_pref: false,
+        // 有 exe 路径才登记得了图形设置（后端按路径写注册表），拿不到路径就保持关闭
+        gpu_pref: !!p.exe_path,
         priority: "high",
       };
       await persist([...entries, newEntry]);

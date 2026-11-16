@@ -9,7 +9,22 @@ fn get_store(app: &AppHandle) -> Result<Arc<tauri_plugin_store::Store<tauri::Wry
     app.store(STORE_FILE).map_err(|e| format!("Failed to load cookie store: {e}"))
 }
 
+/// 保存平台 Cookie。
+///
+/// 失败必须在这里 log::warn：所有调用点（登录窗轮询、扫码、Cookie 导入）都是
+/// let _ = cookie::save_cookie(...)，错误一旦不在这里留痕就被彻底吞掉，
+/// 表现为「本次登录成功、重启后又要重新登录」且日志里查不到原因。
 pub fn save_cookie(app: &AppHandle, provider: &str, cookie: &str) -> Result<(), String> {
+    match save_cookie_inner(app, provider, cookie) {
+        Ok(()) => Ok(()),
+        Err(e) => {
+            log::warn!("[MusicAPI] 保存 {provider} Cookie 失败，重启后需重新登录: {e}");
+            Err(e)
+        }
+    }
+}
+
+fn save_cookie_inner(app: &AppHandle, provider: &str, cookie: &str) -> Result<(), String> {
     let store = get_store(app)?;
     store.set(format!("cookie_{provider}"), cookie);
     store.save().map_err(|e| format!("Failed to save cookie: {e}"))
@@ -34,7 +49,11 @@ pub fn clear_cookie(app: &AppHandle, provider: &str) -> Result<(), String> {
 pub fn save_user_id(app: &AppHandle, provider: &str, user_id: &str) -> Result<(), String> {
     let store = get_store(app)?;
     store.set(format!("uid_{provider}"), user_id);
-    store.save().map_err(|e| format!("Failed to save user id: {e}"))
+    // 调用点同样是 let _ =，失败必须留痕（uid 丢失会导致咪咕登录态看起来还在但取不到播放地址）
+    store.save().map_err(|e| {
+        log::warn!("[MusicAPI] 保存 {provider} 用户 id 失败: {e}");
+        format!("Failed to save user id: {e}")
+    })
 }
 
 /// 加载平台用户 id

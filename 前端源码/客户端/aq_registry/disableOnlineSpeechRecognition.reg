@@ -2,11 +2,10 @@ Windows Registry Editor Version 5.00
 
 ;关闭在线语音识别 - 禁止将语音数据发送到云端处理
 
+; 注意：这里不再写 AllowInputPersonalization（HKCU/HKLM 两处）。
+; 该键由 disableInputPersonalization.reg 负责（写 0），本文件原先把同一键写成 "-"（删值），
+; 两项 risk 都是 low、会被"安全批量"同时下发，同一键并发写不同值 → 最终结果随机。
+; 已按 (hive\key) 归并：同一键只保留一个写入方，其余交给键级互斥锁保证串行。
+
 [HKEY_CURRENT_USER\Software\Microsoft\Speech_OneCore\Settings\OnlineSpeechPrivacy]
 "HasAccepted"=dword:00000000
-
-[HKEY_CURRENT_USER\SOFTWARE\Policies\Microsoft\InputPersonalization]
-"AllowInputPersonalization"=-
-
-[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\InputPersonalization]
-"AllowInputPersonalization"=-

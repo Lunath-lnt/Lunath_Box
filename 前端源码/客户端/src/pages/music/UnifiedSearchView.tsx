@@ -2,8 +2,10 @@
 import { Box, Button, HStack, IconButton, Image as ChakraImage, Spinner, Text, Tooltip, VStack, useColorModeValue } from "@chakra-ui/react";
 import { ArrowLeft, Heart, ListMusic, Music as MusicIcon, Search, User } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
-import type { ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
+// 搜索结果/歌单曲目可能上千条：统一走虚拟列表，只挂载可视区的行
+import { VirtualList } from "@/components/VirtualList";
 import { coverProxyUrl } from "@/stores/music-store";
 import type { Artist, MusicProvider, Playlist, Song } from "@/types/music";
 import { PlayBtn } from "./PlayerIcons";
@@ -108,6 +110,17 @@ export function UnifiedSearchView({
     { key: "artists", label: "歌手", icon: <User size={14} />, count: artistSearchResults.length },
   ];
 
+  // 长列表行渲染回调：useCallback 稳定引用，VirtualList 的 memo 才不会被每次渲染打破。
+  // 必须放在下方 searchExpandedPlaylist 提前 return 之前——hooks 不能有条件地跳过。
+  const renderExpandedTrackItem = useCallback(
+    (song: Song, i: number) => renderSongRow(song, i, searchExpandedTracks),
+    [renderSongRow, searchExpandedTracks]
+  );
+  const renderSearchSongItem = useCallback(
+    (song: Song, i: number) => renderSongRow(song, i),
+    [renderSongRow]
+  );
+
   // 展开的歌单曲目视图
   if (searchExpandedPlaylist) {
     return (
@@ -175,11 +188,17 @@ export function UnifiedSearchView({
               <Text color={subTextColor} fontSize="sm">加载曲目中...</Text>
             </VStack>
           ) : searchExpandedTracks.length > 0 ? (
-            <Box flex={1} overflowY="scroll" sx={memoScrollbarSx}>
-              <VStack spacing={1} align="stretch">
-                {searchExpandedTracks.map((song, i) => renderSongRow(song, i, searchExpandedTracks))}
-              </VStack>
-            </Box>
+            // 歌单曲目动辄上千首：全量 map 会一次性建出上万个 DOM 节点导致首屏卡死，
+            // 改用 VirtualList 只挂载可视区行；itemHeight 60 就是 SongRow 的实际行高
+            <VirtualList
+              items={searchExpandedTracks}
+              itemHeight={60}
+              renderItem={renderExpandedTrackItem}
+              getKey={(song, i) => `${song.provider}-${song.id}-${i}`}
+              emptyText="暂无曲目"
+              resetKey={searchExpandedPlaylist.id}
+              scrollbarSx={memoScrollbarSx}
+            />
           ) : (
             <VStack py={12} spacing={2}>
               <MusicIcon size={32} color={subTextColor} />
@@ -294,28 +313,39 @@ export function UnifiedSearchView({
             <Search size={32} color={subTextColor} />
             <Text color={subTextColor} fontSize="sm">没有找到相关内容</Text>
           </VStack>
-        ) : (
-          <Box flex={1} overflowY="auto" overflowX="hidden" sx={memoScrollbarSx}>
-            <AnimatePresence mode="wait">
-              <motion.div key={searchTab} variants={tabContentVariants} initial="hidden" animate="visible" exit="exit">
-            {/* ── 单曲标签 ── */}
-            {searchTab === "songs" && (
-              searchResults.length > 0 ? (
-                <motion.div variants={listContainerVariants} initial="hidden" animate="visible" style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                  {searchResults.map((song, i) => (
-                    <motion.div key={`${song.provider}-${song.id}-${i}`} variants={listItemVariants}>
-                      {renderSongRow(song, i)}
-                    </motion.div>
-                  ))}
-                </motion.div>
-              ) : (
-                <VStack py={12} spacing={2}>
-                  <MusicIcon size={32} color={subTextColor} />
-                  <Text color={subTextColor} fontSize="sm">未找到相关单曲</Text>
-                </VStack>
-              )
+        ) : searchTab === "songs" ? (
+          /* ── 单曲标签 ──
+             搜索结果可能上千条，原来每条外面还套一层 motion.div（stagger 动画），首屏要一次性
+             建出几千个节点 → 卡顿。改走 VirtualList：固定行高 60（SongRow 实际高度），只挂载
+             可视区 + overscan 的行；整列 stagger 换成本标签整体淡入，视觉差异可忽略 */
+          <motion.div
+            key="songs"
+            variants={tabContentVariants}
+            initial="hidden"
+            animate="visible"
+            style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}
+          >
+            {searchResults.length > 0 ? (
+              <VirtualList
+                items={searchResults}
+                itemHeight={60}
+                renderItem={renderSearchSongItem}
+                getKey={(song, i) => `${song.provider}-${song.id}-${i}`}
+                emptyText="未找到相关单曲"
+                resetKey={`songs-${searchInput}`}
+                scrollbarSx={memoScrollbarSx}
+              />
+            ) : (
+              <VStack py={12} spacing={2}>
+                <MusicIcon size={32} color={subTextColor} />
+                <Text color={subTextColor} fontSize="sm">未找到相关单曲</Text>
+              </VStack>
             )}
-
+          </motion.div>
+        ) : (
+          <AnimatePresence mode="wait">
+            <motion.div key={searchTab} variants={tabContentVariants} initial="hidden" animate="visible" exit="exit" style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
+              <Box flex={1} minH={0} overflowY="auto" overflowX="hidden" sx={memoScrollbarSx}>
             {/* ── 歌单标签 ── */}
             {searchTab === "playlists" && (
               playlistSearchResults.length > 0 ? (
@@ -465,9 +495,9 @@ export function UnifiedSearchView({
                 </VStack>
               )
             )}
-              </motion.div>
-            </AnimatePresence>
-          </Box>
+              </Box>
+            </motion.div>
+          </AnimatePresence>
         )}
       </LiquidGlassCard>
 

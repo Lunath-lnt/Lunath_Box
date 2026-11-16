@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, ReactNode, useEffect, useRef, useCallback, useMemo } from "react";
 import { useColorMode } from "@chakra-ui/react";
 import { store } from "@/lib/store";
+import { asset } from "@/lib/asset-path";
 
 type BackgroundMode = "none" | "preset" | "image" | "dynamic" | "mr";
 
@@ -12,11 +13,13 @@ interface PresetBackground {
   path: string;
 }
 
+// 走 asset()：桌面端解析成 /backgrounds/...，官网演示站解析成 /demo/backgrounds/...，
+// 否则演示站的预设壁纸会 404（"演示站没背景"的老问题）
 const PRESET_BACKGROUNDS: PresetBackground[] = [
-  { id: 1, name: "预设1", path: "/backgrounds/preset1.webp" },
-  { id: 2, name: "预设2", path: "/backgrounds/preset2.webp" },
-  { id: 3, name: "预设3", path: "/backgrounds/preset3.webp" },
-  { id: 4, name: "预设4", path: "/backgrounds/preset4.webp" },
+  { id: 1, name: "预设1", path: asset("/backgrounds/preset1.webp") },
+  { id: 2, name: "预设2", path: asset("/backgrounds/preset2.webp") },
+  { id: 3, name: "预设3", path: asset("/backgrounds/preset3.webp") },
+  { id: 4, name: "预设4", path: asset("/backgrounds/preset4.webp") },
 ];
 
 type LiquidGlassMode = "normal" | "real";
@@ -42,6 +45,8 @@ interface BackgroundContextType {
   jellyBounceEnabled: boolean;
   mrColorMode: MrColorMode;
   mrCustomColor: string;
+  /** 透明质感：卡片底衬多实（与"液态玻璃=有没有磨砂"是两件事），默认开 */
+  transparentTexture: boolean;
   setBackgroundMode: (mode: BackgroundMode) => void;
   setCustomBgImages: (images: string[]) => void;
   addCustomBgImage: (image: string) => boolean;
@@ -58,6 +63,7 @@ interface BackgroundContextType {
   setJellyBounceEnabled: (enabled: boolean) => void;
   setMrColorMode: (mode: MrColorMode) => void;
   setMrCustomColor: (color: string) => void;
+  setTransparentTexture: (enabled: boolean) => void;
 }
 
 const BackgroundContext = createContext<BackgroundContextType>({
@@ -77,6 +83,7 @@ const BackgroundContext = createContext<BackgroundContextType>({
   jellyBounceEnabled: false,
   mrColorMode: "theme",
   mrCustomColor: "#FF214F",
+  transparentTexture: true,
   setBackgroundMode: () => {},
   setCustomBgImages: () => {},
   addCustomBgImage: () => false,
@@ -93,6 +100,7 @@ const BackgroundContext = createContext<BackgroundContextType>({
   setJellyBounceEnabled: () => {},
   setMrColorMode: () => {},
   setMrCustomColor: () => {},
+  setTransparentTexture: () => {},
 });
 
 export function useBackground() {
@@ -118,6 +126,8 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
   const [jellyBounceEnabled, setJellyBounceEnabled] = useState(false);
   const [mrColorMode, setMrColorModeState] = useState<MrColorMode>("theme");
   const [mrCustomColor, setMrCustomColorState] = useState<string>("#FF214F");
+  // 默认开（与"液态玻璃"那套一致：开关状态存 store，首屏按默认值渲染）
+  const [transparentTexture, setTransparentTextureState] = useState(true);
 
   const { colorMode } = useColorMode();
 
@@ -140,7 +150,18 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
     root.style.setProperty("--lunathbox-tooltip-fg", fg);
     root.style.setProperty("--lunathbox-tooltip-border", border);
     root.style.setProperty("--lunathbox-tooltip-blur", glass ? "blur(12px) saturate(1.4)" : "none");
-  }, [liquidGlassEnabled, colorMode]);
+
+    // 透明质感：语义与"液态玻璃"分开 —— 液态玻璃 = 有没有磨砂（backdrop-filter），
+    // 透明质感 = 底衬多实（只动底色不透明度）。这里给 index.css 两个钩子：
+    // data-transparent-texture 决定是否覆盖，--lunathbox-surface-alpha 决定覆盖成多透。
+    // blur / saturate / 边框 / 阴影 / 圆角一律不由它决定。
+    root.dataset.transparentTexture = transparentTexture ? "1" : "0";
+    if (transparentTexture) {
+      root.style.setProperty("--lunathbox-surface-alpha", isDark ? "0.34" : "0.35");
+    } else {
+      root.style.removeProperty("--lunathbox-surface-alpha");
+    }
+  }, [liquidGlassEnabled, colorMode, transparentTexture]);
 
   useEffect(() => {
     async function loadSettings() {
@@ -163,6 +184,7 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
           savedMrCustomColor,
           hasLaunched,
           savedModeUserSet,
+          savedTransparentTexture,
         ] =
           await Promise.all([
             store.get<string>("background-mode"),
@@ -181,6 +203,7 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
             store.get<string>("mr-custom-color"),
             store.get<boolean>("has-launched"),
             store.get<boolean>("background-mode-user-set"),
+            store.get<boolean>("transparent-texture-enabled"),
           ]);
 
         // 兼容旧版 liquid-glass-enhanced 设置
@@ -273,6 +296,10 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
         }
         if (savedMrCustomColor && /^#([0-9a-fA-F]{6})$/.test(savedMrCustomColor)) {
           setMrCustomColorState(savedMrCustomColor);
+        }
+        // 未存过时保持默认开
+        if (savedTransparentTexture !== null && savedTransparentTexture !== undefined) {
+          setTransparentTextureState(savedTransparentTexture);
         }
       } catch (error) {
         console.error("Failed to load background settings:", error);
@@ -417,6 +444,11 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
     persist("mr-custom-color", color);
   }, [persist]);
 
+  const setTransparentTexturePersist = useCallback((enabled: boolean) => {
+    setTransparentTextureState(enabled);
+    persist("transparent-texture-enabled", enabled);
+  }, [persist]);
+
   // 预设壁纸轮播定时器
   // 轮播是临时展示，用内部 setActivePresetIndex（不持久化），
   // 避免每 10 秒写一次磁盘；用户手动切换预设时才走 setActivePresetIndexPersist 持久化。
@@ -487,6 +519,7 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
     jellyBounceEnabled,
     mrColorMode,
     mrCustomColor,
+    transparentTexture,
     setBackgroundMode: setBackgroundModePersist,
     setCustomBgImages: setCustomBgImagesPersist,
     addCustomBgImage,
@@ -503,7 +536,8 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
     setJellyBounceEnabled: setJellyBounceEnabledPersist,
     setMrColorMode: setMrColorModePersist,
     setMrCustomColor: setMrCustomColorPersist,
-  }), [backgroundMode, customBgImages, activeBgIndex, dynamicBgVideo, liquidGlassEnabled, liquidGlassBlur, liquidGlassMode, islandLiquidGlassEnabled, backgroundBlur, activePresetIndex, carouselEnabled, jellyBounceEnabled, mrColorMode, mrCustomColor, setBackgroundModePersist, setCustomBgImagesPersist, addCustomBgImage, removeCustomBgImage, setActiveBgIndexPersist, setDynamicBgVideoPersist, setLiquidGlassEnabledPersist, setLiquidGlassBlurPersist, setLiquidGlassModePersist, setIslandLiquidGlassEnabledPersist, setBackgroundBlurPersist, setActivePresetIndexPersist, setCarouselEnabledPersist, setJellyBounceEnabledPersist, setMrColorModePersist, setMrCustomColorPersist]);
+    setTransparentTexture: setTransparentTexturePersist,
+  }), [backgroundMode, customBgImages, activeBgIndex, dynamicBgVideo, liquidGlassEnabled, liquidGlassBlur, liquidGlassMode, islandLiquidGlassEnabled, backgroundBlur, activePresetIndex, carouselEnabled, jellyBounceEnabled, mrColorMode, mrCustomColor, transparentTexture, setBackgroundModePersist, setCustomBgImagesPersist, addCustomBgImage, removeCustomBgImage, setActiveBgIndexPersist, setDynamicBgVideoPersist, setLiquidGlassEnabledPersist, setLiquidGlassBlurPersist, setLiquidGlassModePersist, setIslandLiquidGlassEnabledPersist, setBackgroundBlurPersist, setActivePresetIndexPersist, setCarouselEnabledPersist, setJellyBounceEnabledPersist, setMrColorModePersist, setMrCustomColorPersist, setTransparentTexturePersist]);
 
   return (
     <BackgroundContext.Provider value={value}>

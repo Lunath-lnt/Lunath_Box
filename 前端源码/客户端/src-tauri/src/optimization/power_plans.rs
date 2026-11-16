@@ -188,6 +188,58 @@ fn get_builtin_plan_metadata(id: &str) -> (String, String) {
     }
 }
 
+// ===== 卸载残留清理 =====
+// 本产品用 powercfg /import 导入的内置电源计划不会随程序卸载消失，
+// 会一直留在「电源选项」里。这里提供检测 + 安全删除，并把删不掉的
+// （例如用户当前正在使用的活动计划）如实返回，避免卸载器谎报"完全清理"。
+
+/// 全部内置电源计划 id（与 get_builtin_plan_metadata / get_builtin_plan_filename 的键一致）
+/// 注：本组接口供卸载器按同样内容实现（卸载器是独立 crate 无法直接引用），
+/// 主程序内暂时没有调用点，显式放行 dead_code。
+#[allow(dead_code)]
+pub const BUILTIN_POWER_PLAN_IDS: &[&str] = &[
+    "ACMEPCAMD",
+    "AMD电源计划",
+    "ggOSDesktopGaming",
+    "Intel大核心电源计划",
+    "PowerX-v2",
+    "卓越性能",
+];
+
+/// 检测系统里残留的本产品内置电源计划，返回 (GUID, 名称, 是否活动计划)。
+/// 只读，不做任何修改，供「检测到残留并提示」使用。
+#[allow(dead_code)]
+pub fn detect_builtin_power_plans() -> Vec<(String, String, bool)> {
+    let wanted: Vec<String> = BUILTIN_POWER_PLAN_IDS
+        .iter()
+        .map(|id| get_builtin_plan_metadata(id).0)
+        .collect();
+    get_system_plans_internal()
+        .into_iter()
+        .filter(|(_, name, _)| wanted.iter().any(|w| w == name))
+        .collect()
+}
+
+/// 卸载清理：删除残留的内置电源计划，返回 (成功删除数, 仍残留的名称)。
+/// 活动计划删不掉（powercfg 会拒绝），此时不擅自改动用户的电源设置，
+/// 只在返回值里如实报告，由卸载器把"仍有残留"提示给用户。
+#[allow(dead_code)]
+pub fn cleanup_builtin_power_plans() -> (usize, Vec<String>) {
+    let mut removed = 0usize;
+    let mut left: Vec<String> = Vec::new();
+    for (guid, name, is_active) in detect_builtin_power_plans() {
+        if is_active {
+            left.push(format!("{}（正在使用，需手动切换电源计划后再删）", name));
+            continue;
+        }
+        match run_powercfg(&["/delete", &guid]) {
+            Ok(out) if out.status.success() => removed += 1,
+            _ => left.push(name),
+        }
+    }
+    (removed, left)
+}
+
 fn extract_guid_from_line(line: &str) -> Option<String> {
     let parts: Vec<&str> = line.split_whitespace().collect();
     for part in parts {

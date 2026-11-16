@@ -46,10 +46,14 @@ interface ViewGridProps {
 // 以前是"竖排：48px 图标底板 + lg 标题 + 说明"，卡片还强制 minH 200 + p 6，
 // 结果优化页九张只有一行说明的卡各占 350×200，近一半是空白，三屏才刷得完。
 // 现在横排（图标在左）+ 高度收到 104 + p 4，同一屏能看全九张；六种风格共用这一份常量，避免各页又长歪。
-const CARD_MIN_H = "104px";
-const CARD_PAD = 4;
-const CARD_ICON_BOX = 10;
-const CARD_ICON_PX = 20;
+//
+// v13.0.0：尺寸改为按列数取值。3 列时卡片宽了近一倍，再套 104 的高度就又扁又空，
+// 所以 3 列整体放大一档（更高 / 内间距更大 / 图标与标题各升一级），4 列原样不动。
+const CARD_MIN_H = { 3: "132px", 4: "104px" } as const;
+const CARD_PAD = { 3: 5, 4: 4 } as const;
+const CARD_ICON_BOX = { 3: 12, 4: 10 } as const; // 图标底板 +2
+const CARD_ICON_PX = { 3: 22, 4: 20 } as const; // 图标 +2
+const CARD_TITLE_FONT = { 3: "md", 4: "sm" } as const; // 标题升一级
 
 /**
  * BETA 徽标（§3.10）：原来绝对定位在卡片右上角，窄卡片 + 长标题
@@ -124,8 +128,8 @@ function SortableGridCard({ tool, columns }: { tool: ViewItem; columns: 3 | 4 })
     <>
       <HStack spacing={3} align="center" h="full">
         <Box
-          w={CARD_ICON_BOX}
-          h={CARD_ICON_BOX}
+          w={CARD_ICON_BOX[columns]}
+          h={CARD_ICON_BOX[columns]}
           flexShrink={0}
           borderRadius="lg"
           bg={`${tool.color}20`}
@@ -134,11 +138,11 @@ function SortableGridCard({ tool, columns }: { tool: ViewItem; columns: 3 | 4 })
           justifyContent="center"
           color={tool.color}
         >
-          <IconComponent size={CARD_ICON_PX} />
+          <IconComponent size={CARD_ICON_PX[columns]} />
         </Box>
         <VStack align="start" spacing={0.5} flex={1} minW={0}>
           <HStack spacing={1.5} align="center" w="full" minW={0}>
-            <Text color={headingColor} fontSize="sm" fontWeight="bold" noOfLines={1} flex={1} minW={0}>
+            <Text className="lunath-grid-card-title" color={headingColor} fontSize={CARD_TITLE_FONT[columns]} fontWeight="bold" noOfLines={1} flex={1} minW={0}>
               {t(tool.titleKey)}
             </Text>
             {tool.beta && <BetaTag color={config.primaryColor} isDark={isDark} />}
@@ -153,11 +157,12 @@ function SortableGridCard({ tool, columns }: { tool: ViewItem; columns: 3 | 4 })
 
   const innerCard = liquidGlassEnabled ? (
     <LiquidGlassCard
+      className="lunath-grid-card"
       w="full"
       h="full"
-      minH={CARD_MIN_H}
-      p={CARD_PAD}
-      pl={CARD_PAD + 3}
+      minH={CARD_MIN_H[columns]}
+      p={CARD_PAD[columns]}
+      pl={CARD_PAD[columns] + 3}
       position="relative"
     >
       {cardContent}
@@ -165,11 +170,11 @@ function SortableGridCard({ tool, columns }: { tool: ViewItem; columns: 3 | 4 })
   ) : (
     <Box
       bg={frost.bg}
-      className={frost.className}
+      className={`lunath-grid-card${frost.className ? ` ${frost.className}` : ""}`}
       borderRadius="xl"
-      p={CARD_PAD}
-      pl={CARD_PAD + 3}
-      minH={CARD_MIN_H}
+      p={CARD_PAD[columns]}
+      pl={CARD_PAD[columns] + 3}
+      minH={CARD_MIN_H[columns]}
       border="1px solid"
       borderColor={cardBorder}
       transition="border-color 0.2s ease-out, background-color 0.2s ease-out"
@@ -245,8 +250,8 @@ function StaticGridCard({ tool, columns }: { tool: ViewItem; columns: 3 | 4 }) {
     <>
       <HStack spacing={3} align="center" h="full">
         <Box
-          w={CARD_ICON_BOX}
-          h={CARD_ICON_BOX}
+          w={CARD_ICON_BOX[columns]}
+          h={CARD_ICON_BOX[columns]}
           flexShrink={0}
           borderRadius="lg"
           bg={`${tool.color}20`}
@@ -255,11 +260,11 @@ function StaticGridCard({ tool, columns }: { tool: ViewItem; columns: 3 | 4 }) {
           justifyContent="center"
           color={tool.color}
         >
-          <IconComponent size={CARD_ICON_PX} />
+          <IconComponent size={CARD_ICON_PX[columns]} />
         </Box>
         <VStack align="start" spacing={0.5} flex={1} minW={0}>
           <HStack spacing={1.5} align="center" w="full" minW={0}>
-            <Text color={headingColor} fontSize="sm" fontWeight="bold" noOfLines={1} flex={1} minW={0}>
+            <Text className="lunath-grid-card-title" color={headingColor} fontSize={CARD_TITLE_FONT[columns]} fontWeight="bold" noOfLines={1} flex={1} minW={0}>
               {t(tool.titleKey)}
             </Text>
             {tool.beta && <BetaTag color={config.primaryColor} isDark={isDark} />}
@@ -277,11 +282,12 @@ function StaticGridCard({ tool, columns }: { tool: ViewItem; columns: 3 | 4 }) {
       <Link to={tool.path}>
         <PressTilt color={tool.color}>
           <LiquidGlassCard
+            className="lunath-grid-card"
             w="full"
             h="full"
-            minH={CARD_MIN_H}
+            minH={CARD_MIN_H[columns]}
             cursor="pointer"
-            p={CARD_PAD}
+            p={CARD_PAD[columns]}
             position="relative"
           >
             {cardContent}
@@ -296,10 +302,10 @@ function StaticGridCard({ tool, columns }: { tool: ViewItem; columns: 3 | 4 }) {
       <PressTilt color={tool.color}>
         <Box
           bg={frost.bg}
-          className={frost.className}
+          className={`lunath-grid-card${frost.className ? ` ${frost.className}` : ""}`}
           borderRadius="xl"
-          p={CARD_PAD}
-          minH={CARD_MIN_H}
+          p={CARD_PAD[columns]}
+          minH={CARD_MIN_H[columns]}
           cursor="pointer"
           border="1px solid"
           borderColor={cardBorder}

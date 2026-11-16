@@ -2102,3 +2102,171 @@ body.has-pager{padding-bottom:88px}
   .page-head.dlp-page-head { padding-left: 14px; padding-right: 14px; }
 }
 
+/* ===== v13.0.0 细节收口（保持原设计，只修可测量的小毛病） =====
+   1) 顶部「极速下载」比其他导航项高 4px（44 vs 40）：统一到 40px 并垂直居中；
+   2) 主题/菜单图标按钮 38px 与导航项 40px 不齐：统一到 40px（移动端 34px 规则不动）；
+   3) 弱化文字 --text-3 (#8e8e93) 在白底仅 3.0:1，小字偏虚：提到 #71717a（约 4.6:1）；
+   4) 键盘 Tab 无可见焦点环：补 :focus-visible；
+   5) 锚点跳转会被吸顶导航压住：补 scroll-margin-top 与平滑滚动（reduced-motion 下关闭）。 */
+#navDl.btn.btn-invert {
+  /* 原 CSS 里 .btn { min-height: 44px } 才是它比导航项高的真凶 */
+  min-height: 0;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 8px 16px;
+  line-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.theme-toggle, .nav-menu-btn { width: 40px; height: 40px; }
+:root { --text-3: #71717a; }
+a:focus-visible,
+button:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--c-blue);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+html { scroll-behavior: smooth; }
+section[id] { scroll-margin-top: 84px; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+/* ===== v13.0.0 照 nexbox.cn 收口：圆润 + 配色统一（按用户反馈） =====
+   1) 导航改成"悬浮胶囊岛"：顶部透明、滚动后毛玻璃胶囊 —— 原来是通栏不透明条；
+   2) 导航按钮与 hero 主/次按钮改胶囊 999px —— 原来是 8px 方角；
+   3) 极光四个光球原来各取一色（绿/青/紫/天蓝混色），整页一段白一段蓝 —— 现统一为同一色。 */
+.nav {
+  top: 8px;
+  width: min(100% - 48px, 1280px);
+  border: 1px solid transparent;
+  border-radius: 100px;
+  background: transparent;
+  transition: height .3s ease, width .3s ease, top .3s ease,
+              background-color .3s ease, border-color .3s ease;
+}
+.nav.is-pinned {
+  top: 14px;
+  height: 48px;
+  border-radius: 100px; /* 钉住后仍是胶囊，别被既有 16px 规则改回方角 */
+  width: min(100% - 240px, 1200px);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border-color: var(--border);
+  box-shadow: 0 10px 30px -18px rgba(0, 0, 0, .25);
+}
+.nav-right .btn,
+.hero .hero-actions .btn { border-radius: 999px; }
+/* 光球颜色是在 HTML 里用内联 --g 指定的，必须 !important 才能盖住内联值 */
+.aurora span,
+.aurora .b1, .aurora .b2, .aurora .b3, .aurora .b4 { --gc: var(--g4) !important; }
+
+/* ===== v13.0.0 第三轮收口（按用户反馈）=====
+   ① 去掉 hero 自带的"四色星云"：它被 .hero 的 overflow 裁切，底部形成一条硬接缝，
+      还与全局极光混色（页面一段白一段蓝）。保留全局单色极光，过渡连续无色差。
+   ② 悬浮条比例：宽度收到 1080（原 1280 显得横向过宽），竖向加高
+      （--nav-h 64 / 钉住 56），内部间距收紧，解决"横向过宽、竖向过挤"。
+   ③ 导航与页脚 logo 换成我们自己的图标（原来用的是原作者的六边形标志）。 */
+.hero::before, .hero::after { content: none !important; }
+:root { --nav-h: 64px; }
+.nav { width: min(100% - 48px, 1080px); }
+.nav.is-pinned { height: 56px; width: min(100% - 200px, 1000px); }
+.nav-inner { padding: 0 14px; gap: 8px; }
+.nav-links { gap: 2px; }
+.nav-links a { padding: 9px 13px; }
+.brand-img { width: 30px; height: 30px; display: block; object-fit: contain; }
+.footer-mark { display: flex; align-items: center; gap: 18px; }
+.footer-logo { width: 48px; height: 48px; object-fit: contain; }
+
+/* ===== v13.0.0 第四轮收口（按用户反馈）=====
+   ① 主题切换按钮原为 8px 方角，紧贴右侧胶囊按钮时看起来"顶在一起" —— 改成圆形，与胶囊统一；
+   ② 首屏顶部一片纯白（极光光球没覆盖到上方）—— 给 body 加一层极淡的顶部冷色渐变兜底；
+   ③ 页脚锁型：图标 48→56 且与字标同一行垂直居中，字标 44→32，图标在前。 */
+.theme-toggle { border-radius: 50%; }
+body {
+  background-image: linear-gradient(180deg,
+    color-mix(in srgb, #38bdf8 7%, transparent) 0%,
+    color-mix(in srgb, #38bdf8 3%, transparent) 22%,
+    transparent 46%);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+.dark body {
+  background-image: linear-gradient(180deg,
+    color-mix(in srgb, #38bdf8 10%, transparent) 0%,
+    transparent 46%);
+}
+.footer-mark { display: flex; align-items: center; gap: 14px; }
+.footer-logo { width: 56px; height: 56px; object-fit: contain; }
+.footer-word { font-size: 32px; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+
+/* 页脚字标：原规则是给 img 字标图用的（height:24px），换成文字后 44px 文字被挤进 24px 盒子导致错位 */
+.footer-word { height: auto; font-size: 32px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; color: var(--text); }
+
+/* ===== v13.0.0 第五轮（按用户反馈）=====
+   ① hero 恢复"直接演示"：静态实拍当占位秒出，演示 iframe 加载完成后淡入接管交互
+      （在线体验按钮保留，作为全屏体验入口）；iframe 按自身尺寸渲染，文字清晰不缩放。
+   ② 删掉 hero 右上的六边形装饰（.hex-stage/.hex-slab）：它渲染成一块带阴影的灰块，用户认为难看。
+   ③ 顶部不再"一片白"：给 body 一层更明确的固定冷色渐变底（青→紫→透明），整页有色但统一。 */
+.shot-frame.demo-live { position: relative; overflow: hidden; }
+.shot-frame.demo-live .shot-poster {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center;
+  z-index: 0;
+}
+.shot-frame.demo-live .demo-frame {
+  position: relative; z-index: 1; width: 100%; height: 100%; border: 0; display: block;
+  opacity: 0; transition: opacity .45s ease;
+}
+.shot-frame.demo-live .demo-frame.ready { opacity: 1; }
+.hex-stage, .hex-slab { display: none !important; }
+body {
+  background-image: linear-gradient(180deg,
+    color-mix(in srgb, #38bdf8 14%, transparent) 0%,
+    color-mix(in srgb, #8b5cf6 8%, transparent) 26%,
+    transparent 55%);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+.dark body {
+  background-image: linear-gradient(180deg,
+    color-mix(in srgb, #38bdf8 16%, transparent) 0%,
+    color-mix(in srgb, #8b5cf6 10%, transparent) 30%,
+    transparent 60%);
+}
+
+/* ===== 品牌图标（v13.0.0）：导航/页脚改用 32/64 像素专门绘制的图标 =====
+   原来把 256×256 的详细版塞进 27px 盒子（还被裁切），小尺寸下发糊；
+   现在导航 30px 用 32px 源图、页脚 56px 用 64px 源图，均为整数倍附近缩放，清晰。 */
+.brand-mark { width: 30px; height: 30px; }
+.brand-img { width: 30px; height: 30px; display: block; object-fit: contain; }
+
+/* ===== 品牌标去重（v13.0.0）=====
+   原设计把 logo 画在 .brand-mark 的 CSS background 上（同时隐藏内联 SVG）；
+   我们改用 <img> 后没删那条背景，两者叠加就出现"双层图标"（一大一小、一虚一实）。
+   这里只保留 <img>，去掉 CSS 背景（浅色/深色两条都去）。 */
+.brand-mark {
+  background: none !important;
+  background-image: none !important;
+  width: 30px;
+  height: 30px;
+}
+.dark .brand-mark { background-image: none !important; }
+
+/* ===== 品牌标与字标对齐（v13.0.0）=====
+   之前图标 30px、字标 19px，比例失衡（图标视觉重心偏高），看起来"不在同一排"。
+   这里把图标收到 24px（约 1.25×字标），与字标统一垂直居中、间距 8px。 */
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+}
+.brand-img { width: 24px; height: 24px; display: block; object-fit: contain; }
+.nav-brand { gap: 8px; align-items: center; line-height: 1; }
+.brand-word { line-height: 1.2; }
+.nav.is-pinned .brand-mark { width: 22px; height: 22px; }
+.nav.is-pinned .brand-img { width: 22px; height: 22px; }

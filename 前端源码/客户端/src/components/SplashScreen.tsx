@@ -1,11 +1,12 @@
 import { useAppStartup } from "@/contexts/app-startup-context";
+import { asset } from "@/lib/asset-path";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import { Box } from "@chakra-ui/react";
 import { useEffect, useRef, useState } from "react";
 import { store } from "@/lib/store";
 import { useSplashWebgl } from "@/hooks/use-splash-webgl";
 
-const DEFAULT_LOGO = "/logo/LunathBoxW.png";
+const DEFAULT_LOGO = asset("/logo/LunathBoxW.png");
 
 export function SplashScreen() {
   const { startupProgress } = useAppStartup();

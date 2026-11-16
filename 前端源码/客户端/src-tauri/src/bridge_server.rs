@@ -102,7 +102,8 @@ pub struct ExtensionInstallInfo {
     pub version: String,
     /// 已安装扩展所在目录
     pub path: String,
-    /// 来源：local = 一键安装目录；browser = 浏览器扩展目录
+    /// 来源：local = 一键安装目录；browser = 浏览器扩展目录；
+    /// browser:<浏览器名> = 浏览器配置（Secure Preferences）里的权威版本
     pub source: String,
 }
 
@@ -138,6 +139,8 @@ pub struct ExtensionDownloadResult {
     pub sha256: String,
     /// 与服务器声明的 sha256 是否一致
     pub verified: bool,
+    /// 服务器声明的 sha256（服务器没给时为空，前端据此区分"没给校验值"和"校验不一致"）
+    pub expected_sha256: String,
     /// 失败时的中文原因（成功时为空）
     pub error: Option<String>,
 }
@@ -238,18 +241,98 @@ fn browser_extension_dirs() -> Vec<PathBuf> {
     out
 }
 
-/// 检测本机是否装了扩展：先看一键安装目录，再看浏览器扩展目录
-fn detect_extension_install() -> ExtensionInstallInfo {
-    let local = extension_install_dir();
-    if let Some(info) = manifest_info(&local, "local") {
-        return info;
-    }
-    for dir in browser_extension_dirs() {
-        if let Some(info) = manifest_info(&dir, "browser") {
-            return info;
+/// 版本号拆成数字段（"1.10.0" → [1,10,0]，非数字段按 0），只用于比大小
+fn version_segments(version: &str) -> Vec<u64> {
+    version
+        .trim()
+        .trim_start_matches('v')
+        .split('.')
+        .map(|seg| {
+            let digits: String = seg
+                .trim()
+                .chars()
+                .take_while(|c| c.is_ascii_digit())
+                .collect();
+            digits.parse::<u64>().unwrap_or(0)
+        })
+        .collect()
+}
+
+/// 按数字段比较版本大小（1.10.0 > 1.9.0，字符串比较会判反）
+fn cmp_version(a: &str, b: &str) -> std::cmp::Ordering {
+    let x = version_segments(a);
+    let y = version_segments(b);
+    for i in 0..x.len().max(y.len()) {
+        match x.get(i).unwrap_or(&0).cmp(y.get(i).unwrap_or(&0)) {
+            std::cmp::Ordering::Equal => continue,
+            other => return other,
         }
     }
-    ExtensionInstallInfo::default()
+    std::cmp::Ordering::Equal
+}
+
+/// 策略里的权威安装信息：先取「启用中版本最大」，否则「所有命中里版本最大」。
+/// 浏览器的 Secure Preferences 里 manifest.version 才是真版本 —— 一键安装目录
+/// （%LOCALAPPDATA%\LunathBox\Extension）是旧脚本解压的残留，永不更新；
+/// 浏览器 Extensions 目录里还可能有多个历史版本子目录，都不能取"第一个命中"。
+fn max_install_by_version<'a>(
+    list: Vec<&'a crate::extension_policy::BrowserInstallState>,
+) -> Option<&'a crate::extension_policy::BrowserInstallState> {
+    list.into_iter()
+        .max_by(|a, b| cmp_version(&a.version, &b.version))
+}
+
+fn policy_install_info() -> Option<ExtensionInstallInfo> {
+    let status = crate::extension_policy::policy_status();
+    let hits: Vec<&crate::extension_policy::BrowserInstallState> =
+        status.browsers.iter().filter(|b| b.installed).collect();
+    if hits.is_empty() {
+        return None;
+    }
+    let enabled: Vec<&crate::extension_policy::BrowserInstallState> =
+        hits.iter().copied().filter(|b| b.enabled).collect();
+    let pick = if enabled.is_empty() {
+        max_install_by_version(hits)
+    } else {
+        max_install_by_version(enabled)
+    }?;
+    Some(ExtensionInstallInfo {
+        installed: true,
+        version: pick.version.clone(),
+        // 策略读的是浏览器配置，没法给出 crx 落盘路径：留空由前端自行展示
+        path: String::new(),
+        source: format!("browser:{}", pick.browser),
+    })
+}
+
+/// 文件扫描兜底（策略完全没命中时才用）：一键安装目录 + 浏览器扩展目录，
+/// 同样取版本最大者而不是第一个命中。
+fn scan_install_info() -> Option<ExtensionInstallInfo> {
+    let mut candidates: Vec<(PathBuf, &str)> = vec![(extension_install_dir(), "local")];
+    for dir in browser_extension_dirs() {
+        candidates.push((dir, "browser"));
+    }
+    let mut best: Option<ExtensionInstallInfo> = None;
+    for (dir, source) in candidates {
+        let Some(info) = manifest_info(&dir, source) else {
+            continue;
+        };
+        let better = match &best {
+            None => true,
+            Some(cur) => cmp_version(&info.version, &cur.version) == std::cmp::Ordering::Greater,
+        };
+        if better {
+            best = Some(info);
+        }
+    }
+    best
+}
+
+/// 检测本机是否装了扩展：先读浏览器策略里的权威版本，读不到再退回文件扫描
+fn detect_extension_install() -> ExtensionInstallInfo {
+    policy_install_info()
+        .or_else(scan_install_info)
+        .unwrap_or_default()
 }
 
 /// 云端扩展信息的缓存：(取回时刻, 内容)
@@ -393,10 +476,15 @@ fn file_name_from_url(url: &str) -> String {
 fn download_client() -> &'static reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
     CLIENT.get_or_init(|| {
+        // UA 里的版本号跟 Cargo 包版本走，避免发版后仍然对外自称 12.8
+        let user_agent = format!(
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) LunathBox/{}",
+            env!("CARGO_PKG_VERSION")
+        );
         reqwest::Client::builder()
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(600))
-            .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) LunathBox/12.8")
+            .user_agent(user_agent)
             .build()
             .expect("failed to build download client")
     })
@@ -456,6 +544,8 @@ async fn download_to_downloads(url: &str, file_name: &str) -> Result<ExtensionDo
         size: total,
         sha256: digest,
         verified: false,
+        // 由 handle_extension_download 拿云端声明值回填
+        expected_sha256: String::new(),
         error: None,
     })
 }
@@ -691,6 +781,7 @@ async fn handle_extension_download() -> Json<ExtensionDownloadResult> {
 
     match download_to_downloads(&package.url, &file_name).await {
         Ok(mut result) => {
+            result.expected_sha256 = package.sha256.clone();
             // 服务器给了 sha256 才校验；没给就不谎报"校验通过"
             if !package.sha256.is_empty() {
                 result.verified = result.sha256.eq_ignore_ascii_case(&package.sha256);
@@ -721,6 +812,7 @@ async fn handle_extension_download() -> Json<ExtensionDownloadResult> {
             size: 0,
             sha256: String::new(),
             verified: false,
+            expected_sha256: package.sha256.clone(),
             error: Some(reason),
         }),
     }
@@ -818,6 +910,15 @@ mod tests {
         assert_eq!(info.source, "local");
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn 版本比较按数字段而不是字符串() {
+        assert_eq!(cmp_version("1.10.0", "1.9.0"), std::cmp::Ordering::Greater);
+        assert_eq!(cmp_version("1.2.1", "1.2.1"), std::cmp::Ordering::Equal);
+        assert_eq!(cmp_version("1.2.0", "1.2.1"), std::cmp::Ordering::Less);
+        // 段数不同时缺位按 0 补，避免 "1.2" 和 "1.2.0" 被判成不同版本
+        assert_eq!(cmp_version("1.2", "1.2.0"), std::cmp::Ordering::Equal);
     }
 
     #[test]

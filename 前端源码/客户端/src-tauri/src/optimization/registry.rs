@@ -1,13 +1,25 @@
 // 自 optimization.rs 拆出：注册表性能项读写/扫描/批量应用
 
 use super::*;
+use std::collections::HashMap;
+use std::sync::{Arc, MutexGuard, OnceLock};
 
 /// 读取 .reg 文件内容（自动处理 UTF-8 和 UTF-16LE 编码）
 fn read_reg_file(name: &str, is_restore: bool) -> Result<String, String> {
     let path = resolve_reg_path(name, is_restore)?;
     let bytes = fs::read(&path)
         .map_err(|e| format!("读取注册表文件失败: {}", e))?;
+    Ok(decode_reg_bytes(&bytes))
+}
 
+/// 按路径读取 .reg 文件内容（冲突检测需要遍历目录，不能只用名字）
+pub(crate) fn read_reg_file_at(path: &Path) -> Result<String, String> {
+    let bytes = fs::read(path).map_err(|e| format!("读取注册表文件失败: {}", e))?;
+    Ok(decode_reg_bytes(&bytes))
+}
+
+/// 解码 .reg 字节流：检测 UTF-16LE BOM (FF FE) 与 UTF-8 BOM (EF BB BF)，其余按 UTF-8
+pub(crate) fn decode_reg_bytes(bytes: &[u8]) -> String {
     // 检测编码：UTF-16LE BOM (FF FE) 或 UTF-8 BOM (EF BB BF)
     if bytes.len() >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE {
         // UTF-16LE 编码（部分 .reg 文件使用此编码）
@@ -15,14 +27,114 @@ fn read_reg_file(name: &str, is_restore: bool) -> Result<String, String> {
             .chunks_exact(2)
             .map(|chunk| u16::from_le_bytes([chunk[0], chunk[1]]))
             .collect();
-        Ok(String::from_utf16_lossy(&u16s))
+        String::from_utf16_lossy(&u16s)
     } else if bytes.len() >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF {
         // UTF-8 BOM
-        Ok(String::from_utf8_lossy(&bytes[3..]).to_string())
+        String::from_utf8_lossy(&bytes[3..]).to_string()
     } else {
         // 纯 UTF-8
-        Ok(String::from_utf8_lossy(&bytes).to_string())
+        String::from_utf8_lossy(bytes).to_string()
     }
+}
+
+// ===== (hive\key) 级互斥：批量优化按 CPU 数分片多线程跑，多个 .reg 可能写同一个键 =====
+// （如 Win32PrioritySeparation / AllowInputPersonalization / MenuShowDelay）。
+// 并发写同一键时"谁最后写"取决于线程调度，结果随机且不可复现，因此写注册表的入口
+// 统一按 .reg 涉及的键逐个加锁，同一键串行、不同键仍并行。
+
+/// 注册表键签名 -> 互斥锁 的全局表（签名统一小写）
+static REG_KEY_LOCKS: OnceLock<Mutex<HashMap<String, Arc<Mutex<()>>>>> = OnceLock::new();
+
+/// 取（或惰性创建）某个注册表键对应的互斥锁
+fn reg_key_lock(signature: &str) -> Arc<Mutex<()>> {
+    let table = REG_KEY_LOCKS.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut map = table.lock().unwrap_or_else(|e| e.into_inner());
+    map.entry(signature.to_string())
+        .or_insert_with(|| Arc::new(Mutex::new(())))
+        .clone()
+}
+
+/// 归一化注册表键路径为锁签名：去首尾空白与尾部分隔符、统一小写
+/// （.reg 里 SYSTEM 与 System 写法混用，必须归一化后才能归并到同一把锁）
+pub(crate) fn reg_key_signature(path: &str) -> String {
+    path.trim().trim_end_matches('\\').to_lowercase()
+}
+
+/// HKLM 子路径 -> 锁签名（与 .reg 里的 [HKEY_LOCAL_MACHINE\...] 归一化结果一致）
+pub(crate) fn hklm_key_signature(sub: &str) -> String {
+    reg_key_signature(&format!("HKEY_LOCAL_MACHINE\\{}", sub))
+}
+
+/// HKCU 子路径 -> 锁签名（与 .reg 里的 [HKEY_CURRENT_USER\...] 归一化结果一致）
+pub(crate) fn hkcu_key_signature(sub: &str) -> String {
+    reg_key_signature(&format!("HKEY_CURRENT_USER\\{}", sub))
+}
+
+/// 提取一段 .reg 内容涉及的全部注册表键（已排序去重，供加锁使用）
+pub(crate) fn reg_content_keys(content: &str) -> Vec<String> {
+    let mut keys: Vec<String> = content
+        .lines()
+        .map(|l| l.trim())
+        .filter(|l| l.starts_with('[') && l.ends_with(']'))
+        .map(|l| reg_key_signature(l[1..l.len() - 1].trim_start_matches('-')))
+        .filter(|k| !k.is_empty())
+        .collect();
+    keys.sort();
+    keys.dedup();
+    keys
+}
+
+/// 以 (hive\key) 为粒度串行执行注册表写入。
+/// 先按字典序把本次涉及的键全部加锁（顺序一致即可避免死锁），再执行 f。
+pub(crate) fn with_reg_key_locks<T>(keys: &[String], f: impl FnOnce() -> T) -> T {
+    let mut sorted: Vec<String> = keys.to_vec();
+    sorted.sort();
+    sorted.dedup();
+    let locks: Vec<Arc<Mutex<()>>> = sorted.iter().map(|k| reg_key_lock(k)).collect();
+    let _guards: Vec<MutexGuard<'_, ()>> = locks
+        .iter()
+        .map(|l| l.lock().unwrap_or_else(|e| e.into_inner()))
+        .collect();
+    f()
+}
+
+/// 读取 .reg 并按 (hive\key) 加锁后写入注册表：所有写注册表入口统一走这里
+fn apply_reg_file(name: &str, restore: bool) -> Result<(), String> {
+    let content = read_reg_file(name, restore)?;
+    let keys = reg_content_keys(&content);
+    with_reg_key_locks(&keys, || apply_reg_content(&content))
+}
+
+/// 定位 aq_registry / aq_registry_restore 目录（与 resolve_reg_path 使用同一套候选规则）
+pub(crate) fn resolve_reg_dir(dir: &str) -> Option<PathBuf> {
+    let mut roots: Vec<PathBuf> = Vec::new();
+    if let Ok(cwd) = std::env::current_dir() {
+        roots.push(cwd.clone());
+        roots.push(cwd.join(".."));
+        roots.push(cwd.join("..").join(".."));
+    }
+    let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    roots.push(manifest_dir.to_path_buf());
+    roots.push(manifest_dir.join(".."));
+    if let Ok(exe_path) = std::env::current_exe() {
+        if let Some(parent) = exe_path.parent() {
+            roots.push(parent.to_path_buf());
+            roots.push(parent.join("_up_"));
+            roots.push(parent.join("resources"));
+        }
+    }
+    for root in roots {
+        let candidate = root.join(dir);
+        if candidate.is_dir() {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+/// aq_registry 目录（冲突检测遍历用）
+pub(crate) fn aq_registry_dir() -> Option<PathBuf> {
+    resolve_reg_dir("aq_registry")
 }
 
 /// 解析 .reg 文件路径（适配开发模式和打包模式）
@@ -82,6 +194,9 @@ fn resolve_reg_path(name: &str, is_restore: bool) -> Result<PathBuf, String> {
 /// 支持：[HKEY_...] 键路径 / "Name"=dword:XXX / "Name"="string" / "Name"=- 删除值
 fn apply_reg_content(content: &str) -> Result<(), String> {
     let mut current_key: Option<RegKey> = None;
+    // 单项失败只记录、不中断：同一个 .reg 里后面的条目仍要继续写，
+    // 否则一行写失败会连带吞掉该文件后面全部设置（"一项失败不影响其它项"）
+    let mut first_error: Option<String> = None;
 
     for line in content.lines() {
         let line = line.trim();
@@ -96,10 +211,26 @@ fn apply_reg_content(content: &str) -> Result<(), String> {
         if line.starts_with('[') && line.ends_with(']') {
             let path = &line[1..line.len() - 1];
             if let Some(delete_path) = path.strip_prefix('-') {
-                delete_reg_key(delete_path)?;
+                // 删键失败同样只记录，不中断后续条目
+                match delete_reg_key(delete_path) {
+                    Ok(()) => {}
+                    Err(e) => {
+                        if first_error.is_none() {
+                            first_error = Some(e);
+                        }
+                    }
+                }
                 current_key = None;
             } else {
-                current_key = Some(open_or_create_reg_key(path)?);
+                match open_or_create_reg_key(path) {
+                    Ok(k) => current_key = Some(k),
+                    Err(e) => {
+                        if first_error.is_none() {
+                            first_error = Some(e);
+                        }
+                        current_key = None;
+                    }
+                }
             }
             continue;
         }
@@ -109,11 +240,14 @@ fn apply_reg_content(content: &str) -> Result<(), String> {
         // "ValueName"=-                — 删除值
         // @="string"                  — 默认值（键的空名值）
         if let Some(ref key) = current_key {
+            // 收集本次条目要写的错误（写入失败需要记录到 first_error 而不是中断）
+            let mut write_failed: Option<String> = None;
             if let Some(value) = line.strip_prefix("@=") {
                 if let Some(inner) = value.strip_prefix('"').and_then(|s| s.strip_suffix('"')) {
                     let val = inner.replace("\\\"", "\"");
-                    key.set_value("", &val)
-                        .map_err(|e| format!("写入注册表默认值失败: {}", e))?;
+                    if let Err(e) = key.set_value("", &val) {
+                        write_failed = Some(format!("写入注册表默认值失败: {}", e));
+                    }
                 }
             } else if let Some(rest) = line.strip_prefix('"') {
                 if let Some(eq_pos) = rest.find("\"=") {
@@ -125,16 +259,21 @@ fn apply_reg_content(content: &str) -> Result<(), String> {
                     if value.starts_with("dword:") {
                         // DWORD 值
                         let hex_str = &value[6..];
-                        let val = u32::from_str_radix(hex_str, 16)
-                            .map_err(|e| format!("解析 dword 值失败: {}", e))?;
-                        key.set_value(&name, &val)
-                            .map_err(|e| format!("写入注册表值失败: {}", e))?;
+                        match u32::from_str_radix(hex_str, 16) {
+                            Ok(val) => {
+                                if let Err(e) = key.set_value(&name, &val) {
+                                    write_failed = Some(format!("写入注册表值 {} 失败: {}", name, e));
+                                }
+                            }
+                            Err(e) => write_failed = Some(format!("解析 dword 值失败: {}", e)),
+                        }
                     } else if value.starts_with('"') {
                         // 字符串值（去掉首尾引号，反转义）
                         let val = &value[1..value.len() - 1];
                         let val = val.replace("\\\"", "\"");
-                        key.set_value(&name, &val)
-                            .map_err(|e| format!("写入注册表值失败: {}", e))?;
+                        if let Err(e) = key.set_value(&name, &val) {
+                            write_failed = Some(format!("写入注册表值 {} 失败: {}", name, e));
+                        }
                     } else if value == "-" {
                         // 删除值
                         let _ = key.delete_value(&name);
@@ -142,10 +281,18 @@ fn apply_reg_content(content: &str) -> Result<(), String> {
                     // hex: 格式（二进制值）暂不支持，aq_registry 中未使用
                 }
             }
+            if let Some(e) = write_failed {
+                if first_error.is_none() {
+                    first_error = Some(e);
+                }
+            }
         }
     }
 
-    Ok(())
+    match first_error {
+        Some(e) => Err(e),
+        None => Ok(()),
+    }
 }
 
 /// 解析 .reg 键路径为（根键，子路径）
@@ -330,8 +477,8 @@ pub async fn apply_registry_tweak(name: String) -> Result<PerfTweakResult, Strin
 
     // 注册表读写为阻塞操作，放入后台线程执行，避免卡顿主线程 UI
     tokio::task::spawn_blocking(move || {
-        let content = read_reg_file(&name, false)?;
-        apply_reg_content(&content)?;
+        // 走 apply_reg_file：按 (hive\key) 加锁后再写，避免与别处的同键写入互相覆盖
+        apply_reg_file(&name, false)?;
         Ok(PerfTweakResult {
             success: true,
             message: "优化已应用".to_string(),
@@ -349,8 +496,8 @@ pub async fn restore_registry_tweak(name: String) -> Result<PerfTweakResult, Str
     }
 
     tokio::task::spawn_blocking(move || {
-        let content = read_reg_file(&name, true)?;
-        apply_reg_content(&content)?;
+        // 恢复路径同样按 (hive\key) 加锁，避免批量恢复时同键并发写
+        apply_reg_file(&name, true)?;
         Ok(PerfTweakResult {
             success: true,
             message: "优化已恢复".to_string(),
@@ -360,8 +507,13 @@ pub async fn restore_registry_tweak(name: String) -> Result<PerfTweakResult, Str
     .map_err(|e| format!("恢复执行线程异常: {}", e))?
 }
 
-/// 并行执行一批注册表 .reg 应用/恢复任务（注册表写入互不冲突，按 CPU 数分块并发）
+/// 并行执行一批注册表 .reg 应用/恢复任务（按 CPU 数分块并发）
 /// 返回 (成功数, 失败列表)。restore=true 时读取 <name>.restore.reg 执行恢复。
+///
+/// 并发安全：单条任务内部由 apply_reg_file 按 (hive\key) 加锁，
+/// 同一注册表键的写入串行化，结果不再取决于线程调度；
+/// 不同键仍并行，吞吐不受影响。
+/// 隔离性：每条任务用 catch_unwind 包裹，任一条 panic/失败都不会影响其它项。
 fn batch_apply_reg_files(names: &[String], restore: bool) -> (usize, Vec<(String, String)>) {
     let results: Mutex<Vec<(String, Result<(), String>)>> = Mutex::new(Vec::new());
     let worker_count = std::thread::available_parallelism()
@@ -376,8 +528,9 @@ fn batch_apply_reg_files(names: &[String], restore: bool) -> (usize, Vec<(String
             s.spawn(move || {
                 let mut local: Vec<(String, Result<(), String>)> = Vec::new();
                 for name in chunk {
-                    let r = read_reg_file(name, restore)
-                        .and_then(|content| apply_reg_content(&content));
+                    // 单项 panic 也不能带崩整批：捕获后记为该项失败，其余项继续
+                    let r = panic::catch_unwind(panic::AssertUnwindSafe(|| apply_reg_file(name, restore)))
+                        .unwrap_or_else(|_| Err(format!("{} 执行时发生内部异常", name)));
                     local.push((name.clone(), r));
                 }
                 res_ref.lock().unwrap().extend(local);

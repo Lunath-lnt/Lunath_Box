@@ -1,5 +1,6 @@
 // 自 SettingsPage.tsx 拆出：网络设置分组
 import { Box, HStack, Text, VStack, useColorModeValue, IconButton, Input } from "@chakra-ui/react";
+import { asset } from "@/lib/asset-path";
 import { LuRefreshCw, LuGlobe, LuPlus, LuTrash2 } from "react-icons/lu";
 import { useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,7 +17,7 @@ function NetworkSettings() {
 
   const presetServers = [
     { id: "baidu", url: "https://www.baidu.com/img/flexible/logo/pc/result.png" },
-    { id: "gitcode", url: "/logo/gitcode.ico" },
+    { id: "gitcode", url: asset("/logo/gitcode.ico") },
     { id: "github", url: "https://github.githubassets.com/favicons/favicon-dark.svg" },
     { id: "qq", url: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2312B7F5'/%3E%3Ctext x='16' y='22' text-anchor='middle' fill='white' font-size='14' font-weight='bold' font-family='Arial,sans-serif'%3EQQ%3C/text%3E%3C/svg%3E" },
     { id: "aliyun", url: "https://img.alicdn.com/tfs/TB1_ZXuNcfpK1RjSZFOXXa6nFXa-32-32.ico" },

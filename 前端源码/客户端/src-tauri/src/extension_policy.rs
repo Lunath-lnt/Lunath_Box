@@ -319,6 +319,14 @@ pub fn register_install(crx_path: &str, version: &str) -> Result<Vec<String>, St
         let mut done = Vec::new();
         for (name, root) in EXTERNAL_INSTALL_ROOTS.iter() {
             external_register_one(root, crx_path, version)?;
+            // 顺带确保白名单：只写外部安装注册表、不写 ExtensionInstallAllowlist 时，
+            // 浏览器仍会把扩展判为"非商店来源"并禁用，一键安装等于白装。
+            // 写白名单失败不算安装失败（注册表已生效），只记日志，真实结果由回读决定。
+            if let Some((_, policy_root)) = POLICY_ROOTS.iter().find(|(n, _)| n == name) {
+                if let Err(e) = allowlist_ensure_one(policy_root) {
+                    log::warn!("[ext-policy] {} 白名单写入失败（外部安装已注册）: {}", name, e);
+                }
+            }
             done.push(name.to_string());
         }
         Ok(done)

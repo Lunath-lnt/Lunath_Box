@@ -1,4 +1,5 @@
 import { Box, Spinner } from "@chakra-ui/react";
+import { asset } from "@/lib/asset-path";
 import { useQQIcon } from "@/hooks/use-qq-groups";
 
 /**
@@ -23,7 +24,7 @@ export function QqGroupIcon({ url, size }: { url?: string; size: number }) {
   }
 
   return (
-    <img loading="lazy" src={src || "/icons/qq.webp"}
+    <img loading="lazy" src={src || asset("/icons/qq.webp")}
       alt="QQ"
       width={size}
       height={size}

@@ -285,6 +285,17 @@ pub async fn get_game_env_tweaks(app: tauri::AppHandle) -> Result<Vec<GameEnvTwe
 #[tauri::command]
 pub async fn apply_game_env_tweaks(app: tauri::AppHandle, ids: Vec<String>) -> Result<(), String> {
     let mut backup = load_backup(&app);
+    // 先算出本批要动的全部 HKCU 键，与 aq_registry 批量下发共用同一把 (hive\key) 级互斥锁。
+    // MenuShowDelay / GameDVR_Enabled / AppCaptureEnabled 在 aq_registry 与这里重复定义，
+    // 不加锁时「系统优化」与「游戏环境精修」并发点击会互相覆盖，结果随机。
+    let lock_keys: Vec<String> = ids
+        .iter()
+        .filter_map(|id| spec_of(id))
+        .flat_map(|s| s.entries.iter())
+        .map(|e| crate::optimization::hkcu_key_signature(e.path))
+        .collect();
+
+    crate::optimization::with_reg_key_locks(&lock_keys, || -> Result<(), String> {
     for id in &ids {
         let s = spec_of(id).ok_or_else(|| format!("未知的优化项: {id}"))?;
         let slot = backup.entry(s.id.to_string()).or_default();
@@ -301,6 +312,8 @@ pub async fn apply_game_env_tweaks(app: tauri::AppHandle, ids: Vec<String>) -> R
             write_target(e)?;
         }
     }
+    Ok(())
+    })?;
     save_backup(&app, &backup)?;
     log::info!("游戏环境精修：已应用 {} 项", ids.len());
     Ok(())
@@ -309,6 +322,15 @@ pub async fn apply_game_env_tweaks(app: tauri::AppHandle, ids: Vec<String>) -> R
 #[tauri::command]
 pub async fn revert_game_env_tweaks(app: tauri::AppHandle, ids: Vec<String>) -> Result<(), String> {
     let mut backup = load_backup(&app);
+    // 还原同样加锁：aq_registry 的批量恢复可能写同一个键
+    let lock_keys: Vec<String> = ids
+        .iter()
+        .filter_map(|id| spec_of(id))
+        .flat_map(|s| s.entries.iter())
+        .map(|e| crate::optimization::hkcu_key_signature(e.path))
+        .collect();
+
+    crate::optimization::with_reg_key_locks(&lock_keys, || -> Result<(), String> {
     for id in &ids {
         let s = spec_of(id).ok_or_else(|| format!("未知的优化项: {id}"))?;
         let Some(slot) = backup.remove(s.id) else {
@@ -339,6 +361,8 @@ pub async fn revert_game_env_tweaks(app: tauri::AppHandle, ids: Vec<String>) -> 
             }
         }
     }
+    Ok(())
+    })?;
     save_backup(&app, &backup)?;
     log::info!("游戏环境精修：已还原 {} 项", ids.len());
     Ok(())

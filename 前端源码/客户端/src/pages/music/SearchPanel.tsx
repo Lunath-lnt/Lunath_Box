@@ -1,5 +1,6 @@
 // 自 MusicPage.tsx 拆出：搜索平台切换器与搜索框组件
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { asset } from "@/lib/asset-path";
 import { Box, Button, HStack, IconButton, Input, InputGroup, InputLeftElement, Text, Tooltip, VStack, useColorModeValue } from "@chakra-ui/react";
 import { useDynamicIsland } from "@/components/ui/dynamic-island";
 import { AudioWaveform, Disc3, Music as MusicIcon, Search, Sparkles, TrendingUp, Waves, X } from "lucide-react";
@@ -16,11 +17,11 @@ import { SongRow } from "./SongRows";
 // 显示各平台（带登录状态圆点），点击切换搜索来源（歌曲/歌单/歌手）
 // ═══════════════════════════════════════════════
 export const SEARCH_PROVIDERS: { id: MusicProvider; name: string; logo: string }[] = [
-  { id: "netease", name: "网易云", logo: "/music-providers/wyy.webp" },
-  { id: "kugou", name: "酷狗", logo: "/music-providers/kugou.webp" },
-  { id: "qqmusic", name: "QQ音乐", logo: "/music-providers/qqmusic.webp" },
-  { id: "migu", name: "咪咕", logo: "/music-providers/migu.webp" },
-  { id: "qishui", name: "汽水", logo: "/music-providers/qishui.webp" },
+  { id: "netease", name: "网易云", logo: asset("/music-providers/wyy.webp") },
+  { id: "kugou", name: "酷狗", logo: asset("/music-providers/kugou.webp") },
+  { id: "qqmusic", name: "QQ音乐", logo: asset("/music-providers/qqmusic.webp") },
+  { id: "migu", name: "咪咕", logo: asset("/music-providers/migu.webp") },
+  { id: "qishui", name: "汽水", logo: asset("/music-providers/qishui.webp") },
 ];
 
 /** 汽水「听歌模式」条目，对应 Rust 端 qishui_feed_modes 的返回结构 */

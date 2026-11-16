@@ -236,6 +236,14 @@ export interface MusicState {
   emitDesktopLyricsSettings: () => void;
   emitDesktopLyricsData: () => void;
 
+  // 独立音乐窗口 Actions（Rust 命令 music_window_open / close / status，label = "music-window"）
+  /** 打开独立音乐窗口：不存在则创建，已存在则显示并聚焦 */
+  openMusicWindow: () => Promise<void>;
+  /** 关闭独立音乐窗口：Rust 侧只 hide 不销毁，下次打开秒开 */
+  closeMusicWindow: () => Promise<void>;
+  /** 查询独立音乐窗口当前是否可见 */
+  isMusicWindowOpen: () => Promise<boolean>;
+
   loginStatus: () => Promise<void>;
   loginStatusFor: (provider: MusicProvider) => Promise<void>;
   loginWithCookie: (cookie: string) => Promise<boolean>;

@@ -34,8 +34,12 @@ export function UpdateModal() {
     latestRelease,
     isDownloading,
     downloadProgress,
+    downloadBytes,
+    downloadTotal,
+    downloadError,
     isDownloadComplete,
     manualDownload,
+    retryDownload,
     handleInstall,
     handleSkip,
   } = useUpdate();
@@ -50,6 +54,11 @@ export function UpdateModal() {
   const completeBg = useColorModeValue("green.50", "rgba(72, 187, 120, 0.1)");
   const completeBorder = useColorModeValue("green.200", "rgba(72, 187, 120, 0.3)");
   const completeText = useColorModeValue("green.600", "green.300");
+  const errorBg = useColorModeValue("red.50", "rgba(245, 101, 101, 0.12)");
+  const errorBorder = useColorModeValue("red.200", "rgba(245, 101, 101, 0.35)");
+  const errorText = useColorModeValue("red.600", "red.300");
+  // 总长未知（服务端没给 Content-Length）时改显示已下载体积，避免进度条永远停在 0%
+  const downloadedMb = (downloadBytes / 1048576).toFixed(1);
   const qrCardBg = useColorModeValue("white", "#1a1a1a");
   const qrCardBorder = useColorModeValue("gray.200", "#333333");
 
@@ -125,7 +134,12 @@ export function UpdateModal() {
                     h="full"
                     borderRadius="full"
                     bg={activeColor}
-                    width={`${Math.max(0, Math.min(100, downloadProgress))}%`}
+                    width={
+                      downloadTotal > 0
+                        ? `${Math.max(0, Math.min(100, downloadProgress))}%`
+                        : "100%"
+                    }
+                    opacity={downloadTotal > 0 ? 1 : 0.35}
                     transition="width 0.15s"
                   />
                 </Box>
@@ -135,7 +149,31 @@ export function UpdateModal() {
                   mt={1}
                   minW="44px"
                 >
-                  {t("settings.aboutSettings.updateModal.downloading")} {Math.round(downloadProgress)}%
+                  {downloadTotal > 0
+                    ? `${t("settings.aboutSettings.updateModal.downloading")} ${Math.round(downloadProgress)}%`
+                    : t("settings.aboutSettings.updateModal.downloadedBytes", { size: downloadedMb + " MB" })}
+                </Text>
+                {downloadTotal === 0 && (
+                  <Text color={subLabelColor} fontSize="xs" mt={0.5}>
+                    {t("settings.aboutSettings.updateModal.noSizeHint")}
+                  </Text>
+                )}
+              </Box>
+            )}
+            {downloadError && !isDownloading && (
+              <Box
+                w="full"
+                p={3}
+                borderRadius="lg"
+                bg={errorBg}
+                border="1px solid"
+                borderColor={errorBorder}
+              >
+                <Text color={errorText} fontSize="sm" fontWeight="medium">
+                  {t("settings.aboutSettings.updateModal.downloadFailed")}
+                </Text>
+                <Text color={subLabelColor} fontSize="xs" mt={1}>
+                  {downloadError}
                 </Text>
               </Box>
             )}
@@ -215,7 +253,20 @@ export function UpdateModal() {
           </VStack>
         </ModalBody>
         <ModalFooter>
-          {isDownloadComplete ? (
+          {downloadError && !isDownloading && !isDownloadComplete ? (
+            <>
+              <Button variant="ghost" mr={3} onClick={closeModal}>
+                {t("settings.aboutSettings.updateModal.cancel")}
+              </Button>
+              <LiquidGlassButton
+                colorScheme="teal"
+                onClick={retryDownload}
+                leftIcon={<LuRefreshCw size={14} />}
+              >
+                {t("settings.aboutSettings.updateModal.retry")}
+              </LiquidGlassButton>
+            </>
+          ) : isDownloadComplete ? (
             <>
               <Button variant="ghost" mr={3} onClick={handleSkip}>
                 {t("settings.aboutSettings.updateModal.skip")}

@@ -14,6 +14,10 @@ use tauri::{Window, Emitter, AppHandle};
 struct DownloadProgress {
     progress: u64,
     total: u64,
+    /// 已下载字节：服务端不给 Content-Length 时进度条无法算百分比，
+    /// 前端靠这个字段显示「不确定进度 + 已下载 XX MB」，不再出现点了没反应。
+    #[serde(default)]
+    downloaded: u64,
 }
 
 /// 已下载待安装的更新包路径（进程内标记，退出时自动启动安装向导）
@@ -167,7 +171,17 @@ pub async fn download_file(
     file_name: String,
     window: Window,
 ) -> Result<String, String> {
-    let client = Client::new();
+    // 必须带 User-Agent：更新包实际落在第三方文件站 CDN 上，
+    // 无 UA 的 GET 会被它直接回 405 Method Not Allowed（实测），
+    // 表现为「点下载进度条闪一下就没动静」。连接超时兜住半死连接。
+    let client = Client::builder()
+        .user_agent(format!(
+            "LunathBox/{} (Windows NT 10.0; Win64; x64)",
+            env!("CARGO_PKG_VERSION")
+        ))
+        .connect_timeout(std::time::Duration::from_secs(15))
+        .build()
+        .unwrap_or_else(|_| Client::new());
     let url = normalize_gitcode_url(&url);
     let response = client.get(&url).send().await.map_err(|e| e.to_string())?;
 
@@ -202,40 +216,79 @@ pub async fn download_file(
         let mut stream = response.bytes_stream();
         let mut downloaded: u64 = 0;
         let mut last_emit = std::time::Instant::now();
-        let mut last_emitted: u64 = 0;
+        // u64::MAX 保证第一帧进度一定发得出去（旧实现 last_emitted=0，
+        // 首帧 0% 被判为「没变化」而不发，界面就一直是 0）
+        let mut last_emitted: u64 = u64::MAX;
+        // 停滞看门狗：连续 STALL_LIMIT 没有新数据就报错退出，
+        // 避免服务端半死连接把下载永久挂在原地（前端 await 也没有超时）
+        let mut last_data = std::time::Instant::now();
+        const STALL_LIMIT: std::time::Duration = std::time::Duration::from_secs(30);
 
-        while let Some(chunk) = stream.next().await {
+        loop {
             // 检查取消标志：关闭静默更新后中止下载
             if CANCEL_DOWNLOAD.load(Ordering::SeqCst) {
                 return Err("Download cancelled".to_string());
             }
-            let chunk = chunk.map_err(|e| e.to_string())?;
+            let next = tokio::time::timeout(std::time::Duration::from_secs(5), stream.next()).await;
+            let chunk = match next {
+                // 5 秒没数据不算失败（大文件 CDN 可能限速），累计到 30 秒才算停滞
+                Err(_) => {
+                    if last_data.elapsed() >= STALL_LIMIT {
+                        drop(file);
+                        let _ = std::fs::remove_file(&download_path);
+                        return Err(format!(
+                            "Download stalled: no data for {}s",
+                            last_data.elapsed().as_secs()
+                        ));
+                    }
+                    continue;
+                }
+                Ok(None) => break,
+                Ok(Some(chunk)) => chunk.map_err(|e| e.to_string())?,
+            };
             file.write_all(&chunk).map_err(|e| e.to_string())?;
             downloaded += chunk.len() as u64;
+            last_data = std::time::Instant::now();
 
             let progress = if total_size > 0 {
                 (downloaded * 100) / total_size
             } else {
                 0
             };
+            // 有总长：进度前进才发；无总长：按时间发（进度恒 0，靠 downloaded 显示字节）
+            let advanced = if total_size > 0 {
+                progress != last_emitted
+            } else {
+                true
+            };
 
             // 节流：至少间隔 200ms 且进度前进时才向前端推送，避免高频事件导致 UI 数字跳闪
-            if progress != last_emitted && last_emit.elapsed().as_millis() >= 200 {
+            if advanced && last_emit.elapsed().as_millis() >= 200 {
                 last_emit = std::time::Instant::now();
                 last_emitted = progress;
-                match window.emit(
+                if let Err(e) = window.emit(
                     "download-progress",
                     DownloadProgress {
                         progress,
                         total: total_size,
+                        downloaded,
                     },
                 ) {
-                    Ok(_) => {},
-                    Err(e) => {
-                        eprintln!("Failed to emit progress: {}", e);
-                    }
+                    eprintln!("Failed to emit progress: {}", e);
                 }
             }
+        }
+
+        // 收尾补一帧：节流会吃掉最后一帧，界面会停在 99%
+        if total_size > 0 {
+            let _ = window.emit(
+                "download-progress",
+                DownloadProgress {
+                    progress: 100,
+                    total: total_size,
+                    downloaded,
+                },
+            );
         }
 
         // sync_all 强制刷入磁盘；flush 只写内核缓冲，无法保证真正落盘

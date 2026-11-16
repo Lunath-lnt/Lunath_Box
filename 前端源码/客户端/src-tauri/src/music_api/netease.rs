@@ -863,7 +863,9 @@ pub async fn lyric(id: &str, cookie: &str) -> Result<Lyrics, String> {
         ("kv", "0"),
         ("tv", "0"),
         ("rv", "0"),
-        ("yv", "0"),
+        // yv 必须为 1 才会返回逐字歌词 yrc：原来写 0，接口不回 yrc，
+        // 前端 parseYrc 拿到的永远是空串 → 桌面歌词退化成整行高亮
+        ("yv", "1"),
         ("ytv", "0"),
         ("yrv", "0"),
         ("csrf_token", ""),

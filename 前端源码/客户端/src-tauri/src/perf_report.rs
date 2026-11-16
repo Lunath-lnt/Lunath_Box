@@ -1,7 +1,9 @@
 //! 游戏性能会话报告：需求 25（显卡驱动版本性能对比）与需求 30（游戏启动前后性能对比）。
 //!
 //! 口径：
-//! - 采样线程 1 秒一拍，帧率直接读 game_fps 的缓存值（取不到就是 null），
+//! - 采样线程 1 秒一拍 —— 1s 是 game_fps 显示统计窗口（FPS_DISPLAY_WINDOW_MS）的
+//!   整数倍，二者同拍才不会被"读到上一拍 / 跳过一拍"丢样（见 SAMPLE_MS），
+//!   帧率直接读 game_fps 的缓存值（取不到就是 null），
 //!   CPU / 内存取自 sysinfo（CPU 与任务管理器同为全局占用，内存为系统已用 MB），
 //!   温度为 sysinfo Components 里所有组件的最大值（没有可读传感器时 null），
 //!   驱动版本取 NVAPI 的显示驱动版本（非 NVIDIA 或读取失败时为空串）。
@@ -24,8 +26,11 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use sysinfo::{Components, CpuRefreshKind, System};
 
-/// 采样间隔（毫秒）
-const SAMPLE_MS: u64 = 1000;
+/// 采样间隔（毫秒）：取显示 FPS 统计窗口的整数倍（当前 500ms × 2 = 1s）。
+/// game_fps 每 FPS_DISPLAY_WINDOW_MS 往原子量里发布一次读数，
+/// 采样周期与它成整数倍关系，相位才只会缓慢漂移而不会"两次读到同一个读数、
+/// 或者一整次发布被跳过"（原来写死 1000，窗口一改就悄悄失配）。
+const SAMPLE_MS: u64 = crate::game_fps::FPS_DISPLAY_WINDOW_MS * 2;
 /// 会话文件最多保留的条数
 const SESSION_MAX: usize = 200;
 /// 单个会话最多落在内存/磁盘上的样本数（1 秒一拍 = 1 小时），

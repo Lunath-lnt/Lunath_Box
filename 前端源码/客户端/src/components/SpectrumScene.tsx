@@ -820,12 +820,22 @@ export default function SpectrumScene({ audioRef, isPlaying, coverColor, active 
     startRef.current = () => {
       if (raf === 0) animate();
     };
+
+    // 页面从隐藏回到可见时把循环拉起来：animate 在 document.hidden 处提前 return 且不再排帧，
+    // 旧实现只停不起 —— 从托盘/后台切回来画面就永久静止（补齐这段逻辑）。
+    // "不可见"的另一半（离开音域回响页）由 active 这层门控负责，非激活时 WebGL 直接释放。
+    const onVisibilityChange = () => {
+      if (!document.hidden) startRef.current?.();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
     animate();
 
     // ── 清理（组件真正卸载时——MusicPage 卸载，非样式切换）──
     return () => {
       startRef.current = null;
       cancelAnimationFrame(raf);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       ro.disconnect();
       container.removeEventListener("pointerdown", onOrbitDown);
       window.removeEventListener("pointermove", onOrbitMove);

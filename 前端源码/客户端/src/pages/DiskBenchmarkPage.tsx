@@ -2,7 +2,7 @@
  * 磁盘测速：后端在选定分区写一个临时文件，跑顺序写/顺序读/4K 随机读/4K 随机写，
  * 前端每 300ms 拉一次进度快照，结束后展示四项成绩。
  */
-import { Box, Text, Heading, VStack, HStack, IconButton, Button, Badge, Tooltip, useColorModeValue, Wrap, WrapItem } from "@chakra-ui/react";
+import { Box, Text, Heading, VStack, HStack, IconButton, Button, Badge, Tooltip, Select, Switch, SimpleGrid, useColorModeValue, Wrap, WrapItem } from "@chakra-ui/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
@@ -30,6 +30,29 @@ interface BenchResults {
   randReadMbps: number;
   randWriteIops: number;
   randWriteMbps: number;
+  /** 每次操作延迟分位（微秒） */
+  seqWriteP50Us: number;
+  seqWriteP99Us: number;
+  seqReadP50Us: number;
+  seqReadP99Us: number;
+  randReadP50Us: number;
+  randReadP99Us: number;
+  randWriteP50Us: number;
+  randWriteP99Us: number;
+}
+
+interface BenchConfigView {
+  blockSize: number;
+  threads: number;
+  sweep: boolean;
+  slcSeconds: number;
+}
+
+interface LevelThroughput {
+  blockSize: number;
+  threads: number;
+  seqWriteMbps: number;
+  seqReadMbps: number;
 }
 
 interface BenchSnapshot {
@@ -44,6 +67,9 @@ interface BenchSnapshot {
   elapsedMs: number;
   error: string | null;
   results: BenchResults;
+  config: BenchConfigView;
+  levels: LevelThroughput[];
+  slcSamples: number[];
 }
 
 const POLL_MS = 300;
@@ -52,7 +78,20 @@ const PHASE_KEYS: Record<string, string> = {
   seq_read: "seqRead",
   rand_read: "randRead",
   rand_write: "randWrite",
+  levels: "levels",
+  slc: "slc",
 };
+
+/** 顺序块大小档位（字节） */
+const BLOCK_CHOICES = [512, 4096, 65536, 1048576];
+/** 并发提交线程档位 */
+const THREAD_CHOICES = [1, 4, 8];
+
+function fmtBlock(bytes: number): string {
+  if (bytes >= 1048576) return `${bytes / 1048576}M`;
+  if (bytes >= 1024) return `${bytes / 1024}K`;
+  return `${bytes}B`;
+}
 
 function fmt(n: number, digits = 1): string {
   if (!Number.isFinite(n) || n <= 0) return "--";
@@ -73,6 +112,11 @@ export default function DiskBenchmarkPage() {
   const [selected, setSelected] = useState<string>("");
   const [snap, setSnap] = useState<BenchSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // 块大小 / 并发线程 / 档位对比 / SLC 衰减都由用户选，默认 1M + 单线程 + 不开对比
+  const [blockSize, setBlockSize] = useState<number>(1048576);
+  const [threads, setThreads] = useState<number>(1);
+  const [sweep, setSweep] = useState<boolean>(false);
+  const [slcOn, setSlcOn] = useState<boolean>(true);
   const pollingRef = useRef<number | null>(null);
 
   const adaptiveTitle = useAdaptiveTextColor();
@@ -118,14 +162,21 @@ export default function DiskBenchmarkPage() {
     if (!selected) return;
     setError(null);
     try {
-      await invoke("start_disk_benchmark", { path: selected });
+      await invoke("start_disk_benchmark", {
+        path: selected,
+        blockSize,
+        threads,
+        sweep,
+        // SLC 衰减默认采样 30 秒，关掉就传 0（后端会跳过该阶段）
+        slcSeconds: slcOn ? 30 : 0,
+      });
       invoke<BenchSnapshot>("get_disk_benchmark_state").then(setSnap).catch(() => {});
       poll();
     } catch (err) {
       console.error("start disk benchmark failed:", err);
       setError(String(err));
     }
-  }, [selected, poll]);
+  }, [selected, blockSize, threads, sweep, slcOn, poll]);
 
   const cancel = useCallback(async () => {
     try {
@@ -238,6 +289,79 @@ export default function DiskBenchmarkPage() {
           </Wrap>
         </VStack>
 
+        <VStack align="stretch" spacing={2}>
+          <Text fontSize="xs" color={subColor}>
+            {t("diskBench.advancedTitle")}
+          </Text>
+          <HStack spacing={4} flexWrap="wrap">
+            <HStack spacing={2}>
+              <Text fontSize="xs" color={subColor}>
+                {t("diskBench.blockSize")}
+              </Text>
+              <Select
+                size="sm"
+                w="110px"
+                borderRadius="lg"
+                value={String(blockSize)}
+                isDisabled={running}
+                onChange={(e) => setBlockSize(Number(e.target.value))}
+              >
+                {BLOCK_CHOICES.map((b) => (
+                  <option key={b} value={b}>
+                    {fmtBlock(b)}
+                  </option>
+                ))}
+              </Select>
+            </HStack>
+            <HStack spacing={2}>
+              <Text fontSize="xs" color={subColor}>
+                {t("diskBench.threads")}
+              </Text>
+              <Select
+                size="sm"
+                w="100px"
+                borderRadius="lg"
+                value={String(threads)}
+                isDisabled={running}
+                onChange={(e) => setThreads(Number(e.target.value))}
+              >
+                {THREAD_CHOICES.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </Select>
+            </HStack>
+            <HStack spacing={2}>
+              <Text fontSize="xs" color={subColor}>
+                {t("diskBench.sweep")}
+              </Text>
+              <Switch
+                size="sm"
+                isChecked={sweep}
+                isDisabled={running}
+                onChange={(e) => setSweep(e.target.checked)}
+                colorScheme="blue"
+              />
+            </HStack>
+            <HStack spacing={2}>
+              <Text fontSize="xs" color={subColor}>
+                {t("diskBench.slcDecay")}
+              </Text>
+              <Switch
+                size="sm"
+                isChecked={slcOn}
+                isDisabled={running}
+                onChange={(e) => setSlcOn(e.target.checked)}
+                colorScheme="blue"
+              />
+            </HStack>
+          </HStack>
+          <Text fontSize="10px" color={subColor}>
+            {t("diskBench.advancedHint")}
+          </Text>
+        </VStack>
+
         {error && (
           <Text fontSize="sm" color="#E53E3E">
             {error}
@@ -307,6 +431,120 @@ export default function DiskBenchmarkPage() {
             </LiquidGlassCard>
           ))}
         </Box>
+
+        {results && (
+          <LiquidGlassCard p={4}>
+            <VStack align="stretch" spacing={3}>
+              <Text fontSize="sm" fontWeight="semibold" color={mainTextColor}>
+                {t("diskBench.latencyTitle")}
+              </Text>
+              <SimpleGrid columns={{ base: 2, md: 4 }} spacing={3}>
+                {[
+                  { key: "seqWrite", label: t("diskBench.seqWrite"), p50: results.seqWriteP50Us, p99: results.seqWriteP99Us },
+                  { key: "seqRead", label: t("diskBench.seqRead"), p50: results.seqReadP50Us, p99: results.seqReadP99Us },
+                  { key: "randRead", label: t("diskBench.randRead"), p50: results.randReadP50Us, p99: results.randReadP99Us },
+                  { key: "randWrite", label: t("diskBench.randWrite"), p50: results.randWriteP50Us, p99: results.randWriteP99Us },
+                ].map((row) => (
+                  <VStack key={row.key} align="start" spacing={0.5}>
+                    <Text fontSize="xs" color={subColor}>
+                      {row.label}
+                    </Text>
+                    <Text
+                      fontSize="sm"
+                      fontWeight="bold"
+                      color={mainTextColor}
+                      style={{ fontVariantNumeric: "tabular-nums" }}
+                    >
+                      {t("diskBench.latencyP50")} {fmt(row.p50, 0)} µs
+                    </Text>
+                    <Text fontSize="sm" color={subColor} style={{ fontVariantNumeric: "tabular-nums" }}>
+                      {t("diskBench.latencyP99")} {fmt(row.p99, 0)} µs
+                    </Text>
+                  </VStack>
+                ))}
+              </SimpleGrid>
+            </VStack>
+          </LiquidGlassCard>
+        )}
+
+        {snap && snap.levels.length > 0 && (
+          <LiquidGlassCard p={4}>
+            <VStack align="stretch" spacing={2}>
+              <Text fontSize="sm" fontWeight="semibold" color={mainTextColor}>
+                {t("diskBench.levelsTitle")}
+              </Text>
+              <HStack justify="space-between" px={2}>
+                <Text fontSize="xs" color={subColor} flex="1">
+                  {t("diskBench.levelsBlock")}
+                </Text>
+                <Text fontSize="xs" color={subColor} w="48px">
+                  {t("diskBench.levelsThreads")}
+                </Text>
+                <Text fontSize="xs" color={subColor} w="90px" textAlign="right">
+                  {t("diskBench.seqWrite")}
+                </Text>
+                <Text fontSize="xs" color={subColor} w="90px" textAlign="right">
+                  {t("diskBench.seqRead")}
+                </Text>
+              </HStack>
+              {snap.levels.map((lv) => (
+                <HStack key={`${lv.blockSize}-${lv.threads}`} justify="space-between" px={2} py={1}>
+                  <Text fontSize="sm" color={mainTextColor} flex="1">
+                    {fmtBlock(lv.blockSize)}
+                  </Text>
+                  <Text fontSize="sm" color={subColor} w="48px">
+                    {lv.threads}
+                  </Text>
+                  <Text
+                    fontSize="sm"
+                    color={mainTextColor}
+                    w="90px"
+                    textAlign="right"
+                    style={{ fontVariantNumeric: "tabular-nums" }}
+                  >
+                    {fmt(lv.seqWriteMbps)}
+                  </Text>
+                  <Text
+                    fontSize="sm"
+                    color={mainTextColor}
+                    w="90px"
+                    textAlign="right"
+                    style={{ fontVariantNumeric: "tabular-nums" }}
+                  >
+                    {fmt(lv.seqReadMbps)}
+                  </Text>
+                </HStack>
+              ))}
+            </VStack>
+          </LiquidGlassCard>
+        )}
+
+        {snap && snap.slcSamples.length > 0 && (
+          <LiquidGlassCard p={4}>
+            <VStack align="stretch" spacing={2}>
+              <HStack justify="space-between">
+                <Text fontSize="sm" fontWeight="semibold" color={mainTextColor}>
+                  {t("diskBench.slcTitle")}
+                </Text>
+                <Text fontSize="xs" color={subColor}>
+                  {t("diskBench.slcHint")}
+                </Text>
+              </HStack>
+              <Box h="88px" display="flex" alignItems="flex-end" gap="3px">
+                {snap.slcSamples.map((v, i) => (
+                  <Box
+                    key={i}
+                    flex={1}
+                    minW="3px"
+                    h={`${Math.max(4, (v / Math.max(...snap.slcSamples, 1)) * 100)}%`}
+                    bg={i === snap.slcSamples.length - 1 ? activeColor : trackColor}
+                    borderRadius="2px"
+                  />
+                ))}
+              </Box>
+            </VStack>
+          </LiquidGlassCard>
+        )}
 
         <HStack spacing={1.5} align="start">
           <Box color={subColor} flexShrink={0} mt="2px">

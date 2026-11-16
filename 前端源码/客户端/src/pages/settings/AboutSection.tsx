@@ -1,5 +1,6 @@
 // 自 SettingsPage.tsx 拆出：关于设置分组（含站点图标兜底组件 FaviconIcon）
 import { Box, Flex, HStack, Text, VStack, useColorModeValue, useDisclosure, Tooltip } from "@chakra-ui/react";
+import { asset } from "@/lib/asset-path";
 import { useDynamicIsland } from "@/components/ui/dynamic-island";
 import { LuInfo, LuCheck, LuDownload, LuRefreshCw, LuBug } from "react-icons/lu";
 import { useState, useRef, useEffect } from "react";
@@ -220,7 +221,7 @@ function AboutSettings() {
               justifyContent="center"
               flexShrink={0}
             >
-              <FaviconIcon src="/logo/gitcode.ico" name="GitCode" />
+              <FaviconIcon src={asset("/logo/gitcode.ico")} name="GitCode" />
             </Box>
             <VStack spacing={1} align="start" flex={1}>
               <Text fontSize="md" fontWeight="bold" color={labelColor} noOfLines={1}>
@@ -244,7 +245,7 @@ function AboutSettings() {
                   _hover={{ bg: "rgba(128, 128, 128, 0.18)", transform: "scale(1.1)" }}
                   onClick={() => handleOpenLink("https://gitcode.com/Lunath/Lunath_Box")}
                 >
-                  <FaviconIcon src="/logo/gitcode.ico" name="GitCode" />
+                  <FaviconIcon src={asset("/logo/gitcode.ico")} name="GitCode" />
                 </Box>
               </Tooltip>
             </Flex>

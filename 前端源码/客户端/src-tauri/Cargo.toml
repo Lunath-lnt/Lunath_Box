@@ -1,6 +1,6 @@
 [package]
 name = "lunathbox"
-version = "12.8.5"
+version = "13.0.0"
 description = "LunathBox - 为现代玩家打造的游戏工具箱"
 authors = ["Lunath"]
 license = "GPL-3.0"
@@ -130,6 +130,8 @@ windows-sys = { version = "0.59", features = [
     "Win32_Networking_WinSock",
     "Win32_System_Services",
     "Win32_System_Registry",
+    # 动态壁纸引擎用它判断「锁屏/熄屏」（OpenInputDesktop）
+    "Win32_System_StationsAndDesktops",
     "Win32_Security",
     "Win32_Security_Authorization",
     "Win32_Storage_FileSystem",

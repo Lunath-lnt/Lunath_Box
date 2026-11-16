@@ -8,7 +8,7 @@
 //!    PresentHistory(0xAB/0xD7) ＞ Win32k 合成(0xC9) ＞ 传统/MPO 事件，
 //!    每帧只计入一次，防止 MPO/Win32k 双源导致 FPS 翻倍
 //! 4. 显示 FPS 采用 500ms 时间窗口帧计数 + 自适应 EMA 平滑（帧率骤变 1s 内收敛）
-//! 5. 1%/0.1% Low 按短滑动时间窗口（1.5s / 5s）每 300ms 重算，骤降快跟、回升缓动，
+//! 5. 1%/0.1% Low 按短滑动时间窗口（3s / 5s）每 300ms 重算，骤降快跟、回升缓动，
 //!    不再受 3000 帧大缓冲的数十秒拖尾影响，前台目标消费端过滤不变，公共 API 全兼容
 //!
 //! 架构说明：
@@ -46,6 +46,11 @@ static TARGET_GENERATION: AtomicU64 = AtomicU64::new(0);
 static ONE_PCT_LOW_FPS: AtomicU32 = AtomicU32::new(0);
 /// 0.1% Low FPS（最慢 0.1% 帧的平均 FPS），参考 CapFrameX ZerodotOnePercentLowAverage
 static ZERO_DOT_ONE_PCT_LOW_FPS: AtomicU32 = AtomicU32::new(0);
+
+/// 显示 FPS 的统计窗口（毫秒）：窗口内数到的帧数折算成一次读数。
+/// 对外共享：采样方（perf_report）的周期必须是它的整数倍，
+/// 否则会与发布相位错拍 —— 要么重复读到同一个读数，要么整整漏掉一次发布。
+pub(crate) const FPS_DISPLAY_WINDOW_MS: u64 = 500;
 
 /// 自进程 PID（ETW 回调中排除自身）
 static SELF_PID: OnceLock<u32> = OnceLock::new();
@@ -386,13 +391,35 @@ mod etw {
     const STALE_PROC_TICKS: i64 = 300 * 10_000_000;
 
     // ---- 1% Low / 0.1% Low 滑动窗口 ----
-    /// 1% Low 只看最近 1.5s：与 MSI Afterburner / CapFrameX 的 rolling 1s 口径对齐，
-    /// 旧实现拿满 3000 帧（@60fps 约 50s / @30fps 约 100s）算分位数，陈旧慢帧拖尾严重
-    const LOW_1PCT_WINDOW_MS: f64 = 1500.0;
+    /// 1% Low 只看最近 3s（v13 从 1.5s 放宽）：1.5s 在 30–60 FPS 的游戏里只装得下
+    /// 45–90 帧，1% 分位只剩 0.5–1 个样本，读数会被单帧抖动带着跳 —— 用户看到的"数字跳格"。
+    /// 3s 让尾部样本量翻倍，又不至于像满缓冲（3000 帧 ≈ 50–100s）那样拖着一堆陈旧慢帧。
+    const LOW_1PCT_WINDOW_MS: f64 = 3000.0;
     /// 0.1% Low 需更长窗口才能容纳千分之一的尾部样本，取 5s
     const LOW_01PCT_WINDOW_MS: f64 = 5000.0;
     /// 窗口内至少这么多样本才发布读数（避免刚切目标时 1~2 帧就报出极低值）
     const LOW_MIN_SAMPLES: usize = 12;
+
+    /// 发布死区：新读数与已发布的原子量相差不到这个比例就不写。
+    /// 意义不在省一次原子写，而在"读数稳定时不抖"：窗口每 500ms 发布一次、
+    /// 界面每 250ms 读一次，±1 的舍入抖动会让数字无意义地闪（同一次真实值被读成两个数）。
+    const PUBLISH_DEADBAND: f64 = 0.02;
+
+    /// 带 2% 死区的发布：变化小于阈值不写原子量（0 = 无效值，直接跳过）
+    #[inline]
+    fn publish_u32(target: &AtomicU32, next: u32) {
+        if next == 0 {
+            return;
+        }
+        let prev = target.load(Ordering::Relaxed);
+        if prev != 0 {
+            let diff = (next as f64 - prev as f64).abs();
+            if diff / (prev as f64) < PUBLISH_DEADBAND {
+                return;
+            }
+        }
+        target.store(next, Ordering::Relaxed);
+    }
 
     /// Low 值平滑：骤降快速跟随(α=0.6)、回升缓动(α=0.2)。
     /// 短窗口使读数更灵敏，但单次卡顿会让数字跳变，因而是“掉帧立即看得到、恢复缓慢上行”
@@ -448,7 +475,7 @@ mod etw {
         /// EMA 平滑状态
         smoothed_fps: f64,
         first_frame: bool,
-        /// 1% Low / 0.1% Low 计算计时器
+        /// 1% Low / 0.1% Low 计算计时器（固定 300ms，与显示窗口解耦）
         last_low_calc: Instant,
         /// 1% Low 平滑状态（快跌慢涨：掉帧立即跟随，回升缓动）
         smoothed_1low: f64,
@@ -713,7 +740,8 @@ mod etw {
                 // 显示 FPS：时间窗口帧计数（与 3000 帧缓冲解耦，帧率骤变时秒级收敛）
                 rt.display_frame_count += 1;
                 let window_elapsed = rt.display_window_start.elapsed();
-                if window_elapsed >= Duration::from_millis(500) {
+                // 窗口长度与 FPS_DISPLAY_WINDOW_MS 同源（perf_report 的采样周期按它取整数倍）
+                if window_elapsed >= Duration::from_millis(super::FPS_DISPLAY_WINDOW_MS) {
                     let elapsed_ms = window_elapsed.as_millis() as f64;
                     let raw_fps = if elapsed_ms > 0.0 && rt.display_frame_count > 0 {
                         rt.display_frame_count as f64 * 1000.0 / elapsed_ms
@@ -732,7 +760,8 @@ mod etw {
                             let alpha = if diff_ratio > 0.3 { 0.6 } else { 0.25 };
                             rt.smoothed_fps = alpha * raw_fps + (1.0 - alpha) * rt.smoothed_fps;
                         }
-                        SMOOTHED_FPS.store(rt.smoothed_fps.round() as u32, Ordering::Relaxed);
+                        // 死区发布：变化 <2% 不写，避免界面上的数字无意义地闪
+                        publish_u32(&super::SMOOTHED_FPS, rt.smoothed_fps.round() as u32);
                     }
                     rt.display_frame_count = 0;
                     rt.display_window_start = Instant::now();
@@ -747,7 +776,7 @@ mod etw {
                         let raw = FrameTimeBuffer::percentile_low_fps_of(&s1, 0.01);
                         rt.smoothed_1low = smooth_low(rt.smoothed_1low, raw);
                         if rt.smoothed_1low > 0.0 {
-                            ONE_PCT_LOW_FPS.store(rt.smoothed_1low.round() as u32, Ordering::Relaxed);
+                            publish_u32(&super::ONE_PCT_LOW_FPS, rt.smoothed_1low.round() as u32);
                         }
                     }
 
@@ -756,8 +785,10 @@ mod etw {
                         let raw = FrameTimeBuffer::percentile_low_fps_of(&s01, 0.001);
                         rt.smoothed_01low = smooth_low(rt.smoothed_01low, raw);
                         if rt.smoothed_01low > 0.0 {
-                            ZERO_DOT_ONE_PCT_LOW_FPS
-                                .store(rt.smoothed_01low.round() as u32, Ordering::Relaxed);
+                            publish_u32(
+                                &super::ZERO_DOT_ONE_PCT_LOW_FPS,
+                                rt.smoothed_01low.round() as u32,
+                            );
                         }
                     }
                 }
@@ -1144,7 +1175,7 @@ pub fn get_cached_fps() -> Option<u32> {
     }
 }
 
-/// 获取缓存的 1% Low FPS 值（最近 1.5s 窗口内最慢 1% 帧的平均 FPS）
+/// 获取缓存的 1% Low FPS 值（最近 3s 窗口内最慢 1% 帧的平均 FPS）
 ///
 /// 参考 CapFrameX EMetric.OnePercentLowAverage：
 /// 取 99 分位帧时间作为阈值，筛选 >= 阈值的帧（最慢 1%），计算平均帧时间，

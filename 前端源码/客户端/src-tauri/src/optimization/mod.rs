@@ -34,6 +34,10 @@ pub(crate) use misc::*;
 mod registry;
 pub(crate) use registry::*;
 
+// 新增：注册表键值冲突检测（含 aq_registry 全量 .reg 的单测）
+mod conflict_check;
+pub(crate) use conflict_check::*;
+
 mod peripheral;
 pub(crate) use peripheral::*;
 

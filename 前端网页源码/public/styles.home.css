@@ -281,3 +281,43 @@
 @media (prefers-reduced-motion: reduce) {
   .band-switch, .band-knob, .showcase, .footer-links a { transition: none; }
 }
+
+/* ===== v13.0.0 统一各段底色（按用户反馈） =====
+   原来 showcase / CTA 等分段各自带一层"按段换色的渐隐色带"，整页看下来像每段套了不同滤镜。
+   这里收掉分段色带：整页共用同一底色；hero 的极光背景保留（站点主视觉，不动）。
+   组件级品牌色（按钮、徽标、滑杆、开关）不动。 */
+.showcase,
+.dark .showcase {
+  background: transparent;
+}
+.cta-side {
+  background: var(--surface-2);
+}
+
+/* ===== 页脚字标（v13.0.0）=====
+   原规则是给 SVG 字标图用的（44px / fill: --border-strong）；
+   现在页脚用的是"图标 + 文字"，统一到与 56px 图标匹配的字号与墨色。 */
+.footer-word {
+  height: auto;
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  line-height: 1.1;
+  color: var(--text);
+  fill: var(--text);
+}
+.dark .footer-word { color: var(--text); fill: var(--text); }
+
+/* ===== v13.0.0 第六轮：恢复"按设计尺寸渲染 + 等比缩放"的演示（清晰度关键）=====
+   原设计：iframe 固定 1230×771 渲染，再用 transform: scale(--demo-scale) 缩放，
+   文字/图标不会被窄容器压扁或重排（这就是"清晰"的来源）；
+   --demo-scale 由页面底部脚本按外框宽度写入。 */
+.shot-frame.demo-live .demo-frame {
+  position: absolute; top: 0; left: 0;
+  width: 1230px; height: 771px;
+  border: 0; background: var(--surface);
+  transform-origin: 0 0;
+  transform: scale(var(--demo-scale, 1));
+  opacity: 0; transition: opacity .45s ease;
+}
+.shot-frame.demo-live .demo-frame.ready { opacity: 1; }

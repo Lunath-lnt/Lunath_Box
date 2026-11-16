@@ -9,6 +9,8 @@ const ToolsPage = lazy(() => import("./pages/ToolsPage"));
 const OptimizePage = lazy(() => import("./pages/OptimizePage"));
 const MemoryLimitPage = lazy(() => import("./pages/MemoryLimitPage"));
 const MemoryCleanupPage = lazy(() => import("./pages/MemoryCleanupPage"));
+// v13：节省内存监控 · 新内存清理（排在旧内存清理后面）
+const MemoryCleanupProPage = lazy(() => import("./pages/MemoryCleanupProPage"));
 const AceOptimizePage = lazy(() => import("./pages/AntiCheatOptimizePage"));
 const GameEnvPage = lazy(() => import("./pages/GameEnvPage"));
 const DisplayFilterPage = lazy(() => import("./pages/DisplayFilterPage"));
@@ -16,10 +18,9 @@ const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const CrosshairPage = lazy(() => import("./pages/CrosshairPage"));
 const DiskHealthPage = lazy(() => import("./pages/DiskHealthPage"));
 const OverlayPanelPage = lazy(() => import("./pages/OverlayPanelPage"));
-const DeltaForcePage = lazy(() => import("./pages/DeltaForcePage"));
-const OtherGunCodePlatformsPage = lazy(() => import("./pages/OtherGunCodePlatformsPage"));
-const DeltaForceRoulettePage = lazy(() => import("./pages/DeltaForceRoulettePage"));
-const DeltaStatsPage = lazy(() => import("./pages/DeltaStatsPage"));
+// v13：三角洲板块整体下线，位置让给桌面动态壁纸
+const WallpaperEnginePage = lazy(() => import("./pages/WallpaperEnginePage"));
+const WallpaperEngineWindow = lazy(() => import("./pages/WallpaperEngineWindow"));
 const MoodPage = lazy(() => import("./pages/MoodPage"));
 const BuiltinToolsPage = lazy(() => import("./pages/BuiltinToolsPage"));
 const GpuRenamePage = lazy(() => import("./pages/GpuRenamePage"));
@@ -94,6 +95,8 @@ import { useAds } from "./hooks/use-ads";
 import { useAppStartup } from "./contexts/app-startup-context";
 import { MusicProvider } from "./contexts/music-context";
 const MusicPage = lazy(() => import("./pages/MusicPage"));
+// v13：独立音乐窗口（完整听歌生态，关闭只 hide 复用）
+const MusicWindowPage = lazy(() => import("./pages/MusicWindowPage"));
 import { ImportantAnnouncementModal } from "./components/ImportantAnnouncementModal";
 import { DynamicIslandHost } from "./components/ui/dynamic-island";
 import { EyeRestOverlay } from "./components/special/eye-rest-overlay";
@@ -225,6 +228,16 @@ function App() {
     return (<Suspense fallback={null}><DesktopLyricsPage /></Suspense>);
   }
 
+  // 动态壁纸引擎窗口：独立 WebView2，渲染时不套主界面（全屏只放视频）
+  if (location.pathname === "/wallpaper-engine-window") {
+    return (<Suspense fallback={null}><WallpaperEngineWindow /></Suspense>);
+  }
+
+  // 独立音乐窗口：完整听歌生态，同样不套主界面
+  if (location.pathname === "/music-window") {
+    return (<Suspense fallback={null}><MusicWindowPage /></Suspense>);
+  }
+
   // 解锁按钮已内嵌到桌面歌词窗口,不再使用独立窗口
 
   // Vertical overlay window: standalone, no main layout
@@ -324,6 +337,12 @@ function App() {
                     }
                   />
                   <Route
+                    path="/optimize/memory-cleanup-pro"
+                    element={
+                      <MemoryCleanupProPage />
+                    }
+                  />
+                  <Route
                     path="/optimize/ace-optimize"
                     element={
                       <AceOptimizePage />
@@ -406,27 +425,9 @@ function App() {
                     }
                   />
                   <Route
-                    path="/delta-force"
+                    path="/wallpaper-engine"
                     element={
-                      <DeltaForcePage />
-                    }
-                  />
-                  <Route
-                    path="/delta-force/other-platforms"
-                    element={
-                      <OtherGunCodePlatformsPage />
-                    }
-                  />
-                  <Route
-                    path="/delta-force/random-equipment"
-                    element={
-                      <DeltaForceRoulettePage />
-                    }
-                  />
-                  <Route
-                    path="/delta-force/stats"
-                    element={
-                      <DeltaStatsPage />
+                      <WallpaperEnginePage />
                     }
                   />
                   <Route

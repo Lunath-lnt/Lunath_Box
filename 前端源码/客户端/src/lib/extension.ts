@@ -114,6 +114,63 @@ export function isNewerVersion(current: string, latest: string): boolean {
   return false;
 }
 
+/** 比较版本大小：a 比 b 新返回正数，旧返回负数，相同返回 0（只用于"挑最大版本"） */
+export function compareVersions(a: string, b: string): number {
+  const x = versionSegments(a);
+  const y = versionSegments(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const left = x[i] || 0;
+    const right = y[i] || 0;
+    if (left !== right) return left > right ? 1 : -1;
+  }
+  return 0;
+}
+
+/** 浏览器策略里的一行安装状态（字段与 Rust extension_policy::BrowserInstallState 一致） */
+export interface PolicyBrowserInstall {
+  browser: string;
+  profile: string;
+  installed: boolean;
+  enabled: boolean;
+  version: string;
+}
+
+/** 权威安装基准 */
+export interface AuthoritativeInstall {
+  installed: boolean;
+  enabled: boolean;
+  version: string;
+  browser: string;
+}
+
+/**
+ * 从浏览器策略状态里挑权威安装基准：
+ * 先取「已启用且版本最大」的一行，没有启用的再取「所有命中里版本最大」的一行。
+ * 浏览器的 Secure Preferences 里 manifest.version 才是权威版本；
+ * 绝不能取"第一个命中"——多 Profile / 多浏览器时第一个命中的往往是旧残留。
+ */
+export function pickAuthoritativeInstall(
+  rows: PolicyBrowserInstall[] | undefined,
+): AuthoritativeInstall {
+  const hits = (rows || []).filter((row) => row && row.installed);
+  if (hits.length === 0) {
+    return { installed: false, enabled: false, version: "", browser: "" };
+  }
+  const maxOf = (list: PolicyBrowserInstall[]) =>
+    list.reduce(
+      (best, cur) => (compareVersions(cur.version, best.version) > 0 ? cur : best),
+      list[0],
+    );
+  const enabledHits = hits.filter((row) => row.enabled);
+  const pick = enabledHits.length > 0 ? maxOf(enabledHits) : maxOf(hits);
+  return {
+    installed: true,
+    enabled: pick.enabled,
+    version: pick.version || "",
+    browser: pick.browser || "",
+  };
+}
+
 /**
  * 探测桌面端桥接服务。
  *
@@ -229,7 +286,17 @@ export async function fetchBridgeExtensionInfo(
  */
 export async function downloadExtensionPackage(
   port: number = BRIDGE_PORT,
-): Promise<{ ok: boolean; path: string; error: string }> {
+): Promise<{
+  ok: boolean;
+  path: string;
+  /** 桌面端按云端 sha256 校验的结果；服务器没给 sha256 时恒为 false */
+  verified: boolean;
+  /** 实际算出的 sha256（小写十六进制） */
+  sha256: string;
+  /** 服务器声明的 sha256（服务器没给时为空） */
+  expectedSha256: string;
+  error: string;
+}> {
   try {
     const controller = new AbortController();
     // 扩展包不大，但服务器慢的时候要给足时间
@@ -240,27 +307,42 @@ export async function downloadExtensionPackage(
         signal: controller.signal,
       });
       if (!res.ok) {
-        return { ok: false, path: "", error: "桌面端暂时没有响应" };
+        return { ok: false, path: "", verified: false, sha256: "", expectedSha256: "", error: "桌面端暂时没有响应" };
       }
       const data = (await res.json()) as {
         success?: boolean;
         path?: string;
+        verified?: boolean;
+        sha256?: string;
+        expected_sha256?: string;
         error?: string;
       };
       if (!data?.success) {
         return {
           ok: false,
           path: "",
+          verified: false,
+          sha256: "",
+          expectedSha256: "",
           error: data?.error || "扩展包下载失败",
         };
       }
-      return { ok: true, path: data.path || "", error: "" };
+      // 把 verified 一并带回：一键安装必须自己判校验结果，只看 success 会把
+      // "下载成功但 sha256 不匹配"当成安装成功
+      return {
+        ok: true,
+        path: data.path || "",
+        verified: Boolean(data.verified),
+        sha256: String(data.sha256 || ""),
+        expectedSha256: String(data.expected_sha256 || ""),
+        error: "",
+      };
     } finally {
       clearTimeout(timer);
     }
   } catch (e) {
     debugRaw("downloadExtensionPackage", e);
-    return { ok: false, path: "", error: "扩展包下载失败" };
+    return { ok: false, path: "", verified: false, sha256: "", expectedSha256: "", error: "扩展包下载失败" };
   }
 }
 

@@ -54,7 +54,14 @@ pub async fn start_vertical_overlay(
 
     // 按需创建竖排悬浮框窗口（不常驻，启用时创建、关闭时销毁）
     let Some(window) = crate::ensure_vertical_overlay(&app_handle) else {
-        return Err("创建 vertical-overlay 窗口失败".to_string());
+        // 改：建窗失败必须复位标志。原先前面的 store(true) 已经生效，
+        // 失败后标志仍为 true，下次点击会直接命中"已处于启用状态"分支返回成功，
+        // 于是窗口永远不出现、只能重启应用。
+        VERTICAL_OVERLAY_ACTIVE.store(false, Ordering::SeqCst);
+        crate::game_fps::clear_overlay_hwnd();
+        crate::game_fps::stop_fps_monitor();
+        let _ = app_handle.emit("overlay-status-changed", ());
+        return Err("创建竖排悬浮框窗口失败：WebView2 窗口未能创建，请重启应用后重试（若反复失败请查看日志中的 [Window] 记录）".to_string());
     };
 
     // 先设置初始窗口大小，再显示，避免窗口以默认大尺寸闪一下
@@ -97,7 +104,26 @@ pub async fn start_vertical_overlay(
         crate::game_fps::set_overlay_hwnd(hwnd.0 as u64);
     }
 
-    // 窗口已创建但 visible=false，等前端 mount 后调用 vertical_overlay_ready 命令再 show，避免加载时白屏闪烁
+    // 窗口已创建但 visible=false，等前端 mount 后调用 vertical_overlay_ready 命令再 show，避免加载时白屏闪烁。
+    // 兜底：3 秒内前端没就绪（路由未挂载/前端报错/事件丢失）就强制 show，
+    // 否则窗口会一直隐藏，用户看到的现象是"面板打不开"。
+    {
+        let handle = app_handle.clone();
+        thread::spawn(move || {
+            thread::sleep(Duration::from_secs(3));
+            if !VERTICAL_OVERLAY_ACTIVE.load(Ordering::SeqCst) {
+                return; // 已被用户关闭，不要抢着显示
+            }
+            if let Some(win) = handle.get_webview_window("vertical-overlay") {
+                let visible = win.is_visible().unwrap_or(false);
+                if !visible {
+                    log::warn!("[vertical-overlay] 3s 内前端未就绪，强制 show 兜底");
+                    let _ = win.show();
+                    let _ = handle.emit("overlay-status-changed", ());
+                }
+            }
+        });
+    }
 
     // 启动数据推送线程（如果尚未启动）
     if !DATA_THREAD_STARTED.swap(true, Ordering::SeqCst) {

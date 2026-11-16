@@ -7,6 +7,10 @@ pub mod models;
 pub mod netease;
 pub mod qishui;
 pub mod qqmusic;
+// 独立音乐窗口模块文件在 crate 根（src/music_window.rs）；lib.rs 只允许在 generate_handler 里
+// 追加命令，所以用 #[path] 把它挂到 music_api 之下，命令名即 music_api::music_window::*
+#[path = "../music_window.rs"]
+pub mod music_window;
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -601,59 +605,89 @@ pub async fn migu_recommend_playlists() -> Result<Vec<Playlist>, String> {
 //  Tauri Commands - 多平台管理
 // ============================================================
 
+/// 带离线标记的登录状态：offline=true 表示这次结果来自本地缓存兜底（联网查询失败，
+/// 例如刚开机网络/DNS 还没就绪），前端据此把昵称显示成「昵称（离线）」。
+#[derive(serde::Serialize)]
+pub struct LoginStatusEntry {
+    #[serde(flatten)]
+    pub info: LoginInfo,
+    pub offline: bool,
+}
+
+/// 单平台登录状态查询：cookie 为空→未登录；联网成功→真实结果；联网失败→本地缓存兜底。
+/// 返回 (登录信息, 是否来自缓存兜底)。
+async fn resolve_login_status<F>(provider: &str, cookie: &str, fetch: F) -> (Option<LoginInfo>, bool)
+where
+    F: std::future::Future<Output = Result<LoginInfo, String>>,
+{
+    if cookie.is_empty() {
+        return (None, false);
+    }
+    match fetch.await {
+        Ok(info) => (Some(info), false),
+        Err(e) => {
+            // cookie 还在却查不到状态，多半是网络还没就绪而不是真的退登；
+            // 用上次记住的个人信息兜底，否则界面会把已登录用户显示成未登录（重启后最常见）
+            log::warn!("[MusicAPI] {provider} 登录状态联网查询失败，尝试本地缓存兜底: {e}");
+            match cached_profile(provider) {
+                Some(info) => (Some(info), true),
+                None => (None, false),
+            }
+        }
+    }
+}
+
 /// 获取所有平台登录状态 (并行执行，避免酷狗/VIP等慢速接口阻塞整体登录)
 #[tauri::command]
-pub async fn music_get_login_statuses(app: AppHandle) -> Result<HashMap<String, LoginInfo>, String> {
+pub async fn music_get_login_statuses(app: AppHandle) -> Result<HashMap<String, LoginStatusEntry>, String> {
     let netease_cookie = load_provider_cookie(&app, "netease").await;
     let kugou_cookie = load_provider_cookie(&app, "kugou").await;
     let qq_cookie = load_provider_cookie(&app, "qqmusic").await;
     let migu_cookie = load_provider_cookie(&app, "migu").await;
     let qishui_cookie = load_provider_cookie(&app, "qishui").await;
 
+    // 四家平台照汽水的做法：联网失败时用上次缓存兜底，冷启动断网也显示「已登录（离线）」
     let (netease_result, kugou_result, qq_result, migu_result, qishui_result) = tokio::join!(
+        resolve_login_status("netease", &netease_cookie, netease::login_status(&netease_cookie)),
+        resolve_login_status("kugou", &kugou_cookie, kugou::login_info(&kugou_cookie)),
+        resolve_login_status("qqmusic", &qq_cookie, qqmusic::login_info(&qq_cookie)),
+        resolve_login_status("migu", &migu_cookie, migu::login_info(&migu_cookie)),
         async {
-            if !netease_cookie.is_empty() {
-                netease::login_status(&netease_cookie).await.ok()
-            } else { None }
-        },
-        async {
-            if !kugou_cookie.is_empty() {
-                kugou::login_info(&kugou_cookie).await.ok()
-            } else { None }
-        },
-        async {
-            if !qq_cookie.is_empty() {
-                qqmusic::login_info(&qq_cookie).await.ok()
-            } else { None }
-        },
-        async {
-            if !migu_cookie.is_empty() {
-                migu::login_info(&migu_cookie).await.ok()
-            } else { None }
-        },
-        async {
-            if !qishui_cookie.is_empty() && qishui::qishui_cookie_has_login(&qishui_cookie) {
-                match qishui::qishui_fetch_profile(&qishui_cookie).await {
-                    Some(info) => Some(info),
-                    // 网络未就绪导致取不到：优先用上次缓存的信息（含 VIP），避免开机后会员标识丢失
-                    None => cached_profile("qishui")
-                        .or_else(|| Some(qishui::qishui_status_info(&qishui_cookie))),
-                }
-            } else { None }
+            if qishui_cookie.is_empty() || !qishui::qishui_cookie_has_login(&qishui_cookie) {
+                return (None, false);
+            }
+            match qishui::qishui_fetch_profile(&qishui_cookie).await {
+                Some(info) => (Some(info), false),
+                // 网络未就绪导致取不到：优先用上次缓存的信息（含 VIP），避免开机后会员标识丢失
+                None => match cached_profile("qishui") {
+                    Some(info) => (Some(info), true),
+                    None => (Some(qishui::qishui_status_info(&qishui_cookie)), false),
+                },
+            }
         },
     );
 
-    // 缓存成功拉到的个人信息，供下次冷启动网络未就绪时兜底
-    for info in [&netease_result, &kugou_result, &qq_result, &migu_result].into_iter().flatten() {
-        remember_profile(info);
+    // 缓存成功拉到的个人信息，供下次冷启动网络未就绪时兜底。
+    // 缓存兜底出来的结果不再回写，避免每次启动都把同一份数据重写一遍磁盘
+    for (info, from_cache) in [&netease_result, &kugou_result, &qq_result, &migu_result] {
+        if !*from_cache {
+            if let Some(info) = info {
+                remember_profile(info);
+            }
+        }
     }
 
-    let mut result = HashMap::new();
-    if let Some(info) = netease_result { result.insert("netease".into(), info); }
-    if let Some(info) = kugou_result { result.insert("kugou".into(), info); }
-    if let Some(info) = qq_result { result.insert("qqmusic".into(), info); }
-    if let Some(info) = migu_result { result.insert("migu".into(), info); }
-    if let Some(info) = qishui_result { result.insert("qishui".into(), info); }
+    let mut result: HashMap<String, LoginStatusEntry> = HashMap::new();
+    let mut push_entry = |key: &str, (info, offline): (Option<LoginInfo>, bool)| {
+        if let Some(info) = info {
+            result.insert(key.to_string(), LoginStatusEntry { info, offline });
+        }
+    };
+    push_entry("netease", netease_result);
+    push_entry("kugou", kugou_result);
+    push_entry("qqmusic", qq_result);
+    push_entry("migu", migu_result);
+    push_entry("qishui", qishui_result);
     Ok(result)
 }
 
@@ -826,6 +860,12 @@ fn attach_login_popup_handler<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
             }
         });
 
+        // 改：子窗口自身也要挂 window.open 处理器。原先只有父登录窗口挂了，
+        // 二跳 OAuth（如 QQ 登录页里再点微信/微博）产生的 window.open 请求
+        // 落到子窗口上无人处理 → 被 Deny，表现为"点了没反应"。
+        // 递归复用本函数即可支持任意层级的跳转。
+        let builder = attach_login_popup_handler(builder, &app_handle);
+
         match builder.build() {
             Ok(window) => tauri::webview::NewWindowResponse::Create { window },
             Err(e) => {
@@ -992,6 +1032,8 @@ async fn open_netease_login_window(app: &AppHandle) -> Result<String, String> {
 
                     if cookie::netease_cookie_has_login(&cookie_str) {
                         log::info!("[MusicAPI] MUSIC_U cookie found, cookie length: {}", cookie_str.len());
+                        // 这里必须落盘，失败由 cookie::save_cookie 统一 log::warn：
+                        // 吞掉的话用户会看到「本次登录成功、重启又要重新登录」而日志里毫无线索
                         let _ = cookie::save_cookie(&app_handle, "netease", &cookie_str);
                         set_app_cookie(cookie_str).await;
                         close_login_window_with_popups(&app_handle, "netease-login");

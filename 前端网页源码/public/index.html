@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.index.css">
-  <link rel="stylesheet" href="styles.home.css">
+  <link rel="stylesheet" href="styles.index.css?v=137">
+  <link rel="stylesheet" href="styles.home.css?v=137">
   <style>
     /* ===== 新境预告区（首页私有样式，不动 styles.index.css / styles.home.css）===== */
     .newworld { padding: 16vh 0; }
@@ -78,7 +78,7 @@
   <nav class="nav" aria-label="主导航">
     <div class="container nav-inner">
       <a class="nav-brand" href="index.html">
-        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 34 34" fill="none"><path d="M17 3.4 29.4 10.5v13L17 30.6 4.6 23.5v-13L17 3.4Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M4.6 10.5 17 17.4l12.4-6.9M17 17.4v13.2" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span>
+        <span class="brand-mark" aria-hidden="true"><img class="brand-img" src="logo/LunathBox-mark.png" alt="" /></span>
         <span class="brand-word">Lunath Box</span></a>
       <ul class="nav-links">
         <li><a href="index.html" class="active">主页</a></li>
@@ -116,22 +116,26 @@
 
   <!-- HERO: 六边棱镜巨型裁切 + 左标题右演示 -->
   <section class="hero" data-home-section="hero">
-    <div class="hex-stage" aria-hidden="true"><div class="hex-slab"></div></div>
     <div class="hero-inner">
       <div class="hero-copy">
+        <!-- 照抄原作者的 .hero-chip（绿点 + 版本），版本号从副标题里挪出来 -->
+        <div class="hero-chip reveal"><span class="dot"></span>v13.0.0 已发布</div>
         <h1 class="hero-title reveal">为现代玩家打造的<em>游戏工具箱</em></h1>
-        <p class="hero-sub reveal">硬件监控、系统优化、显示增强、游戏辅助、影音娱乐，把七八个工具装进一个盒子。v12.8.2 已发布。</p>
+        <p class="hero-sub reveal">硬件监控 · 系统优化 · 显示增强 · 游戏辅助 · 影音娱乐</p>
         <div class="hero-actions reveal">
           <a class="btn btn-invert btn-lg" href="download.html">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
             立即下载
           </a>
-          <a class="btn btn-ghost btn-lg" href="#why">了解更多</a>
+          <a class="btn btn-ghost btn-lg" href="demo/" target="_blank" rel="noopener noreferrer">在线体验</a>
         </div>
       </div>
       <div class="hero-visual reveal" data-slot="hero">
+        <div class="shot-glow"></div>
         <div class="shot-frame demo-live">
-          <iframe class="demo-frame" loading="lazy" src="demo/" title="Lunath Box 在线体验（可操作演示）"></iframe>
+          <!-- 静态实拍当占位：秒出、不糊；演示 iframe 加载完成后淡入接管交互 -->
+          <img class="shot-img shot-poster" src="assets/shots/hero-home.png" alt="Lunath Box 主界面" />
+          <iframe class="demo-frame" src="demo/" title="Lunath Box 在线体验（可直接操作）" loading="lazy" onload="this.classList.add('ready')"></iframe>
         </div>
       </div>
     </div>
@@ -141,70 +145,131 @@
     </a>
   </section>
 
-  <!-- 公告（读取 /config/notice.json，正文保留换行） -->
-  <section id="notice" data-home-section="notice" style="display:none">
+  <!-- 公告只在客户端展示，官网不再放公告区（v13.0.0 按需求移除） -->
+
+  <!-- WHY：照抄原作者的 sec-head + grid-4 卡片（类名全部来自我们已有的 styles.index.css） -->
+  <section id="why" data-home-section="why">
     <div class="container section-pad">
-      <h2 class="sec-title reveal">公告</h2>
-      <div class="notice-list" id="noticeList"></div>
+      <div class="sec-head reveal">
+        <div class="sec-eyebrow">Why Lunath Box</div>
+        <h2 class="sec-title">为什么选择 Lunath Box</h2>
+        <p class="sec-desc">PC 玩家常需同时运行七八个工具——看帧率、调色彩、清内存……安装繁琐、切换低效。Lunath Box 把这一切装进一个盒子。</p>
+      </div>
+      <div class="grid-4">
+        <div class="cell reveal">
+          <div class="cell-icon ic-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>
+          <div class="cell-name">零性能干扰</div>
+          <div class="cell-desc">基于 Tauri v2 构建，静息占用约 160MB，游戏时近乎零开销</div>
+        </div>
+        <div class="cell reveal">
+          <div class="cell-icon ic-violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+          <div class="cell-name">纯本地运行</div>
+          <div class="cell-desc">核心功能无需联网，不上传任何隐私数据</div>
+        </div>
+        <div class="cell reveal">
+          <div class="cell-icon ic-cyan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></svg></div>
+          <div class="cell-name">完全免费开源</div>
+          <div class="cell-desc">GPL-3.0 协议，代码透明可审计</div>
+        </div>
+        <div class="cell reveal">
+          <div class="cell-icon ic-amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.85 1 6.6 2.64L21 8"/><polyline points="21 3 21 8 16 8"/></svg></div>
+          <div class="cell-name">持续迭代</div>
+          <div class="cell-desc">社区驱动，功能随玩家需求不断进化</div>
+        </div>
+      </div>
     </div>
   </section>
 
-  <!-- intro: 六边形分声明句（Statement） -->
-  <section class="intro" id="why" data-home-section="why">
-    <p class="intro-statement reveal">
-      Lunath Box 把<span class="hex-dot" aria-hidden="true"></span>硬件监控、系统优化、显示增强、游戏辅助和影音娱乐，装进<span class="hex-dot hex-dot--accent" aria-hidden="true"></span>一个免费的开源精神小盒子——纯本地运行，游戏时近乎零开销。
-    </p>
-  </section>
-
-  <!-- features: 能力声明带（Sentences with switches） -->
-  <section class="bands" aria-label="核心能力">
-    <div class="band reveal" data-band>
-      <div class="band-text"><span class="band-line">看得见的硬件状态</span><span class="band-sub">CPU / GPU / 内存 / 硬盘，1 秒刷新，游戏内悬浮可带 20+ 项指标。</span></div>
-      <button class="band-switch" role="switch" aria-checked="true" aria-label="切换硬件监控示例" data-ui><span class="band-knob"></span></button>
-    </div>
-    <div class="band reveal" data-band>
-      <div class="band-text"><span class="band-line">一键就绪的游戏环境</span><span class="band-sub">磁盘清理、内存清理、ACE 游戏优化、网络优化等 12 项系统级优化。</span></div>
-      <button class="band-switch" role="switch" aria-checked="true" aria-label="切换系统优化示例" data-ui><span class="band-knob"></span></button>
-    </div>
-    <div class="band reveal" data-band>
-      <div class="band-text"><span class="band-line">屏幕色彩随你调</span><span class="band-sub">6500K 基准色温、ICC 配置管理、多显示器独立调校、分屏对比。</span></div>
-      <button class="band-switch" role="switch" aria-checked="false" aria-label="切换显示滤镜示例" data-ui><span class="band-knob"></span></button>
-    </div>
-    <div class="band reveal" data-band>
-      <div class="band-text"><span class="band-line">三平台音乐一起听</span><span class="band-sub">网易云 / 酷狗 / QQ，卡拉 OK 逐字歌词，桌面歌词叠加。</span></div>
-      <button class="band-switch" role="switch" aria-checked="false" aria-label="切换音乐播放器示例" data-ui><span class="band-knob"></span></button>
+  <!-- HARDWARE MONITOR（原作者交替段式：sec--X sec--acc + split，--acc 只染 eyebrow） -->
+  <section class="sec--blue sec--acc" data-home-section="hardware">
+    <div class="container section-pad">
+      <div class="split">
+        <div class="split-text reveal">
+          <div class="sec-eyebrow">Hardware Monitor</div>
+          <h2 class="split-title">实时硬件监控</h2>
+          <p class="split-desc">1 秒刷新间隔，趋势直观展示负载变化，支持 Pawnio 传感器集成。CPU、GPU、内存、硬盘全覆盖，规格详情一键查看。</p>
+          <ul class="feat-list">
+            <li class="feat-item"><span class="feat-dot"></span>CPU / GPU / 内存 / 硬盘实时负载与温度</li>
+            <li class="feat-item"><span class="feat-dot"></span>Pawnio 传感器集成，数据更精准</li>
+            <li class="feat-item"><span class="feat-dot"></span>硬件规格详情 · 健康报告一键生成导出</li>
+            <li class="feat-item"><span class="feat-dot"></span>游戏内悬浮面板，20+ 项指标自由配置</li>
+          </ul>
+        </div>
+        <div class="split-visual reveal">
+          <img class="split-img" src="assets/shots/hardware.png" alt="Lunath Box 硬件信息界面" loading="lazy" />
+        </div>
+      </div>
     </div>
   </section>
 
-  <!-- showcase: 一个控制放大(分辨率转换器) — 蓝图 full-bleed -->
-  <section class="showcase" data-home-section="display" aria-label="显示增强与游戏辅助">
-    <div class="showcase-head reveal">
-      <h2>显示增强与游戏辅助</h2>
-      <p>专业级屏幕调节与游戏内辅助，全部内置，开箱即用。</p>
-    </div>
-    <div class="showcase-control" data-ui aria-label="分辨率转换器演示">
-      <div class="sc-value"><span id="sc-resolution">2560</span><span class="sc-unit">×</span><span id="sc-resolution-h">1440</span></div>
-      <input class="sc-slider" id="sc-slider" type="range" min="1080" max="4320" step="540" value="2560" aria-label="选择屏幕高度像素">
-      <div class="sc-labels"><span>1080p</span><span>1440p</span><span>2160p</span><span>4320p</span></div>
-      <div class="sc-note">注入自定义分辨率 · NVIDIA API · 游戏内提升帧率</div>
+  <!-- SYSTEM OPTIMIZE -->
+  <section class="sec--amber sec--acc" data-home-section="optimize">
+    <div class="container section-pad">
+      <div class="split split--flip">
+        <div class="split-text reveal">
+          <div class="sec-eyebrow">System Optimize</div>
+          <h2 class="split-title">系统深度优化</h2>
+          <p class="split-desc">12 项系统级优化工具，覆盖存储、内存、网络、外设等全方位场景，为游戏环境一键就绪。</p>
+          <div class="chip-wrap">
+            <span class="chip">磁盘清理</span>
+            <span class="chip">节省内存监控</span>
+            <span class="chip">ACE 游戏优化</span>
+            <span class="chip">网络优化</span>
+            <span class="chip">启动项管理</span>
+            <span class="chip">电源管理</span>
+            <span class="chip">外设优化</span>
+            <span class="chip">Windows 更新管理</span>
+            <span class="chip">CPU 调度优化</span>
+          </div>
+        </div>
+        <div class="split-visual reveal">
+          <img class="split-img" src="assets/shots/optimize.png" alt="Lunath Box 系统优化界面" loading="lazy" />
+        </div>
+      </div>
     </div>
   </section>
 
-  <!-- how-it-works: Many into one (内置工具如何装进盒子) -->
-  <section class="how" data-home-section="tools">
-    <div class="how-head reveal">
-      <h2>装进盒子的<br>每一样工具</h2>
-      <p>DLSS 预设、磁盘健康、NVIDIA 驱动、音频均衡器、辅助准星、GPU 改名、分辨率管理器，七类工具一个入口。</p>
+  <!-- DISPLAY & ASSIST -->
+  <section class="sec--cyan sec--acc" data-home-section="display">
+    <div class="container section-pad">
+      <div class="split">
+        <div class="split-text reveal">
+          <div class="sec-eyebrow">Display &amp; Assist</div>
+          <h2 class="split-title">显示增强与游戏辅助</h2>
+          <p class="split-desc">专业级屏幕调节与游戏内辅助，全部内置，开箱即用：色温、ICC 配置、自定义分辨率、辅助准星与游戏滤镜。</p>
+          <ul class="feat-list">
+            <li class="feat-item"><span class="feat-dot"></span>6500K 基准色温 · 多显示器独立调校 · 分屏对比</li>
+            <li class="feat-item"><span class="feat-dot"></span>ICC 配置管理 · 一键导入导出与回滚</li>
+            <li class="feat-item"><span class="feat-dot"></span>自定义分辨率注入，游戏内提升帧率</li>
+            <li class="feat-item"><span class="feat-dot"></span>辅助准星、显示滤镜、GPU 改名等外设级增强</li>
+          </ul>
+        </div>
+        <div class="split-visual reveal">
+          <img class="split-img" src="assets/shots/display.png" alt="Lunath Box 显示滤镜界面" loading="lazy" />
+        </div>
+      </div>
     </div>
-    <svg class="how-diagram reveal" viewBox="0 0 1200 270" role="img" aria-label="散乱的工具被收进盒子再按需取用的示意图">
-      <g class="how-scatter"></g>
-      <g class="how-ribbon"></g>
-      <g class="how-order"></g>
-    </svg>
-    <div class="how-cols">
-      <div class="how-col reveal"><h3>散乱</h3><p>七八个工具各自安装、各自更新、各自常驻后台。</p></div>
-      <div class="how-col reveal"><h3>收进</h3><p>一个安装包一次装好，托盘常驻、全局快捷键、随叫随到。</p></div>
-      <div class="how-col reveal"><h3>就绪</h3><p>游戏前一键把环境调到最佳，游戏时零干扰。</p></div>
+  </section>
+
+  <!-- MUSIC（影音娱乐） -->
+  <section class="sec--pink sec--acc" data-home-section="music">
+    <div class="container section-pad">
+      <div class="split split--flip">
+        <div class="split-text reveal">
+          <div class="sec-eyebrow">Music Player</div>
+          <h2 class="split-title">内置音乐播放器</h2>
+          <p class="split-desc">网易云 / 酷狗 / QQ 三平台接入，跨平台同步歌单与播放记录，桌面歌词与卡拉 OK 逐字歌词叠加在桌面。</p>
+          <ul class="feat-list">
+            <li class="feat-item"><span class="feat-dot"></span>三平台登录态保持，歌单与喜欢歌同步</li>
+            <li class="feat-item"><span class="feat-dot"></span>桌面歌词独立窗口，逐字高亮</li>
+            <li class="feat-item"><span class="feat-dot"></span>全局媒体键 + SMTC，切歌不打断游戏</li>
+            <li class="feat-item"><span class="feat-dot"></span>独立音乐窗口：可单独摆放，退出主程序仍可听</li>
+          </ul>
+        </div>
+        <div class="split-visual reveal">
+          <img class="split-img" src="assets/shots/music.png" alt="Lunath Box 音乐播放器界面" loading="lazy" />
+        </div>
+      </div>
     </div>
   </section>
 
@@ -284,7 +349,7 @@
       <div class="cta-side" aria-hidden="true"></div>
       <div class="cta-tile reveal">
         <h2 class="cta-title">立即体验 Lunath Box</h2>
-        <p class="cta-desc">免费使用，即刻下载。v12.8.2 · 已发布</p>
+        <p class="cta-desc">免费使用，即刻下载。v13.0.0 · 已发布</p>
         <a class="btn btn-white btn-lg" href="download.html">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
           立即下载
@@ -294,34 +359,10 @@
     </div>
   </section>
 
-  <!-- 特别鸣谢 -->
-  <section data-home-section="thanks">
-    <div class="container section-pad">
-      <div class="sec-head reveal">
-        <h2 class="sec-title">特别鸣谢</h2>
-        <p class="sec-desc">感谢以下项目与开发者（为 Lunath Box 提供支持与灵感）</p>
-      </div>
-      <div class="thanks-grid">
-        <a class="thanks-card reveal" href="https://mc.sjtu.cn/sjmcl" target="_blank" rel="noopener noreferrer"><img class="thanks-logo" src="assets/SJMCL.webp" alt="SJMC Launcher" loading="lazy" /><span class="thanks-name">SJMC Launcher</span><svg class="thanks-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10"/></svg></a>
-        <a class="thanks-card reveal" href="https://tubawinui3.cn/" target="_blank" rel="noopener noreferrer"><img class="thanks-logo" src="assets/tuba.webp" alt="图吧工具箱CE" loading="lazy" /><span class="thanks-name">图吧工具箱CE</span><svg class="thanks-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10"/></svg></a>
-        <a class="thanks-card reveal" href="https://www.pyisland.com/" target="_blank" rel="noopener noreferrer"><img class="thanks-logo" src="assets/Pyisland.webp" alt="Pyisland" loading="lazy" /><span class="thanks-name">Pyisland</span><svg class="thanks-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10"/></svg></a>
-        <a class="thanks-card reveal" href="https://steampp.net/" target="_blank" rel="noopener noreferrer"><img class="thanks-logo" src="assets/watt-toolkit.webp" alt="Watt Toolkit" loading="lazy" /><span class="thanks-name">Watt Toolkit</span><svg class="thanks-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10"/></svg></a>
-        <a class="thanks-card reveal" href="https://mctier.pmhs.top/" target="_blank" rel="noopener noreferrer"><img class="thanks-logo" src="assets/MCTier.webp" alt="MCTier" loading="lazy" /><span class="thanks-name">MCTier</span><svg class="thanks-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10"/></svg></a>
-        <a class="thanks-card reveal" href="https://mineradio.cn/" target="_blank" rel="noopener noreferrer"><img class="thanks-logo" src="assets/MR.webp" alt="MineRadio" loading="lazy" /><span class="thanks-name">MineRadio</span><svg class="thanks-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10"/></svg></a>
-        <a class="thanks-card reveal" href="https://gitee.com/doralite/doras-little-toolbox" target="_blank" rel="noopener noreferrer"><img class="thanks-logo" src="assets/duola.webp" alt="小哆啦工具箱" loading="lazy" /><span class="thanks-name">小哆啦工具箱</span><svg class="thanks-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10"/></svg></a>
-      </div>
-    </div>
-  </section>
-
   <footer class="site-footer">
-    <div class="footer-mark" aria-hidden="true">
-      <svg viewBox="0 0 1200 220" role="img" aria-label="Lunath Box 六边形标志">
-        <g fill="none" stroke="currentColor" stroke-width="6">
-          <path d="M120 30 214 84v108L120 246 26 192V84Z" transform="translate(0,-26)"/>
-          <path d="M26 84 120 138l94-54M120 138v108" transform="translate(0,-26)"/>
-        </g>
-        <text x="260" y="150" class="footer-word">Lunath Box</text>
-      </svg>
+    <div class="footer-mark">
+      <img class="footer-logo" src="logo/LunathBox-mark.png" alt="Lunath Box" />
+      <span class="footer-word">Lunath Box</span>
     </div>
     <div class="container footer-cols">
       <div class="footer-links">
@@ -463,62 +504,6 @@
   })();
   </script>
   <script>
-  /* 公告渲染：正文使用 pre-line 保留换行 */
-  (function(){
-    fetch('/config/notice.json').then(function(r){return r.json();}).then(function(c){
-      var list=(c&&c.announce_list)||[];
-      var box=document.getElementById('noticeList');
-      var sec=document.getElementById('notice');
-      if(!box||!sec)return;
-      if(!list.length)return;
-      function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(ch){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch];});}
-      box.innerHTML=list.map(function(it){
-        var badge=it.important?'<span class="notice-badge">重要</span>':'';
-        var time=it.create_time?'<span class="notice-time">'+esc(it.create_time)+'</span>':'';
-        return '<article class="notice-item reveal in"><div class="notice-head"><h3>'+esc(it.title)+badge+'</h3>'+time+'</div>'+
-               '<div class="notice-body">'+esc(it.content)+'</div></article>';
-      }).join('');
-      sec.style.display='';
-    }).catch(function(){});
-  })();
-  </script>
-  <script>
-  /* 能力声明带: 开关交互（品牌六边形按钮形状） */
-  (function(){
-    var PALETTE = ['#06b6d4', '#10b981', '#f59e0b', '#0ea5e9'];
-    document.querySelectorAll('[data-band]').forEach(function(band, i){
-      var sw = band.querySelector('.band-switch');
-      if(!sw) return;
-      function set(on){
-        sw.setAttribute('aria-checked', on ? 'true' : 'false');
-        band.classList.toggle('on', on);
-        band.style.setProperty('--band-c', PALETTE[i % PALETTE.length]);
-      }
-      sw.addEventListener('click', function(){ set(sw.getAttribute('aria-checked') !== 'true'); });
-      set(sw.getAttribute('aria-checked') === 'true');
-    });
-  })();
-  </script>
-  <script>
-  /* showcase: 分辨率滑杆（一个控制放大） */
-  (function(){
-    var slider = document.getElementById('sc-slider');
-    if(!slider) return;
-    function upd(){
-      var v = Number(slider.value);
-      var label = {1080:'1080',1620:'1620',2160:'2160',2700:'2700',3240:'3240',3780:'3780',4320:'4320'}[v] || v;
-      document.getElementById('sc-resolution').textContent = label;
-      document.getElementById('sc-resolution-h').textContent = Math.round(v * 9 / 16);
-      var sec = slider.closest('.showcase');
-      if(!sec) return;
-      var pal = v >= 3240 ? '#0ea5e9' : v >= 2160 ? '#06b6d4' : '#10b981';
-      sec.style.setProperty('--sc-c', pal);
-    }
-    slider.addEventListener('input', upd);
-    upd();
-  })();
-  </script>
-  <script>
   /* how-it-works: 六边形散乱→收进→就绪示意图 (SVG 由 JS 生成, prefers-reduced-motion 静态) */
   (function(){
     var svg = document.querySelector('.how-diagram');
@@ -573,5 +558,41 @@
   })();
   </script>
   <script src="assets/hidden-links.js?v=2" defer></script>
+
+  <script>
+  /* 演示框：按设计尺寸 1230×771 渲染 + 等比缩放（保证清晰），
+     并在演示加载完成后关掉它的公告弹窗，避免首屏被弹窗糊住。 */
+  (function(){
+    var frame = document.querySelector('.shot-frame.demo-live');
+    var iframe = frame && frame.querySelector('.demo-frame');
+    if (!frame || !iframe) return;
+    function fit(){
+      var w = frame.clientWidth || 0;
+      if (w > 0) frame.style.setProperty('--demo-scale', String(w / 1230));
+    }
+    fit();
+    window.addEventListener('resize', fit);
+    // 演示里的公告弹窗是启动后才弹的，load 之后再轮询几次把它关掉，避免首屏被糊住
+    function dismissNotice(){
+      try {
+        var d = iframe.contentDocument;
+        if (!d) return false;
+        var btn = Array.prototype.slice.call(d.querySelectorAll('button')).filter(function(b){
+          return (b.textContent || '').trim() === '好的';
+        })[0];
+        if (btn) { btn.click(); return true; }
+      } catch (e) {}
+      return false;
+    }
+    iframe.addEventListener('load', function(){
+      fit();
+      var tries = 0;
+      var timer = setInterval(function(){
+        tries += 1;
+        if (dismissNotice() || tries > 14) clearInterval(timer);
+      }, 600);
+    });
+  })();
+  </script>
 </body>
 </html>

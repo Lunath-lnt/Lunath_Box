@@ -14,6 +14,15 @@ import {
   applyShadowLevel,
   initAppearanceQuality,
   pickSaved,
+  MOTION_AUTO_ENABLED_KEY,
+  MOTION_AUTO_LOCKED_KEY,
+  isMotionAutoEnabled,
+  isMotionAutoLocked,
+  motionAutoPenalty,
+  resolveAutoMotionLevel,
+  lockMotionAuto,
+  getCurrentAutoMotionLevel,
+  startMotionAutoWatch,
   type MotionLevel,
 } from "./appearance-quality";
 
@@ -124,6 +133,60 @@ describe("应用档位到 <html> 属性", () => {
     expect(readGridColumns()).toBe("4");
     applyMotionLevel("max");
     expect(document.documentElement.dataset.motion).toBe("max");
+  });
+});
+
+describe("性能自适应动效（v13.0.0）", () => {
+  it("开关与手工锁的默认值：自适应默认开、默认未锁", () => {
+    stubEnv(false);
+    expect(MOTION_AUTO_ENABLED_KEY).toBe("lunathbox_motion_auto_enabled");
+    expect(MOTION_AUTO_LOCKED_KEY).toBe("lunathbox_motion_auto_locked");
+    expect(isMotionAutoEnabled()).toBe(true);
+    expect(isMotionAutoLocked()).toBe(false);
+    ls.set(MOTION_AUTO_ENABLED_KEY, "false");
+    expect(isMotionAutoEnabled()).toBe(false);
+    ls.set(MOTION_AUTO_LOCKED_KEY, "true");
+    expect(isMotionAutoLocked()).toBe(true);
+  });
+
+  it("motionAutoPenalty 按核数/内存分档，拿不到信息时不惩罚", () => {
+    stubEnv(false);
+    vi.stubGlobal("navigator", { hardwareConcurrency: 16, deviceMemory: 16 });
+    expect(motionAutoPenalty()).toBe(0);
+    vi.stubGlobal("navigator", { hardwareConcurrency: 4, deviceMemory: 8 });
+    expect(motionAutoPenalty()).toBe(1);
+    vi.stubGlobal("navigator", { hardwareConcurrency: 2, deviceMemory: 2 });
+    expect(motionAutoPenalty()).toBe(2);
+    // 浏览器不实现 deviceMemory 时只看核数；两者都拿不到视为未知，不惩罚
+    vi.stubGlobal("navigator", { hardwareConcurrency: 8 });
+    expect(motionAutoPenalty()).toBe(0);
+    vi.stubGlobal("navigator", {});
+    expect(motionAutoPenalty()).toBe(0);
+  });
+
+  it("resolveAutoMotionLevel 只降不升，且不会降到 off 以下", () => {
+    stubEnv(false);
+    vi.stubGlobal("navigator", { hardwareConcurrency: 4, deviceMemory: 8 });
+    expect(resolveAutoMotionLevel("max")).toBe("rich");
+    expect(resolveAutoMotionLevel("rich")).toBe("standard");
+    expect(resolveAutoMotionLevel("standard")).toBe("off");
+    expect(resolveAutoMotionLevel("off")).toBe("off");
+    vi.stubGlobal("navigator", { hardwareConcurrency: 16, deviceMemory: 32 });
+    expect(resolveAutoMotionLevel("standard")).toBe("standard");
+  });
+
+  it("lockMotionAuto 写入手工锁并停掉观察（当前自动档位归 null）", () => {
+    stubEnv(false);
+    lockMotionAuto();
+    expect(ls.get(MOTION_AUTO_LOCKED_KEY)).toBe("true");
+    expect(isMotionAutoLocked()).toBe(true);
+    expect(getCurrentAutoMotionLevel()).toBeNull();
+  });
+
+  it("缺少 rAF/setInterval 的环境（本测试桩）下启动观察不报错", () => {
+    stubEnv(false);
+    expect(() => startMotionAutoWatch()).not.toThrow();
+    expect(getCurrentAutoMotionLevel()).toBeNull();
   });
 });
 

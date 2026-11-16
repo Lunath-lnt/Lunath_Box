@@ -35,8 +35,10 @@ import {
   optimizerItems,
   categoryLabels,
   categoryOrder,
+  optimizerSingleChoiceGroups,
   type OptimizerItem,
   type OptimizerCategory,
+  type OptimizerConflictGroup,
 } from "@/config/system-optimizer";
 import { useAdaptiveTextColor } from "@/hooks/use-adaptive-text-color";
 
@@ -50,6 +52,8 @@ interface OptimizeCardProps {
   item: OptimizerItem;
   state: boolean | string;
   isToggling: boolean;
+  /** 该项写入了「同键冲突组」：批量执行结果不确定，卡片上要显式标出来 */
+  hasConflict: boolean;
   onToggle: (item: OptimizerItem, enable: boolean) => void;
   onSelect: (item: OptimizerItem, value: string) => void;
   headingColor: string;
@@ -65,6 +69,7 @@ const OptimizeCard = memo(function OptimizeCard({
   item,
   state,
   isToggling,
+  hasConflict,
   onToggle,
   onSelect,
   headingColor,
@@ -119,6 +124,20 @@ const OptimizeCard = memo(function OptimizeCard({
             >
               {t(`systemOptimizer.risk.${item.risk}`)}
             </Badge>
+            {/* 同键冲突标记：该项与同组其它项写同一个注册表键，批量下发结果随机 */}
+            {hasConflict && (
+              <Badge
+                fontSize="9px"
+                colorScheme="red"
+                variant="solid"
+                borderRadius="full"
+                px={1.5}
+                lineHeight="1.2"
+                flexShrink={0}
+              >
+                {t("systemOptimizer.conflictBadge")}
+              </Badge>
+            )}
           </HStack>
           <Text color={subTextColor} fontSize="xs" noOfLines={2} mt={0.5}>
             {t(item.descKey)}
@@ -184,6 +203,8 @@ interface CategorySectionProps {
   items: OptimizerItem[];
   savedStates: Record<string, boolean | string>;
   togglingItems: Set<string>;
+  /** 存在同键冲突的 .reg 名集合（用于卡片标记） */
+  conflictedNames: Set<string>;
   onToggle: (item: OptimizerItem, enable: boolean) => void;
   onSelect: (item: OptimizerItem, value: string) => void;
   headingColor: string;
@@ -200,6 +221,7 @@ const CategorySection = memo(function CategorySection({
   items,
   savedStates,
   togglingItems,
+  conflictedNames,
   onToggle,
   onSelect,
   headingColor,
@@ -244,12 +266,18 @@ const CategorySection = memo(function CategorySection({
           const state = v !== undefined
             ? v
             : (item.type === "select" ? (item.defaultSelectValue ?? "") : false);
+          // select 类型要把它全部候选 .reg 都算进来，否则下拉项里的冲突标不出来
+          const cardRegNames = item.type === "select"
+            ? (item.options ?? []).map((o) => o.regName)
+            : [item.regName];
+          const hasConflict = cardRegNames.some((n) => conflictedNames.has(n));
           return (
             <OptimizeCard
               key={item.id}
               item={item}
               state={state}
               isToggling={togglingItems.has(item.id)}
+              hasConflict={hasConflict}
               onToggle={onToggle}
               onSelect={onSelect}
               headingColor={headingColor}
@@ -300,6 +328,54 @@ function buildScanStates(results: { name: string; applied: boolean }[]) {
   return { states, optimizedCount };
 }
 
+// ===== 同键冲突：批量执行前必须让用户「只选一个」而不是静默全下发 =====
+// 后端 scan_registry_conflicts 会遍历 aq_registry 找出同一 (hive\key|valueName)
+// 被写成不同值的分组；这里再并入配置里登记的单选组（如 win32Priority 三档），
+// 保证即使后端扫描失败、单选组的保护也不会失效。
+
+/** 后端冲突扫描结果 -> 「.reg 名 -> 冲突组」索引（只反映真实冲突，用于卡片标记） */
+function buildConflictIndex(groups: OptimizerConflictGroup[]): Map<string, OptimizerConflictGroup> {
+  const index = new Map<string, OptimizerConflictGroup>();
+  for (const g of groups) {
+    for (const n of g.names) {
+      if (!index.has(n)) index.set(n, g);
+    }
+  }
+  return index;
+}
+
+/** 批量执行前的拦截依据：真实冲突 + 配置里登记的单选组（如 win32Priority 三档）。
+ *  单选组写的是同一个键但不同取值，属于"只能选一个"的设计，不该当成冲突标记到卡片上，
+ *  但同样不能被批量静默双写，所以只并入拦截索引。 */
+function buildGuardIndex(groups: OptimizerConflictGroup[]): Map<string, OptimizerConflictGroup> {
+  const index = buildConflictIndex(groups);
+  for (const names of optimizerSingleChoiceGroups) {
+    const g: OptimizerConflictGroup = { target: "", names };
+    for (const n of names) {
+      if (!index.has(n)) index.set(n, g);
+    }
+  }
+  return index;
+}
+
+/** 从待执行名单里挑出「同一键命中 >= 2 项」的冲突，命中即不得静默执行 */
+function findBatchConflicts(
+  names: string[],
+  index: Map<string, OptimizerConflictGroup>,
+): { target: string; names: string[] }[] {
+  const byGroup = new Map<OptimizerConflictGroup, string[]>();
+  for (const n of names) {
+    const g = index.get(n);
+    if (!g) continue;
+    const arr = byGroup.get(g) ?? [];
+    arr.push(n);
+    byGroup.set(g, arr);
+  }
+  return [...byGroup.entries()]
+    .filter(([, groupNames]) => groupNames.length > 1)
+    .map(([g, groupNames]) => ({ target: g.target, names: groupNames }));
+}
+
 // ============ 页面主组件 ============
 
 export default function SystemOptimizerPage() {
@@ -316,6 +392,12 @@ export default function SystemOptimizerPage() {
   const [togglingItems, setTogglingItems] = useState<Set<string>>(new Set());
   const [showNotice, setShowNotice] = useState(false);
   const [noticeCountdown, setNoticeCountdown] = useState(NOTICE_COUNTDOWN_SECONDS);
+  // 同键冲突：conflictGroups 是后端扫描到的真实冲突（卡片标记用），
+  // guardIndex 额外并入登记的单选组（批量执行拦截用），pendingConflicts 驱动提示弹窗
+  const [conflictGroups, setConflictGroups] = useState<OptimizerConflictGroup[]>([]);
+  const [pendingConflicts, setPendingConflicts] = useState<
+    { target: string; names: string[] }[] | null
+  >(null);
 
   // 用 ref 持有最新状态，确保 toggleItem/selectItem 引用稳定（配合 memo 生效）
   const savedStatesRef = useRef<Record<string, boolean | string>>({});
@@ -334,6 +416,13 @@ export default function SystemOptimizerPage() {
   const contrastText = getContrastTextColor();
   const hoverBg = getHoverColor(false);
 
+  // 冲突 .reg 名集合（卡片标记）与拦截索引（批量执行）
+  const conflictedNames = useMemo(
+    () => new Set(buildConflictIndex(conflictGroups).keys()),
+    [conflictGroups],
+  );
+  const guardIndex = useMemo(() => buildGuardIndex(conflictGroups), [conflictGroups]);
+
   // 按分类缓存优化项（稳定引用，配合 memo 生效）
   const itemsByCategory = useMemo(() => {
     const map = {} as Record<OptimizerCategory, OptimizerItem[]>;
@@ -347,14 +436,22 @@ export default function SystemOptimizerPage() {
     let cancelled = false;
     async function init() {
       const startTime = Date.now();
-      const [savedResult, noticeResult, scanResult] = await Promise.allSettled([
+      const [savedResult, noticeResult, scanResult, conflictResult] = await Promise.allSettled([
         store.get<Record<string, boolean | string>>(STORE_KEY),
         store.get<boolean>(NOTICE_KEY),
         invoke<{ name: string; applied: boolean }[]>("scan_registry_tweaks", {
           names: collectScanNames(),
         }),
+        // 同键冲突扫描：批量执行前用来标出「写同一个注册表键」的项
+        invoke<OptimizerConflictGroup[]>("scan_registry_conflicts"),
       ]);
       if (cancelled) return;
+      // 扫描失败时留空即可：拦截索引会自动并入配置里登记的单选组，保护不失效
+      setConflictGroups(
+        conflictResult.status === "fulfilled" && conflictResult.value
+          ? conflictResult.value
+          : [],
+      );
       // 未确认过提示则弹出（保存到 appdata，确认一次后不再弹出）
       const noticeAgreed = noticeResult.status === "fulfilled" && noticeResult.value;
       if (!noticeAgreed) {
@@ -556,6 +653,20 @@ export default function SystemOptimizerPage() {
           }
           return item.regName;
         });
+        // 执行前拦截同键冲突：同一注册表键被两项写成不同值时，并发下发结果随机，
+        // 这里不静默执行，改为弹窗让用户「只选一个」后再来。
+        const conflicts = findBatchConflicts(names, guardIndex);
+        if (conflicts.length > 0) {
+          setPendingConflicts(conflicts);
+          toast({
+            title: t("systemOptimizer.conflictTitle"),
+            description: t("systemOptimizer.conflictDesc"),
+            status: "warning",
+            duration: 4000,
+            isClosable: true,
+          });
+          return;
+        }
         await invoke("batch_apply_registry_tweaks", { names });
         const newSaved: Record<string, boolean | string> = { ...savedStatesRef.current };
         for (const item of targets) {
@@ -584,14 +695,22 @@ export default function SystemOptimizerPage() {
         setIsBatchOptimizing(false);
       }
     },
-    [persistStates, setSavedStates, toast, t],
+    // 依赖 guardIndex：否则 useCallback 会闭包住初始索引，冲突拦截永远不生效
+    [persistStates, setSavedStates, toast, t, guardIndex],
   );
 
   // 全部恢复
   const handleBatchDisable = useCallback(async () => {
     setIsBatchOptimizing(true);
     try {
-      const names = optimizerItems.map((item) => item.regName);
+      // select 类型（win32Priority）的 regName 是中文标签而不是 .reg 名，
+      // 直接拿它去恢复一定失败；这里改为恢复它全部候选 .reg（三个 restore 现在都写回系统默认 2，幂等）。
+      // 恢复侧不存在同键不同值的冲突，因此不做冲突拦截。
+      const names = optimizerItems.flatMap((item) =>
+        item.type === "select"
+          ? (item.options ?? []).map((opt) => opt.regName)
+          : [item.regName],
+      );
       await invoke("batch_restore_registry_tweaks", { names });
       const newSaved: Record<string, boolean | string> = {};
       for (const item of optimizerItems) {
@@ -749,6 +868,7 @@ export default function SystemOptimizerPage() {
           items={itemsByCategory[cat]}
           savedStates={savedStates}
           togglingItems={togglingItems}
+          conflictedNames={conflictedNames}
           onToggle={toggleItem}
           onSelect={selectItem}
           headingColor={headingColor}
@@ -760,6 +880,53 @@ export default function SystemOptimizerPage() {
           t={t}
         />
       ))}
+
+      {/* 同键冲突提示弹窗：批量执行被拦截，要求用户只选一个 */}
+      <Modal
+        isOpen={pendingConflicts !== null}
+        onClose={() => setPendingConflicts(null)}
+        isCentered
+      >
+        <ModalOverlay />
+        <ModalContent bg={cardBg} borderRadius="xl" borderWidth="1px" borderColor={cardBorder}>
+          <ModalHeader color={headingColor} fontSize="lg">
+            {t("systemOptimizer.conflictTitle")}
+          </ModalHeader>
+          <ModalBody>
+            <Text color={subTextColor} fontSize="sm" lineHeight="taller">
+              {t("systemOptimizer.conflictDesc")}
+            </Text>
+            <VStack align="stretch" spacing={2} mt={3}>
+              {(pendingConflicts ?? []).map((c) => (
+                <Box
+                  key={c.target || c.names.join(",")}
+                  border="1px solid"
+                  borderColor={cardBorder}
+                  borderRadius="md"
+                  p={2}
+                >
+                  <Text color={headingColor} fontSize="xs" fontWeight="bold" noOfLines={2}>
+                    {c.target || t("systemOptimizer.conflictSameKey")}
+                  </Text>
+                  <Text color={subTextColor} fontSize="xs" mt={1}>
+                    {c.names.join(" / ")}
+                  </Text>
+                </Box>
+              ))}
+            </VStack>
+          </ModalBody>
+          <ModalFooter>
+            <Button
+              bg={activeColor}
+              color={contrastText}
+              onClick={() => setPendingConflicts(null)}
+              _hover={{ opacity: 0.9 }}
+            >
+              {t("systemOptimizer.conflictClose")}
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
 
       {/* 温馨提示弹窗 */}
       <Modal

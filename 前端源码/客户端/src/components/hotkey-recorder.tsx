@@ -1,6 +1,6 @@
 "use client";
 
-import { Box, Text, useColorModeValue } from "@chakra-ui/react";
+import { Box, HStack, Text, useColorModeValue } from "@chakra-ui/react";
 import { useState, useCallback, useRef } from "react";
 import { useThemeColor } from "@/contexts/theme-color-context";
 
@@ -263,7 +263,7 @@ export function HotkeyRecorder({
       px={3}
       py={2}
       position="relative"
-      pr={value && !isRecording ? 8 : 3}
+      pr={value && !isRecording ? (defaultValue ? 14 : 8) : 3}
       borderRadius="lg"
       border="2px solid"
       borderColor={isRecording ? recordBorder : borderColor}
@@ -285,35 +285,68 @@ export function HotkeyRecorder({
         </Text>
       )}
       {!isRecording && value && (
-        <Box
-          as="button"
-          type="button"
-          aria-label={defaultValue ? `恢复默认 ${defaultValue}` : "解绑热键"}
-          title={defaultValue ? `恢复默认 ${defaultValue}` : "解绑（不绑定任何键）"}
+        <HStack
           position="absolute"
           right="7px"
           top="50%"
           transform="translateY(-50%)"
-          w="17px"
-          h="17px"
-          display="flex"
-          alignItems="center"
-          justifyContent="center"
-          borderRadius="full"
-          border="1px solid"
-          borderColor={borderColor}
-          bg="transparent"
-          color={subColor}
-          fontSize="11px"
-          lineHeight="1"
-          onClick={(e: React.MouseEvent) => {
-            e.stopPropagation();
-            onChange(defaultValue);
-          }}
-          _hover={{ color: "#E53E3E", borderColor: "#E53E3E" }}
+          spacing="4px"
         >
-          ×
-        </Box>
+          {/* 有出厂默认值时，旧实现只给一个「恢复默认」，用户没有路径把热键清成空，
+              于是"快捷键无法设置为未设置"。这里拆成两个动作：↺ 恢复默认、× 解绑。 */}
+          {defaultValue && (
+            <Box
+              as="button"
+              type="button"
+              aria-label={`恢复默认 ${defaultValue}`}
+              title={`恢复默认 ${defaultValue}`}
+              w="17px"
+              h="17px"
+              display="flex"
+              alignItems="center"
+              justifyContent="center"
+              borderRadius="full"
+              border="1px solid"
+              borderColor={borderColor}
+              bg="transparent"
+              color={subColor}
+              fontSize="11px"
+              lineHeight="1"
+              onClick={(e: React.MouseEvent) => {
+                e.stopPropagation();
+                onChange(defaultValue);
+              }}
+              _hover={{ color: "#3182CE", borderColor: "#3182CE" }}
+            >
+              ↺
+            </Box>
+          )}
+          <Box
+            as="button"
+            type="button"
+            aria-label="解绑热键"
+            title="解绑（设为未设置，不绑定任何键）"
+            w="17px"
+            h="17px"
+            display="flex"
+            alignItems="center"
+            justifyContent="center"
+            borderRadius="full"
+            border="1px solid"
+            borderColor={borderColor}
+            bg="transparent"
+            color={subColor}
+            fontSize="11px"
+            lineHeight="1"
+            onClick={(e: React.MouseEvent) => {
+              e.stopPropagation();
+              onChange("");
+            }}
+            _hover={{ color: "#E53E3E", borderColor: "#E53E3E" }}
+          >
+            ×
+          </Box>
+        </HStack>
       )}
     </Box>
   );

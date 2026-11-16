@@ -54,6 +54,7 @@ const PAGE_PARENT: Record<string, string> = {
   // 优化页子页
   "/optimize/storage-clean": "/optimize",
   "/optimize/memory-cleanup": "/optimize",
+  "/optimize/memory-cleanup-pro": "/optimize",
   "/optimize/ace-optimize": "/optimize",
   "/optimize/memory-limit": "/optimize",
   "/optimize/shader-cache": "/optimize",
@@ -71,9 +72,6 @@ const PAGE_PARENT: Record<string, string> = {
   "/optimize/rollback": "/optimize",
   "/optimize/screen-off": "/optimize",
   "/optimize/memory-rank": "/optimize",
-  // 三角洲行动子页
-  "/delta-force/other-platforms": "/delta-force",
-  "/delta-force/random-equipment": "/delta-force",
 };
 
 /**

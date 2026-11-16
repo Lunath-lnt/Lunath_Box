@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { asset } from "@/lib/asset-path";
 import {
   HStack,
   VStack,
@@ -33,6 +34,7 @@ import {
   Check,
 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
+import { useTranslation } from "react-i18next";
 import { useMusicStore, coverProxyUrl } from "@/stores/music-store";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import type { MusicProvider } from "@/types/music";
@@ -51,35 +53,35 @@ const PROVIDERS: ProviderOption[] = [
     name: "网易云音乐",
     desc: "海量曲库 · 歌单 · 云村社区",
     color: "#C20C0C",
-    logo: "/music-providers/wyy.webp",
+    logo: asset("/music-providers/wyy.webp"),
   },
   {
     id: "kugou",
     name: "酷狗音乐",
     desc: "千万曲库 · 高品质音效",
     color: "#00A0E9",
-    logo: "/music-providers/kugou.webp",
+    logo: asset("/music-providers/kugou.webp"),
   },
   {
     id: "qqmusic",
     name: "QQ 音乐",
     desc: "海量曲库 · Hi-Res · 精准推荐",
     color: "#FEC135",
-    logo: "/music-providers/qqmusic.webp",
+    logo: asset("/music-providers/qqmusic.webp"),
   },
   {
     id: "migu",
     name: "咪咕音乐",
     desc: "华语曲库 · 臻品音质",
     color: "#FF69B4",
-    logo: "/music-providers/migu.webp",
+    logo: asset("/music-providers/migu.webp"),
   },
   {
     id: "qishui",
     name: "汽水音乐",
     desc: "字节曲库 · 视频热门 BGM",
     color: "#22C55E",
-    logo: "/music-providers/qishui.webp",
+    logo: asset("/music-providers/qishui.webp"),
   },
 ];
 
@@ -176,8 +178,28 @@ export function MusicLoginSection() {
     }))
   );
   const { getActiveColor, getContrastTextColor } = useThemeColor();
+  const { t } = useTranslation();
   const toast = useDynamicIsland("music");
   const [isSelecting, setIsSelecting] = useState(false);
+
+  // 登录窗口打开失败时 store 会派发 lunathbox:music-login-error，
+  // 这里转成 toast。原先失败只写 console，用户点了「登录」后没有任何反馈。
+  useEffect(() => {
+    const onLoginError = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ provider?: string; message?: string }>).detail;
+      toast({
+        title: t("music.loginWindowFailed"),
+        description:
+          (detail?.message || "") +
+          (detail?.provider ? ` (${detail.provider})` : ""),
+        status: "error",
+        duration: 5000,
+        isClosable: true,
+      });
+    };
+    window.addEventListener("lunathbox:music-login-error", onLoginError);
+    return () => window.removeEventListener("lunathbox:music-login-error", onLoginError);
+  }, [toast, t]);
 
   const activeColor = getActiveColor();
   const contrastText = getContrastTextColor();

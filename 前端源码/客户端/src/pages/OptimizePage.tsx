@@ -56,6 +56,15 @@ const defaultTools: ViewItem[] = [
     color: "#38A169",
   },
   {
+    // v13：新的「节省内存监控」紧跟在旧内存清理之后
+    id: "memory-cleanup-pro",
+    path: "/optimize/memory-cleanup-pro",
+    icon: MemoryStick,
+    titleKey: "optimization.memoryCleanupPro.title",
+    descriptionKey: "optimization.memoryCleanupPro.description",
+    color: "#2C7A7B",
+  },
+  {
     id: "ace-optimize",
     path: "/optimize/ace-optimize",
     icon: Gauge,

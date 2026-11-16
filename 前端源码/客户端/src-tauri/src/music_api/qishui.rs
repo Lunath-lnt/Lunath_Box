@@ -19,6 +19,10 @@ use super::models::{Artist, LoginInfo, Lyrics, Playlist, Song};
 //    api.qishui.com 无 CORS 限制，bdms 签名的也是真实 URL。
 // ============================================================
 
+/// 汽水验证窗口 label。
+/// 必须与 src-tauri/capabilities/default.json 的 windows 列表逐字一致：
+/// capability 按 label 决定给哪个窗口注入权限，漏登记会让该窗口拿不到
+/// core:window:* 等权限（窗口创建成功但操作全部被拒，表现为"打不开/点了没反应"）。
 const AUTH_WINDOW_LABEL: &str = "qishui-auth";
 
 /// UTF-8 安全截断：避免在非字符边界做字节切片导致 panic

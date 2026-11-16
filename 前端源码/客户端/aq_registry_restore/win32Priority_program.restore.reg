@@ -1,0 +1,8 @@
+Windows Registry Editor Version 5.00
+
+; 调整处理器以获得最佳性能 - 程序 - 恢复系统默认
+; Win32PrioritySeparation=0x02（2）是 Windows 默认值：短时间片 + 前台程序提升。
+; 原先缺少本恢复文件（主库 125 项 / restore 122 项），导致这三档一旦应用就无法还原。
+
+[HKEY_LOCAL_MACHINE\System\CurrentControlSet\Control\PriorityControl]
+"Win32PrioritySeparation"=dword:00000002

@@ -1,6 +1,7 @@
 "use client";
 
 import { Box, Flex, HStack, IconButton, Image, useColorMode, useColorModeValue } from "@chakra-ui/react";
+import { asset } from "@/lib/asset-path";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { LuMinus, LuSquare, LuCopy, LuX, LuMoon, LuSun } from "react-icons/lu";
@@ -19,7 +20,7 @@ export function TitleBar() {
   const closeHoverColor = "#e5484d";
   const minimizeHoverBg = useColorModeValue("gray.100", "gray.700");
   const bgColor = useColorModeValue("whiteAlpha.800", "blackAlpha.800");
-  const logoSrc = useColorModeValue("/logo/LunathBoxB.png", "/logo/LunathBoxW.png");
+  const logoSrc = useColorModeValue(asset("/logo/LunathBoxB.png"), asset("/logo/LunathBoxW.png"));
   const { colorMode } = useColorMode();
   const { setThemeMode } = useThemeMode();
 

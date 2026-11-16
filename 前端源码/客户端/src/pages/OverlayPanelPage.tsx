@@ -380,6 +380,10 @@ export default function OverlayPanelPage() {
     try {
       const status = await invoke<boolean>("get_overlay_panel_status");
       setIsEnabled(status);
+      // 同步后端真实拖动模式：原先只有本地 useState(false)，
+      // 页面重开后本地状态与窗口实际状态不一致，拖动按钮会误导用户。
+      const dragMode = await invoke<boolean>("overlay_get_drag_mode");
+      setIsDragMode(dragMode);
     } catch (error) {
       console.error("Failed to load overlay panel status:", error);
     }
@@ -889,7 +893,7 @@ export default function OverlayPanelPage() {
                     opacity={0.6}
                   />
                   <Text fontSize="sm" fontWeight="medium" color={subTextColor}>
-                    {t("overlayPanel.styles.default") || "默认"}
+                    {t("overlayPanel.styleOptionDefault") || "默认"}
                   </Text>
                 </VStack>
               </Box>
@@ -918,7 +922,7 @@ export default function OverlayPanelPage() {
                     opacity={0.6}
                   />
                   <Text fontSize="sm" fontWeight="medium" color={subTextColor}>
-                    {t("overlayPanel.styles.dynamicIsland") || "灵动岛"}
+                    {t("overlayPanel.styleOptionDynamicIsland") || "灵动岛"}
                   </Text>
                 </VStack>
               </Box>
@@ -945,7 +949,7 @@ export default function OverlayPanelPage() {
                     <Box w="48px" h="5px" bg="gray.500" borderRadius="sm" opacity={0.6} />
                   </Box>
                   <Text fontSize="sm" fontWeight="medium" color={subTextColor}>
-                    {t("overlayPanel.styles.verticalPanel") || "竖排面板"}
+                    {t("overlayPanel.styleOptionVerticalPanel") || "竖排面板"}
                   </Text>
                 </VStack>
               </Box>

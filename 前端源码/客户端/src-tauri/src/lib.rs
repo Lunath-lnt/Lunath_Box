@@ -119,6 +119,8 @@ mod tray;
 mod uapi;
 mod utils;
 mod video_bg;
+// v13 桌面动态壁纸引擎：独立窗口 + 桌面底层贴附 + 性能策略
+mod wallpaper_engine;
 mod wmi_query;
 mod webview_guard;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -144,6 +146,8 @@ pub(crate) static AUTOSTART_MODE: AtomicBool = AtomicBool::new(false);
 /// 分体式下载器模式（--downloader 参数）：只启动 NDM 式下载器小窗口，
 /// 不加载完整主界面。开机自启可选「仅启动下载器」就是走这个入口。
 pub(crate) static DOWNLOADER_ONLY_MODE: AtomicBool = AtomicBool::new(false);
+/// 在线音乐模式（--music 参数）：开机只拉起独立音乐窗口，主界面不显示
+pub(crate) static MUSIC_ONLY_MODE: AtomicBool = AtomicBool::new(false);
 
 /// 开机自启(--autostart)模式下前端(WebView2)是否已成功加载就绪。
 /// 由 tray::minimize_to_tray（前端 App.tsx 挂载后必然调用）置位，
@@ -388,6 +392,13 @@ fn is_downloader_mode() -> bool {
     DOWNLOADER_ONLY_MODE.load(Ordering::SeqCst)
 }
 
+/// 当前是否处于「仅在线音乐」(--music) 启动模式。
+/// 该模式下主窗口保持隐藏，只显示独立音乐窗口。
+#[tauri::command]
+fn is_music_only_mode() -> bool {
+    MUSIC_ONLY_MODE.load(Ordering::SeqCst)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // 启动耗时打点：用户报"启动未响应"时，日志里要能直接看出时间花在哪一段。
@@ -461,6 +472,10 @@ pub fn run() {
             // 也支持手动带参启动。主窗口缩成 NDM 式紧凑下载窗，前端渲染独立下载器页。
             let is_downloader = std::env::args().any(|a| a == "--downloader");
             DOWNLOADER_ONLY_MODE.store(is_downloader, Ordering::SeqCst);
+            // 在线音乐模式（--music 参数）：开机自启可选「仅在线音乐」，
+            // 只把独立音乐窗口拉起来，主界面保持隐藏（托盘仍在，可随时打开主界面）。
+            let is_music_only = std::env::args().any(|a| a == "--music");
+            MUSIC_ONLY_MODE.store(is_music_only, Ordering::SeqCst);
             display_filter::init_session_watch();
             // 载入用户配置的社区工具下载位置
             community_tools::init_community_download_dir(app.handle());
@@ -651,7 +666,19 @@ pub fn run() {
             // 但位于屏幕外且临时跳过任务栏，对用户完全不可见、零弹窗）；前端加载完成后自行调用
             // minimize_to_tray 隐藏到托盘；托盘打开时再由 ensure_main_onscreen 归位到屏幕内。
             if let Some(main_window) = app.get_webview_window("main") {
-                if is_downloader {
+                if is_music_only {
+                    // 仅在线音乐：主窗口不显示，只拉独立音乐窗口；
+                    // 建窗失败必须回退显示主界面，避免开机后什么都没有
+                    let _ = main_window.hide();
+                    if crate::music_api::music_window::ensure_music_window(app.handle()).is_some() {
+                        emit_main_visibility(app.handle(), false);
+                        log::info!("在线音乐模式：仅启动独立音乐窗口（无主界面）");
+                    } else {
+                        log::warn!("在线音乐模式：音乐窗口创建失败，回退显示主界面");
+                        let _ = main_window.show();
+                        emit_main_visibility(app.handle(), true);
+                    }
+                } else if is_downloader {
                     // 下载器小窗：紧凑尺寸 + 居中，跳过常规恢复位置与最小尺寸兜底
                     // （那两套按 1140x715 主界面口径工作，会把小窗撑爆）
                     let _ = main_window.set_min_size(Some(tauri::LogicalSize::new(720.0, 480.0)));
@@ -724,6 +751,9 @@ pub fn run() {
 
             // 提前从持久化存储加载悬浮框设置，确保快捷键触发时使用已保存的配置而非默认值
             overlay_panel::try_load_persisted_settings(app.handle());
+
+            // 启动时若开了「启动程序时同时启动动态壁纸」，把壁纸引擎窗口一并拉起
+            wallpaper_engine::autostart_if_needed(app.handle());
 
             // 启动时直接从持久化配置读取用户设置的快捷键并注册，
             // 不再依赖前端启动后覆盖，避免用户自定义热键重启后失效
@@ -950,6 +980,11 @@ pub fn run() {
         music_api::music_switch_provider,
         music_api::music_get_playback_source,
         music_api::audio_proxy::cmd_get_proxy_port,
+        // === 独立音乐窗口（label = music-window，按需创建/关闭只隐藏） ===
+        // 模块文件在 crate 根 src/music_window.rs，经 music_api 的 #[path] 挂载
+        music_api::music_window::music_window_open,
+        music_api::music_window::music_window_close,
+        music_api::music_window::music_window_status,
         // === 手机远程监控（局域网） ===
         remote_monitor::cmd_get_remote_monitor,
         remote_monitor::cmd_enable_remote_monitor,
@@ -1009,6 +1044,10 @@ pub fn run() {
         optimization::trim_system_working_set,
         optimization::clean_memory_selected,
         optimization::get_memory_clean_config,
+        // v13 节省内存监控：只清本程序与用户勾选的 PID
+        optimization::get_memory_trim_targets,
+        optimization::trim_memory_selected_pids,
+        optimization::get_self_memory_usage,
         optimization::set_memory_clean_config,
         optimization::start_auto_clean,
         optimization::stop_auto_clean,
@@ -1055,6 +1094,7 @@ pub fn run() {
         optimization::batch_apply_registry_tweaks,
         optimization::batch_restore_registry_tweaks,
         optimization::scan_registry_tweaks,
+        optimization::scan_registry_conflicts,
         optimization::disable_windows_update,
         optimization::enable_windows_update,
         optimization::check_windows_update_state,
@@ -1379,6 +1419,7 @@ pub fn run() {
         overlay_panel::set_overlay_drag_mode,
         overlay_panel::get_overlay_current_settings,
         overlay_panel::check_drag_mode_status,
+        overlay_panel::overlay_get_drag_mode,
         overlay_panel::reset_overlay_position,
         pawnio_driver::check_pawnio_status,
         pawnio_driver::install_pawnio_driver,
@@ -1523,6 +1564,18 @@ pub fn run() {
         gpu_rename::apply_gpu_rename,
         gpu_rename::restore_gpu_name,
         video_bg::pick_video_file,
+        // === v13 桌面动态壁纸引擎 ===
+        wallpaper_engine::wallpaper_get_settings,
+        wallpaper_engine::wallpaper_save_settings,
+        wallpaper_engine::wallpaper_pick_video,
+        wallpaper_engine::wallpaper_open_engine,
+        wallpaper_engine::wallpaper_close_engine,
+        wallpaper_engine::wallpaper_engine_running,
+        wallpaper_engine::wallpaper_window_ready,
+        wallpaper_engine::wallpaper_system_state,
+        wallpaper_engine::wallpaper_export_begin,
+        wallpaper_engine::wallpaper_export_chunk,
+        wallpaper_engine::wallpaper_export_finish,
             sponsor::get_sponsors,
             contributor::get_contributors,
         qq_group::get_qq_groups,
@@ -1592,6 +1645,7 @@ pub fn run() {
             tray::check_update_and_show,
             is_autostart_mode,
             is_downloader_mode,
+        is_music_only_mode,
             // === MCTier 命令 ===
             utils::cursor::get_cursor_position,
             utils::cursor::set_desktop_lyrics_click_through,
@@ -1733,9 +1787,24 @@ pub fn run() {
 
     app.run(|app_handle, event| {
         match event {
-            tauri::RunEvent::ExitRequested { code, .. } => {
+            tauri::RunEvent::ExitRequested { code, api, .. } => {
                 // 退出原因留痕：调试期出现过两次"没人点却干净退出"，日志里查不到是谁触发的
                 log::warn!("[EXIT] ExitRequested code={:?}（前端 exit_app / 托盘退出 / 全部窗口关闭都会走到这里）", code);
+                // 动态壁纸开了「退出主程序后保留」时：关掉主窗口只收起主界面，进程与壁纸窗口留在托盘，
+                // 用户仍可从托盘真正退出（托盘退出带 code，不会被这里拦下）。
+                if code.is_none()
+                    && wallpaper_engine::keep_alive_on_exit()
+                    && app_handle
+                        .get_webview_window(wallpaper_engine::WINDOW_LABEL)
+                        .is_some()
+                {
+                    log::info!("[Wallpaper] 动态壁纸保留运行，取消本次退出请求");
+                    if let Some(w) = app_handle.get_webview_window("main") {
+                        let _ = w.hide();
+                    }
+                    api.prevent_exit();
+                    return;
+                }
                 // 若存在已下载未安装的更新包，退出前异步启动安装向导（不阻塞退出）
                 // 后端兜底：静默更新已关闭时不启动安装向导
                 if downloader::auto_update_enabled() {

@@ -20,6 +20,12 @@ pub struct MouseProbeStats {
     /// 1000 / 最小非零间隔（ms），即峰值回报率
     pub peak_hz: f64,
     pub median_interval_ms: f64,
+    /// 相邻间隔的标准差（ms）：衡量回报稳定性，越小越稳
+    pub jitter_ms: f64,
+    /// 间隔的 95 分位（ms）：反映卡顿时的最坏体感
+    pub p95_ms: f64,
+    /// 窗口内间隔超过「标称周期 × 1.5」的次数，即迟到/丢帧的采样数
+    pub late_intervals: u32,
     /// 距上一个移动事件过去了多少毫秒，前端据此提示「请移动鼠标」
     pub idle_ms: u64,
     /// 最近 64 个间隔（ms），前端画柱状图用
@@ -35,6 +41,9 @@ impl MouseProbeStats {
             estimated_hz: 0.0,
             peak_hz: 0.0,
             median_interval_ms: 0.0,
+            jitter_ms: 0.0,
+            p95_ms: 0.0,
+            late_intervals: 0,
             idle_ms: 0,
             recent_intervals: Vec::new(),
         }
@@ -233,6 +242,25 @@ mod imp {
         let median = sorted[sorted.len() / 2];
         let min = sorted[0];
 
+        // 抖动：相邻间隔的标准差（总体标准差），单位 ms
+        let mean = deltas.iter().sum::<f64>() / deltas.len() as f64;
+        let jitter = (deltas.iter().map(|d| (d - mean).powi(2)).sum::<f64>()
+            / deltas.len() as f64)
+            .sqrt();
+
+        // 95 分位：最近秩法，直接落在已排序样本上，避免插值带来的额外误差
+        let p95_idx = ((sorted.len() as f64 * 0.95).ceil() as usize)
+            .saturating_sub(1)
+            .min(sorted.len() - 1);
+        let p95 = sorted[p95_idx];
+
+        // 迟到/丢帧：以中位间隔作为标称周期，超过 1.5 倍即认为这一拍没跟上
+        let late = if median > 0.0 {
+            deltas.iter().filter(|d| **d > median * 1.5).count() as u32
+        } else {
+            0
+        };
+
         MouseProbeStats {
             running,
             session_events,
@@ -240,6 +268,9 @@ mod imp {
             estimated_hz: if median > 0.0 { 1000.0 / median } else { 0.0 },
             peak_hz: if min > 0.0 { 1000.0 / min } else { 0.0 },
             median_interval_ms: median,
+            jitter_ms: jitter,
+            p95_ms: p95,
+            late_intervals: late,
             idle_ms,
             recent_intervals,
         }

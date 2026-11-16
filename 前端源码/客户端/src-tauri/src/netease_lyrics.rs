@@ -359,7 +359,8 @@ mod imp {
                     ("kv", json!("0")),
                     ("tv", json!("0")),
                     ("rv", json!("0")),
-                    ("yv", json!("0")),
+                    // 与 music_api/netease.rs 保持一致：yv=1 才会返回逐字歌词 yrc
+                    ("yv", json!("1")),
                     ("ytv", json!("0")),
                     ("yrv", json!("0")),
                     ("csrf_token", json!("")),

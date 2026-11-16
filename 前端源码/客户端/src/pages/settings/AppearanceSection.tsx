@@ -1,5 +1,6 @@
 // 自 SettingsPage.tsx 拆出：外观设置分组（含主题色设置子组件）
 import { Box, Flex, HStack, Text, Badge, VStack, Divider, useColorModeValue, Button, Slider, SliderTrack, SliderFilledTrack, SliderThumb, Tooltip, SimpleGrid } from "@chakra-ui/react";
+import { asset } from "@/lib/asset-path";
 import { useDynamicIsland } from "@/components/ui/dynamic-island";
 import { LuCheck, LuUpload, LuX, LuPalette } from "react-icons/lu";
 import { useState, useEffect, useMemo } from "react";
@@ -11,7 +12,7 @@ import { useUiStyle } from "@/contexts/ui-style-context";
 import { useFont } from "@/contexts/font-context";
 import { PRESET_COLORS } from "@/lib/color-utils";
 import { CustomColorPicker } from "@/components/special/custom-color-picker";
-import { MOTION_KEY, MOTION_LEVELS, SHADOW_KEY, SHADOW_LEVELS, FONT_SIZE_KEY, FONT_SIZE_LEVELS, FONT_WEIGHT_KEY, FONT_WEIGHT_LEVELS, GRID_COLUMNS_KEY, GRID_COLUMNS, applyMotionLevel, applyShadowLevel, applyFontSizeLevel, applyFontWeightLevel, applyGridColumns, defaultMotionLevel, pickSaved, readMotionLevel, readShadowLevel, readFontSizeLevel, readFontWeightLevel, readGridColumns, type MotionLevel, type ShadowLevel, type FontSizeLevel, type FontWeightLevel, type GridColumns } from "@/lib/appearance-quality";
+import { MOTION_KEY, MOTION_LEVELS, MOTION_AUTO_ENABLED_KEY, MOTION_AUTO_LOCKED_KEY, SHADOW_KEY, SHADOW_LEVELS, FONT_SIZE_KEY, FONT_SIZE_LEVELS, FONT_WEIGHT_KEY, FONT_WEIGHT_LEVELS, GRID_COLUMNS_KEY, GRID_COLUMNS, applyMotionLevel, applyShadowLevel, applyFontSizeLevel, applyFontWeightLevel, applyGridColumns, applyMotionAutoNow, defaultMotionLevel, getCurrentAutoMotionLevel, isMotionAutoEnabled, lockMotionAuto, readMotionLevel, startMotionAutoWatch, stopMotionAutoWatch, pickSaved, readShadowLevel, readFontSizeLevel, readFontWeightLevel, readGridColumns, type MotionLevel, type ShadowLevel, type FontSizeLevel, type FontWeightLevel, type GridColumns } from "@/lib/appearance-quality";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
 import { LiquidGlassButton } from "@/components/special/liquid-glass-button";
 import { ThemeSwitch } from "@/components/special/theme-switch";
@@ -138,6 +139,8 @@ function AppearanceSettings() {
     mrCustomColor,
     setMrColorMode,
     setMrCustomColor,
+    transparentTexture,
+    setTransparentTexture,
   } = useBackground();
   const videoPreviewSrc = useMemo(() => dynamicBgVideo ? convertFileSrc(dynamicBgVideo) : null, [dynamicBgVideo]);
   /**
@@ -152,6 +155,9 @@ function AppearanceSettings() {
   const [fontSizeLevel, setFontSizeLevel] = useState<FontSizeLevel>(readFontSizeLevel);
   const [fontWeightLevel, setFontWeightLevel] = useState<FontWeightLevel>(readFontWeightLevel);
   const [gridColumnsSetting, setGridColumnsSetting] = useState<GridColumns>(readGridColumns);
+  // 性能自适应：开关默认开；autoMotionLevel 是"自动降档后实际生效的档位"，关掉/有手工锁时为 null
+  const [motionAuto, setMotionAuto] = useState<boolean>(isMotionAutoEnabled);
+  const [autoMotionLevel, setAutoMotionLevel] = useState<MotionLevel | null>(getCurrentAutoMotionLevel);
   useEffect(() => {
     (async () => {
       const m = pickSaved<MotionLevel>(await store.get<string>(MOTION_KEY), MOTION_KEY, MOTION_LEVELS, defaultMotionLevel());
@@ -164,7 +170,11 @@ function AppearanceSettings() {
       setFontSizeLevel(fs);
       setFontWeightLevel(fw);
       setGridColumnsSetting(gc);
-      applyMotionLevel(m);
+      // 存档里存的是"用户基准档"，自动降档生效时实际档位更低：
+      // 这里不能拿基准档覆盖，否则一进设置页就把自动降档抹平了
+      applyMotionLevel(getCurrentAutoMotionLevel() ?? m);
+      setMotionAuto(isMotionAutoEnabled());
+      setAutoMotionLevel(getCurrentAutoMotionLevel());
       applyShadowLevel(s);
       applyFontSizeLevel(fs);
       applyFontWeightLevel(fw);
@@ -174,10 +184,35 @@ function AppearanceSettings() {
   const changeMotionLevel = (next: string) => {
     if (!MOTION_LEVELS.includes(next as MotionLevel)) return;
     const v = next as MotionLevel;
+    // 用户手动挑过档位就永久不再自动改（写 motion-auto-locked 记忆，并停掉运行时观察）
+    lockMotionAuto();
+    localStorage.setItem(MOTION_AUTO_LOCKED_KEY, "true");
+    store.set(MOTION_AUTO_LOCKED_KEY, true);
+    setAutoMotionLevel(null);
     setMotionLevel(v);
     applyMotionLevel(v);
     localStorage.setItem(MOTION_KEY, v);
     store.set(MOTION_KEY, v).then(() => store.save());
+  };
+  // 「性能自适应」开关：关掉立刻恢复用户基准档，重新打开视为用户要自动（解除手工锁）
+  const changeMotionAuto = (enabled: boolean) => {
+    setMotionAuto(enabled);
+    localStorage.setItem(MOTION_AUTO_ENABLED_KEY, enabled ? "true" : "false");
+    if (enabled) {
+      localStorage.removeItem(MOTION_AUTO_LOCKED_KEY);
+      store.delete(MOTION_AUTO_LOCKED_KEY);
+      applyMotionLevel(readMotionLevel());
+      // 统一走 applyMotionAutoNow：硬件初判 + 挂观察一处逻辑，避免两处判档走偏
+      const level = applyMotionAutoNow();
+      startMotionAutoWatch();
+      setAutoMotionLevel(level);
+    } else {
+      stopMotionAutoWatch();
+      setAutoMotionLevel(null);
+      // 关掉自适应就把用户自己的基准档还回去，不然会停在自动降下来的那一档
+      applyMotionLevel(readMotionLevel());
+    }
+    store.set(MOTION_AUTO_ENABLED_KEY, enabled).then(() => store.save());
   };
   const changeShadowLevel = (next: string) => {
     if (!SHADOW_LEVELS.includes(next as ShadowLevel)) return;
@@ -215,6 +250,10 @@ function AppearanceSettings() {
     store.set(FONT_SIZE_KEY, next.fontSize);
     store.set(FONT_WEIGHT_KEY, next.fontWeight);
     store.set(GRID_COLUMNS_KEY, next.columns).then(() => store.save());
+    // 「恢复默认配置」等于用户把选择权交回默认：清掉手工锁，让性能自适应重新接管
+    localStorage.removeItem(MOTION_AUTO_LOCKED_KEY);
+    store.delete(MOTION_AUTO_LOCKED_KEY);
+    setAutoMotionLevel(applyMotionAutoNow());
   };
   const changeFontSizeLevel = (next: string) => {
     if (!FONT_SIZE_LEVELS.includes(next as FontSizeLevel)) return;
@@ -248,6 +287,11 @@ function AppearanceSettings() {
       { value: "max", label: t("settings.appearanceSettings.motionMax") },
     ],
     [t]
+  );
+  // 当前自动档位的显示名（复用动效档位文案）；自适应关掉或有手工锁时为空
+  const autoMotionLabel = useMemo(
+    () => (autoMotionLevel ? motionOptions.find((o) => o.value === autoMotionLevel)?.label ?? "" : ""),
+    [autoMotionLevel, motionOptions]
   );
   const fontSizeOptions = useMemo(
     () => [
@@ -485,6 +529,26 @@ function AppearanceSettings() {
               <CustomSelect value={motionLevel} onChange={changeMotionLevel} options={motionOptions} width="140px" />
             </HStack>
             <Divider />
+            {/* 性能自适应（默认开）：设备吃力时自动往下调，用户手动挑过档位就永久不再自动改 */}
+            <HStack justify="space-between" py={2}>
+              <Box flex={1}>
+                <Text fontSize="sm" color={labelColor} fontWeight="medium">
+                  {t("settings.appearanceSettings.motionAutoLabel")}
+                </Text>
+                <Text fontSize="xs" color={subLabelColor} mt={0.5}>
+                  {t("settings.appearanceSettings.motionAutoDesc")}
+                  {autoMotionLabel
+                    ? ` · ${t("settings.appearanceSettings.motionAutoCurrent")}${autoMotionLabel}`
+                    : ""}
+                </Text>
+              </Box>
+              <ThemeSwitch
+                size="md"
+                isChecked={motionAuto}
+                onChange={() => changeMotionAuto(!motionAuto)}
+              />
+            </HStack>
+            <Divider />
             <HStack justify="space-between" py={2}>
               <Box flex={1}>
                 <Text fontSize="sm" color={labelColor} fontWeight="medium">
@@ -702,6 +766,29 @@ function AppearanceSettings() {
               size="md"
               isChecked={liquidGlassEnabled}
               onChange={() => setLiquidGlassEnabled(!liquidGlassEnabled)}
+            />
+          </HStack>
+          {/* 语义区分：液态玻璃 = 有没有磨砂（backdrop-filter），透明质感 = 底衬多实（底色不透明度）。
+              两者互不从属，所以这一行不放在 liquidGlassEnabled 的从属区块里 */}
+          <HStack
+            justify="space-between"
+            mt={4}
+            pt={3}
+            borderTop="1px solid"
+            borderColor={glassSectionBorder}
+          >
+            <Box flex={1}>
+              <Text fontSize="sm" color={labelColor} fontWeight="medium">
+                {t("settings.appearanceSettings.transparentTextureLabel")}
+              </Text>
+              <Text fontSize="xs" color={subLabelColor} mt={0.5}>
+                {t("settings.appearanceSettings.transparentTextureDesc")}
+              </Text>
+            </Box>
+            <ThemeSwitch
+              size="md"
+              isChecked={transparentTexture}
+              onChange={() => setTransparentTexture(!transparentTexture)}
             />
           </HStack>
           {liquidGlassEnabled && (
@@ -956,7 +1043,13 @@ function AppearanceSettings() {
                           border="2px solid"
                           borderColor={index === activePresetIndex ? activeSlotBorder : emptySlotBorder}
                           cursor="pointer"
-                          onClick={() => setActivePresetIndex(index)}
+                          // 点预设必须同时声明「背景由用户自己选定」：
+                          // 只改索引不置用户选定标记时，云端托管壁纸层（zIndex 相同、DOM 在后）
+                          // 会盖在预设层上，表现为「点了没反应，先设一次动态壁纸才正常」。
+                          onClick={() => {
+                            setActivePresetIndex(index);
+                            setBackgroundMode("preset");
+                          }}
                           transition="all 0.2s"
                           _hover={{ borderColor: activeSlotBorder, transform: "scale(1.02)" }}
                         >
@@ -1165,7 +1258,7 @@ function AppearanceSettings() {
                         >
                           <img
                             loading="lazy"
-                            src="/logo/MR.webp"
+                            src={asset("/logo/MR.webp")}
                             alt="MR"
                             style={{
                               width: "100%",

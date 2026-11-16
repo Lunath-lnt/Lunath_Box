@@ -1,6 +1,7 @@
 "use client";
 
 import { Box, useColorMode } from "@chakra-ui/react";
+import { asset } from "@/lib/asset-path";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 /**
@@ -15,7 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
  */
 
 /** 随包内置兜底壁纸：远程图取不到时用它，保证首启动离线也不黑屏 */
-export const OFFLINE_BACKGROUND = "/backgrounds/preset1.webp";
+export const OFFLINE_BACKGROUND = asset("/backgrounds/preset1.webp");
 
 // ── 当前真正铺在底下的托管壁纸 ──────────────────────────────────────
 // 标题取色（use-adaptive-text-color）需要知道屏幕上实际是哪张图，

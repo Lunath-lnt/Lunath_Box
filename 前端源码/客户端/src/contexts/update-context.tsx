@@ -19,6 +19,7 @@ import { useTranslation } from "react-i18next";
 import { store } from "@/lib/store";
 import { useAppStartup } from "@/contexts/app-startup-context";
 import { fetchLatestRelease, compareVersions, type ReleaseInfo } from "@/lib/update-checker";
+import { fetchBox } from "@/lib/site";
 import { IS_STORE_BUILD } from "@/lib/build-flags";
 import { APP_VERSION_TAG } from "@/lib/app-version";
 
@@ -27,12 +28,52 @@ const AUTO_UPDATE_KEY = "lunathbox_auto_update";
 /** 灵动岛更新下载岛的固定 id */
 const UPDATE_ISLAND_ID = "update-download";
 
+/**
+ * 主链失败时的备用地址：读云端 downloads.json（与官网「备用下载」同一份配置）。
+ * 只有文件名能对上的镜像才优先，否则退回配置里的第一个可用地址。
+ */
+async function fetchMirrorUrl(assetName: string): Promise<string | null> {
+  try {
+    const res = await fetchBox("update-mirror", "/config/downloads.json");
+    if (!res) return null;
+    const data = (await res.json()) as {
+      mirrors?: Array<{ url?: string }>;
+      exe_url?: string;
+      zip_url?: string;
+    };
+    const urls = [
+      ...(data.mirrors ?? []).map((m) => m.url),
+      data.exe_url,
+      data.zip_url,
+    ].filter((u): u is string => typeof u === "string" && u.length > 0);
+    return urls.find((u) => u.endsWith("/" + assetName)) ?? urls[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** 把后端原始报错翻成用户能看懂的一句中文（细节仍进 console） */
+function explainDownloadError(error: unknown): string {
+  const raw = typeof error === "string" ? error : error instanceof Error ? error.message : String(error ?? "");
+  if (raw.includes("405") || raw.includes("403")) return "下载源拒绝了本次请求，已尝试备用地址仍失败，请稍后重试或到官网手动下载。";
+  if (raw.toLowerCase().includes("stalled")) return "下载停滞超过 30 秒，网络可能已中断，请检查网络后重试。";
+  if (raw.toLowerCase().includes("incomplete")) return "下载不完整（文件被截断），残包已删除，请重试。";
+  if (raw.toLowerCase().includes("network") || raw.includes("connect")) return "连不上下载服务器，请检查网络或代理后重试。";
+  return "下载失败：" + raw.slice(0, 160);
+}
+
 interface UpdateContextValue {
   latestRelease: ReleaseInfo | null;
   hasUpdate: boolean;
   isChecking: boolean;
   isDownloading: boolean;
   downloadProgress: number;
+  /** 已下载字节：服务端不给总长时靠它显示进度，避免界面停在 0% 像卡死 */
+  downloadBytes: number;
+  /** 总字节，0 表示服务端未提供 Content-Length */
+  downloadTotal: number;
+  /** 下载失败的可读原因；非空时弹窗给「重试」入口 */
+  downloadError: string;
   isDownloadComplete: boolean;
   downloadedFilePath: string;
   isModalOpen: boolean;
@@ -43,6 +84,8 @@ interface UpdateContextValue {
   toggleModal: () => void;
   handleCheckUpdate: () => Promise<void>;
   manualDownload: () => Promise<void>;
+  /** 失败后重试：清掉失败态，用上次的发行版重新下载 */
+  retryDownload: () => Promise<void>;
   handleInstall: () => Promise<void>;
   handleSkip: () => Promise<void>;
 }
@@ -74,6 +117,9 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   const [isDownloadComplete, setIsDownloadComplete] = useState(false);
   const [downloadedFilePath, setDownloadedFilePath] = useState<string>("");
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
+  const [downloadBytes, setDownloadBytes] = useState(0);
+  const [downloadTotal, setDownloadTotal] = useState(0);
 
   const downloadStartedRef = useRef(false);
   const autoUpdateLoadedRef = useRef(false);
@@ -205,9 +251,13 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
 
   // 下载进度事件：后端已按 200ms 节流，此处直接更新目标值，并静默同步灵动岛进度
   useEffect(() => {
-    const unlisten = listen<{ progress: number; total: number }>("download-progress", (event) => {
+    const unlisten = listen<{ progress: number; total: number; downloaded?: number }>("download-progress", (event) => {
       targetProgressRef.current = event.payload.progress;
       setDownloadProgress(event.payload.progress);
+      // 服务端不给 Content-Length（total=0）时进度恒为 0，界面改用已下载字节显示，
+      // 否则用户看到的就是「进度条闪一下再也没动静」
+      setDownloadTotal(event.payload.total ?? 0);
+      setDownloadBytes(event.payload.downloaded ?? 0);
       // 完成态不再回写进度，避免延迟事件覆盖「点击重启」导致进度条回退/闪烁
       if (isDownloadCompleteRef.current) return;
       // 岛内进度只涨不跌（保险，杜绝任何回退）
@@ -290,17 +340,34 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
           (a) => a.name.endsWith(".msi") || a.name.endsWith(".exe"),
         );
         if (asset) {
+          setDownloadError("");
+          setDownloadBytes(0);
+          setDownloadTotal(0);
           // GitCode API 返回的资产 URL 落在 test.gitcode.net 等不可达 CDN，
           // 替换为主站域名后由其 302 重定向到 file-cdn.gitcode.com 正常下载
           const downloadUrl = asset.browser_download_url.replace(
             "https://test.gitcode.net/",
             "https://gitcode.com/",
           );
-          const filePath = await invoke<string>("download_update", {
-            url: downloadUrl,
-            fileName: asset.name,
-            silent: !manual,
-          });
+          let filePath: string;
+          try {
+            filePath = await invoke<string>("download_update", {
+              url: downloadUrl,
+              fileName: asset.name,
+              silent: !manual,
+            });
+          } catch (primaryError) {
+            // 主链整段失败（源站拒绝 / 5xx / 停滞超时）时换云端 downloads.json 的镜像
+            // 再试一次：用户看到的是「换条线路继续」，而不是进度条闪一下就没动静
+            const mirror = await fetchMirrorUrl(asset.name);
+            if (!mirror || downloadCancelledRef.current) throw primaryError;
+            console.warn("[Update] 主链下载失败，改用镜像重试:", mirror, primaryError);
+            filePath = await invoke<string>("download_update", {
+              url: mirror,
+              fileName: asset.name,
+              silent: !manual,
+            });
+          }
           // 若下载期间用户关闭了静默更新：删除文件并静默重置，绝不进入完成态
           if (downloadCancelledRef.current) {
             try {
@@ -379,10 +446,15 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
           return;
         }
         console.error("Failed to download:", error);
+        // 失败必须留在界面上：旧实现只弹 2 秒提示，用户看到的就是「进度条闪一下就没动静」
+        const reason = explainDownloadError(error);
+        setDownloadError(reason);
+        setIsModalOpen(true);
         toast({
           title: t("settings.aboutSettings.downloadFailed") || "下载失败",
+          description: reason,
           status: "error",
-          duration: 2000,
+          duration: 4000,
           isClosable: true,
         });
         toast.closePersistent(UPDATE_ISLAND_ID);
@@ -549,7 +621,20 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
 
   // 弹窗"下载"按钮：用户手动点击，无论静默开关是否开启都允许下载
   const manualDownload = useCallback(async () => {
-    if (isDownloading || isDownloadComplete) return;
+    // 已在下载 / 已下完时不再静默吞掉点击：开弹窗说明现状，用户才知道发生了什么
+    if (isDownloading || isDownloadComplete) {
+      setIsModalOpen(true);
+      toast({
+        title: t("settings.aboutSettings.updateModal.downloading") || "下载中",
+        description: isDownloadComplete
+          ? t("settings.aboutSettings.updateModal.downloadComplete") || "下载完成，请选择操作"
+          : t("settings.aboutSettings.updateModal.alreadyDownloading") || "正在后台下载，可在弹窗里查看进度",
+        status: "info",
+        duration: 2500,
+        isClosable: true,
+      });
+      return;
+    }
     let release = latestRelease;
     if (!release) {
       release = await fetchLatestRelease();
@@ -575,6 +660,27 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     }
     await startDownload(release, false, true);
   }, [isDownloading, isDownloadComplete, latestRelease, startDownload, t, toast]);
+
+  // 失败重试：清掉失败与完成标记后重新走一次手动下载
+  const retryDownload = useCallback(async () => {
+    downloadStartedRef.current = false;
+    isDownloadCompleteRef.current = false;
+    setDownloadError("");
+    setIsDownloadComplete(false);
+    setIsDownloading(false);
+    setDownloadProgress(0);
+    setDisplayProgress(0);
+    setDownloadBytes(0);
+    setDownloadTotal(0);
+    targetProgressRef.current = 0;
+    displayProgressRef.current = 0;
+    const release = latestRelease ?? (await fetchLatestRelease());
+    if (!release) {
+      setDownloadError(t("settings.aboutSettings.checkFailed") || "检查失败，请稍后再试");
+      return;
+    }
+    await startDownload(release, false, true);
+  }, [latestRelease, startDownload, t]);
 
   const handleSkip = useCallback(async () => {
     // 关闭灵动岛更新下载岛
@@ -613,6 +719,9 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
       isChecking,
       isDownloading,
       downloadProgress: displayProgress,
+      downloadBytes,
+      downloadTotal,
+      downloadError,
       isDownloadComplete,
       downloadedFilePath,
       isModalOpen,
@@ -623,6 +732,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
       toggleModal,
       handleCheckUpdate,
       manualDownload,
+      retryDownload,
       handleInstall,
       handleSkip,
     }),
@@ -632,6 +742,9 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
       isChecking,
       isDownloading,
       displayProgress,
+      downloadBytes,
+      downloadTotal,
+      downloadError,
       isDownloadComplete,
       downloadedFilePath,
       isModalOpen,
@@ -642,6 +755,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
       toggleModal,
       handleCheckUpdate,
       manualDownload,
+      retryDownload,
       handleInstall,
       handleSkip,
     ],

@@ -10,6 +10,64 @@ static DRAG_MODE: AtomicBool = AtomicBool::new(false);
 static POSITION_CHANGED: AtomicBool = AtomicBool::new(false);
 static BACKGROUND_POLLER_ACTIVE: AtomicBool = AtomicBool::new(false);
 
+// ═══ 逐像素命中判定（修复「灵动岛点不到」） ═══
+// 之前创建窗口时永久带 WS_EX_TRANSPARENT，等于整窗鼠标穿透，灵动岛任何位置都点不到；
+// 只有切拖动模式才临时去掉该样式。现在窗口不再带该样式，改由 WM_NCHITTEST
+// 按最近一帧绘制位图的 alpha 判定：胶囊内 HTCLIENT（可点），透明/圆角外 HTTRANSPARENT（穿透）。
+#[cfg(target_os = "windows")]
+struct AlphaMask {
+    width: i32,
+    height: i32,
+    /// alpha 通道（ARGB 高位字节），比整张位图省 3/4 内存
+    alpha: Vec<u8>,
+    /// 判定为「可点」的最低 alpha。由绘制时的清屏占位 alpha + 1 得到：
+    /// 动态岛清屏 alpha=0 → 阈值 1；经典样式清屏 alpha=1 → 阈值 2
+    /// （经典样式的清屏基准色 0x000001 是"空白"标记，必须算作穿透）。
+    min_hit_alpha: u8,
+}
+
+#[cfg(target_os = "windows")]
+static OVERLAY_ALPHA_MASK: Mutex<Option<AlphaMask>> = Mutex::new(None);
+
+/// 缓存刚绘制的一帧的 alpha 通道，供 WM_NCHITTEST 判定胶囊/透明区。
+/// placeholder_alpha 为本次绘制的清屏占位 alpha（动态岛 0、经典样式 1）。
+#[cfg(target_os = "windows")]
+pub(crate) fn cache_overlay_alpha_mask(
+    bits: *const u32,
+    width: i32,
+    height: i32,
+    placeholder_alpha: u8,
+) {
+    if bits.is_null() || width <= 0 || height <= 0 {
+        return;
+    }
+    let count = (width as usize) * (height as usize);
+    let pixels = unsafe { std::slice::from_raw_parts(bits, count) };
+    let alpha: Vec<u8> = pixels.iter().map(|p| ((p >> 24) & 0xFF) as u8).collect();
+    if let Ok(mut guard) = OVERLAY_ALPHA_MASK.lock() {
+        *guard = Some(AlphaMask {
+            width,
+            height,
+            alpha,
+            min_hit_alpha: placeholder_alpha.saturating_add(1),
+        });
+    }
+}
+
+/// 客户端坐标是否落在胶囊（不透明区）内。
+/// 返回 None 表示还没有可用位图（此时交回 DefWindowProc 的默认行为）。
+#[cfg(target_os = "windows")]
+pub(crate) fn overlay_alpha_hit(client_x: i32, client_y: i32) -> Option<bool> {
+    let guard = OVERLAY_ALPHA_MASK.lock().ok()?;
+    let mask = guard.as_ref()?;
+    if client_x < 0 || client_y < 0 || client_x >= mask.width || client_y >= mask.height {
+        // 位图尚未覆盖到（尺寸/位置刚变过）→ 视为透明，保持"不遮挡桌面"
+        return Some(false);
+    }
+    let idx = (client_y as usize) * (mask.width as usize) + (client_x as usize);
+    Some(mask.alpha[idx] >= mask.min_hit_alpha)
+}
+
 // ═══ 网络时间同步 ═══
 // NET_TIME_OFFSET_MS = 网络标准时间 - 本地系统时间（毫秒）。
 // 悬浮框时间 = 本地时间 + 该偏移量，从而得到不依赖系统时区的网络标准时间。
@@ -403,6 +461,26 @@ pub static CURRENT_SETTINGS: Mutex<Option<OverlaySettings>> = Mutex::new(None);
 pub static CURRENT_HARDWARE_DATA: Mutex<Option<OverlayHardwareData>> = Mutex::new(None);
 pub static SETTINGS_LOADED_FROM_STORE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// 全量硬件采集（LHM 传感器 + 网络 + 进程表）的最小间隔。
+/// 采集比绘制贵一个数量级，绘制跟着 250ms 定时器走，采集压到 1s 一次。
+const HW_COLLECT_INTERVAL_MS: u64 = 1000;
+/// 最近一次全量采集的时刻（Unix 毫秒；0 = 还没采过）
+static LAST_HW_COLLECT_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// 是否到了下一次全量采集的时刻（首次调用立即放行，此后按 HW_COLLECT_INTERVAL_MS 节流）
+fn hw_collect_due() -> bool {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    let last = LAST_HW_COLLECT_MS.load(std::sync::atomic::Ordering::Relaxed);
+    if last != 0 && now.saturating_sub(last) < HW_COLLECT_INTERVAL_MS {
+        return false;
+    }
+    LAST_HW_COLLECT_MS.store(now, std::sync::atomic::Ordering::Relaxed);
+    true
+}
+
 /// 供托盘悬停面板读取的硬件数据快照（只读自常驻轮询缓存，不触发额外采样）。
 #[derive(serde::Serialize, Clone, Default)]
 pub struct HoverSnapshot {
@@ -427,7 +505,12 @@ pub struct HoverSnapshot {
 
 /// 读取当前轮询缓存中的硬件数据（None 表示尚无数据，如启动早期）。
 pub fn current_hover_snapshot() -> Option<HoverSnapshot> {
-    CURRENT_HARDWARE_DATA.lock().unwrap().clone().map(|d| HoverSnapshot {
+    // 托盘悬停时读一次。快照字段全是 Copy，直接在锁里拷标量即可 ——
+    // 原来是先 clone 整份 OverlayHardwareData（含 gpu_sensors 这个 Vec 和 delta_password 这个 String）
+    // 再挑字段，等于每次悬停都白复制两坨堆数据。
+    let lock = CURRENT_HARDWARE_DATA.lock().unwrap();
+    let d = lock.as_ref()?;
+    Some(HoverSnapshot {
         cpu_usage: d.cpu_usage,
         cpu_temp: d.cpu_temp,
         cpu_clock: d.cpu_clock,
@@ -1000,8 +1083,11 @@ let fps_01low = crate::game_fps::get_cached_01low_fps();
         active_gpu_index,
     };
 
-    let prev_data = CURRENT_HARDWARE_DATA.lock().unwrap().clone();
-    let result = if let Some(prev) = prev_data {
+    // 合并旧值 + 就地写回缓存：旧值用 take() 取走（move），不再整份 clone；
+    // 合并与写回在同一个锁区间完成，读方看不到"缓存短暂为空"。
+    // 原来这里 clone 一次旧值、调用方再 clone 一次入库，每次采集白复制两份堆数据。
+    let mut guard = CURRENT_HARDWARE_DATA.lock().unwrap();
+    let result = if let Some(prev) = guard.take() {
         let has_new_gpu_data = !new_data.gpu_sensors.is_empty();
         OverlayHardwareData {
             fps: new_data.fps.or(prev.fps),
@@ -1035,6 +1121,10 @@ let fps_01low = crate::game_fps::get_cached_01low_fps();
     } else {
         new_data
     };
+
+    // 写回缓存（只保留给调用方的那一份副本）；调用方拿到返回值后不必再 clone 入库
+    *guard = Some(result.clone());
+    drop(guard);
 
     result
 }
@@ -1316,8 +1406,11 @@ mod win32 {
             (default_x, default_y)
         };
 
+        // 改：去掉 WS_EX_TRANSPARENT。该样式会让整窗鼠标穿透，是"灵动岛点不到"的根因；
+        // 现在窗口不再带它，非拖动模式下靠 WM_NCHITTEST 按位图 alpha 返回 HTTRANSPARENT
+        // 来让空白区域穿透，胶囊内回 HTCLIENT 可点。
         let hwnd = CreateWindowExW(
-            WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT,
+            WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TOOLWINDOW,
             class_name,
             windows_sys::core::w!("LunathBox Overlay Panel"),
             WS_POPUP,
@@ -1816,6 +1909,8 @@ mod win32 {
                     *pixel = 0xFF000000 | rgb;
                 }
             }
+            // 缓存本帧 alpha 供 WM_NCHITTEST 判定：清屏占位 alpha=1，阈值取 2
+            super::cache_overlay_alpha_mask(bits as *const u32, dib_width, dib_height, 1);
         }
 
         let screen_width = GetSystemMetrics(SM_CXSCREEN);
@@ -2165,6 +2260,8 @@ mod win32 {
                     *pixel = (a as u32) << 24 | (r.clamp(0, 255) << 16) | (g.clamp(0, 255) << 8) | b.clamp(0, 255);
                 }
             }
+            // 缓存本帧 alpha 供 WM_NCHITTEST 判定：动态岛清屏 alpha=0（圆角外全透明），阈值取 1
+            super::cache_overlay_alpha_mask(bits as *const u32, dib_width, dib_height, 0);
         }
 
         // --- Position and composite via UpdateLayeredWindow ---
@@ -2227,25 +2324,55 @@ mod win32 {
                 0
             }
             WM_TIMER => {
-                // 定时器 0.5s 刷新
-                SetTimer(hwnd, 1, 500, None);
-                let data = super::collect_hardware_data();
-                *super::CURRENT_HARDWARE_DATA.lock().unwrap() = Some(data.clone());
-                let settings = super::get_or_init_settings();
-                if settings.style == "dynamic_island" {
-                    draw_overlay_content_dynamic_island(hwnd, &settings, &data);
-                } else {
-                    draw_overlay_content(hwnd, &settings, &data);
+                // 定时器 0.25s 刷新（FPS 统计窗口仍是 500ms）：
+                // 原来定时器与统计窗口同为 500ms，两者相位各跑各的 ——
+                // 有时读到上一拍的旧值、有时整整跳过一拍，数字就"跳格"。
+                // 250ms 保证每次发布最多滞后 250ms 被读到，既不跳格也不重复。
+                SetTimer(hwnd, 1, 250, None);
+                // 面板窗口不可见（隐藏/最小化）时整轮跳过：采集与绘制都没有意义
+                if IsWindowVisible(hwnd) != 0 {
+                    // 采集与绘制分开节流：全量采集（LHM 传感器 + 网络 + 进程表）贵，
+                    // 压到 1s 一次且只在可见时做；两次采集之间直接画缓存 ——
+                    // 缓存里的 FPS 每 500ms 更新一次，250ms 一绘不会漏掉任何一次发布，
+                    // 界面上的秒级时钟也照常走。
+                    let data = if super::hw_collect_due() {
+                        super::collect_hardware_data()
+                    } else {
+                        super::CURRENT_HARDWARE_DATA.lock().unwrap().clone().unwrap_or_default()
+                    };
+                    let settings = super::get_or_init_settings();
+                    if settings.style == "dynamic_island" {
+                        draw_overlay_content_dynamic_island(hwnd, &settings, &data);
+                    } else {
+                        draw_overlay_content(hwnd, &settings, &data);
+                    }
                 }
                 0
             }
             WM_NCHITTEST => {
-                // 拖动模式下返回 HTCAPTION 允许拖动
+                // 拖动模式：整窗返回 HTCAPTION，任意位置都能拖
                 if super::DRAG_MODE.load(std::sync::atomic::Ordering::SeqCst) {
-                    HTCAPTION as LRESULT
-                } else {
-                    DefWindowProcW(hwnd, msg, wparam, lparam)
+                    return HTCAPTION as LRESULT;
                 }
+                // 非拖动模式：按最近一帧绘制位图的 alpha 逐像素判定——
+                // 胶囊内 HTCLIENT（可点），透明/圆角外 HTTRANSPARENT（穿透，保持"不遮挡桌面"）。
+                // 这样既修好了"灵动岛点不到"，又没有把整块窗口矩形都变成鼠标热区。
+                let mut win_rect = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+                if GetWindowRect(hwnd, &mut win_rect) != 0 {
+                    // WM_NCHITTEST 的 lParam 高低 16 位是屏幕坐标（有符号）
+                    let screen_x = ((lparam as i32) & 0xFFFF) as i16 as i32;
+                    let screen_y = (((lparam as i32) >> 16) & 0xFFFF) as i16 as i32;
+                    let client_x = screen_x - win_rect.left;
+                    let client_y = screen_y - win_rect.top;
+                    match super::overlay_alpha_hit(client_x, client_y) {
+                        Some(true) => return HTCLIENT as LRESULT,
+                        // HTTRANSPARENT 在 windows-sys 里是 i32 = -1，必须先转 i32 再转 LRESULT，
+                        // 否则 u32 的 0xFFFFFFFF 零扩展成 4294967295 不是 -1
+                        Some(false) => return HTTRANSPARENT as i32 as LRESULT,
+                        None => {}
+                    }
+                }
+                DefWindowProcW(hwnd, msg, wparam, lparam)
             }
             WM_EXITSIZEMOVE => {
                 // 拖动结束后只保存位置，不退出拖动模式
@@ -2288,18 +2415,10 @@ pub fn set_drag_mode(enabled: bool) {
         if !hwnd.is_null() {
             use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-            // 获取当前窗口样式
-            let ex_style = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
-
-            if enabled {
-                // 进入拖动模式：移除 WS_EX_TRANSPARENT
-                let new_style = ex_style & !WS_EX_TRANSPARENT;
-                SetWindowLongW(hwnd, GWL_EXSTYLE, new_style as i32);
-            } else {
-                // 退出拖动模式：恢复 WS_EX_TRANSPARENT
-                let new_style = ex_style | WS_EX_TRANSPARENT;
-                SetWindowLongW(hwnd, GWL_EXSTYLE, new_style as i32);
-            }
+            // 改：不再增删 WS_EX_TRANSPARENT。窗口创建时就不带该样式，
+            // 穿透与否完全交给 WM_NCHITTEST 按位图 alpha 决定；
+            // 若这里在退出拖动时把它加回去，灵动岛会立刻又变成整窗穿透、点不到。
+            let _ = enabled;
 
             // 刷新窗口样式
             SetWindowPos(
@@ -2358,7 +2477,8 @@ pub fn start_overlay(settings: OverlaySettings) -> Result<OverlayResult, String>
                         win32::draw_overlay_content(hwnd, &settings, &CURRENT_HARDWARE_DATA.lock().unwrap().clone().unwrap_or_default());
                     }
 
-                    SetTimer(hwnd, 1, 500, None);
+                    // 与 WM_TIMER 里的续期保持一致：250ms 一拍（统计窗口仍 500ms）
+                    SetTimer(hwnd, 1, 250, None);
                     win32::install_topmost_guard();
 
                     let mut msg: MSG = std::mem::zeroed();
@@ -2762,6 +2882,14 @@ pub async fn check_drag_mode_status() -> Result<bool, String> {
     Ok(DRAG_MODE.load(Ordering::SeqCst))
 }
 
+/// 查询真实拖动模式（新增）：前端 useState(false) 只是本地猜测，
+/// 拖动模式是后端窗口状态，页面重开/被托盘隐藏后本地状态会和真实状态不一致，
+/// 表现为"按钮显示可拖动但实际不是拖动模式"（或反之）。初始化时以本命令结果为准。
+#[tauri::command]
+pub async fn overlay_get_drag_mode() -> Result<bool, String> {
+    Ok(DRAG_MODE.load(Ordering::SeqCst))
+}
+
 #[tauri::command]
 pub async fn reset_overlay_position() -> Result<OverlayResult, String> {
     if !OVERLAY_ACTIVE.load(Ordering::SeqCst) {
@@ -2827,8 +2955,9 @@ pub fn start_hardware_poller() {
     BACKGROUND_POLLER_ACTIVE.store(true, Ordering::SeqCst);
     thread::spawn(|| {
         while BACKGROUND_POLLER_ACTIVE.load(Ordering::SeqCst) {
+            // collect_hardware_data 内部已把合并结果写回 CURRENT_HARDWARE_DATA，
+            // 这里直接用返回值推送给硬件报告，不再 clone 一遍入库（省一次整份复制）
             let data = collect_hardware_data();
-            *CURRENT_HARDWARE_DATA.lock().unwrap() = Some(data.clone());
 
             // 推送到硬件报告记录器（timestamp / elapsed_sec 由 push_snapshot 内部填充）
             crate::hardware_report::push_snapshot(crate::hardware_report::HardwareSnapshot {

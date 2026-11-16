@@ -163,15 +163,30 @@ function compileShader(
 export function MRBackground({ blur = 0, colors }: { blur?: number; colors: MRBackgroundColors }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [fallback, setFallback] = useState(false);
+  // 页面隐藏（最小化/托盘）时不建 WebGL：以前照样创建上下文 + 编译着色器，
+  // 此时屏幕上看不见，纯属白烧 GPU 与显存（自动启动到托盘时尤其明显）
+  const [pageHidden, setPageHidden] = useState(
+    () => typeof document !== "undefined" && document.hidden
+  );
   // 颜色变化时刷新派生配色，无需重建 WebGL 上下文
   const colorsRef = useRef<MRBackgroundColors>(colors);
   useEffect(() => {
     colorsRef.current = colors;
   }, [colors]);
 
+  // 跟踪页面可见性：可见性恢复时下面的 effect 会重跑，重新建上下文并起循环
+  useEffect(() => {
+    const onVisibilityChange = () => setPageHidden(document.hidden);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, []);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+
+    // 隐藏期间不建 WebGL（本 effect 依赖 pageHidden，可见时会自动重跑）
+    if (pageHidden) return;
 
     // 系统开启“减少动态效果”时仅显示静态背景
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
@@ -333,7 +348,8 @@ export function MRBackground({ blur = 0, colors }: { blur?: number; colors: MRBa
       gl!.deleteProgram(program);
       // 不调用 loseContext()：StrictMode 下二次挂载可复用同一上下文
     };
-  }, []);
+    // pageHidden 变化必须重跑：隐藏时提前 return 未建上下文，恢复时要补建
+  }, [pageHidden]);
 
   if (fallback) {
     return (

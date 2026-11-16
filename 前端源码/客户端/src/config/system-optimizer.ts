@@ -82,6 +82,23 @@ export interface OptimizerItem {
   defaultSelectValue?: string;
 }
 
+// ===== 同键冲突登记（与后端 optimization::conflict_check::SINGLE_CHOICE_GROUPS 对应） =====
+// 同一注册表键被多个优化项写成不同值时，批量并发下发的结果取决于线程调度先后，
+// 属于「不可复现」的缺陷：既然后端已经按 (hive\key) 加锁保证串行，前端也要在
+// 批量执行前把这类项标出来，让用户只选一个，而不是静默全部执行。
+/** 冲突组：组内多项写同一个注册表键且取值不同，同一时刻只能选一个 */
+export interface OptimizerConflictGroup {
+  /** 冲突目标，形如 "hive\key|valueName" */
+  target: string;
+  /** 组内涉及的 .reg 名（不含扩展名） */
+  names: string[];
+}
+
+/** 已知单选组：win32Priority 三档只能生效一个（后端 .reg 侧登记为单选组，不是缺陷） */
+export const optimizerSingleChoiceGroups: string[][] = [
+  ["win32Priority_program", "win32Priority_background", "win32Priority_extreme"],
+];
+
 // 预定义颜色池（固定顺序，避免刷新变化）
 const COLORS = [
   "#FF6B9D", "#3182CE", "#38A169", "#DD6B20", "#805AD5",

@@ -367,6 +367,118 @@ pub fn extract_icon_data_uri_with_index(file_path: &str, icon_index: i32) -> Opt
     extract_icon_data_uri_at_size(file_path, 256, icon_index)
 }
 
+/// IImageList 的 vtable 前 11 项：IUnknown 3 项 + Add/ReplaceIcon/SetOverlayImage/Replace/
+/// AddMasked/Draw/Remove 7 项 + GetIcon。windows-sys 未开 Win32_UI_Controls 特性，
+/// 拿不到 IImageList 定义，这里按 COM ABI 手写最小 vtable 只用于调用 GetIcon。
+#[cfg(target_os = "windows")]
+#[repr(C)]
+struct ImageListVtbl {
+    query_interface: usize,
+    add_ref: usize,
+    release: unsafe extern "system" fn(*mut std::ffi::c_void) -> u32,
+    add: usize,
+    replace_icon: usize,
+    set_overlay_image: usize,
+    replace: usize,
+    add_masked: usize,
+    draw: usize,
+    remove: usize,
+    get_icon: unsafe extern "system" fn(
+        *mut std::ffi::c_void,
+        i32,
+        u32,
+        *mut *mut std::ffi::c_void,
+    ) -> i32,
+}
+
+/// 从系统图像列表取第 index 个图标句柄（调用方负责 DestroyIcon）
+#[cfg(target_os = "windows")]
+unsafe fn image_list_get_icon(
+    list: *mut std::ffi::c_void,
+    index: i32,
+) -> Option<*mut std::ffi::c_void> {
+    // ILD_TRANSPARENT：保留 alpha 通道，否则图标背景会变黑块
+    const ILD_TRANSPARENT: u32 = 0x0000_0001;
+    let vtbl = *(list as *const *const ImageListVtbl);
+    if vtbl.is_null() {
+        return None;
+    }
+    let mut hicon: *mut std::ffi::c_void = std::ptr::null_mut();
+    let hr = ((*vtbl).get_icon)(list, index, ILD_TRANSPARENT, &mut hicon);
+    if hr < 0 || hicon.is_null() {
+        None
+    } else {
+        Some(hicon)
+    }
+}
+
+#[cfg(target_os = "windows")]
+unsafe fn image_list_release(list: *mut std::ffi::c_void) {
+    let vtbl = *(list as *const *const ImageListVtbl);
+    if !vtbl.is_null() {
+        ((*vtbl).release)(list);
+    }
+}
+
+/// 回退取图标：走 shell 系统图像列表（SHIL_JUMBO=256px / SHIL_EXTRALARGE=48px）。
+/// SHDefExtractIconW 只认 exe 自带的图标资源，遇到图标资源尺寸偏小、资源索引异常或
+/// 只有 .ico 关联的路径会失败；系统图像列表由 shell 缓存提供，命中率更高。
+/// 返回 (HICON, 该图标的原生边长)。
+#[cfg(target_os = "windows")]
+unsafe fn icon_from_system_image_list(
+    wide_path: &[u16],
+    want_size: i32,
+) -> Option<(*mut std::ffi::c_void, i32)> {
+    use windows_sys::Win32::UI::Shell::{
+        SHGetFileInfoW, SHGetImageList, SHGFI_SYSICONINDEX, SHIL_EXTRALARGE, SHIL_JUMBO,
+        SHFILEINFOW,
+    };
+
+    // SHGFI_SYSICONINDEX 不取图标，只把文件在系统图像列表里的下标回填到 sfi.iIcon
+    let mut sfi: SHFILEINFOW = std::mem::zeroed();
+    let got = SHGetFileInfoW(
+        wide_path.as_ptr(),
+        0,
+        &mut sfi,
+        std::mem::size_of::<SHFILEINFOW>() as u32,
+        SHGFI_SYSICONINDEX,
+    );
+    if got == 0 {
+        return None;
+    }
+
+    // IImageList 的 IID（shobjidl.h: IID_IImageList）
+    let iid = windows_sys::core::GUID {
+        data1: 0x46EB_5926,
+        data2: 0x582E,
+        data3: 0x4017,
+        data4: [0x9F, 0xDF, 0xE8, 0x99, 0x8D, 0xAA, 0x09, 0x50],
+    };
+
+    // 请求尺寸很小（≤32px）时没必要拉 256px 的 JUMBO，先试 48px 档更省；
+    // 其余情况（含批量场景的 64px）优先 JUMBO，命中后按 64 绘制即可
+    let order: [(u32, i32); 2] = if want_size > 0 && want_size <= 32 {
+        [(SHIL_EXTRALARGE, 48), (SHIL_JUMBO, 256)]
+    } else {
+        [(SHIL_JUMBO, 256), (SHIL_EXTRALARGE, 48)]
+    };
+    for (shil, native) in order {
+        let mut list: *mut std::ffi::c_void = std::ptr::null_mut();
+        let hr = SHGetImageList(shil as i32, &iid, &mut list);
+        if hr < 0 || list.is_null() {
+            continue;
+        }
+        match image_list_get_icon(list, sfi.iIcon) {
+            Some(hicon) => {
+                image_list_release(list);
+                return Some((hicon, native));
+            }
+            None => image_list_release(list),
+        }
+    }
+    None
+}
+
 /// 按指定尺寸提取图标 data URI（批量进程图标等场景使用小尺寸以提升效率）
 fn extract_icon_data_uri_at_size(file_path: &str, size: i32, icon_index: i32) -> Option<String> {
     #[cfg(target_os = "windows")]
@@ -401,7 +513,16 @@ fn extract_icon_data_uri_at_size(file_path: &str, size: i32, icon_index: i32) ->
                 DestroyIcon(hicon);
             }
 
-            // 回退：SHGetFileInfoW 默认图标（32px）
+            // 回退一：系统图像列表大图标（SHIL_JUMBO 256px / SHIL_EXTRALARGE 48px）
+            if bytes.is_none() {
+                if let Some((hicon, native)) = icon_from_system_image_list(&wide, size) {
+                    // 按「请求尺寸」与「图标原生尺寸」的较小者绘制，避免把小图标放大糊掉
+                    bytes = draw_hicon_png(hicon, size.min(native));
+                    DestroyIcon(hicon);
+                }
+            }
+
+            // 回退二：SHGetFileInfoW 默认图标（32px）
             if bytes.is_none() {
                 let mut sfi: SHFILEINFOW = std::mem::zeroed();
                 let got = SHGetFileInfoW(
@@ -435,10 +556,23 @@ fn extract_icon_data_uri_at_size(file_path: &str, size: i32, icon_index: i32) ->
 /// 批量提取进程图标 data URI（不使用 PowerShell）；失败项为空字符串
 #[tauri::command]
 pub async fn get_process_icons(exe_paths: Vec<String>) -> Vec<String> {
-    exe_paths
-        .iter()
-        .map(|p| extract_icon_data_uri_at_size(p, 64, 0).unwrap_or_default())
-        .collect()
+    // 图标提取是同步的 shell/GDI 调用，单个 exe 可能耗时几十毫秒，
+    // 放 spawn_blocking 上跑，避免阻塞 Tauri 异步运行时导致其它 IPC 卡顿
+    tauri::async_runtime::spawn_blocking(move || {
+        // 同一个路径只提一次，列表里同名进程很多时能省掉大量重复提取
+        let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
+        let mut out: Vec<String> = Vec::with_capacity(exe_paths.len());
+        for p in exe_paths.iter() {
+            if !seen.insert(p.as_str()) {
+                out.push(String::new());
+                continue;
+            }
+            out.push(extract_icon_data_uri_at_size(p, 64, 0).unwrap_or_default());
+        }
+        out
+    })
+    .await
+    .unwrap_or_default()
 }
 
 /// 获取启动项对应软件的图标（data URI），失败返回空字符串

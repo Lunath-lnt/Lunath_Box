@@ -1,5 +1,6 @@
 // 自 MusicPage.tsx 拆出：平台标签与歌曲行组件（在线/本地/历史）
 import { lazy, memo } from "react";
+import { asset } from "@/lib/asset-path";
 import { Box, HStack, IconButton, Image as ChakraImage, Text, Tooltip, VStack, useColorModeValue } from "@chakra-ui/react";
 import { FileMusic, Heart, ListPlus, Trash2, X } from "lucide-react";
 import { coverProxyUrl } from "@/stores/music-store";
@@ -14,11 +15,11 @@ import { formatTime } from "./PlayerBar";
 
 /** 平台标签元信息：logo / 中文名 / 品牌色，供播放历史行显示来源平台 */
 export const PROVIDER_TAG_META: Record<string, { name: string; logo?: string; color: string }> = {
-  netease: { name: "网易云", logo: "/music-providers/wyy.webp", color: "#C20C0C" },
-  kugou: { name: "酷狗", logo: "/music-providers/kugou.webp", color: "#00A0E9" },
-  qqmusic: { name: "QQ音乐", logo: "/music-providers/qqmusic.webp", color: "#FEC135" },
-  migu: { name: "咪咕", logo: "/music-providers/migu.webp", color: "#FF69B4" },
-  qishui: { name: "汽水", logo: "/music-providers/qishui.webp", color: "#22C55E" },
+  netease: { name: "网易云", logo: asset("/music-providers/wyy.webp"), color: "#C20C0C" },
+  kugou: { name: "酷狗", logo: asset("/music-providers/kugou.webp"), color: "#00A0E9" },
+  qqmusic: { name: "QQ音乐", logo: asset("/music-providers/qqmusic.webp"), color: "#FEC135" },
+  migu: { name: "咪咕", logo: asset("/music-providers/migu.webp"), color: "#FF69B4" },
+  qishui: { name: "汽水", logo: asset("/music-providers/qishui.webp"), color: "#22C55E" },
   local: { name: "本地", color: "#8B5CF6" },
 };
 

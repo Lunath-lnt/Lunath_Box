@@ -132,6 +132,17 @@ pub async fn clear_cache(app: tauri::AppHandle) -> Result<u64, String> {
     }
     // 封面缓存目录：%LOCALAPPDATA%\LunathBox\cache\covers
     let covers_dir = app.path().app_cache_dir().ok().map(|p| p.join("covers"));
+    // 登录态文件同样在缓存目录树下，但绝对不属于"可重建的缓存"：
+    // 删掉 music-cookies.json 等于把用户登出（表现为"登录态不保存"），
+    // 删掉 music_profiles.json 还会断掉冷启动断网时的「已登录（离线）」兜底。
+    let protected_files: Vec<std::path::PathBuf> = {
+        let mut files = vec![root.join("music_profiles.json"), root.join("music-cookies.json")];
+        // Cookie store 实际落在 Roaming 的 app_data_dir；这里一并登记，避免以后改动路径后失守
+        if let Ok(app_data) = app.path().app_data_dir() {
+            files.push(app_data.join("music-cookies.json"));
+        }
+        files
+    };
     let read_dir = fs::read_dir(&root).map_err(|e| format!("无法读取缓存目录 {}: {}", root.display(), e))?;
     let mut freed: u64 = 0;
     for entry in read_dir.flatten() {
@@ -141,6 +152,9 @@ pub async fn clear_cache(app: tauri::AppHandle) -> Result<u64, String> {
         }
         if covers_dir.as_deref().map(|c| p.starts_with(c)).unwrap_or(false) {
             continue; // 跳过受保护的封面缓存
+        }
+        if protected_files.iter().any(|f| *f == p) {
+            continue; // 跳过受保护的登录态文件（Cookie / 个人信息缓存）
         }
         let size = if p.is_dir() { get_dir_size(&p) } else { 0 };
         let result = if p.is_dir() {

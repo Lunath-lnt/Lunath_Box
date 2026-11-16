@@ -1,4 +1,5 @@
-// 自 music-store.ts 拆出：桌面歌词切片
+// 自 music-store.ts 拆出：桌面歌词切片（含独立音乐窗口的开关命令）
+import { invoke } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
 import { buildKaraokeLines } from "@/lib/karaoke-lyrics";
 import { getStore } from "./internals";
@@ -141,6 +142,32 @@ export const createDesktopLyricsSlice = (set: MusicStoreSet, get: MusicStoreGet)
       showTranslation: s.desktopLyricsShowTranslation,
       hideUnlockBtn: s.desktopLyricsHideUnlockBtn,
     });
+  },
+
+  // ══ 独立音乐窗口：窗口本身由 Rust 按需创建（label = "music-window"），
+  // 这里只负责发命令，供主窗口的入口按钮调用，避免每个组件各写一遍 invoke ══
+  openMusicWindow: async () => {
+    try {
+      await invoke("music_window_open");
+    } catch (e) {
+      console.error("[MusicWindow] 打开独立音乐窗口失败:", e);
+    }
+  },
+
+  closeMusicWindow: async () => {
+    try {
+      await invoke("music_window_close");
+    } catch (e) {
+      console.error("[MusicWindow] 关闭独立音乐窗口失败:", e);
+    }
+  },
+
+  isMusicWindowOpen: async () => {
+    try {
+      return await invoke<boolean>("music_window_status");
+    } catch {
+      return false;
+    }
   },
 
   emitDesktopLyricsData: () => {

@@ -1,5 +1,6 @@
 // 自 MusicPageView.tsx 拆出：主视图右侧「搜索 + 推荐」栏（原内联 JSX 原样搬移：推荐歌单/每日推荐/官方榜单/汽水听歌模式）
 import { Box, Button, HStack, IconButton, Image as ChakraImage, Progress, SimpleGrid, Text, Tooltip, VStack } from "@chakra-ui/react";
+import { asset } from "@/lib/asset-path";
 import { ArrowLeft, Music as MusicIcon, Sparkles, TrendingUp } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { ReactNode } from "react";
@@ -304,7 +305,7 @@ export function RecommendPanel({
                         onClick={() => playQishuiFeed(mode.sceneModeId, mode.subQueueType)}
                       >
                         {mode.name.includes("抖音") ? (
-                          <img loading="lazy" src="/icons/douyin.webp"
+                          <img loading="lazy" src={asset("/icons/douyin.webp")}
                             alt=""
                             style={{ width: 16, height: 16, objectFit: "contain", display: "block" }}
                             draggable={false}

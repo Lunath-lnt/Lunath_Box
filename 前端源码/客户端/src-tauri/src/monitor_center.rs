@@ -516,10 +516,16 @@ pub fn spawn(app: tauri::AppHandle) {
         sys.refresh_cpu_specifics(CpuRefreshKind::everything());
         sys.refresh_processes_specifics(ProcessRefreshKind::everything());
         networks.refresh();
+        // 记录上一拍的真实时刻：窗口隐藏时会降频到 10s 一次，
+        // 速率必须拿"真实间隔"当分母，用标称的 2s 会把磁盘/网络速率算高 5 倍
+        let mut last_tick = std::time::Instant::now();
         std::thread::sleep(Duration::from_millis(SAMPLE_MS));
 
         while RUNNING.load(Ordering::SeqCst) {
-            tick(&mut sys, &mut disks, &mut networks, &app);
+            let now = std::time::Instant::now();
+            let elapsed_secs = now.duration_since(last_tick).as_secs_f64().max(0.5);
+            last_tick = now;
+            tick(&mut sys, &mut disks, &mut networks, &app, elapsed_secs);
             // 窗口隐藏（最小化/托盘）时降频采样：2s -> 10s。
             // 温度/占用历史照常落点，只是密度变疏；历史落盘 30s 一点不受影响，
             // 回到前台立即恢复 2s 密度。省下的是 sys 全量进程表刷新这块最大的 CPU/内存带宽。
@@ -537,7 +543,13 @@ pub fn stop() {
     RUNNING.store(false, Ordering::SeqCst);
 }
 
-fn tick(sys: &mut System, disks: &mut Disks, networks: &mut Networks, app: &tauri::AppHandle) {
+fn tick(
+    sys: &mut System,
+    disks: &mut Disks,
+    networks: &mut Networks,
+    app: &tauri::AppHandle,
+    elapsed_secs: f64,
+) {
     use tauri::Emitter;
 
     sys.refresh_memory();
@@ -555,7 +567,8 @@ fn tick(sys: &mut System, disks: &mut Disks, networks: &mut Networks, app: &taur
     } else {
         0.0
     };
-    let secs = SAMPLE_MS as f64 / 1000.0;
+    // 速率分母 = 与上一拍的真实间隔（降频时是 10s 而不是 2s）
+    let secs = elapsed_secs.max(0.5);
 
     // 进程榜与磁盘增量
     let mut rows: Vec<ProcRow> = Vec::with_capacity(sys.processes().len());

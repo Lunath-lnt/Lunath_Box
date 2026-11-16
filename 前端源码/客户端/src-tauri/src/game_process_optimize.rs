@@ -1027,25 +1027,76 @@ pub fn select_game_executable() -> Option<GameExecutableInfo> {
     })
 }
 
-/// 枚举当前运行中的进程（去重后按内存占用降序），供「选择正在运行的进程」
+/// 用 QueryFullProcessImageNameW 兜底取进程完整路径。
+/// sysinfo 的 exe() 走 NtQueryInformationProcess + PROCESS_VM_READ，系统进程或
+/// 权限受限的进程会直接返回 None；PROCESS_QUERY_LIMITED_INFORMATION 权限低得多，
+/// 能覆盖绝大多数进程，让「选择正在运行的进程」列表里拿到可提取图标的路径。
+fn query_process_image_path(pid: u32) -> Option<String> {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+
+    unsafe {
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if handle.is_null() {
+            return None;
+        }
+        let mut buf = [0u16; 1024];
+        let mut size = buf.len() as u32;
+        let ok = QueryFullProcessImageNameW(handle, 0, buf.as_mut_ptr(), &mut size);
+        CloseHandle(handle);
+        if ok == 0 || size == 0 {
+            return None;
+        }
+        let path = String::from_utf16_lossy(&buf[..size as usize]);
+        if path.is_empty() {
+            None
+        } else {
+            Some(path)
+        }
+    }
+}
+
+/// 枚举当前运行中的进程（按进程名去重后按内存占用降序），供「选择正在运行的进程」。
+/// 同名进程只保留一条，且优先保留 exe 路径非空的那条——前端要靠这个路径提取图标。
 #[tauri::command]
 pub async fn list_running_processes() -> Result<Vec<RunningProcessInfo>, String> {
     let mut sys = System::new();
     sys.refresh_processes_specifics(ProcessRefreshKind::everything().with_memory());
 
-    let mut seen = std::collections::HashSet::new();
+    // 进程名（小写）→ 在 list 中的下标
+    let mut seen: HashMap<String, usize> = HashMap::new();
     let mut list: Vec<RunningProcessInfo> = Vec::new();
     for (_, proc_) in sys.processes() {
         let name = proc_.name().to_string();
-        if name.is_empty() || seen.contains(&name.to_lowercase()) {
+        if name.is_empty() {
             continue;
         }
-        seen.insert(name.to_lowercase());
+        let pid = proc_.pid().as_u32();
+        let exe_path = proc_
+            .exe()
+            .map(|p| p.to_string_lossy().to_string())
+            .filter(|p| !p.is_empty())
+            .or_else(|| query_process_image_path(pid));
+
+        let key = name.to_lowercase();
+        if let Some(&idx) = seen.get(&key) {
+            // 同名进程：若已保留的那条路径为空、而这条拿到了路径，就用后者补全，
+            // 保证每条记录都尽量带上能提取图标的 exe_path
+            if list[idx].exe_path.is_empty() {
+                if let Some(path) = exe_path {
+                    list[idx].exe_path = path;
+                }
+            }
+            continue;
+        }
+        seen.insert(key, list.len());
         list.push(RunningProcessInfo {
             name,
-            pid: proc_.pid().as_u32(),
+            pid,
             memory_mb: proc_.memory() as f64 / 1024.0 / 1024.0,
-            exe_path: proc_.exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_default(),
+            exe_path: exe_path.unwrap_or_default(),
         });
     }
 

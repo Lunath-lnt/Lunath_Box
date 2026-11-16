@@ -1,8 +1,6 @@
 {
   "name": "lunathbox",
-  "version": "12.8.5",
-
-
+  "version": "13.0.0",
   "private": true,
   "type": "module",
   "license": "GPL-3.0",

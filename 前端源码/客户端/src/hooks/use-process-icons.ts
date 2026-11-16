@@ -12,14 +12,17 @@ export function useProcessIcons() {
   const [icons, setIcons] = useState<Record<string, string>>({});
 
   const ensureIcons = useCallback(async (exePaths: string[]) => {
-    const missing = exePaths.filter(p => p && !(p in cacheRef.current));
+    // 同一批里的重复路径先去掉：同名进程（多开）会传进同一个 exe 路径，
+    // 重复请求只会让后端白跑一遍 shell 图标提取。
+    // 提取失败的路径也写进缓存（记为空串），否则列表每次刷新都会重新请求同一批失败项。
+    const missing = Array.from(new Set(exePaths.filter(p => p && !(p in cacheRef.current))));
     if (missing.length === 0 || inflightRef.current) return;
     inflightRef.current = true;
     try {
       const dataUris = await invoke<string[]>("get_process_icons", { exePaths: missing });
       const next: Record<string, string> = {};
       missing.forEach((p, i) => {
-        if (dataUris[i]) next[p] = dataUris[i];
+        next[p] = dataUris[i] || "";
       });
       cacheRef.current = { ...cacheRef.current, ...next };
       setIcons({ ...cacheRef.current });

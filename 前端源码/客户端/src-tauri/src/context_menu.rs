@@ -483,6 +483,132 @@ pub async fn restore_context_menu_item(item: ContextMenuItem) -> Result<bool, St
     Ok(true)
 }
 
+// ---------- 卸载清理（可复用常量 + 一次性清理函数） ----------
+// 卸载器是独立 crate（uninstaller/），无法直接引用本模块，因此这里同时提供
+// 「常量」与「清理函数」：常量作为唯一事实来源（卸载器按同样内容复制一份），
+// 函数供主程序（如运行库修复/托盘退出）复用。
+
+/// 本产品在 HKLM\SOFTWARE\Classes 下登记的右键菜单项：(相对路径, 默认值 CLSID)。
+/// 来源 aq_registry/addCopyMoveContextMenu.reg（Windows 内置 Copy To / Move To Shell 扩展）。
+/// 卸载时不清会留下两项点了没反应的「复制到文件夹/移动到文件夹」，或指向已删除的程序。
+#[allow(dead_code)]
+pub const APP_CONTEXT_MENU_ENTRIES: &[(&str, &str)] = &[
+    (
+        r"AllFilesystemObjects\shellex\ContextMenuHandlers\Copy To",
+        "{C2FBB630-2971-11D1-A18C-00C04FD75D13}",
+    ),
+    (
+        r"AllFilesystemObjects\shellex\ContextMenuHandlers\Move To",
+        "{C2FBB631-2971-11D1-A18C-00C04FD75D13}",
+    ),
+];
+
+/// 「隐藏右键菜单项」功能会把这些关联键下的 verb 搬到旁路备份键 shell_hidden。
+/// 卸载时必须还原并清掉备份键，否则用户被隐藏的右键项永久回不来。
+#[allow(dead_code)]
+pub const APP_CONTEXT_MENU_SHELL_HIDDEN_ROOTS: &[&str] = &[
+    "*",
+    "Directory",
+    r"Directory\Background",
+    "Drive",
+    "AllFilesystemObjects",
+];
+
+/// 卸载清理：删除本产品登记的右键菜单项，并把 shell_hidden 备份还原回 shell。
+/// 返回 (处理成功数, 失败数)。删除严格校验默认值等于本产品写入的 CLSID，
+/// 避免误删第三方同名项。
+#[allow(dead_code)]
+pub fn cleanup_context_menu_on_uninstall() -> (usize, usize) {
+    let mut ok_count = 0usize;
+    let mut fail_count = 0usize;
+
+    // ① 删除本产品添加的右键菜单项
+    match RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(r"SOFTWARE\Classes", KEY_ALL_ACCESS) {
+        Ok(classes) => {
+            for (sub, clsid) in APP_CONTEXT_MENU_ENTRIES {
+                let (parent, leaf) = match sub.rfind('\\') {
+                    Some(p) => (&sub[..p], &sub[p + 1..]),
+                    None => ("", *sub),
+                };
+                let parent_key = match parent.is_empty() {
+                    true => RegKey::predef(HKEY_LOCAL_MACHINE)
+                        .open_subkey_with_flags(r"SOFTWARE\Classes", KEY_ALL_ACCESS),
+                    false => classes.open_subkey_with_flags(parent, KEY_ALL_ACCESS),
+                };
+                let Ok(parent_key) = parent_key else {
+                    continue; // 父键不存在 → 本来就没有登记，无需清理
+                };
+                // 精确判定：默认值仍是本产品的 CLSID 才删
+                let is_ours = parent_key
+                    .open_subkey_with_flags(leaf, KEY_READ)
+                    .ok()
+                    .and_then(|k| k.get_value::<String, _>("").ok())
+                    .map(|v| v.eq_ignore_ascii_case(clsid))
+                    .unwrap_or(false);
+                if !is_ours {
+                    continue;
+                }
+                match parent_key.delete_subkey_all(leaf) {
+                    Ok(()) => ok_count += 1,
+                    Err(_) => fail_count += 1,
+                }
+            }
+        }
+        Err(_) => fail_count += APP_CONTEXT_MENU_ENTRIES.len(),
+    }
+
+    // ② 还原 shell_hidden 备份
+    let root = RegKey::predef(HKEY_CLASSES_ROOT);
+    for assoc in APP_CONTEXT_MENU_SHELL_HIDDEN_ROOTS {
+        let hidden_path = format!(r"{}\shell_hidden", assoc);
+        let shell_path = format!(r"{}\shell", assoc);
+        let hidden = match root.open_subkey_with_flags(&hidden_path, KEY_READ) {
+            Ok(k) => k,
+            Err(_) => continue, // 没有备份键 → 本来就没隐藏过
+        };
+        let verbs: Vec<String> = hidden.enum_keys().flatten().collect();
+        if verbs.is_empty() {
+            let _ = delete_key(&root, assoc, "shell_hidden");
+            continue;
+        }
+        if ensure_subkey(
+            &root,
+            &shell_path,
+            KEY_SET_VALUE | KEY_CREATE_SUB_KEY | KEY_READ,
+        )
+        .is_err()
+        {
+            fail_count += verbs.len();
+            continue;
+        }
+        for verb in verbs {
+            // 目标已有同名 verb → 先清掉再还原，避免复制冲突
+            if root
+                .open_subkey_with_flags(&format!(r"{}\{}", shell_path, verb), KEY_READ)
+                .is_ok()
+            {
+                let _ = delete_key(&root, &shell_path, &verb);
+            }
+            let copied = copy_key_recursive(
+                &root,
+                &format!(r"{}\{}", hidden_path, verb),
+                &root,
+                &format!(r"{}\{}", shell_path, verb),
+            )
+            .is_ok();
+            if copied {
+                let _ = delete_key(&root, &hidden_path, &verb);
+                ok_count += 1;
+            } else {
+                fail_count += 1;
+            }
+        }
+        let _ = delete_key(&root, assoc, "shell_hidden");
+    }
+
+    (ok_count, fail_count)
+}
+
 // ---------- 此电脑 NameSpace ----------
 
 fn resolve_pc_root(hive: &str) -> RegKey {

@@ -427,7 +427,10 @@ export const ExpandedPlayer = memo(function ExpandedPlayer({ onClose }: Expanded
       right={0}
       bottom={0}
       pt={pageFullscreen ? "48px" : 0}
-      zIndex={pageFullscreen ? 950 : 9999}
+      // 非全屏时原来是 9999，会把 Chakra Modal（Modal=1400/ModalContent=1401）压在下面，
+      // 点头像切平台时登录弹窗看不见。降到 overlay 层 1300：仍压住页内所有元素，
+      // 又与全屏分支(950)一起待在弹窗之下，弹窗始终在最上层
+      zIndex={pageFullscreen ? 950 : 1300}
       bg={isModern
         ? modernBgFinal
         : isCover

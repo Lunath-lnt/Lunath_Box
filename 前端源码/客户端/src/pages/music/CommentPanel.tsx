@@ -5,7 +5,12 @@ import { useDynamicIsland } from "@/components/ui/dynamic-island";
 import { Heart, MessageCircle, Send, User } from "lucide-react";
 import { coverProxyUrl, useMusicStore } from "@/stores/music-store";
 import type { MusicComment, Song } from "@/types/music";
+import { VirtualList } from "@/components/VirtualList";
 import { scrollbarSx } from "./shared";
+
+// 评论行固定高度：VirtualList 靠固定行高换算可视区间，无法对每条评论逐行测量。
+// 104px ≈ 头像行(28)+间距+3 行正文，足以容纳绝大多数评论；超长评论在行内截断并保留 title 全文。
+const COMMENT_ROW_HEIGHT = 104;
 
 // ═══════════════════════════════════════════════
 // CommentPanel — 评论面板（网易云）
@@ -87,7 +92,8 @@ export const CommentPanel = memo(function CommentPanel({
   };
 
   const renderCommentRow = (c: MusicComment) => (
-    <VStack key={c.comment_id} spacing={1} align="stretch" p={3} borderRadius="md" _hover={{ bg: hoverBg }} transition="background 0.15s">
+    // maxH="100%"：在虚拟列表里被固定行高容器约束（超出裁掉）；普通流式父容器下等价于不限制
+    <VStack key={c.comment_id} spacing={1} align="stretch" p={3} borderRadius="md" maxH="100%" overflow="hidden" _hover={{ bg: hoverBg }} transition="background 0.15s">
       <HStack spacing={2}>
         <Box w="28px" h="28px" borderRadius="full" overflow="hidden" flexShrink={0} bg="gray.600">
           <ChakraImage
@@ -109,7 +115,8 @@ export const CommentPanel = memo(function CommentPanel({
           <Text fontSize="xs" color={subTextColor}>{c.liked_count}</Text>
         </HStack>
       </HStack>
-      <Text color={textColor} fontSize="sm" whiteSpace="pre-wrap" wordBreak="break-word">
+      {/* 固定行高下只显示前 3 行，全文放 title，鼠标悬停仍可读；否则超长评论会溢出到下一行 */}
+      <Text color={textColor} fontSize="sm" whiteSpace="pre-wrap" wordBreak="break-word" noOfLines={3} title={c.content}>
         {c.content}
       </Text>
     </VStack>
@@ -172,28 +179,39 @@ export const CommentPanel = memo(function CommentPanel({
           </Button>
         </VStack>
       ) : comments && comments.total > 0 ? (
-        <Box flex={1} overflowY="auto" sx={scrollbarSx}>
-          {/* 热门评论 */}
+        // 外层不再整体滚动：改成 flex 列，热门评论固定在上、最新评论交给 VirtualList 自己滚，
+        // 否则 VirtualList 拿不到确定高度（flex:1 需要有确定高度的父容器）
+        <Box flex={1} minH={0} display="flex" flexDirection="column">
+          {/* 热门评论：条数少（通常个位数），保持普通渲染；限高兜底，防止极端情况把最新评论挤没 */}
           {comments.hot_comments.length > 0 && (
-            <>
+            <Box maxH="240px" overflowY="auto" flexShrink={0} sx={scrollbarSx}>
               <Text fontSize="xs" fontWeight="bold" color={activeColor} mb={1} mt={2}>热门评论</Text>
               <VStack spacing={1} align="stretch">
                 {comments.hot_comments.map(renderCommentRow)}
               </VStack>
-            </>
+            </Box>
           )}
-          <Text fontSize="xs" fontWeight="bold" color={activeColor} mb={1} mt={3}>
+          <Text fontSize="xs" fontWeight="bold" color={activeColor} mb={1} mt={3} flexShrink={0}>
             最新评论 ({comments.total})
           </Text>
-          <VStack spacing={1} align="stretch">
-            {comments.comments.map(renderCommentRow)}
-          </VStack>
+          {/* 最新评论可无限「加载更多」，可能累积上千条：改走 VirtualList 只渲染可视区。
+              resetKey 只跟歌曲走——翻页是追加，不能因为 page 变化把滚动位置弹回顶部 */}
+          <VirtualList
+            items={comments.comments}
+            itemHeight={COMMENT_ROW_HEIGHT}
+            renderItem={renderCommentRow}
+            getKey={(c) => c.comment_id}
+            emptyText="暂无评论，来抢沙发吧~"
+            resetKey={song.id}
+            scrollbarSx={scrollbarSx}
+          />
           {comments.has_more && (
             <Button
               size="xs"
               variant="ghost"
               w="100%"
               mt={2}
+              flexShrink={0}
               color={activeColor}
               isLoading={loadingComments}
               onClick={() => {

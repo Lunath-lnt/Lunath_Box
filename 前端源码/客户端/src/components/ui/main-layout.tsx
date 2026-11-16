@@ -24,6 +24,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { store } from "@/lib/store";
 import { deriveSplashColors } from "@/lib/color-utils";
 import { useEscBack } from "@/hooks/use-esc-back";
+import { useVisibleInterval } from "@/hooks/use-visible-interval";
 
 export function useNavPosition() {
   const [navPosition, setNavPosition] = useState<"left" | "top">("left");
@@ -87,6 +88,8 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
   useEscBack();
   const location = useLocation();
   const videoRef = useRef<HTMLVideoElement>(null);
+  // 可见性复核函数（下面那个 effect 里定义），交给 useVisibleInterval 在可见时每 2s 调一次
+  const visibilitySyncRef = useRef<(() => void) | null>(null);
   const [videoReady, setVideoReady] = useState(false);
   const { siteConfig } = useAppStartup();
   // 管理端下发的壁纸：home_background_url 是"默认壁纸"，background_images 是轮播列表。
@@ -257,7 +260,9 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("focus", onFocus);
     window.addEventListener("pageshow", onFocus);
-    const poll = window.setInterval(sync, 2000);
+    // 2s 一次复核改为 useVisibleInterval：隐藏/失焦时暂停，恢复时立即补一次。
+    // 旧的裸 setInterval 在托盘里也照跑，和游戏抢 CPU，且事件丢失时没有兜底节流。
+    visibilitySyncRef.current = sync;
 
     let unlisten: UnlistenFn | undefined;
     let disposed = false;
@@ -272,7 +277,7 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
     sync();
     return () => {
       disposed = true;
-      window.clearInterval(poll);
+      visibilitySyncRef.current = null;
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("pageshow", onFocus);
@@ -325,6 +330,31 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
       document.body.classList.remove("jelly-bounce-active");
     };
   }, [location.pathname, jellyBounceEnabled]);
+
+  useVisibleInterval(() => visibilitySyncRef.current?.(), 2000);
+
+  // 滚动状态标记：滚动期间给 <html> 加 data-scrolling，滚停 120ms 后移除。
+  // index.css 靠它临时摘掉卡片的 backdrop-filter —— 逐帧模糊是滚动掉帧的主因。
+  // 用 document 捕获阶段的 scroll（scroll 事件不冒泡），六个外壳各自的内层滚动容器都能覆盖。
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onScroll = () => {
+      if (document.documentElement.dataset.scrolling !== "1") {
+        document.documentElement.dataset.scrolling = "1";
+      }
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        delete document.documentElement.dataset.scrolling;
+      }, 120);
+    };
+    document.addEventListener("scroll", onScroll, true);
+    return () => {
+      document.removeEventListener("scroll", onScroll, true);
+      if (timer) clearTimeout(timer);
+      delete document.documentElement.dataset.scrolling;
+    };
+  }, []);
 
   const isNavTop = navPosition === "top";
 

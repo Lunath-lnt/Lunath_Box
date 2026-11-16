@@ -127,12 +127,12 @@ export const searchIndex: SearchItem[] = [
     keywords: ["优化", "optimization", "性能"],
   },
   {
-    id: "delta-force",
-    nameKey: "sidebar.deltaForce",
-    path: "/delta-force",
-    icon: Crosshair,
+    id: "wallpaper-engine",
+    nameKey: "sidebar.wallpaperEngine",
+    path: "/wallpaper-engine",
+    icon: Monitor,
     category: "page",
-    keywords: ["三角洲", "delta", "force", "密码", "改枪码", "战绩"],
+    keywords: ["动态壁纸", "壁纸", "wallpaper", "视频壁纸", "桌面"],
   },
   {
     id: "epic-free",
@@ -301,6 +301,14 @@ export const searchIndex: SearchItem[] = [
     icon: MemoryStick,
     category: "optimization",
     keywords: ["内存", "清理", "memory", "cleanup", "释放", "优化"],
+  },
+  {
+    id: "memory-cleanup-pro",
+    nameKey: "optimization.memoryCleanupPro.title",
+    path: "/optimize/memory-cleanup-pro",
+    icon: MemoryStick,
+    category: "optimization",
+    keywords: ["内存", "监控", "节省", "memory", "monitor", "清理"],
   },
   {
     id: "ace-optimize",

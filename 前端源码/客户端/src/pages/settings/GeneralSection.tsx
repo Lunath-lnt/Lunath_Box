@@ -1,5 +1,6 @@
 // 自 SettingsPage.tsx 拆出：通用设置分组（含导航栏排序拖拽的 SortableNavItem 与竖直方向限制）
 import { Box, HStack, Text, Badge, VStack, Divider, useColorModeValue, Button, Input, Tooltip, SimpleGrid } from "@chakra-ui/react";
+import { asset } from "@/lib/asset-path";
 import { useDynamicIsland } from "@/components/ui/dynamic-island";
 import { LuX, LuRotateCcw } from "react-icons/lu";
 import { useState, useEffect, useCallback } from "react";
@@ -123,7 +124,7 @@ function GeneralSettings() {
   const [navVisibility, setNavVisibility] = useState<Record<string, boolean>>({});
   const [navPosition, setNavPosition] = useState<"left" | "top">("left");
   const NAV_ORDER_KEY = "lunathbox_nav_order";
-  const defaultNavOrder = ["/hardware", "/tools", "/builtin-tools", "/optimization", "/music", "/delta-force", "/steam", "/epic-free", "/custom"];
+  const defaultNavOrder = ["/hardware", "/tools", "/builtin-tools", "/optimization", "/music", "/wallpaper-engine", "/steam", "/epic-free", "/custom"];
   const [navOrder, setNavOrder] = useState<string[]>(defaultNavOrder);
   const navSensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -135,7 +136,8 @@ function GeneralSettings() {
   const [autoStartLoading, setAutoStartLoading] = useState(true);
   const [minimizedStart, setMinimizedStart] = useState(false);
   // 开机启动内容："full" = 完整版主程序；"downloader" = 仅分体式下载器小窗
-  const [autoStartMode, setAutoStartMode] = useState<"full" | "downloader">("full");
+  // v13：新增「仅在线音乐」——开机只拉起独立音乐窗口，主界面不显示
+  const [autoStartMode, setAutoStartMode] = useState<"full" | "downloader" | "music">("full");
 
   // 社区工具下载位置：原版（NexBox）会往「下载」里建 nxbox / NexBox 文件夹，
   // 二改版统一放到 LunathBox\社区工具，并且这里提供"改路径 / 恢复默认 / 干脆不建子文件夹"三条出口。
@@ -457,7 +459,7 @@ function GeneralSettings() {
 
       // 导航可见性
       const visibilityMap: Record<string, boolean> = {};
-      for (const p of ["/hardware", "/tools", "/builtin-tools", "/optimization", "/music", "/delta-force", "/steam", "/epic-free", "/custom"]) {
+      for (const p of ["/hardware", "/tools", "/builtin-tools", "/optimization", "/music", "/wallpaper-engine", "/steam", "/epic-free", "/custom"]) {
         const key = `lunathbox_nav_visible_${p.replace(/\//g, "").replace(/-/g, "_")}`;
         let vis = await store.get<boolean>(key);
         if (vis === null || vis === undefined) {
@@ -514,16 +516,16 @@ function GeneralSettings() {
     // 读取自启任务的启动内容；自启未开启时读持久化的预选，避免用户先选好"仅下载器"再开自启时被静默丢回完整版
     invoke<string>("get_lunathbox_auto_start_mode")
       .then(async (mode) => {
-        if (mode === "downloader" || mode === "full") {
+        if (mode === "downloader" || mode === "full" || mode === "music") {
           setAutoStartMode(mode);
         } else {
-          const saved = await store.get<"full" | "downloader">("lunathbox_auto_start_mode").catch(() => null);
-          if (saved === "downloader" || saved === "full") setAutoStartMode(saved);
+          const saved = await store.get<"full" | "downloader" | "music">("lunathbox_auto_start_mode").catch(() => null);
+          if (saved === "downloader" || saved === "full" || saved === "music") setAutoStartMode(saved);
         }
       })
       .catch(async () => {
-        const saved = await store.get<"full" | "downloader">("lunathbox_auto_start_mode").catch(() => null);
-        if (saved === "downloader" || saved === "full") setAutoStartMode(saved);
+        const saved = await store.get<"full" | "downloader" | "music">("lunathbox_auto_start_mode").catch(() => null);
+        if (saved === "downloader" || saved === "full" || saved === "music") setAutoStartMode(saved);
       });
 
     // 读取"开机最小化启动"设置
@@ -808,7 +810,7 @@ function GeneralSettings() {
 
   // 切换自启内容（完整版 / 仅下载器）：自启开启时立即重写计划任务；
   // 未开启自启时也要持久化预选，之后开启自启才不会把选择静默丢回完整版
-  const handleAutoStartModeChange = (mode: "full" | "downloader") => {
+  const handleAutoStartModeChange = (mode: "full" | "downloader" | "music") => {
     if (autoStartLoading) return;
     const prev = autoStartMode;
     setAutoStartMode(mode);
@@ -910,15 +912,17 @@ function GeneralSettings() {
                   {t("settings.generalSettings.autoStartModeLabel", "开机启动内容")}
                 </Text>
                 <Text fontSize="xs" color={subLabelColor} mt={1}>
-                  {t("settings.generalSettings.autoStartModeDesc", "完整版加载全部功能；仅下载器只开分体式下载窗口（NDM 式）")}
+                  {t("settings.generalSettings.autoStartModeDesc", "完整版加载全部功能；仅下载器只开分体式下载窗口（NDM 式）；仅在线音乐只开独立音乐窗口")}
                 </Text>
               </Box>
               <HStack spacing={1} bg={segmentBg} borderRadius="8px" p={1} flexShrink={0}>
-                {(["full", "downloader"] as const).map((m) => {
+                {(["full", "downloader", "music"] as const).map((m) => {
                   const selected = autoStartMode === m;
                   const label = m === "full"
                     ? t("settings.generalSettings.autoStartModeFull", "完整版")
-                    : t("settings.generalSettings.autoStartModeDownloader", "仅下载器");
+                    : m === "downloader"
+                      ? t("settings.generalSettings.autoStartModeDownloader", "仅下载器")
+                      : t("settings.generalSettings.autoStartModeMusic", "仅在线音乐");
                   return (
                     <Box
                       key={m}
@@ -948,7 +952,7 @@ function GeneralSettings() {
               </Text>
               <Text fontSize="xs" color={subLabelColor} mt={1}>
                 {t(
-                  autoStartMode === "downloader"
+                  autoStartMode === "downloader" || autoStartMode === "music"
                     ? "settings.generalSettings.minimizedStartDisabledHint"
                     : "settings.generalSettings.minimizedStartDesc",
                   "开机时不显示主窗口，仅后台运行并保留托盘"
@@ -959,7 +963,7 @@ function GeneralSettings() {
               size="md"
               isChecked={minimizedStart}
               onChange={handleMinimizedStartToggle}
-              isDisabled={autoStartLoading || !autoStart || autoStartMode === "downloader"}
+              isDisabled={autoStartLoading || !autoStart || autoStartMode === "downloader" || autoStartMode === "music"}
             />
           </HStack>
           {/* 商店版不提供应用内更新开关（版本由微软商店更新） */}
@@ -1321,7 +1325,7 @@ function GeneralSettings() {
               >
                 <img
                   loading="lazy"
-                  src={splashLogo || "/logo/LunathBoxB.png"}
+                  src={splashLogo || asset("/logo/LunathBoxB.png")}
                   alt="Splash Logo"
                   style={{ width: "100%", height: "100%", objectFit: "contain" }}
                 />
@@ -1448,7 +1452,7 @@ function GeneralSettings() {
                     "/builtin-tools": t("sidebar.builtinTools"),
                     "/optimization": t("sidebar.optimization"),
                     "/music": t("sidebar.music"),
-                    "/delta-force": t("sidebar.deltaForce"),
+                    "/wallpaper-engine": t("sidebar.wallpaperEngine"),
                     "/steam": t("sidebar.steam"),
                     "/epic-free": t("sidebar.epicFree"),
                     "/custom": t("sidebar.custom"),

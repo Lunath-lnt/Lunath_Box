@@ -32,7 +32,9 @@ pub(crate) const MEMORY_FLUSH_MODIFIED_LIST: u32 = 3;
 pub(crate) const MEMORY_PURGE_STANDBY_LIST: u32 = 4;
 pub(crate) const MEMORY_PURGE_LOW_PRIORITY_STANDBY_LIST: u32 = 5;
 
-/// 受保护的系统关键进程（工作集整理时跳过，避免 UI 闪烁 / 服务卡顿）
+/// 受保护的系统关键进程（工作集整理时跳过，避免 UI 闪烁 / 服务卡顿）。
+/// 工作集收紧现在只处理「本程序自己 + 用户显式勾选的 PID」，这份名单是第二道保险：
+/// 即便用户误勾了 explorer / dwm / lsass 这类进程，也不会真的去换出它们的热页。
 pub(crate) const PROTECTED_SYSTEM_PROCESSES: &[&str] = &[
     "system",
     "registry",
