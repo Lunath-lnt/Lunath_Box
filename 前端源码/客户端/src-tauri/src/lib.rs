@@ -1,4 +1,5 @@
 mod advanced;
+mod app_paths;
 mod announcement;
 mod recommendations;
 mod app_manager;

@@ -49,6 +49,9 @@ pub struct BridgeState {
 static BRIDGE_RUNNING: LazyLock<std::sync::Arc<AtomicBool>> =
     LazyLock::new(|| std::sync::Arc::new(AtomicBool::new(false)));
 
+/// 桥 serve 任务句柄：重启/退出前 abort 之，及时释放本进程的监听句柄
+static BRIDGE_TASK: std::sync::OnceLock<tokio::task::AbortHandle> = std::sync::OnceLock::new();
+
 /// 扩展最近一次心跳的时间戳（epoch 毫秒，0 = 从未心跳）
 static LAST_EXTENSION_PING_MS: AtomicU64 = AtomicU64::new(0);
 /// 心跳里扩展自报的桥接端口：和 BRIDGE_PORT 不一致说明扩展设置里的端口填错了
@@ -606,6 +609,22 @@ pub async fn start(app: AppHandle) -> Result<u16, String> {
         .await
         .map_err(|e| format!("绑定 127.0.0.1:{} 失败: {}", port, e))?;
 
+    // 监听句柄禁止子进程继承：自重启（app.restart/restart_app）派生的新实例、
+    // 监视器子进程等会继承旧监听句柄，旧实例退出后端口仍被"孤儿句柄"钉死
+    // （netstat 归属滞留旧 PID、TCP 可连但无应答、新实例绑定报 WSAEADDRINUSE），
+    // 桥起不来 → 扩展失联。清掉继承位后句柄只活在本进程，退出即释放。
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsRawSocket;
+        unsafe {
+            windows_sys::Win32::Foundation::SetHandleInformation(
+                listener.as_raw_socket() as windows_sys::Win32::Foundation::HANDLE,
+                windows_sys::Win32::Foundation::HANDLE_FLAG_INHERIT,
+                0,
+            );
+        }
+    }
+
     let state = BridgeState { app };
     let router = Router::new()
         .route("/download", post(handle_download))
@@ -613,6 +632,7 @@ pub async fn start(app: AppHandle) -> Result<u16, String> {
         .route("/version", get(handle_version))
         .route("/extension", get(handle_extension))
         .route("/extension/ping", get(handle_extension_ping))
+        .route("/extension/config", get(handle_extension_config))
         .route("/extension/download", post(handle_extension_download))
         .route("/extension/reveal", get(handle_extension_reveal))
         .layer(cors_layer())
@@ -622,7 +642,7 @@ pub async fn start(app: AppHandle) -> Result<u16, String> {
     BRIDGE_RUNNING.store(true, Ordering::SeqCst);
 
     let running = BRIDGE_RUNNING.clone();
-    tokio::spawn(async move {
+    let task = tokio::spawn(async move {
         log::info!("[Bridge] 浏览器扩展桥接服务启动于 127.0.0.1:{}", port);
         let _ = axum::serve(listener, router)
             .await
@@ -630,8 +650,18 @@ pub async fn start(app: AppHandle) -> Result<u16, String> {
         running.store(false, Ordering::SeqCst);
         log::info!("[Bridge] 浏览器扩展桥接服务已停止");
     });
+    let _ = BRIDGE_TASK.set(task.abort_handle());
 
     Ok(port)
+}
+
+/// 重启/退出前显式停桥：中止 serve 任务即释放本进程的监听句柄，
+/// 配合上文的"句柄禁止继承"，保证新实例一定能重新绑定桥端口。
+pub fn shutdown_for_restart() {
+    if let Some(handle) = BRIDGE_TASK.get() {
+        handle.abort();
+    }
+    BRIDGE_RUNNING.store(false, Ordering::SeqCst);
 }
 
 /// 当前桥接端口（含自定义端口后的实时值）
@@ -727,7 +757,19 @@ async fn handle_version() -> Json<serde_json::Value> {
         "running": is_running(),
         "port": current_port(),
         "app_version": env!("CARGO_PKG_VERSION"),
+        // 供共享扩展（Lunath_Download_Expand）在多桥并存时区分产品：
+        // 下载器侧返回 "LunathDownloadTool"，两侧同时运行时扩展优先走下载器
+        "product": "LunathBox",
     }))
+}
+
+/// 共享扩展的接管开关同步（扩展每次下载前/每分钟拉一次）：
+/// settings.json `extension_takeover_enabled`（缺省 true）。用户关闭接管后扩展立即停交。
+async fn handle_extension_config(State(state): State<BridgeState>) -> Json<serde_json::Value> {
+    let enabled = crate::hotkey::read_settings_value(&state.app, "extension_takeover_enabled")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true);
+    Json(serde_json::json!({ "enabled": enabled }))
 }
 
 /// 扩展与桌面端共用的扩展信息：云端最新包 + 本机安装情况 + 连接状态

@@ -425,12 +425,63 @@ fn stable_crx_copy(src: &std::path::Path) -> Result<std::path::PathBuf, String> 
     Ok(dst)
 }
 
+/// 共享扩展（Lunath_Download_Expand，下载器侧安装）是否已就位。
+/// 协作约定（2026-11-17 与下载器侧 AI 商定）：同一个扩展同时服务两产品、
+/// 下载器侧优先；Box 不得再注册旧 ID 扩展，否则浏览器里出现两份扩展、
+/// 一次下载被接管两次。检测口径：
+/// 1) `%LOCALAPPDATA%\LunathDownloadTool` 目录存在（下载器安装痕迹）；
+/// 2) 或任一浏览器外部安装注册表的 path 值指向 Lunath_Download_Expand
+///    / lunathdownloadtool 字样（下载器写入的机器级扩展）。
+#[cfg(windows)]
+pub fn shared_extension_present() -> bool {
+    if std::env::var("LOCALAPPDATA")
+        .map(|p| std::path::PathBuf::from(p).join("LunathDownloadTool").exists())
+        .unwrap_or(false)
+    {
+        return true;
+    }
+    let all_roots: [(&str, &str); 4] = [
+        ("HKCU-Edge", r"Software\Microsoft\Edge\Extensions"),
+        ("HKCU-Chrome", r"Software\Google\Chrome\Extensions"),
+        ("HKLM-Edge", r"SOFTWARE\WOW6432Node\Microsoft\Edge\Extensions"),
+        ("HKLM-Chrome", r"SOFTWARE\WOW6432Node\Google\Chrome\Extensions"),
+    ];
+    for (label, root) in all_roots {
+        let hive = if label.starts_with("HKCU") {
+            winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER)
+        } else {
+            winreg::RegKey::predef(winreg::enums::HKEY_LOCAL_MACHINE)
+        };
+        let Ok(key) = hive.open_subkey(root) else { continue };
+        for name in key.enum_keys().flatten() {
+            let Ok(sub) = key.open_subkey(&name) else { continue };
+            let path: String = sub.get_value("path").unwrap_or_default();
+            let low = path.to_ascii_lowercase();
+            if low.contains("lunath_download_expand") || low.contains("lunathdownloadtool") {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+#[cfg(not(windows))]
+pub fn shared_extension_present() -> bool {
+    false
+}
+
 /// 把扩展 crx 注册到 Edge/Chrome 的外部安装注册表（启动时自动装载）。
 /// crx_path 必须存在；先拷贝到稳定路径再注册（见 stable_crx_copy），
 /// version 写入注册表具名值供浏览器读取。
 pub fn register_install(crx_path: &str, version: &str) -> Result<Vec<String>, String> {
     #[cfg(windows)]
     {
+        // 共享扩展（下载器侧 Lunath_Download_Expand）在册则跳过旧 ID 注册：
+        // 同一下载不得被两份扩展接管两次（协作约定：下载器侧优先）
+        if shared_extension_present() {
+            log::info!("[ext-policy] 检测到共享扩展 Lunath_Download_Expand（下载器侧）已就位，跳过旧 ID 注册");
+            return Ok(vec!["skipped: shared Lunath_Download_Expand present".to_string()]);
+        }
         let path = std::path::Path::new(crx_path);
         if !path.is_file() {
             return Err(format!("扩展包不存在：{}", crx_path));

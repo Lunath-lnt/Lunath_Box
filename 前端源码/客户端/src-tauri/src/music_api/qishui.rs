@@ -2038,7 +2038,7 @@ async fn qishui_decrypt_track(
     quality: &str,
 ) -> Result<(String, String, u64), String> {
     let (bdms, node) = qishui_find_signer(app).await.ok_or_else(qishui_deps_missing_err)?;
-    let out_dir = std::env::temp_dir().join("LunathBox-qishui");
+    let out_dir = crate::app_paths::sub("qishui-temp");
     let _ = std::fs::create_dir_all(&out_dir);
     let (url, headers, body) = qishui_track_v2_parts(cookie, track_id);
     let now = std::time::SystemTime::now()

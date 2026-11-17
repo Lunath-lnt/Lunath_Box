@@ -46,7 +46,7 @@ fn ocr_blocking(data_url: &str, x: i32, y: i32, w: i32, h: i32) -> Result<OcrOut
     let sh = h.clamp(1, ih - sy);
     let cropped = img.crop_imm(sx as u32, sy as u32, sw as u32, sh as u32);
 
-    let tmp = std::env::temp_dir().join(format!("lunathbox_ocr_{}.png", now_ms()));
+    let tmp = crate::app_paths::safe_temp_dir().join(format!("lunathbox_ocr_{}.png", now_ms()));
     cropped
         .save(&tmp)
         .map_err(|e| format!("写入临时图片失败: {e}"))?;
@@ -106,7 +106,7 @@ Write-Result ('__LANG__'+$lang+"`n__TEXT__`n"+$r.Text)
         out_path = "",
     );
 
-    let out_path = std::env::temp_dir().join(format!("lunathbox_ocr_out_{}.txt", now_ms()));
+    let out_path = crate::app_paths::safe_temp_dir().join(format!("lunathbox_ocr_out_{}.txt", now_ms()));
     let script = script.replace("{out_path}", &out_path.to_string_lossy().replace('\\', "\\\\").replace('\'', "''"));
 
     let encoded = {

@@ -423,7 +423,7 @@ pub async fn apply_dlss_model_preset(preset: String, quality: String, texture_qu
 
     let config_content = generate_nip_config(&preset, &quality, &texture_quality, &antialiasing);
 
-    let temp_dir = std::env::temp_dir();
+    let temp_dir = crate::app_paths::safe_temp_dir();
     let temp_path = temp_dir.join("delta_force_dlss.nip");
     fs::write(&temp_path, &config_content)
         .map_err(|e| format!("写入配置文件失败: {}", e))?;
@@ -528,7 +528,7 @@ pub async fn toggle_dlss_indicator(enable: bool) -> Result<bool, String> {
         value
     );
 
-    let temp_dir = std::env::temp_dir();
+    let temp_dir = crate::app_paths::safe_temp_dir();
     let temp_script = temp_dir.join("dlss_indicator.ps1");
     fs::write(&temp_script, &script_content)
         .map_err(|e| format!("写入临时脚本失败: {}", e))?;
@@ -567,7 +567,7 @@ pub async fn toggle_dlss_lock(enable: bool) -> Result<bool, String> {
 
     let lock_config = generate_dlss_lock_config(enable);
 
-    let temp_dir = std::env::temp_dir();
+    let temp_dir = crate::app_paths::safe_temp_dir();
     let temp_path = temp_dir.join("delta_force_dlss_lock.nip");
     fs::write(&temp_path, &lock_config)
         .map_err(|e| format!("写入锁定配置文件失败: {}", e))?;

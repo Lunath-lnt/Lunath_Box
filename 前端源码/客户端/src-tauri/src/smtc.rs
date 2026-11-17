@@ -471,7 +471,7 @@ mod imp {
         updater: &SystemMediaTransportControlsDisplayUpdater,
         bytes: &[u8],
     ) -> Result<(), String> {
-        let path = std::env::temp_dir().join("lunathbox_smtc_cover.jpg");
+        let path = crate::app_paths::safe_temp_dir().join("lunathbox_smtc_cover.jpg");
         std::fs::write(&path, bytes).map_err(|e| format!("写临时封面文件失败: {e}"))?;
         let path_str = path.to_string_lossy().to_string();
         let h = windows::core::HSTRING::from(path_str);

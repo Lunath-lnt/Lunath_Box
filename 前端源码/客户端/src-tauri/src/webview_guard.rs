@@ -373,7 +373,7 @@ pub fn webview_recovery_status() -> WebviewRecoveryStatus {
 
 /// 自重启标记文件：跨进程判断"刚刚是不是已经重启过"，避免崩溃循环把机器拖死
 fn restart_marker_path() -> std::path::PathBuf {
-    std::env::temp_dir().join("lunathbox_webview_restart.marker")
+    crate::app_paths::safe_temp_dir().join("lunathbox_webview_restart.marker")
 }
 
 fn since_last_restart_ms() -> Option<u64> {
@@ -670,6 +670,8 @@ fn start_restart(app: &tauri::AppHandle, reason: &str) {
         RECOVERY_FAILURES.load(Ordering::SeqCst)
     );
     log::logger().flush();
+    // 先停桥释放 5212 监听句柄（防新实例继承后端口被孤儿句柄钉死、桥起不来）
+    crate::bridge_server::shutdown_for_restart();
     // 单实例插件在跑，必须用 tauri 的 restart（它先 cleanup_before_exit 释放互斥体再拉起新进程），
     // 自己 spawn 会被单实例逻辑判定为"第二个实例"而直接退出。此调用不返回。
     app.restart();

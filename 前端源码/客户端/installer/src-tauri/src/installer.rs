@@ -207,7 +207,22 @@ pub fn schedule_installer_cleanup() -> Result<(), String> {
     let exe_path = std::env::current_exe()
         .map_err(|e| format!("无法获取安装程序路径: {}", e))?;
 
-    let temp_dir = std::env::temp_dir();
+    // TEMP 未设置时 std::env::temp_dir() 会回落盘根，兜到用户数据目录防乱建散件
+    let raw_temp = std::env::temp_dir();
+    let trimmed = raw_temp.to_string_lossy();
+    let trimmed = trimmed.trim_end_matches(['\\', '/']).to_string();
+    let is_drive_root = {
+        let mut c = trimmed.chars();
+        matches!((c.next(), c.next(), c.next()), (Some(d), Some(':'), None) if d.is_ascii_alphabetic())
+    };
+    let temp_dir = if is_drive_root {
+        std::path::PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_else(|_| ".".into()))
+            .join("LunathBox")
+            .join("temp")
+    } else {
+        raw_temp
+    };
+    let _ = std::fs::create_dir_all(&temp_dir);
     let script_path = temp_dir.join("nxb_cleanup.ps1");
     let exe_str = exe_path.display().to_string();
 

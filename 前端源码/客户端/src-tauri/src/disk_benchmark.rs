@@ -289,7 +289,7 @@ mod imp {
 
     /// 系统盘用 %TEMP%，其它盘在该盘根下建 LunathBoxTemp（只删自己建的那个）
     fn pick_dir(mount: &str) -> (PathBuf, bool) {
-        let sys_temp = std::env::temp_dir();
+        let sys_temp = crate::app_paths::safe_temp_dir();
         let sys_letter = drive_letter(&sys_temp.to_string_lossy());
         match drive_letter(mount) {
             None => (sys_temp, false),

@@ -55,7 +55,7 @@ fn last_cell() -> &'static Mutex<Option<SavedShot>> {
 /// 默认落地目录：%USERPROFILE%\Pictures\LunathBox截图（无 Pictures 时退回 Downloads）
 pub fn default_dir() -> String {
     let profile = std::env::var("USERPROFILE")
-        .unwrap_or_else(|_| std::env::temp_dir().to_string_lossy().to_string());
+        .unwrap_or_else(|_| crate::app_paths::safe_temp_dir().to_string_lossy().to_string());
     let root = PathBuf::from(profile);
     let pictures = root.join("Pictures");
     let base = if pictures.is_dir() {

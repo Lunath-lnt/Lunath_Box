@@ -395,7 +395,7 @@ fn collect_evidence_sync() -> Result<BsodEvidence, String> {
 fn run_ps_collect() -> Result<RawPs, String> {
     let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
     let pid = std::process::id();
-    let tmp = std::env::temp_dir().join(format!("lunathbox_bsod_{}_{}.json", pid, stamp));
+    let tmp = crate::app_paths::safe_temp_dir().join(format!("lunathbox_bsod_{}_{}.json", pid, stamp));
     let tmp_str = tmp.to_string_lossy().to_string();
 
     let mut cmd = Command::new("powershell");

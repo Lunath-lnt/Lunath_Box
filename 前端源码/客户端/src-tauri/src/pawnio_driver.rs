@@ -109,7 +109,7 @@ fn locate_pawnio_setup(app: &tauri::AppHandle) -> Result<std::path::PathBuf, Str
 /// 提取到临时目录后提权运行安装器并等待完成（同 LHM WaitForExit，关键！）
 fn run_pawnio_setup(exe: &std::path::Path, flag: &str) -> Result<(), String> {
     // 提取到临时目录（同 LHM ExtractPawnIO）
-    let temp_dir = std::env::temp_dir().join("LunathBox_PawnIO");
+    let temp_dir = crate::app_paths::sub("PawnIO-setup");
     let _ = std::fs::create_dir_all(&temp_dir);
     let temp_exe = temp_dir.join("PawnIO_setup.exe");
 

@@ -215,7 +215,7 @@ pub async fn download_icc_tools(window: Window) -> Result<String, String> {
         .map_err(|e| format!("下载滤镜工具包失败: {}", e))?;
     let total = response.content_length().unwrap_or(0);
 
-    let tmp_zip = std::env::temp_dir().join(format!("lunathbox_icc_tools_{}.zip", uuid::Uuid::new_v4()));
+    let tmp_zip = crate::app_paths::safe_temp_dir().join(format!("lunathbox_icc_tools_{}.zip", uuid::Uuid::new_v4()));
     let _ = fs::remove_file(&tmp_zip);
     let mut file = fs::File::create(&tmp_zip).map_err(|e| format!("创建临时文件失败: {}", e))?;
     {

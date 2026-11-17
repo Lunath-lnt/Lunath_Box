@@ -592,6 +592,10 @@ pub fn start_uninstall() -> Result<UninstallProgress, String> {
 
     // 1b. 删除用户数据目录
     delete_user_data_dirs(&mut failures);
+    // 1c. 清理散落在 TEMP 与各盘根的本产品临时件/缓存文件夹
+    //     （历史版本会在 TEMP 建 LunathBox_PawnIO/LunathBox-qishui，在盘根建
+    //     LunathBoxTemp；TEMP 未设置时甚至直接落盘根。按产品名前缀精确匹配删除）
+    cleanup_stray_cache(&mut failures);
 
     // 2. 删除开机自启：计划任务 LunathBox + 启动文件夹快捷方式
     remove_scheduled_task(&mut failures);
@@ -653,7 +657,15 @@ pub fn self_delete() -> Result<(), String> {
     // 删除目标同样以注册表安装目录为准（此时 lunathbox.exe 已被清除，仅做关键目录护栏）
     let install_dir = resolve_install_dir(false)?;
 
-    let temp_dir = std::env::temp_dir();
+    let temp_dir = if is_drive_root(&std::env::temp_dir()) {
+        // TEMP 未设置时 std::env::temp_dir() 会回落盘根，兜到用户数据目录防乱建
+        PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_else(|_| ".".into()))
+            .join("LunathBox")
+            .join("temp")
+    } else {
+        std::env::temp_dir()
+    };
+    let _ = fs::create_dir_all(&temp_dir);
     let vbs_path = temp_dir.join("lunathbox_cleanup.vbs");
 
     let exe_str = exe_path.display().to_string();
@@ -757,6 +769,63 @@ fn delete_user_data_dirs(failures: &mut Vec<String>) {
             if let Err(e) = fs::remove_dir_all(p) {
                 failures.push(format!("删除用户数据目录 {} 失败: {}", p.display(), e));
             }
+        }
+    }
+}
+
+/// 判断路径是否是盘根（`C:\`、`D:/` 这类两字符盘根）。
+fn is_drive_root(p: &Path) -> bool {
+    let s = p.to_string_lossy();
+    let s = s.trim_end_matches(['\\', '/']);
+    let mut chars = s.chars();
+    matches!(
+        (chars.next(), chars.next(), chars.next()),
+        (Some(drive), Some(':'), None) if drive.is_ascii_alphabetic()
+    )
+}
+
+/// 清理散落在 TEMP 与各盘根的本产品临时件/缓存（文件与文件夹）。
+/// 只按产品名前缀（`lunathbox`，大小写不敏感）精确匹配，绝不误删他人物品；
+/// 路径再过 `is_critical_dir` 护栏（盘根/系统目录本身不删）。
+fn cleanup_stray_cache(failures: &mut Vec<String>) {
+    fn is_ours(name: &str) -> bool {
+        name.to_ascii_lowercase().starts_with("lunathbox")
+    }
+    fn sweep_dir(dir: &Path, failures: &mut Vec<String>) {
+        let Ok(entries) = fs::read_dir(dir) else { return };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+                continue;
+            };
+            if !is_ours(&name) || is_critical_dir(&path) {
+                continue;
+            }
+            let result = if path.is_dir() {
+                fs::remove_dir_all(&path)
+            } else {
+                fs::remove_file(&path)
+            };
+            if let Err(e) = result {
+                failures.push(format!("删除临时残留 {} 失败: {}", path.display(), e));
+            }
+        }
+    }
+
+    // TEMP/TMP 两个变量都扫（历史版本经 std::env::temp_dir() 写入）
+    for var in ["TEMP", "TMP"] {
+        if let Ok(v) = std::env::var(var) {
+            let p = PathBuf::from(v);
+            if p.is_dir() && !is_drive_root(&p) {
+                sweep_dir(&p, failures);
+            }
+        }
+    }
+    // 各盘根：LunathBoxTemp（磁盘测试）与 TEMP 未设置时回落盘根的散件
+    for letter in 'C'..='Z' {
+        let root = PathBuf::from(format!(r"{}:\", letter));
+        if root.exists() {
+            sweep_dir(&root, failures);
         }
     }
 }

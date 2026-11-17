@@ -226,6 +226,9 @@ pub async fn clear_data(app: tauri::AppHandle) -> Result<u64, String> {
 /// 此时句柄已释放），最后启动新进程，从而彻底清除残留数据。
 #[tauri::command]
 pub fn restart_app(app: tauri::AppHandle) -> Result<(), String> {
+    // 先停桥释放 5212 监听句柄：否则重启脚本派生的新实例会继承旧句柄，
+    // 端口被"孤儿监听"钉死、新实例桥绑定失败、扩展失联
+    crate::bridge_server::shutdown_for_restart();
     let exe = std::env::current_exe().map_err(|e| format!("获取当前程序路径失败: {}", e))?;
     let old_pid = std::process::id();
     let exe_path = exe.to_string_lossy().replace('\'', "''");

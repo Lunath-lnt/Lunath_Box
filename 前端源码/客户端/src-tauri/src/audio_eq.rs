@@ -744,7 +744,7 @@ pub async fn start_eq_engine(_app: AppHandle, device_name: Option<String>) -> Re
         } else {
             log::info!("[eq] Using user-selected physical device: '{}'", name);
             // 将用户选择的设备写入临时文件，供停止时恢复默认设备
-            let prev_file = std::env::temp_dir().join("lunathbox_eq_prev_device.txt");
+            let prev_file = crate::app_paths::safe_temp_dir().join("lunathbox_eq_prev_device.txt");
             let _ = fs::write(&prev_file, &name);
             name
         }
@@ -769,7 +769,7 @@ pub async fn start_eq_engine(_app: AppHandle, device_name: Option<String>) -> Re
                 log::info!("[eq] Restoring audio device to: {}", physical_device_name);
                 restore_default_audio_device(&physical_device_name);
             }
-            let _ = fs::remove_file(std::env::temp_dir().join("lunathbox_eq_prev_device.txt"));
+            let _ = fs::remove_file(crate::app_paths::safe_temp_dir().join("lunathbox_eq_prev_device.txt"));
             return Err(e);
         }
     };
@@ -937,7 +937,7 @@ fn switch_default_audio_to_fxsound() -> Result<String, String> {
         log::info!("[audio_switch] Switched default device to FxSound");
 
         // 保存前一个设备名到文件（Rust 原生写入，UTF-8 无 BOM）
-        let prev_file = std::env::temp_dir().join("lunathbox_eq_prev_device.txt");
+        let prev_file = crate::app_paths::safe_temp_dir().join("lunathbox_eq_prev_device.txt");
         let _ = fs::write(&prev_file, &prev_name);
 
         Ok(format!("PREV:{}", prev_name))
@@ -1042,7 +1042,7 @@ pub fn stop_eq_engine() -> Result<(), String> {
     }
 
     // 恢复原始默认音频设备
-    let prev_file = std::env::temp_dir().join("lunathbox_eq_prev_device.txt");
+    let prev_file = crate::app_paths::safe_temp_dir().join("lunathbox_eq_prev_device.txt");
     match fs::read_to_string(&prev_file) {
         Ok(raw) => {
             let prev_name = raw.trim_start_matches('\u{FEFF}').trim().to_string();

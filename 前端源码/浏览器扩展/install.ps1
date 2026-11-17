@@ -35,6 +35,27 @@ function PutExt($rootPath){
   $read=(Get-ItemProperty -Path $key).path
   if($read -eq $crxStable){ return '已注册' } else { return '写入异常' }
 }
+# ---- 共享扩展优先（2026-11-17 与下载器侧协作约定）----
+# 同一个扩展（Lunath_Download_Expand）同时服务 Box 与下载器、下载器侧优先；
+# 若共享扩展已安装则不再写旧 ID 注册表，避免浏览器里两份扩展双重接管。
+$shared=$false
+if(Test-Path (Join-Path $env:LOCALAPPDATA 'LunathDownloadTool')){ $shared=$true }
+if(-not $shared){
+  foreach($r in @('HKCU:\Software\Microsoft\Edge\Extensions','HKCU:\Software\Google\Chrome\Extensions','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Edge\Extensions','HKLM:\SOFTWARE\WOW6432Node\Google\Chrome\Extensions')){
+    if($shared){ break }
+    if(-not (Test-Path $r)){ continue }
+    foreach($k in (Get-ChildItem $r -ErrorAction SilentlyContinue)){
+      $p=(Get-ItemProperty -Path $k.PSPath -Name path -ErrorAction SilentlyContinue).path
+      if($p -and ($p -match 'Lunath_Download_Expand|lunathdownloadtool')){ $shared=$true; break }
+    }
+  }
+}
+if($shared){
+  Write-Host '检测到共享扩展 Lunath_Download_Expand（下载器侧）已安装。'
+  Write-Host '按协作约定跳过旧 ID 注册（避免双扩展双重接管）；商店版上线后本脚本统一改指商店 ID。'
+  Read-Host '按回车退出'
+  exit 0
+}
 # ---- 0/3 稳定路径：拷贝到 %LOCALAPPDATA%\LunathBox\extension\ ----
 $src=Join-Path $PSScriptRoot $crxName
 if(-not (Test-Path $src)){
