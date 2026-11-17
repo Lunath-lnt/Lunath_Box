@@ -5,10 +5,10 @@
 
 ## v13.0.1 · 2026-11-17
 
-> 下载：备用 https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.0.1/Lunath_Box_13.0.1.exe ｜ 安装包 67,646,464 字节 ｜ 主链上传后回填
-> 构建记录：2026-11-17 13:40 CST ｜ 目录 D:\AI_Workspace\Lunath_Box_v13.0.1 ｜ git bb1986b + 328 未提交变更 ｜ run-build.ps1 → build-release.ps1 ｜ payload 双端 SHA 一致
+> 下载：备用 https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.0.1/Lunath_Box_13.0.1.exe ｜ 安装包 67,628,032 字节 ｜ 主链上传后回填
+> 构建记录：2026-11-17 18:09 CST ｜ 目录 D:\AI_Workspace\Lunath_Box_v13.0.1 ｜ git cee2ef6（扩展根因#4修复）｜ run-build.ps1 → build-release.ps1 ｜ payload 双端 SHA 一致（53AF1630…AA15）｜ verify-package 4/4 PASS（SHA256 04B4EA17…804B）
 
-- **修复** 浏览器扩展安装四问题的根因（无法安装 / 报不安全 / 无法接管下载 / 无法云更新）：改用浏览器企业策略 ExtensionInstallForcelist 强制安装（扩展 ID 固定 edmkffcbijnhfjanpnnpifdgfkfgbini），扩展包与更新清单自托管官网（CRX3 内嵌 manifest key 保持 ID 稳定），安装即写白名单并回读真实启用状态。
+- **修复** 浏览器扩展安装四问题的根因（无法安装 / 报不安全 / 无法接管下载 / 无法云更新）：安装脚本注册表改「仅缺失时创建」防 New-Item 清值假写；外部安装注册表改写具名值 path/version 并先把 CRX 拷稳定路径 %LOCALAPPDATA%\LunathBox\extension\（默认值无效，装载器只认具名值）；/extension.xml 补 nginx location（404→200/291B）；文案改指 edge://extensions 手动启用；商店提审包备齐待上架＝静默免点击根本解（详见 release-notes「扩展安装修复」）。
 - **修复** 官网与演示站悬停时浏览器状态栏暴露链接地址：hidden-links.js 增加运行时 href 变更观察，演示站 SPA 加装链接盾（跳转全程不显示 URL），全站 8 个页面缓存号同步 v3。
 - **修复** 官网可见链接带 :8445 端口（8 处，含 canonical 与分享地址），统一为 https://lunath.top/ 标准地址。
 - **修复** 官网「新境」两张入口卡死锚点：官网版指向 love.html、程序版指向 love.html?mode=app，并实现程序版形态（不挂官网导航与悬浮条，只留核心体验）。
@@ -26,6 +26,8 @@
 - **修复** 官网首页引用的 5 张首屏图（assets/shots/）从未进源码仓库，克隆或重装官网即缺图：按现网哈希补回源码树与交付镜像。
 - **优化** 界面全面自适应：770 余处固定尺寸改为可伸缩（rem/clamp/min/百分比），全部字号随字号档缩放，弹窗与浮层高度按视口封顶；窗口变窄不溢出、不错位，默认字号下当前观感逐像素不变。
 - **优化** 浏览器扩展整理开源：扩展源码、CRX、安装脚本与说明归入「前端源码/浏览器扩展」单目录，带最小权限与桥接协议说明。
+- **新增** 浏览器扩展商店提审包（商店 ZIP 无 key/店标 300×300/三档截图/上架说明含上架后 ID 回填清单/中英文案/隐私政策），商店上架为静默免点击根本解。
+- **修复** 安装器验收脚本 verify-package.ps1 在中文路径下失败（PS 5.1 按 GBK 解码 node 的 UTF-8 JSON 输出，中文路径 mojibake 破坏 JSON 转义）：捕获前切 UTF-8、用后还原。
 
 ## v13.0.0 · 2026-11-16-2
 

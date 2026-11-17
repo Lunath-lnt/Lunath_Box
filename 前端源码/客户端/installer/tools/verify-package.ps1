@@ -37,7 +37,15 @@ Write-Output '== [2/4] 自解压结构 (内嵌 payload.zip) =='
 $node = (Get-Command node -ErrorAction SilentlyContinue).Source
 if (-not $node) { $node = 'C:\Program Files\nodejs\node.exe' }
 $zipOut = Join-Path $WorkDir 'payload-embedded.zip'
-$raw = & $node (Join-Path $tools 'extract-embedded-payload.mjs') $InstallerExe --out $zipOut
+# node 按 UTF-8 输出 JSON，PS 5.1 默认按控制台代码页(GBK)解码，中文路径会变 mojibake
+# 并破坏 JSON 转义序列（ConvertFrom-Json 报"无法识别的转义序列"）。捕获前切 UTF-8。
+$prevEnc = [Console]::OutputEncoding
+try {
+    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+    $raw = & $node (Join-Path $tools 'extract-embedded-payload.mjs') $InstallerExe --out $zipOut
+} finally {
+    [Console]::OutputEncoding = $prevEnc
+}
 Write-Output ('   ' + ($raw -join ' '))
 $info = $raw | ConvertFrom-Json
 if (-not $info.ok) { $fail += 'exe 里没有内嵌 payload.zip(不是自解压安装器)' }
