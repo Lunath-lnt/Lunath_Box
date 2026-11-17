@@ -5,9 +5,11 @@
 
 ## v13.0.1 · 2026-11-17
 
-> 下载：备用 https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.0.1/Lunath_Box_13.0.1.exe ｜ 安装包 67,907,072 字节 ｜ 主链上传后回填
-> 构建记录：2026-11-17 21:02 CST ｜ 目录 D:\AI_Workspace\Lunath_Box_v13.0.1 ｜ git 2a10b89（端口幽灵/盘根收口/卸载补漏/桥补丁/注册闸）｜ run-build.ps1 → build-release.ps1 ｜ payload 双端 SHA 一致（99D8EF89…2BE4）｜ verify-package 4/4 PASS（SHA256 D071BA4B…2767）
+> 下载：备用 https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.0.1/Lunath_Box_13.0.1.exe ｜ 安装包 67,700,224 字节 ｜ 主链上传后回填
+> 构建记录：2026-11-18 02:23 CST ｜ 目录 D:\AI_Workspace\Lunath_Box_v13.0.1 ｜ git 3faf118（共享扩展 Lunath_Download_Expand 适配）｜ run-build.ps1 → build-release.ps1 ｜ payload 双端 SHA 一致（00001BAB…03A8）｜ verify-package 4/4 PASS（SHA256 A060038C…3CBEE7）
 
+- **新增** 共享扩展 Lunath_Download_Expand 安装适配（与 Lunath Download Tool 同一个包、同一机器密钥、同一扩展 ID）：桌面端就位时自动完成「机器 RSA 密钥（双端共用 %APPDATA%\LunathDownloadTool\extension-key.bin）→ CRX3 打包签名 → 外部安装注册表具名值注册」，下载器侧已装则让位不重复注册；共享扩展就位后自动清理旧 1.2.1 扩展的注册残留（防双扩展双重接管）；上架商店后改指商店 ID。
+- **新增** 傻瓜安装包（商店审核期过渡方案）：`发布版\浏览器扩展\傻瓜安装包\` 内含解压好的扩展目录＋手把手教程（开发人员模式→加载已解压缩的扩展，逐屏配文）＋一键打开扩展页脚本。
 - **修复** 自重启后桥端口被孤儿句柄钉死（扩展失联）：桥监听句柄禁止子进程继承（SetHandleInformation）＋restart_app / webview-guard 自重启前显式停桥；实测杀主进程后 5212 立即可绑。
 - **修复** 临时文件/夹在 TEMP 未设置时回落盘根（C 盘根目录出现 lunathbox* 散件）：新增 app_paths 收口——常驻缓存（PawnIO 驱动安装包、汽水音乐临时件）进 %LOCALAPPDATA%\LunathBox\，临时文件安全回落绝不落盘根；磁盘测试盘根 LunathBoxTemp 只建自删。
 - **修复** 卸载残留覆盖不到散件：卸载器新增 %TEMP%/%TMP% 与全盘根 lunathbox* 名前缀文件/文件夹清理（关键目录护栏防误删），与用户数据四目录整删并轨。
