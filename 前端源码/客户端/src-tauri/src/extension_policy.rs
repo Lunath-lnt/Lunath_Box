@@ -1,22 +1,27 @@
 //! 浏览器扩展授权（Edge / Chrome 系）
 //!
-//! 解决的问题：扩展不是从应用商店装的（解压加载或注册表外部安装），
-//! Edge/Chrome 会把它标成"不是来自任何已知来源"并禁用，重启后还会再次禁用。
+//! 解决的问题：扩展不是从应用商店装的（外部安装注册表装载），Edge 会把
+//! 它标成"来自其他商店"并默认禁用（DISABLE_EXTERNAL_EXTENSION）。
 //!
-//! 三件武器：
-//! 1. `ExtensionInstallForcelist`（用户级策略）：浏览器启动时按更新地址
-//!    静默安装并强制启用本扩展，同时接管后续自动更新 —— 这是唯一在新版
-//!    Edge/Chrome 上稳定生效的非商店安装通道（拖入 crx、外部安装注册表
-//!    在 Chrome 75+/127+ 已分别被限制或移除）。
-//! 2. `ExtensionInstallAllowlist`（用户级策略）：把扩展 ID 加进白名单后，
-//!    浏览器把它当作"管理员允许的扩展"，不再因来源不明禁用。
-//! 3. `Extensions\<id>` 外部安装注册表：把 crx 注册成"来自其他源"的扩展，
-//!    浏览器启动时自动装载（老通道，仅 Edge/Chrome 保留作兜底）。
+//! 三条通道（2026-11-17 在 Edge 157 / WORKGROUP 消费级 Windows 实测）：
+//! 1. `Extensions\<id>` 外部安装注册表（消费机安装主通道）：键下写
+//!    **具名值 `path`**（指向 crx 绝对路径）与 `version`，浏览器启动时
+//!    自动解包装载。写默认值无效 —— loader 只认具名值 path/version
+//!    （external_registry_loader_win.cc 的 "Missing value path" 即此）。
+//!    装载后"已安装但被禁用"，需用户在 edge://extensions 点一次"启用"。
+//! 2. `ExtensionInstallForcelist`（用户级策略）：静默安装+强制启用+自动
+//!    更新通道；但非域（WORKGROUP）Windows 上浏览器只强制安装微软商店
+//!    在列的扩展，店外 ID 不生效；域环境/MDM 下完整生效。
+//! 3. `ExtensionInstallAllowlist`（用户级策略）：信任白名单，兜底防
+//!    "来源不明"禁用；非域机上不能覆盖 DISABLE_EXTERNAL_EXTENSION。
+//!
+//! 根本解（静默免点击）：Edge Add-ons 商店上架后走商店分发 —— 商店安装
+//! 自动启用、自动更新、无需私钥。提审包见 浏览器扩展\商店提审包\。
 //!
 //! 扩展 ID 是稳定值：manifest.json 里写死了公钥（key 字段），无论在
 //! 哪台机器、哪个路径加载，ID 都不变 —— 白名单才有效。
 //!
-//! 全部只写 HKCU（当前用户策略），不动 HKLM，不碰系统级配置。
+//! 应用侧全部只写 HKCU（当前用户策略），不动 HKLM，不碰系统级配置。
 
 use serde::Serialize;
 
@@ -398,8 +403,31 @@ pub fn policy_fix() -> Result<Vec<String>, String> {
     }
 }
 
+/// 把 crx 拷贝到 %LOCALAPPDATA%\LunathBox\extension\ 稳定路径并返回之。
+/// 注册表 path 必须长期有效：下载目录里的包可能被用户删掉，删除后浏览器
+/// 下次启动会因文件缺失卸载扩展，所以注册的永远是稳定目录里的副本。
+#[cfg(windows)]
+fn stable_crx_copy(src: &std::path::Path) -> Result<std::path::PathBuf, String> {
+    let file_name = src
+        .file_name()
+        .ok_or_else(|| "扩展包路径缺少文件名".to_string())?;
+    let base = dirs::data_local_dir().ok_or_else(|| "无法定位 %LOCALAPPDATA%".to_string())?;
+    let dir = base.join("LunathBox").join("extension");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("创建稳定目录失败: {}", e))?;
+    let dst = dir.join(file_name);
+    let same = std::fs::read(&dst)
+        .map(|d| Some(d) == std::fs::read(src).ok())
+        .unwrap_or(false);
+    if !same {
+        std::fs::copy(src, &dst).map_err(|e| format!("拷贝扩展包到稳定目录失败: {}", e))?;
+        log::info!("[ext-policy] 扩展包已拷贝到稳定路径 {}", dst.display());
+    }
+    Ok(dst)
+}
+
 /// 把扩展 crx 注册到 Edge/Chrome 的外部安装注册表（启动时自动装载）。
-/// crx_path 必须存在；version 用于展示一致性校验。
+/// crx_path 必须存在；先拷贝到稳定路径再注册（见 stable_crx_copy），
+/// version 写入注册表具名值供浏览器读取。
 pub fn register_install(crx_path: &str, version: &str) -> Result<Vec<String>, String> {
     #[cfg(windows)]
     {
@@ -407,14 +435,17 @@ pub fn register_install(crx_path: &str, version: &str) -> Result<Vec<String>, St
         if !path.is_file() {
             return Err(format!("扩展包不存在：{}", crx_path));
         }
+        let stable = stable_crx_copy(path)?;
+        let stable_str = stable.to_string_lossy().to_string();
         let mut done = Vec::new();
         for (name, root) in EXTERNAL_INSTALL_ROOTS.iter() {
-            external_register_one(root, crx_path, version)?;
+            external_register_one(root, &stable_str, version)?;
             done.push(name.to_string());
         }
-        // 全部浏览器补策略：Forcelist（静默安装+强制启用+自动更新，新版浏览器
-        // 唯一稳定通道）+ Allowlist（防"来源不明"禁用）。写策略失败不算安装
-        // 失败（外部注册表已生效），只记日志，真实结果由回读决定。
+        // 策略补写：Forcelist（域/MDM 环境静默安装+强制启用+自动更新）+
+        // Allowlist（信任白名单）。非域消费机的安装主通道是上面的外部安装
+        // 注册表；策略写失败不算安装失败（注册表已生效），只记日志，真实
+        // 结果由回读决定。
         for (name, policy_root) in POLICY_ROOTS.iter() {
             if let Err(e) = forcelist_ensure_one(policy_root) {
                 log::warn!("[ext-policy] {} 强制安装策略写入失败: {}", name, e);

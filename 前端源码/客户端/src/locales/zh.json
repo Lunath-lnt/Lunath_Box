@@ -2789,7 +2789,7 @@
       "installVerifyFailed": "扩展包校验未通过，已中止安装",
       "installVerifyMissing": "服务器未提供校验值，已中止安装",
       "installNotDetected": "安装已注册，但未读到扩展，请重启浏览器后重试",
-      "installDisabled": "已安装但被浏览器禁用，请点上方「一键修复授权」",
+      "installDisabled": "已安装但被浏览器禁用：请打开 edge://extensions（Chrome 是 chrome://extensions），找到「Lunath Box 下载加速器」点「启用」；商店上架后此步自动完成",
       "installDone": "已安装到浏览器，重新打开浏览器后生效",
       "installFailed": "安装失败，请稍后重试",
       "refresh": "刷新",

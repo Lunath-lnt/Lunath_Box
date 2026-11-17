@@ -2811,7 +2811,7 @@
       "installVerifyFailed": "Package verification failed; installation aborted",
       "installVerifyMissing": "The server provided no checksum; installation aborted",
       "installNotDetected": "Install registered, but the extension was not detected; restart the browser and retry",
-      "installDisabled": "Installed but disabled by the browser; use the authorization fix above",
+      "installDisabled": "Installed but disabled: open edge://extensions (chrome://extensions for Chrome), find 'Lunath Box Download Accelerator' and click Enable; automatic once listed in the store",
       "installDone": "Installed in the browser; restart the browser to take effect",
       "installFailed": "Installation failed, please try again later",
       "refresh": "Refresh",
