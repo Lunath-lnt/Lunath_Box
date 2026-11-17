@@ -5,9 +5,14 @@
 
 ## v13.0.1 · 2026-11-17
 
-> 下载：备用 https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.0.1/Lunath_Box_13.0.1.exe ｜ 安装包 67,628,032 字节 ｜ 主链上传后回填
-> 构建记录：2026-11-17 18:09 CST ｜ 目录 D:\AI_Workspace\Lunath_Box_v13.0.1 ｜ git cee2ef6（扩展根因#4修复）｜ run-build.ps1 → build-release.ps1 ｜ payload 双端 SHA 一致（53AF1630…AA15）｜ verify-package 4/4 PASS（SHA256 04B4EA17…804B）
+> 下载：备用 https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.0.1/Lunath_Box_13.0.1.exe ｜ 安装包 67,907,072 字节 ｜ 主链上传后回填
+> 构建记录：2026-11-17 21:02 CST ｜ 目录 D:\AI_Workspace\Lunath_Box_v13.0.1 ｜ git 2a10b89（端口幽灵/盘根收口/卸载补漏/桥补丁/注册闸）｜ run-build.ps1 → build-release.ps1 ｜ payload 双端 SHA 一致（99D8EF89…2BE4）｜ verify-package 4/4 PASS（SHA256 D071BA4B…2767）
 
+- **修复** 自重启后桥端口被孤儿句柄钉死（扩展失联）：桥监听句柄禁止子进程继承（SetHandleInformation）＋restart_app / webview-guard 自重启前显式停桥；实测杀主进程后 5212 立即可绑。
+- **修复** 临时文件/夹在 TEMP 未设置时回落盘根（C 盘根目录出现 lunathbox* 散件）：新增 app_paths 收口——常驻缓存（PawnIO 驱动安装包、汽水音乐临时件）进 %LOCALAPPDATA%\LunathBox\，临时文件安全回落绝不落盘根；磁盘测试盘根 LunathBoxTemp 只建自删。
+- **修复** 卸载残留覆盖不到散件：卸载器新增 %TEMP%/%TMP% 与全盘根 lunathbox* 名前缀文件/文件夹清理（关键目录护栏防误删），与用户数据四目录整删并轨。
+- **修复** 共享扩展（Lunath_Download_Expand，下载器侧）与旧扩展双装双重接管风险：桌面端自动注册与 install.ps1 均加「共享扩展在册即跳过旧 ID」闸，同一下载不再被接管两次（协作约定：同一扩展服务两产品、下载器侧优先）。
+- **新增** 桥协议对共享扩展的两处配套：GET /version 增 product=LunathBox 字段（多桥并存时扩展按 product 优先级选择）、GET /extension/config 返回 {"enabled"}（settings.json extension_takeover_enabled，扩展每分钟同步接管开关）。
 - **修复** 浏览器扩展安装四问题的根因（无法安装 / 报不安全 / 无法接管下载 / 无法云更新）：安装脚本注册表改「仅缺失时创建」防 New-Item 清值假写；外部安装注册表改写具名值 path/version 并先把 CRX 拷稳定路径 %LOCALAPPDATA%\LunathBox\extension\（默认值无效，装载器只认具名值）；/extension.xml 补 nginx location（404→200/291B）；文案改指 edge://extensions 手动启用；商店提审包备齐待上架＝静默免点击根本解（详见 release-notes「扩展安装修复」）。
 - **修复** 官网与演示站悬停时浏览器状态栏暴露链接地址：hidden-links.js 增加运行时 href 变更观察，演示站 SPA 加装链接盾（跳转全程不显示 URL），全站 8 个页面缓存号同步 v3。
 - **修复** 官网可见链接带 :8445 端口（8 处，含 canonical 与分享地址），统一为 https://lunath.top/ 标准地址。

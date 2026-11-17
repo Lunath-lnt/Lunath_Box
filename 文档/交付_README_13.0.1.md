@@ -14,7 +14,7 @@
 | 备用 | https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.0.1/Lunath_Box_13.0.1.exe （需先建 v13.0.1 Release 并上传） |
 | 官网下载页 | https://lunath.top:8445/download.html （主链 10 秒不可达自动切备用） |
 
-安装包本地副本 `发布版/Lunath_Box_13.0.1.exe`（67,628,032 字节，sha256 见 `发布版/SHA256_13.0.1.txt`）。
+安装包本地副本 `发布版/Lunath_Box_13.0.1.exe`（67,907,072 字节，sha256 见 `发布版/SHA256_13.0.1.txt`）。
 服务器上传与云端配置（downloads.json / changelog.json / extension.json）尚未执行，草案见 `发布版/云端配置草案_13.0.1/`。
 
 ## 目录
