@@ -1,15 +1,14 @@
 "use client";
 
-import { Switch, useColorModeValue } from "@chakra-ui/react";
+import { Switch, useColorModeValue, type SwitchProps } from "@chakra-ui/react";
 import { useThemeColor } from "@/contexts/theme-color-context";
 
-interface ThemeSwitchProps {
+type ThemeSwitchProps = SwitchProps & {
   size?: "sm" | "md" | "lg";
   isChecked?: boolean;
   onChange?: (event: React.ChangeEvent<HTMLInputElement>) => void;
   isDisabled?: boolean;
-  [key: string]: any;
-}
+};
 
 export function ThemeSwitch({ size = "md", isChecked, onChange, isDisabled, ...props }: ThemeSwitchProps) {
   const { getActiveColor } = useThemeColor();

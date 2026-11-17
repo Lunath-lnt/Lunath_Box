@@ -22,7 +22,7 @@ pub async fn optimize_ace_processes() -> Result<AceOptimizeResult, String> {
     let mut system = System::new();
     system.refresh_processes();
 
-    for (_, process) in system.processes() {
+    for process in system.processes().values() {
         let name = process.name().to_string();
         let name_lower = name.to_lowercase();
         if ACE_PROCESS_NAMES.iter().any(|n| n.to_lowercase() == name_lower) {
@@ -73,7 +73,7 @@ pub async fn set_ace_efficiency_mode() -> Result<AceEfficiencyResult, String> {
     let mut system = System::new();
     system.refresh_processes();
 
-    for (_, process) in system.processes() {
+    for process in system.processes().values() {
         let name = process.name().to_string();
         let name_lower = name.to_lowercase();
         if ACE_PROCESS_NAMES.iter().any(|n| n.to_lowercase() == name_lower) {

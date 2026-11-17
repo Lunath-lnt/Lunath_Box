@@ -452,6 +452,7 @@ mod imp {
     }
 
     /// Ok(true) 表示用户取消
+    #[allow(clippy::too_many_arguments)]
     fn run_bench(
         dir: &Path,
         file_path: &Path,
@@ -727,6 +728,7 @@ mod imp {
     /// 顺序读写阶段（支持 1/4/8 路并发提交）。
     /// 每个线程各持一个句柄、按块序号轮转分摊，彼此写/读的区域不重叠；
     /// 主线程只负责推进度，并在超时 / 取消 / 出错时让各线程收摊。None 表示用户取消。
+    #[allow(clippy::too_many_arguments)]
     fn seq_phase(
         file_path: &Path,
         block: &[u8],
@@ -765,6 +767,8 @@ mod imp {
                         .read(true)
                         .write(true)
                         .create(true)
+                        // 显式不截断（本就是默认值）：测试文件多线程重复打开写块，保持既有语义
+                        .truncate(false)
                         .open(file_path)
                     {
                         Ok(f) => f,

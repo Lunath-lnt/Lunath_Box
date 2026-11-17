@@ -135,11 +135,11 @@ export default function AccelFloatPage() {
       >
         <HStack spacing={2} mb={idle ? 0 : 1}>
           <DownloadCloud size={14} color={totalSpeed > 0 ? themeColor : muted} />
-          <Text fontSize="13px" fontWeight="bold" color={totalSpeed > 0 ? fg : muted}>
+          <Text fontSize="0.8125rem" fontWeight="bold" color={totalSpeed > 0 ? fg : muted}>
             {idle ? t("downloadAccel.floatIdle") : formatSpeed(totalSpeed)}
           </Text>
           {!idle && (
-            <Text fontSize="11px" color={muted} ml="auto">
+            <Text fontSize="0.6875rem" color={muted} ml="auto">
               {t("downloadAccel.floatTaskCount", { count: list.length })}
             </Text>
           )}
@@ -149,7 +149,7 @@ export default function AccelFloatPage() {
             {shown.map((tk) => (
               <Box key={tk.fileName} w="100%">
                 <Text
-                  fontSize="11px"
+                  fontSize="0.6875rem"
                   color={tk.paused ? muted : fg}
                   isTruncated
                   maxW="270px"
@@ -170,7 +170,7 @@ export default function AccelFloatPage() {
               </Box>
             ))}
             {overflow > 0 && (
-              <Text fontSize="10px" color={muted}>
+              <Text fontSize="0.625rem" color={muted}>
                 +{overflow}
               </Text>
             )}

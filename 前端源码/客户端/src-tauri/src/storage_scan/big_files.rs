@@ -270,7 +270,7 @@ pub fn scan(
                 let heap = heap.into_inner().unwrap();
                 let mut results: Vec<LargeFileEntry> =
                     heap.iter().map(|item| item.0.clone()).collect();
-                results.sort_by(|a, b| b.size.cmp(&a.size));
+                results.sort_by_key(|a| std::cmp::Reverse(a.size));
                 return Ok(results);
             }
 
@@ -324,7 +324,7 @@ pub fn scan(
 
         let heap = heap.into_inner().unwrap();
         let mut results: Vec<LargeFileEntry> = heap.iter().map(|item| item.0.clone()).collect();
-        results.sort_by(|a, b| b.size.cmp(&a.size));
+        results.sort_by_key(|a| std::cmp::Reverse(a.size));
 
         log::info!(
             "大文件扫描完成: 扫描 {} 个文件, 返回 {} 项 (Top {})",

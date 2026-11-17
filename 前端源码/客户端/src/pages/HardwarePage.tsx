@@ -224,7 +224,7 @@ function StatCard({
   liquidGlassEnabled: boolean;
 }) {
   const cardContent = (
-    <Box position="relative" overflow="hidden" p={4} height="128px">
+    <Box position="relative" overflow="hidden" p={4} height="8rem">
       <VStack align="start" spacing={2} position="relative" zIndex={2}>
         <HStack spacing={2}>
           <IconComponent size={16} color={color} />
@@ -320,7 +320,7 @@ function DetailCard({
                 : "#f59e0b";
 
   const cardContent = (
-    <Box position="relative" overflow="hidden" p={4} minH="118px">
+    <Box position="relative" overflow="hidden" p={4} minH="7.375rem">
       <VStack align="start" spacing={2} position="relative" zIndex={2}>
         <HStack spacing={2} width="full">
           <IconComponent size={16} color={iconColor} />
@@ -977,11 +977,11 @@ export default function HardwarePage() {
                 <MenuList
                   bg={cardBg}
                   borderColor={btnBorderColor}
-                  minW="220px"
-                  maxW="360px"
+                  minW="min(13.75rem, 100%)"
+                  maxW="min(22.5rem, 100%)"
                   zIndex={9999}
                   overflowY="auto"
-                  maxH="240px"
+                  maxH="min(15rem, 50vh)"
                 >
                   {gpuSensors.map((gpu, i) => (
                     <MenuItem

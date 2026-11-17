@@ -228,11 +228,42 @@ pub fn get_overlay_shortcut_id() -> u32 {
     OVERLAY_SHORTCUT_ID.load(Ordering::SeqCst)
 }
 
+/// Win 系修饰键别名（大小写不敏感）：Windows 语义上 Win 键就是 Super/MOD_WIN
+fn is_win_alias(token: &str) -> bool {
+    token.eq_ignore_ascii_case("win")
+        || token.eq_ignore_ascii_case("meta")
+        || token.eq_ignore_ascii_case("lwin")
+        || token.eq_ignore_ascii_case("rwin")
+}
+
+/// 归一化快捷键串里的 Win 系修饰键别名（Win/Meta/LWin/RWin → Super）。
+/// global-hotkey 的解析器只认 Ctrl/Alt/Shift/Command/Cmd/Super 等修饰词，
+/// "Win" 不在其列；但 Win 键注册到 RegisterHotKey 就是 MOD_WIN（= Super），
+/// 直接判"格式无效"会误伤合法输入。无别名的输入原样返回，避免破坏边角输入。
+fn normalize_shortcut(shortcut: &str) -> String {
+    let tokens: Vec<&str> = shortcut.split('+').map(str::trim).collect();
+    if !tokens.iter().any(|t| is_win_alias(t)) {
+        return shortcut.to_string();
+    }
+    tokens
+        .into_iter()
+        .map(|t| if is_win_alias(t) { "Super" } else { t })
+        .collect::<Vec<_>>()
+        .join("+")
+}
+
+/// 解析快捷键字符串为 Shortcut（id 计算、注册、错误提示共用同一套解析规则，
+/// Win 系别名先归一化）。解析失败返回 Err，调用方据此把 id 归零或给出准确的错误信息。
+fn parse_shortcut(shortcut: &str) -> Result<tauri_plugin_global_shortcut::Shortcut, String> {
+    tauri_plugin_global_shortcut::Shortcut::from_str(&normalize_shortcut(shortcut))
+        .map_err(|e| e.to_string())
+}
+
 fn set_overlay_shortcut(shortcut: &str) {
     *OVERLAY_SHORTCUT.lock().unwrap() = Some(shortcut.to_string());
-    if let Ok(hotkey) = tauri_plugin_global_shortcut::Shortcut::from_str(shortcut) {
-        OVERLAY_SHORTCUT_ID.store(hotkey.id(), Ordering::SeqCst);
-    }
+    // 解析失败/清空时必须把 id 归零：残留旧 id 会让快捷键事件误派发到已换绑/解绑的功能
+    let id = parse_shortcut(shortcut).map(|h| h.id()).unwrap_or(0);
+    OVERLAY_SHORTCUT_ID.store(id, Ordering::SeqCst);
 }
 
 pub fn init_crosshair(app_handle: &tauri::AppHandle, shortcut: &str) -> Result<(), String> {
@@ -312,9 +343,9 @@ pub fn get_crosshair_shortcut_id() -> u32 {
 
 fn set_crosshair_shortcut(shortcut: &str) {
     *CROSSHAIR_SHORTCUT.lock().unwrap() = Some(shortcut.to_string());
-    if let Ok(hotkey) = tauri_plugin_global_shortcut::Shortcut::from_str(shortcut) {
-        CROSSHAIR_SHORTCUT_ID.store(hotkey.id(), Ordering::SeqCst);
-    }
+    // 解析失败/清空时必须把 id 归零：残留旧 id 会让快捷键事件误派发到已换绑/解绑的功能
+    let id = parse_shortcut(shortcut).map(|h| h.id()).unwrap_or(0);
+    CROSSHAIR_SHORTCUT_ID.store(id, Ordering::SeqCst);
 }
 
 pub fn init_filter(app_handle: &tauri::AppHandle, shortcut: &str) -> Result<(), String> {
@@ -385,9 +416,9 @@ pub fn get_filter_shortcut_id() -> u32 {
 
 fn set_filter_shortcut(shortcut: &str) {
     *FILTER_SHORTCUT.lock().unwrap() = Some(shortcut.to_string());
-    if let Ok(hotkey) = tauri_plugin_global_shortcut::Shortcut::from_str(shortcut) {
-        FILTER_SHORTCUT_ID.store(hotkey.id(), Ordering::SeqCst);
-    }
+    // 解析失败/清空时必须把 id 归零：残留旧 id 会让快捷键事件误派发到已换绑/解绑的功能
+    let id = parse_shortcut(shortcut).map(|h| h.id()).unwrap_or(0);
+    FILTER_SHORTCUT_ID.store(id, Ordering::SeqCst);
 }
 
 /// 鼠标键热键（tauri 的 global-shortcut 不支持，需用低级鼠标钩子处理）
@@ -399,19 +430,12 @@ fn is_mouse_key(shortcut: &str) -> bool {
 fn hotkey_register_error(action: &str, shortcut: &str, err: impl std::fmt::Display) -> String {
     // 鼠标键走低级钩子，不在此校验
     if !is_mouse_key(shortcut) {
-        match tauri_plugin_global_shortcut::Shortcut::from_str(shortcut) {
-            Ok(hotkey) => {
-                // Windows 的 RegisterHotKey 要求带修饰键，否则注册必然失败
-                if hotkey.mods.is_empty() {
-                    return format!(
-                        "{}失败：快捷键必须包含 Ctrl、Alt、Shift 或 Win 修饰键，请重新录制",
-                        action
-                    );
-                }
-            }
-            Err(_) => {
-                return format!("{}失败：快捷键格式无效，请重新录制", action);
-            }
+        // 归一化（Win/Meta 等别名→Super）后再判断有效性：提示语承诺 Win 是合法修饰键，
+        // 不能因为解析器不认 "Win" 就误报"格式无效"。
+        // 不再校验"必须带修饰键"：应用自身的默认连点器热键就是裸键 F8，
+        // 裸键注册成功是常态；占用/其它错误必须如实上抛，不能被误挡成格式问题。
+        if parse_shortcut(shortcut).is_err() {
+            return format!("{}失败：快捷键格式无效，请重新录制", action);
         }
     }
 
@@ -510,9 +534,9 @@ pub fn get_autoclicker_shortcut_id() -> u32 {
 
 fn set_autoclicker_shortcut(shortcut: &str) {
     *AUTOCLICKER_SHORTCUT.lock().unwrap() = Some(shortcut.to_string());
-    if let Ok(hotkey) = tauri_plugin_global_shortcut::Shortcut::from_str(shortcut) {
-        AUTOCLICKER_SHORTCUT_ID.store(hotkey.id(), Ordering::SeqCst);
-    }
+    // 解析失败/清空时必须把 id 归零：残留旧 id 会让快捷键事件误派发到已换绑/解绑的功能
+    let id = parse_shortcut(shortcut).map(|h| h.id()).unwrap_or(0);
+    AUTOCLICKER_SHORTCUT_ID.store(id, Ordering::SeqCst);
 }
 
 // ==================== 音乐控制热键（上一曲/下一曲/播放暂停） ====================
@@ -589,9 +613,9 @@ pub fn get_music_prev_shortcut_id() -> u32 {
 
 fn set_music_prev_shortcut(shortcut: &str) {
     *MUSIC_PREV_SHORTCUT.lock().unwrap() = Some(shortcut.to_string());
-    if let Ok(hotkey) = tauri_plugin_global_shortcut::Shortcut::from_str(shortcut) {
-        MUSIC_PREV_SHORTCUT_ID.store(hotkey.id(), Ordering::SeqCst);
-    }
+    // 解析失败/清空时必须把 id 归零：残留旧 id 会让快捷键事件误派发到已换绑/解绑的功能
+    let id = parse_shortcut(shortcut).map(|h| h.id()).unwrap_or(0);
+    MUSIC_PREV_SHORTCUT_ID.store(id, Ordering::SeqCst);
 }
 
 pub fn init_music_next(app_handle: &tauri::AppHandle, shortcut: &str) -> Result<(), String> {
@@ -660,9 +684,9 @@ pub fn get_music_next_shortcut_id() -> u32 {
 
 fn set_music_next_shortcut(shortcut: &str) {
     *MUSIC_NEXT_SHORTCUT.lock().unwrap() = Some(shortcut.to_string());
-    if let Ok(hotkey) = tauri_plugin_global_shortcut::Shortcut::from_str(shortcut) {
-        MUSIC_NEXT_SHORTCUT_ID.store(hotkey.id(), Ordering::SeqCst);
-    }
+    // 解析失败/清空时必须把 id 归零：残留旧 id 会让快捷键事件误派发到已换绑/解绑的功能
+    let id = parse_shortcut(shortcut).map(|h| h.id()).unwrap_or(0);
+    MUSIC_NEXT_SHORTCUT_ID.store(id, Ordering::SeqCst);
 }
 
 pub fn init_music_playpause(app_handle: &tauri::AppHandle, shortcut: &str) -> Result<(), String> {
@@ -731,9 +755,9 @@ pub fn get_music_playpause_shortcut_id() -> u32 {
 
 fn set_music_playpause_shortcut(shortcut: &str) {
     *MUSIC_PLAYPAUSE_SHORTCUT.lock().unwrap() = Some(shortcut.to_string());
-    if let Ok(hotkey) = tauri_plugin_global_shortcut::Shortcut::from_str(shortcut) {
-        MUSIC_PLAYPAUSE_SHORTCUT_ID.store(hotkey.id(), Ordering::SeqCst);
-    }
+    // 解析失败/清空时必须把 id 归零：残留旧 id 会让快捷键事件误派发到已换绑/解绑的功能
+    let id = parse_shortcut(shortcut).map(|h| h.id()).unwrap_or(0);
+    MUSIC_PLAYPAUSE_SHORTCUT_ID.store(id, Ordering::SeqCst);
 }
 
 // ==================== 桌面歌词解锁按钮显示/隐藏热键 ====================
@@ -811,9 +835,9 @@ pub fn get_lyrics_btn_toggle_shortcut_id() -> u32 {
 
 fn set_lyrics_btn_toggle_shortcut(shortcut: &str) {
     *LYRIC_BTN_TOGGLE_SHORTCUT.lock().unwrap() = Some(shortcut.to_string());
-    if let Ok(hotkey) = tauri_plugin_global_shortcut::Shortcut::from_str(shortcut) {
-        LYRIC_BTN_TOGGLE_SHORTCUT_ID.store(hotkey.id(), Ordering::SeqCst);
-    }
+    // 解析失败/清空时必须把 id 归零：残留旧 id 会让快捷键事件误派发到已换绑/解绑的功能
+    let id = parse_shortcut(shortcut).map(|h| h.id()).unwrap_or(0);
+    LYRIC_BTN_TOGGLE_SHORTCUT_ID.store(id, Ordering::SeqCst);
 }
 
 /// 触发音乐热键动作，向主窗口发送对应控制事件
@@ -891,9 +915,9 @@ pub fn get_screenshot_shortcut_id() -> u32 {
 
 fn set_screenshot_shortcut(shortcut: &str) {
     *SCREENSHOT_SHORTCUT.lock().unwrap() = Some(shortcut.to_string());
-    if let Ok(hotkey) = tauri_plugin_global_shortcut::Shortcut::from_str(shortcut) {
-        SCREENSHOT_SHORTCUT_ID.store(hotkey.id(), Ordering::SeqCst);
-    }
+    // 解析失败/清空时必须把 id 归零：残留旧 id 会让快捷键事件误派发到已换绑/解绑的功能
+    let id = parse_shortcut(shortcut).map(|h| h.id()).unwrap_or(0);
+    SCREENSHOT_SHORTCUT_ID.store(id, Ordering::SeqCst);
 }
 
 // ==================== 长截图热键 ====================
@@ -965,9 +989,9 @@ pub fn get_long_shot_shortcut_id() -> u32 {
 
 fn set_long_shot_shortcut(shortcut: &str) {
     *LONG_SHOT_SHORTCUT.lock().unwrap() = Some(shortcut.to_string());
-    if let Ok(hotkey) = tauri_plugin_global_shortcut::Shortcut::from_str(shortcut) {
-        LONG_SHOT_SHORTCUT_ID.store(hotkey.id(), Ordering::SeqCst);
-    }
+    // 解析失败/清空时必须把 id 归零：残留旧 id 会让快捷键事件误派发到已换绑/解绑的功能
+    let id = parse_shortcut(shortcut).map(|h| h.id()).unwrap_or(0);
+    LONG_SHOT_SHORTCUT_ID.store(id, Ordering::SeqCst);
 }
 
 pub fn cleanup(app_handle: &tauri::AppHandle) {
@@ -1420,8 +1444,10 @@ pub fn load_saved_hotkey(app: &tauri::AppHandle, key: &str, default: &str) -> St
         // 键存在就原样返回，空串也一样：空串是「用户主动解绑（设为未设置）」，
         // 不是「从没保存过」。旧实现把空串当未保存而回退默认值，
         // 于是每次重启「未设置」都会变回默认快捷键（用户反馈的快捷键无法设置为未设置）。
-        Some(serde_json::Value::String(s)) => s,
-        _ => default.to_string(),
+        // Win 系别名在配置入口归一化（Win/Meta/LWin/RWin → Super），
+        // 后续注册/注销/派发解析的是同一字符串，保证一致
+        Some(serde_json::Value::String(s)) => normalize_shortcut(&s),
+        _ => normalize_shortcut(default),
     }
 }
 
@@ -1440,5 +1466,292 @@ pub fn load_saved_hotkey_enabled(app: &tauri::AppHandle, key: &str, default: boo
         _ => default,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 用到进程内全局状态（总开关 / 独立开关 / 快捷键存储）的用例统一拿锁并恢复原样
+    static STATE_LOCK: Mutex<()> = Mutex::new(());
+
+    fn lock_state() -> std::sync::MutexGuard<'static, ()> {
+        STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// 作用域结束（含 panic 展开）时执行一次恢复闭包
+    struct Restore<F: FnOnce()>(Option<F>);
+    impl<F: FnOnce()> Drop for Restore<F> {
+        fn drop(&mut self) {
+            if let Some(f) = self.0.take() {
+                f();
+            }
+        }
+    }
+
+    /// 前端 hotkey-recorder.tsx（buildComboFromEvent / keyToHotkeyFormat）能产出的
+    /// token 组合必须都能被后端 Shortcut::from_str 解析，否则用户录了也绑不上
+    #[test]
+    fn frontend_combo_tokens_parse_as_shortcuts() {
+        use std::str::FromStr;
+        for combo in [
+            "Ctrl+Shift+P",
+            "Command+P",
+            "Ctrl+Command+P",
+            "Ctrl+P",
+            "Shift+F5",
+            "Ctrl+1",
+            "Ctrl+Up",
+            "Ctrl+Space",
+            "Ctrl+Escape",
+            "Ctrl+Enter",
+            "Ctrl+PageUp",
+            "Ctrl+PrintScreen",
+            "Ctrl+NumLock",
+            "Ctrl+Pause",
+            "Ctrl+ScrollLock",
+            "Ctrl+CapsLock",
+            "Ctrl+Backspace",
+            "Ctrl+Insert",
+            "Ctrl+Home",
+            "Ctrl+Minus",
+            "Ctrl+Equal",
+            "Ctrl+[",
+            "Ctrl+]",
+            "Ctrl+Backslash",
+            "Ctrl+Semicolon",
+            "Ctrl+Quote",
+            "Ctrl+Comma",
+            "Ctrl+Period",
+            "Ctrl+Slash",
+            "Ctrl+Backquote",
+        ] {
+            assert!(
+                tauri_plugin_global_shortcut::Shortcut::from_str(combo).is_ok(),
+                "前端可录制的组合键必须能被后端解析: {combo}"
+            );
+        }
+    }
+
+    /// 鼠标键（Mouse 前缀）走低级钩子，不适用键盘格式规则
+    #[test]
+    fn is_mouse_key_detects_only_mouse_prefix() {
+        assert!(is_mouse_key("Mouse1"));
+        assert!(is_mouse_key("MouseX1"));
+        assert!(!is_mouse_key("mouse1"), "前缀匹配区分大小写");
+        assert!(!is_mouse_key("Ctrl+M"));
+        assert!(!is_mouse_key(""));
+    }
+
+    /// 键盘热键没带修饰键是完全合法的（应用默认连点器热键就是裸键 F8），
+    /// 注册失败时必须透传真实原因，不能被误挡成"缺少修饰键"
+    #[test]
+    fn register_error_passes_through_bare_key_failures() {
+        let msg = hotkey_register_error("注册悬浮框热键", "F5", "注册失败");
+        assert!(msg.contains("注册悬浮框热键"), "错误应带上功能名: {msg}");
+        assert!(
+            !msg.contains("修饰键"),
+            "裸键合法，不许误报缺少修饰键: {msg}"
+        );
+        assert!(msg.contains("注册失败"), "应透传真实错误原因: {msg}");
+    }
+
+    /// 快捷键串解析不了：提示格式无效并引导重新录制
+    #[test]
+    fn register_error_explains_invalid_format() {
+        let msg = hotkey_register_error("注册悬浮框热键", "NotAKey", "注册失败");
+        assert!(msg.contains("格式无效"), "应说明格式无效: {msg}");
+        assert!(msg.contains("重新录制"), "应引导用户重新录制: {msg}");
+    }
+
+    /// 与系统里其它程序的全局热键冲突：统一翻译成「已被占用」，大小写不敏感
+    #[test]
+    fn register_error_maps_conflicts_to_occupied_message() {
+        for err in [
+            "shortcut already registered by another app",
+            "Hotkey ALREADY REGISTERED",
+            "The hotkey is in use by explorer.exe",
+        ] {
+            let msg = hotkey_register_error("注册截图热键", "Ctrl+Shift+P", err);
+            assert!(
+                msg.contains("已被其他程序占用"),
+                "冲突类错误应翻译为占用提示: {msg}"
+            );
+        }
+    }
+
+    /// 其它错误原样透传（带上功能名前缀），不吞掉底层信息
+    #[test]
+    fn register_error_passthrough_other_messages() {
+        assert_eq!(
+            hotkey_register_error("注册悬浮框热键", "Ctrl+Shift+P", "boom"),
+            "注册悬浮框热键失败：boom"
+        );
+    }
+
+    /// 鼠标键不做键盘格式校验：错误只走冲突翻译或原样透传
+    #[test]
+    fn register_error_skips_format_check_for_mouse_keys() {
+        let occupied = hotkey_register_error("注册连点器热键", "Mouse5", "shortcut already registered");
+        assert!(occupied.contains("已被其他程序占用"), "{occupied}");
+
+        let raw = hotkey_register_error("注册连点器热键", "Mouse5", "boom");
+        assert_eq!(raw, "注册连点器热键失败：boom");
+        assert!(!raw.contains("格式无效"), "鼠标键不应触发键盘格式校验: {raw}");
+    }
+
+    /// 总开关置位后读取结果一致（默认开启）
+    #[test]
+    fn master_switch_toggles_and_reads_back() {
+        let _g = lock_state();
+        let saved = is_hotkeys_enabled();
+        let _restore = Restore(Some(move || set_hotkeys_enabled(saved)));
+
+        set_hotkeys_enabled(false);
+        assert!(!is_hotkeys_enabled(), "关闭后应读到关闭");
+        set_hotkeys_enabled(true);
+        assert!(is_hotkeys_enabled(), "开启后应读到开启");
+    }
+
+    /// 独立开关默认值约定：连点器默认关闭（需用户手动开启），其余默认开启
+    #[test]
+    fn per_hotkey_switch_defaults_match_documented_contract() {
+        let _g = lock_state();
+        assert!(is_overlay_enabled());
+        assert!(is_crosshair_enabled());
+        assert!(is_filter_enabled());
+        assert!(!is_autoclicker_enabled(), "连点器热键默认关闭");
+        assert!(is_music_prev_enabled());
+        assert!(is_music_next_enabled());
+        assert!(is_music_playpause_enabled());
+        assert!(is_lyric_btn_enabled());
+        assert!(is_screenshot_enabled());
+        assert!(is_long_shot_enabled());
+    }
+
+    /// 独立开关置位后读取结果一致
+    #[test]
+    fn per_hotkey_switches_toggle_and_read_back() {
+        let _g = lock_state();
+        let saved = (
+            is_overlay_enabled(),
+            is_autoclicker_enabled(),
+            is_music_playpause_enabled(),
+        );
+        let _restore = Restore(Some(move || {
+            set_overlay_enabled(saved.0);
+            set_autoclicker_enabled(saved.1);
+            set_music_playpause_enabled(saved.2);
+        }));
+
+        set_overlay_enabled(false);
+        assert!(!is_overlay_enabled());
+        set_autoclicker_enabled(true);
+        assert!(is_autoclicker_enabled());
+        set_music_playpause_enabled(false);
+        assert!(!is_music_playpause_enabled());
+    }
+
+    /// 快捷键存储：保存后读回原串，id 同步为解析结果；换绑后 id 跟随更新
+    #[test]
+    fn shortcut_storage_round_trip_updates_id_from_parseable_shortcut() {
+        use std::str::FromStr;
+        let _g = lock_state();
+        let saved_str = get_overlay_shortcut();
+        let saved_id = get_overlay_shortcut_id();
+        let _restore = Restore(Some(move || {
+            set_overlay_shortcut(&saved_str);
+            OVERLAY_SHORTCUT_ID.store(saved_id, Ordering::SeqCst);
+        }));
+
+        set_overlay_shortcut("Ctrl+Shift+O");
+        assert_eq!(get_overlay_shortcut(), "Ctrl+Shift+O");
+        assert_eq!(
+            get_overlay_shortcut_id(),
+            tauri_plugin_global_shortcut::Shortcut::from_str("Ctrl+Shift+O")
+                .unwrap()
+                .id(),
+            "id 应与解析出的快捷键一致"
+        );
+
+        set_overlay_shortcut("Ctrl+Alt+O");
+        assert_eq!(get_overlay_shortcut(), "Ctrl+Alt+O");
+        assert_ne!(
+            get_overlay_shortcut_id(),
+            tauri_plugin_global_shortcut::Shortcut::from_str("Ctrl+Shift+O")
+                .unwrap()
+                .id(),
+            "换绑后 id 应更新"
+        );
+    }
+
+    /// 清空/无法解析的快捷键必须把 id 归零：残留旧 id 会让快捷键事件误派发到已解绑/换绑的功能
+    #[test]
+    fn clearing_or_unparseable_shortcut_resets_id_to_zero() {
+        let _g = lock_state();
+        let saved_str = get_overlay_shortcut();
+        let saved_id = get_overlay_shortcut_id();
+        let _restore = Restore(Some(move || {
+            set_overlay_shortcut(&saved_str);
+            OVERLAY_SHORTCUT_ID.store(saved_id, Ordering::SeqCst);
+        }));
+
+        set_overlay_shortcut("Ctrl+Shift+O");
+        assert_ne!(get_overlay_shortcut_id(), 0, "预置：先存一个有效 id");
+
+        set_overlay_shortcut("");
+        assert_eq!(
+            get_overlay_shortcut_id(),
+            0,
+            "清空后 id 必须归零，不能残留旧 id"
+        );
+
+        set_overlay_shortcut("NotAKey+Foo");
+        assert_eq!(get_overlay_shortcut_id(), 0, "无法解析时 id 必须归零");
+    }
+
+    /// Win 系修饰键别名归一化为 Super；无别名输入原样保留
+    #[test]
+    fn normalize_shortcut_maps_win_aliases_to_super() {
+        assert_eq!(normalize_shortcut("Win+F1"), "Super+F1");
+        assert_eq!(normalize_shortcut("meta+Shift+X"), "Super+Shift+X");
+        assert_eq!(normalize_shortcut("LWin+A"), "Super+A");
+        assert_eq!(normalize_shortcut("RWin+A"), "Super+A");
+        // 无别名的输入必须原样保留（大小写、空格、边角键名都不能被改动）
+        assert_eq!(normalize_shortcut("Ctrl+Shift+O"), "Ctrl+Shift+O");
+        assert_eq!(normalize_shortcut(""), "");
+        // 归一化后确实可解析
+        assert!(parse_shortcut("Win+F1").is_ok(), "Win 别名归一化后应可解析");
+    }
+
+    /// 注册错误判定：Win 别名/裸键都不能被误判成"格式无效"或"必须带修饰键"，
+    /// 占用等真实错误必须如实上抛；真正非法的格式仍要判出来
+    #[test]
+    fn hotkey_register_error_accepts_win_aliases_and_bare_keys() {
+        // Win 别名 + 被占用：应报"占用"而不是"格式无效"
+        let msg = hotkey_register_error("注册连点器热键", "Win+F1", "already registered");
+        assert!(!msg.contains("格式无效"), "Win 修饰键应合法: {}", msg);
+        assert!(msg.contains("已被其他程序占用"), "占用错误应如实上抛: {}", msg);
+
+        // Win 别名 + 其它错误：走透传，不误判格式
+        let msg = hotkey_register_error("注册连点器热键", "Meta+F2", "boom");
+        assert!(!msg.contains("格式无效"), "Meta 修饰键应合法: {}", msg);
+        assert!(msg.contains("boom"), "其它错误应透传原始信息: {}", msg);
+
+        // 裸键（应用默认连点器热键就是裸键 F8）+ 被占用：
+        // 不许用"必须带修饰键"误挡，占用信息必须如实上报
+        let msg = hotkey_register_error("注册连点器热键", "F8", "already registered");
+        assert!(!msg.contains("必须包含"), "裸键合法（默认热键就是 F8）: {}", msg);
+        assert!(msg.contains("已被其他程序占用"), "占用错误应如实上抛: {}", msg);
+
+        // 真正的非法格式仍然要判出来
+        let msg = hotkey_register_error("注册连点器热键", "NotAKey+Foo", "whatever");
+        assert!(msg.contains("格式无效"), "真非法仍应报格式无效: {}", msg);
+
+        // 鼠标键不走键盘校验，直接透传真实错误
+        let msg = hotkey_register_error("注册连点器热键", "MouseLeft", "already registered");
+        assert!(msg.contains("已被其他程序占用"), "鼠标键不应被键盘校验拦截: {}", msg);
+    }
+}
+
 
 

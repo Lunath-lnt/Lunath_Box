@@ -263,10 +263,10 @@ pub fn filekit_duplicates(root: String, min_mb: u64, limit: usize) -> Result<Dup
             }
         }
     }
-    groups.sort_by(|a, b| b.waste.cmp(&a.waste));
+    groups.sort_by_key(|a| std::cmp::Reverse(a.waste));
     let total_waste = groups.iter().map(|g| g.waste).sum();
     let took = groups.len();
-    groups.truncate(limit.max(10).min(400));
+    groups.truncate(limit.clamp(10, 400));
     Ok(DupReport {
         groups,
         scanned,
@@ -350,7 +350,7 @@ fn build_new_name(file_name: &str, index: u32, rule: &RenameRule) -> String {
     };
     if rule.mode == "number" {
         let n = rule.number_start + index;
-        let pad = rule.number_pad.max(1).min(9) as usize;
+        let pad = rule.number_pad.clamp(1, 9) as usize;
         base = format!("{:0width$}", n, width = pad);
     }
     let ext_out = if rule.lower_ext { ext.to_lowercase() } else { ext.to_string() };
@@ -468,7 +468,7 @@ pub fn filekit_treemap(root: String, depth: usize) -> Result<MapNode, String> {
         return Err("选的不是一个文件夹".to_string());
     }
     reset_counters();
-    let node = build_node(base, depth.max(1).min(4));
+    let node = build_node(base, depth.clamp(1, 4));
     Ok(node)
 }
 
@@ -526,7 +526,7 @@ fn build_node(path: &Path, depth: usize) -> MapNode {
                 });
             }
         }
-        sized.sort_by(|a, b| b.bytes.cmp(&a.bytes));
+        sized.sort_by_key(|a| std::cmp::Reverse(a.bytes));
         let hidden = sized.len().saturating_sub(MAP_TOP);
         let mut kept: Vec<MapNode> = sized.drain(..MAP_TOP.min(sized.len())).collect();
         for k in &mut kept {
@@ -713,12 +713,6 @@ pub fn filekit_hosts_flush() -> Result<String, String> {
 }
 
 // ---------- 通用：定位与打开 ----------
-
-#[derive(Debug, Clone, Serialize)]
-pub struct PickResult {
-    pub path: String,
-    pub size: u64,
-}
 
 /// 在资源管理器里选中某个文件，方便用户直接去看
 #[tauri::command]

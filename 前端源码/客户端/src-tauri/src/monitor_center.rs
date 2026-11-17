@@ -421,8 +421,11 @@ fn save_config(cfg: &MonitorConfig) {
     }
 }
 
+/// TCP/IP 累计统计：((发出段, 重传段), (收包, 丢弃))。
+type TcpIpCounters = (Option<(u64, u64)>, Option<(u64, u64)>);
+
 /// 读 TCP 与 IP 的累计统计。返回 ((发出段, 重传段), (收包, 丢弃))。
-fn read_tcp_ip_stats() -> (Option<(u64, u64)>, Option<(u64, u64)>) {
+fn read_tcp_ip_stats() -> TcpIpCounters {
     #[cfg(target_os = "windows")]
     unsafe {
         use windows_sys::Win32::NetworkManagement::IpHelper::{
@@ -627,7 +630,7 @@ fn tick(
 
     let mut rx = 0u64;
     let mut tx = 0u64;
-    for (_, n) in networks.list() {
+    for n in networks.list().values() {
         rx = rx.saturating_add(n.received());
         tx = tx.saturating_add(n.transmitted());
     }

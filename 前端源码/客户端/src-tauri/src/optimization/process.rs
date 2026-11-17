@@ -194,7 +194,7 @@ pub(crate) fn enable_se_debug_privilege() {
         };
         let name: Vec<u16> = "SeDebugPrivilege\0".encode_utf16().collect();
         if LookupPrivilegeValueW(std::ptr::null(), name.as_ptr(), &mut luid) != 0 {
-            let mut tp = TOKEN_PRIVILEGES {
+            let tp = TOKEN_PRIVILEGES {
                 PrivilegeCount: 1,
                 Privileges: [LUID_AND_ATTRIBUTES {
                     Luid: luid,
@@ -204,7 +204,7 @@ pub(crate) fn enable_se_debug_privilege() {
             AdjustTokenPrivileges(
                 token,
                 0,
-                &mut tp,
+                &tp,
                 0,
                 std::ptr::null_mut(),
                 std::ptr::null_mut(),
@@ -531,7 +531,7 @@ pub(crate) fn run_bcdedit_admin(args: &str) -> Result<String, String> {
     );
     
     let result = Command::new("powershell")
-        .args(&["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &ps_script])
+        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &ps_script])
         .creation_flags(CREATE_NO_WINDOW)
         .output();
 

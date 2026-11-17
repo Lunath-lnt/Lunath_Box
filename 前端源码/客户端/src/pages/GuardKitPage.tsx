@@ -346,8 +346,8 @@ export default function GuardKitPage() {
                       <Switch size="sm" isChecked={cleanOn} onChange={(e) => setCleanOn(e.target.checked)} colorScheme="blue" />
                     </HStack>
                     <HStack spacing={3} wrap="wrap">
-                      <Box minW="150px">
-                        <Text fontSize="10px" color={sub}>
+                      <Box minW="min(9.375rem, 100%)">
+                        <Text fontSize="0.625rem" color={sub}>
                           {t("guard.cleanEvery")}
                         </Text>
                         <Select size="sm" value={everyDays} onChange={(e) => setEveryDays(Number(e.target.value))}>
@@ -358,8 +358,8 @@ export default function GuardKitPage() {
                           ))}
                         </Select>
                       </Box>
-                      <Box minW="150px">
-                        <Text fontSize="10px" color={sub}>
+                      <Box minW="min(9.375rem, 100%)">
+                        <Text fontSize="0.625rem" color={sub}>
                           {t("guard.cleanMin")}
                         </Text>
                         <Select size="sm" value={minMb} onChange={(e) => setMinMb(Number(e.target.value))}>
@@ -371,7 +371,7 @@ export default function GuardKitPage() {
                         </Select>
                       </Box>
                       <HStack spacing={2}>
-                        <Text fontSize="10px" color={sub}>
+                        <Text fontSize="0.625rem" color={sub}>
                           {t("guard.cleanShader")}
                         </Text>
                         <Switch size="sm" isChecked={alsoShader} onChange={(e) => setAlsoShader(e.target.checked)} colorScheme="orange" />
@@ -395,18 +395,18 @@ export default function GuardKitPage() {
                       >
                         {t("guard.cleanNow")}
                       </Button>
-                      <Text fontSize="10px" color={sub}>
+                      <Text fontSize="0.625rem" color={sub}>
                         {t("guard.cleanLast", { n: clean ? clock(clean.last_run) : "-" })}
                       </Text>
                     </HStack>
                   </VStack>
                 </LiquidGlassCard>
 
-                <Box maxH="300px" overflowY="auto" border="1px solid" borderColor={border} borderRadius="lg">
+                <Box maxH="min(18.75rem, 60vh)" overflowY="auto" border="1px solid" borderColor={border} borderRadius="lg">
                   <Table size="sm">
                     <Thead>
                       <Tr>
-                        <Th w="40px" />
+                        <Th w="2.5rem" />
                         <Th>{t("guard.cleanColName")}</Th>
                         <Th isNumeric>{t("guard.cleanColSize")}</Th>
                       </Tr>
@@ -425,9 +425,9 @@ export default function GuardKitPage() {
                           <Td>
                             <Text fontSize="xs" color={main}>
                               {o.name}
-                              {o.requires_admin && <Badge ml={2} fontSize="9px" colorScheme="purple">{t("guard.needAdmin")}</Badge>}
+                              {o.requires_admin && <Badge ml={2} fontSize="0.5625rem" colorScheme="purple">{t("guard.needAdmin")}</Badge>}
                             </Text>
-                            <Text fontSize="10px" color={sub}>
+                            <Text fontSize="0.625rem" color={sub}>
                               {o.description}
                             </Text>
                           </Td>
@@ -446,13 +446,13 @@ export default function GuardKitPage() {
                       {t("guard.cleanLogs")}
                     </Text>
                     {clean!.logs.map((l, i) => (
-                      <Text key={`${l.at}-${i}`} fontSize="10px" color={label}>
+                      <Text key={`${l.at}-${i}`} fontSize="0.625rem" color={label}>
                         {clock(l.at)} · {human(l.freed_bytes)} · {l.note}
                       </Text>
                     ))}
                   </VStack>
                 )}
-                <Text fontSize="10px" color={sub}>
+                <Text fontSize="0.625rem" color={sub}>
                   {clean?.note ?? ""}
                 </Text>
               </VStack>
@@ -512,7 +512,7 @@ export default function GuardKitPage() {
                         <Text fontSize="xs" color={label}>
                           {t("guard.tempCooldown")}
                         </Text>
-                        <Select size="xs" w="130px" value={cooldown} onChange={(e) => { setCooldown(Number(e.target.value)); }}>
+                        <Select size="xs" w="min(8.125rem, 100%)" value={cooldown} onChange={(e) => { setCooldown(Number(e.target.value)); }}>
                           {[60, 180, 600, 1800].map((s) => (
                             <option key={s} value={s}>
                               {s < 600 ? `${s / 60} 分钟` : `${s / 60} 分钟`}
@@ -525,14 +525,14 @@ export default function GuardKitPage() {
                           <Text fontSize="xs" color={label}>
                             {t("guard.tempAuto")}
                           </Text>
-                          <Text fontSize="10px" color={sub}>
+                          <Text fontSize="0.625rem" color={sub}>
                             {t("guard.tempAutoDesc")}
                           </Text>
                         </VStack>
                         <Switch size="sm" isChecked={autoLower} onChange={(e) => { setAutoLower(e.target.checked); }} colorScheme="orange" />
                       </HStack>
                     </VStack>
-                    <Text fontSize="10px" color={sub}>
+                    <Text fontSize="0.625rem" color={sub}>
                       {temp?.note ?? ""}
                     </Text>
                   </VStack>
@@ -563,13 +563,13 @@ export default function GuardKitPage() {
                   )}
                   {(temp?.events ?? []).map((e, i) => (
                     <HStack key={`${e.at}-${i}`} spacing={2}>
-                      <Text fontSize="10px" color={sub} minW="110px">
+                      <Text fontSize="0.625rem" color={sub} minW="110px">
                         {clock(e.at)}
                       </Text>
-                      <Badge colorScheme="red" fontSize="9px">
+                      <Badge colorScheme="red" fontSize="0.5625rem">
                         {e.who} {e.value.toFixed(0)}℃ / {e.limit}℃
                       </Badge>
-                      <Text fontSize="10px" color={label} flex={1}>
+                      <Text fontSize="0.625rem" color={label} flex={1}>
                         {e.action}
                       </Text>
                     </HStack>
@@ -590,14 +590,14 @@ export default function GuardKitPage() {
                       {t("guard.timerDesc")}
                     </Text>
                     <HStack spacing={3} wrap="wrap">
-                      <Box minW="120px">
-                        <Text fontSize="10px" color={sub}>
+                      <Box minW="min(7.5rem, 100%)">
+                        <Text fontSize="0.625rem" color={sub}>
                           {t("guard.timerMinutes")}
                         </Text>
                         <Input size="sm" type="number" min={1} max={720} value={minutes} onChange={(e) => setMinutes(Number(e.target.value) || 1)} />
                       </Box>
-                      <Box minW="150px">
-                        <Text fontSize="10px" color={sub}>
+                      <Box minW="min(9.375rem, 100%)">
+                        <Text fontSize="0.625rem" color={sub}>
                           {t("guard.timerAction")}
                         </Text>
                         <Select size="sm" value={action} onChange={(e) => setAction(e.target.value)}>
@@ -608,7 +608,7 @@ export default function GuardKitPage() {
                         </Select>
                       </Box>
                       {(action === "shutdown" || action === "restart") && (
-                        <Text fontSize="10px" color="#E53E3E" maxW="220px">
+                        <Text fontSize="0.625rem" color="#E53E3E" maxW="220px">
                           {t("guard.timerDanger")}
                         </Text>
                       )}
@@ -676,17 +676,17 @@ export default function GuardKitPage() {
                   >
                     {t("guard.envDaily")}
                   </Button>
-                  <Text fontSize="10px" color={sub}>
+                  <Text fontSize="0.625rem" color={sub}>
                     {t("guard.envApplied", { n: env?.applied_count ?? 0 })}
                   </Text>
                 </HStack>
-                <Box maxH="300px" overflowY="auto">
+                <Box maxH="min(18.75rem, 60vh)" overflowY="auto">
                   {(env?.items ?? []).map((it) => (
                     <HStack key={it.id} justify="space-between" px={2} py={1} borderBottom="1px solid" borderColor={border}>
                       <Text fontSize="xs" color={label}>
                         {it.name}
                       </Text>
-                      <Badge fontSize="9px" colorScheme={it.applied ? "green" : "gray"}>
+                      <Badge fontSize="0.5625rem" colorScheme={it.applied ? "green" : "gray"}>
                         {it.applied ? t("guard.envOn") : t("guard.envOff")}
                       </Badge>
                     </HStack>
@@ -706,15 +706,15 @@ export default function GuardKitPage() {
                     <Text fontSize="sm" color={main}>
                       {d.mount}
                     </Text>
-                    <Box flex={1} minW="160px">
-                      <Box h="6px" borderRadius="3px" bg={border} position="relative" overflow="hidden">
+                    <Box flex={1} minW="min(10rem, 100%)">
+                      <Box h="0.375rem" borderRadius="3px" bg={border} position="relative" overflow="hidden">
                         <Box position="absolute" left={0} top={0} h="full" w={`${d.used_pct}%`} bg={d.used_pct > 90 ? "#E53E3E" : activeColor} />
                       </Box>
                     </Box>
                     <Text fontSize="xs" color={label}>
                       {t("guard.diskFree", { free: human(d.free), total: human(d.total) })}
                     </Text>
-                    <Badge fontSize="9px" colorScheme={d.used_pct > 92 ? "red" : d.used_pct > 80 ? "orange" : "green"}>
+                    <Badge fontSize="0.5625rem" colorScheme={d.used_pct > 92 ? "red" : d.used_pct > 80 ? "orange" : "green"}>
                       {d.used_pct}%
                     </Badge>
                   </HStack>
@@ -754,8 +754,8 @@ export default function GuardKitPage() {
                       </Text>
                       <IconButton aria-label="copy" icon={<Copy size={12} />} size="xs" variant="ghost" onClick={() => copy(textOut)} />
                     </HStack>
-                    <Box p={2} borderRadius="lg" border="1px solid" borderColor={border} maxH="180px" overflowY="auto">
-                      <Text fontSize="10px" color={label} whiteSpace="pre-wrap" wordBreak="break-all">
+                    <Box p={2} borderRadius="lg" border="1px solid" borderColor={border} maxH="min(11.25rem, 40vh)" overflowY="auto">
+                      <Text fontSize="0.625rem" color={label} whiteSpace="pre-wrap" wordBreak="break-all">
                         {textOut}
                       </Text>
                     </Box>
@@ -772,7 +772,7 @@ export default function GuardKitPage() {
               <Text fontSize="sm" fontWeight="bold" color={main}>
                 {t("guard.reportTitle")}
               </Text>
-              <Text fontSize="10px" color={sub}>
+              <Text fontSize="0.625rem" color={sub}>
                 {t("guard.reportDesc")}
               </Text>
             </VStack>

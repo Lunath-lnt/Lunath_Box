@@ -8,8 +8,6 @@ use tokio::sync::RwLock;
 
 /// 广告配置文件地址（gitee 仓库 Lunath/lunathbox，与 qq_groups.json / notice.json 同目录）
 const ADS_PATH: &str = "/config/ads.json";
-const CONNECT_TIMEOUT_SECS: u64 = 3;
-const REQUEST_TIMEOUT_SECS: u64 = 6;
 /// 内存缓存时长，避免每次启动/回到主页都请求 gitee
 const MEMORY_CACHE_TTL_SECS: u64 = 600;
 

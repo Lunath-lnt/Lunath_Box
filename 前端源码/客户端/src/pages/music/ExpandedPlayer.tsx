@@ -174,9 +174,9 @@ export function CoverBleedLayer({ coverUrl, scrim }: { coverUrl: string; scrim: 
         onLoad={() => setLoaded(true)}
         sx={{ opacity: loaded ? 1 : 0, transition: "opacity 0.45s ease" }}
       />
-      <Box position="absolute" top={0} left={0} right={0} h="110px"
+      <Box position="absolute" top={0} left={0} right={0} h="6.875rem"
         sx={{ background: `linear-gradient(180deg, ${scrim} 0%, transparent 100%)` }} />
-      <Box position="absolute" bottom={0} left={0} right={0} h="130px"
+      <Box position="absolute" bottom={0} left={0} right={0} h="8.125rem"
         sx={{ background: `linear-gradient(0deg, ${scrim} 0%, transparent 100%)` }} />
     </Box>
   );
@@ -877,12 +877,12 @@ export const ExpandedPlayer = memo(function ExpandedPlayer({ onClose }: Expanded
                 w={{ base: "200px", md: "280px", lg: "320px" }}
                 h={{ base: "200px", md: "280px", lg: "320px" }}
                 objectFit="cover"
-                fallback={<Box w="280px" h="280px" bg="gray.700" borderRadius="2xl" />}
+                fallback={<Box w="min(17.5rem, 100%)" h="280px" bg="gray.700" borderRadius="2xl" />}
               />
             </Box>
           )}
 
-          <VStack spacing={1} align="center" maxW="400px">
+          <VStack spacing={1} align="center" maxW="min(25rem, 100%)">
             <Text color={effectiveTextColor} fontSize="xl" fontWeight="bold" noOfLines={1} textAlign="center">
               {currentSong.name}
             </Text>
@@ -1142,7 +1142,7 @@ export const ExpandedPlayer = memo(function ExpandedPlayer({ onClose }: Expanded
                 zIndex={3}
                 bg="red.500"
                 color="white"
-                fontSize="9px"
+                fontSize="0.5625rem"
                 fontWeight="bold"
                 lineHeight="1.4"
                 px={1}
@@ -1324,7 +1324,7 @@ export const ExpandedPlayer = memo(function ExpandedPlayer({ onClose }: Expanded
                     value={lyricsFontSize}
                     onChange={(e) => useMusicStore.getState().setLyricsFontSize(parseInt((e.target as HTMLInputElement).value))}
                     tabIndex={-1}
-                    w="60px"
+                    w="3.75rem"
                     style={sliderBgStyle(activeColor, ((lyricsFontSize - 17) / 31) * 100, sliderTrackBg)}
                     sx={{
                       ...rangeSliderSx,
@@ -1344,7 +1344,7 @@ export const ExpandedPlayer = memo(function ExpandedPlayer({ onClose }: Expanded
                   <PopoverTrigger>
                     <IconButton
                       aria-label="Playback speed"
-                      icon={<Box as="span" fontSize="11px" fontWeight="bold">{playbackSpeed}x</Box>}
+                      icon={<Box as="span" fontSize="0.6875rem" fontWeight="bold">{playbackSpeed}x</Box>}
                       size="md"
                       variant="ghost"
                       sx={{ color: playbackSpeed === 1 ? effectiveTextColor : activeColor, minW: "auto", px: 1.5, _hover: { bg: effectiveHoverBg } }}
@@ -1353,7 +1353,7 @@ export const ExpandedPlayer = memo(function ExpandedPlayer({ onClose }: Expanded
                 </Tooltip>
                 <Portal>
                   <Fade in>
-                    <PopoverContent w="150px" bg={menuBg} border="1px solid" borderColor={menuBorder} borderRadius="lg" boxShadow="lg">
+                    <PopoverContent w="min(9.375rem, 100%)" bg={menuBg} border="1px solid" borderColor={menuBorder} borderRadius="lg" boxShadow="lg">
                       <PopoverBody p={1}>
                         {SPEED_OPTIONS.map((sp) => (
                           <HStack
@@ -1410,7 +1410,7 @@ export const ExpandedPlayer = memo(function ExpandedPlayer({ onClose }: Expanded
                 </Tooltip>
                 <Portal>
                   <Fade in>
-                    <PopoverContent w="190px" bg={menuBg} border="1px solid" borderColor={menuBorder} borderRadius="lg" boxShadow="lg">
+                    <PopoverContent w="min(11.875rem, 100%)" bg={menuBg} border="1px solid" borderColor={menuBorder} borderRadius="lg" boxShadow="lg">
                       <PopoverBody p={1}>
                         {SLEEP_OPTIONS.map((m) => (
                           <HStack
@@ -1471,7 +1471,7 @@ export const ExpandedPlayer = memo(function ExpandedPlayer({ onClose }: Expanded
                   <PopoverTrigger>
                     <IconButton
                       aria-label="Quality"
-                      icon={<Box as="span" fontSize="11px" fontWeight="bold">{currentQuality || QUALITY_OPTIONS.find((o) => o.value === playbackQuality)?.label || "高清臻音"}</Box>}
+                      icon={<Box as="span" fontSize="0.6875rem" fontWeight="bold">{currentQuality || QUALITY_OPTIONS.find((o) => o.value === playbackQuality)?.label || "高清臻音"}</Box>}
                       size="md"
                       variant="ghost"
                       sx={{ color: activeColor, minW: "auto", px: 2, _hover: { bg: effectiveHoverBg } }}
@@ -1480,7 +1480,7 @@ export const ExpandedPlayer = memo(function ExpandedPlayer({ onClose }: Expanded
                 </Tooltip>
                 <Portal>
                   <Fade in>
-                    <PopoverContent w="180px" bg={menuBg} border="1px solid" borderColor={menuBorder} borderRadius="lg" boxShadow="lg">
+                    <PopoverContent w="min(11.25rem, 100%)" bg={menuBg} border="1px solid" borderColor={menuBorder} borderRadius="lg" boxShadow="lg">
                       <PopoverBody p={1}>
                         {QUALITY_OPTIONS.map((opt) => {
                           const isSvip = loginInfo?.is_svip ?? false;
@@ -1496,7 +1496,7 @@ export const ExpandedPlayer = memo(function ExpandedPlayer({ onClose }: Expanded
                               bg={opt.value === playbackQuality ? `${activeColor}22` : "transparent"}
                               _hover={locked ? {} : { bg: "rgba(0,0,0,0.05)" }}
                               borderRadius="md"
-                              onClick={() => { if (!locked) useMusicStore.getState().setPlaybackQuality(opt.value as any); }}
+                              onClick={() => { if (!locked) useMusicStore.getState().setPlaybackQuality(opt.value); }}
                             >
                               <Text fontSize="sm" fontWeight={opt.value === playbackQuality ? "bold" : "normal"} color={menuText}>{opt.label}</Text>
                               <Text fontSize="xs" color={menuMuted}>{opt.desc}</Text>

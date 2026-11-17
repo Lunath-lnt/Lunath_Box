@@ -138,7 +138,7 @@ export function TodayPopularity() {
 
   if (liquidGlassEnabled) {
     return (
-      <LiquidGlassCard py={2} px={3} w="90px">
+      <LiquidGlassCard py={2} px={3} w="5.625rem">
         {cardContent}
       </LiquidGlassCard>
     );
@@ -152,7 +152,7 @@ export function TodayPopularity() {
       borderColor={borderColor}
       py={2}
       px={3}
-      w="90px"
+      w="5.625rem"
     >
       {cardContent}
     </Box>

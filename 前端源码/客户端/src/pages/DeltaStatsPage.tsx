@@ -384,7 +384,7 @@ function DataSourceLogin({ onLogin }: { onLogin: () => void }) {
   return (
     <VStack spacing={4} py={8} justify="center" minH="62vh">
       {/* 大包裹：左侧平台选择 + 右侧二维码 */}
-      <LiquidGlassCard p={8} w="100%" maxW="980px" mx="auto">
+      <LiquidGlassCard p={8} w="100%" maxW="min(61.25rem, 100%)" mx="auto">
         <HStack spacing={10} align="stretch" flexDir={{ base: "column", md: "row" }}>
           {/* 左侧：标题 + 登录平台（QQ / 微信 竖排） */}
           <VStack w={{ base: "100%", md: "280px" }} flexShrink={0} spacing={7} align={{ base: "center", md: "flex-start" }} justify="center">
@@ -407,7 +407,7 @@ function DataSourceLogin({ onLogin }: { onLogin: () => void }) {
                   <Button
                     key={p.id}
                     variant="ghost"
-                    h="66px"
+                    h="4.125rem"
                     px={3.5}
                     borderRadius="lg"
                     bg={active ? `${primaryColor}16` : "transparent"}
@@ -419,8 +419,8 @@ function DataSourceLogin({ onLogin }: { onLogin: () => void }) {
                   >
                     <HStack spacing={3} w="100%">
                       <Box
-                        w="38px"
-                        h="38px"
+                        w="2.375rem"
+                        h="2.375rem"
                         borderRadius="md"
                         overflow="hidden"
                         bg={p.logoBg}
@@ -454,8 +454,8 @@ function DataSourceLogin({ onLogin }: { onLogin: () => void }) {
                 <img loading="lazy" src={`data:${qrImgType};base64,${qr}`}
                   alt="登录二维码"
                   style={{
-                    width: 236,
-                    height: 236,
+                    width: "min(14.75rem, 100%)",
+                    aspectRatio: "1",
                     objectFit: "contain",
                     display: "block",
                     opacity: phase === "expired" ? 0.18 : 1,
@@ -464,8 +464,8 @@ function DataSourceLogin({ onLogin }: { onLogin: () => void }) {
                  />
               ) : (
                 <Box
-                  w="236px"
-                  h="236px"
+                  w="min(14.75rem, 100%)"
+                  aspectRatio="1"
                   display="flex"
                   flexDir="column"
                   alignItems="center"
@@ -515,7 +515,7 @@ function DataSourceLogin({ onLogin }: { onLogin: () => void }) {
             </Box>
 
             {/* 状态提示 */}
-            <HStack spacing={2} minH="20px">
+            <HStack spacing={2} minH="1.25rem">
               {phase === "scanned" ? (
                 <CheckCircle2 size={15} color="#48bb78" />
               ) : phase === "success" ? (
@@ -712,8 +712,8 @@ function PersonalDetail({
       <LiquidGlassCard p={5}>
         <HStack spacing={4}>
           <Box
-            w="64px"
-            h="64px"
+            w="4rem"
+            h="4rem"
             borderRadius="full"
             overflow="hidden"
             bg={`${primaryColor}22`}
@@ -766,7 +766,7 @@ function PersonalDetail({
               value: String(s.season_id),
               label: String(s.season_id) === "0" ? "赛季总览" : String(s.season_name || `S${s.season_id}`),
             }))}
-            width="130px"
+            width="min(8.125rem, 100%)"
           />
         )}
       </HStack>
@@ -813,6 +813,7 @@ function PersonalDetail({
 
 // ═══ 对局战绩：展示对局记录列表，可按干员 / 地图筛选 ═══
 function BattleStats({ onSessionExpired }: { onSessionExpired?: () => void }) {
+  const bgValue = useColorModeValue("blackAlpha.100", "whiteAlpha.100");
   const { getActiveColor, getHoverColor, getBorderColor } = useThemeColor();
   const primaryColor = getActiveColor();
   const hoverColor = getHoverColor();
@@ -970,7 +971,7 @@ function BattleStats({ onSessionExpired }: { onSessionExpired?: () => void }) {
           <Text fontSize="xs" color={subTextColor}>干员</Text>
         </HStack>
         <CustomSelect
-          width="120px"
+          width="min(7.5rem, 100%)"
           value={filterAgent}
           onChange={setFilterAgent}
           options={[
@@ -983,7 +984,7 @@ function BattleStats({ onSessionExpired }: { onSessionExpired?: () => void }) {
           <Text fontSize="xs" color={subTextColor}>地图</Text>
         </HStack>
         <CustomSelect
-          width="120px"
+          width="min(7.5rem, 100%)"
           value={filterMap}
           onChange={setFilterMap}
           options={[
@@ -1029,7 +1030,7 @@ function BattleStats({ onSessionExpired }: { onSessionExpired?: () => void }) {
                   style={{ background: "transparent", border: "none" }}
                 >
                   <HStack spacing={3} align="center" wrap="wrap">
-                    <Box borderRadius="md" overflow="hidden" bg={imgBg} h="52px" w="72px" flexShrink={0} display="flex" alignItems="center" justifyContent="center">
+                    <Box borderRadius="md" overflow="hidden" bg={imgBg} h="3.25rem" w="72px" flexShrink={0} display="flex" alignItems="center" justifyContent="center">
                       {mapPic ? (
                         <img loading="lazy" src={mapPic} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }}
                           onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
@@ -1140,7 +1141,7 @@ function BattleStats({ onSessionExpired }: { onSessionExpired?: () => void }) {
                 </Text>
               </VStack>
               <IconButton aria-label="关闭" icon={<X size={20} />} size="sm" variant="ghost" color={textColor}
-                _hover={{ bg: useColorModeValue("blackAlpha.100", "whiteAlpha.100") }}
+                _hover={{ bg: bgValue }}
                 onClick={() => setDetailMatch(null)} />
             </HStack>
 
@@ -1434,11 +1435,11 @@ function AnalyzerStats({ onSessionExpired }: { onSessionExpired?: () => void }) 
                 ["ultra", "特高压"],
               ] as const).map(([key, label]) => (
                 <HStack key={key} spacing={2} fontSize="xs">
-                  <Text color={subTextColor} w="44px" flexShrink={0}>{label}</Text>
-                  <Box flex={1} h="6px" borderRadius="full" bg={trackBg} overflow="hidden">
+                  <Text color={subTextColor} w="2.75rem" flexShrink={0}>{label}</Text>
+                  <Box flex={1} h="0.375rem" borderRadius="full" bg={trackBg} overflow="hidden">
                     <Box h="100%" w={`${analysis[key]}%`} bg={pressureColor(key)} borderRadius="full" />
                   </Box>
-                  <Text color={textColor} w="36px" textAlign="right" fontWeight="600">{analysis[key]}%</Text>
+                  <Text color={textColor} w="2.25rem" textAlign="right" fontWeight="600">{analysis[key]}%</Text>
                 </HStack>
               ))}
             </VStack>
@@ -1465,11 +1466,11 @@ function AnalyzerStats({ onSessionExpired }: { onSessionExpired?: () => void }) 
                 <Text fontSize="sm" fontWeight="700" color={textColor}>地图偏好</Text>
                 {prefs.topMap.map((m, i) => (
                   <HStack key={i} spacing={2} fontSize="xs">
-                    <Text color={subTextColor} w="70px" noOfLines={1}>{m.name}</Text>
-                    <Box flex={1} h="6px" borderRadius="full" bg={trackBg} overflow="hidden">
+                    <Text color={subTextColor} w="4.375rem" noOfLines={1}>{m.name}</Text>
+                    <Box flex={1} h="0.375rem" borderRadius="full" bg={trackBg} overflow="hidden">
                       <Box h="100%" w={`${m.pct}%`} bg={primaryColor} borderRadius="full" />
                     </Box>
-                    <Text color={textColor} w="32px" textAlign="right" fontWeight="600">{m.pct}%</Text>
+                    <Text color={textColor} w="2rem" textAlign="right" fontWeight="600">{m.pct}%</Text>
                   </HStack>
                 ))}
               </VStack>
@@ -1481,11 +1482,11 @@ function AnalyzerStats({ onSessionExpired }: { onSessionExpired?: () => void }) 
                 <Text fontSize="sm" fontWeight="700" color={textColor}>角色偏好</Text>
                 {prefs.topAgent.map((a, i) => (
                   <HStack key={i} spacing={2} fontSize="xs">
-                    <Text color={subTextColor} w="70px" noOfLines={1}>{a.name}</Text>
-                    <Box flex={1} h="6px" borderRadius="full" bg={trackBg} overflow="hidden">
+                    <Text color={subTextColor} w="4.375rem" noOfLines={1}>{a.name}</Text>
+                    <Box flex={1} h="0.375rem" borderRadius="full" bg={trackBg} overflow="hidden">
                       <Box h="100%" w={`${a.pct}%`} bg="blue.400" borderRadius="full" />
                     </Box>
-                    <Text color={textColor} w="32px" textAlign="right" fontWeight="600">{a.pct}%</Text>
+                    <Text color={textColor} w="2rem" textAlign="right" fontWeight="600">{a.pct}%</Text>
                   </HStack>
                 ))}
               </VStack>
@@ -1501,11 +1502,11 @@ function AnalyzerStats({ onSessionExpired }: { onSessionExpired?: () => void }) 
                   ["fullAttack", "猛攻", "red.400"],
                 ] as const).map(([key, label, color]) => (
                   <HStack key={key} spacing={2} fontSize="xs">
-                    <Text color={subTextColor} w="40px" flexShrink={0}>{label}</Text>
-                    <Box flex={1} h="6px" borderRadius="full" bg={trackBg} overflow="hidden">
+                    <Text color={subTextColor} w="2.5rem" flexShrink={0}>{label}</Text>
+                    <Box flex={1} h="0.375rem" borderRadius="full" bg={trackBg} overflow="hidden">
                       <Box h="100%" w={`${prefs.gearPcts[key]}%`} bg={color} borderRadius="full" />
                     </Box>
-                    <Text color={textColor} w="32px" textAlign="right" fontWeight="600">{prefs.gearPcts[key]}%</Text>
+                    <Text color={textColor} w="2rem" textAlign="right" fontWeight="600">{prefs.gearPcts[key]}%</Text>
                   </HStack>
                 ))}
               </VStack>
@@ -1518,11 +1519,11 @@ function AnalyzerStats({ onSessionExpired }: { onSessionExpired?: () => void }) 
                 <Text fontSize="lg" fontWeight="800" color={primaryColor}>{prefs.style}</Text>
                 {prefs.combatPref.map((c, i) => (
                   <HStack key={i} spacing={2} fontSize="xs">
-                    <Text color={subTextColor} w="40px" flexShrink={0}>{c.name}</Text>
-                    <Box flex={1} h="6px" borderRadius="full" bg={trackBg} overflow="hidden">
+                    <Text color={subTextColor} w="2.5rem" flexShrink={0}>{c.name}</Text>
+                    <Box flex={1} h="0.375rem" borderRadius="full" bg={trackBg} overflow="hidden">
                       <Box h="100%" w={`${c.pct}%`} bg={c.name === "跑刀" ? "green.400" : c.name === "猛攻" ? "red.400" : "blue.400"} borderRadius="full" />
                     </Box>
-                    <Text color={textColor} w="32px" textAlign="right" fontWeight="600">{c.pct}%</Text>
+                    <Text color={textColor} w="2rem" textAlign="right" fontWeight="600">{c.pct}%</Text>
                   </HStack>
                 ))}
               </VStack>
@@ -1778,7 +1779,7 @@ function LootStats({ onSessionExpired }: { onSessionExpired?: () => void }) {
                   资产盈亏曲线{dailyBars.endDate ? `（按对局日聚合 · 截至 ${dailyBars.endDate}）` : `（近 ${profits.length} 日）`}
                 </Text>
                 {/* 所有柱统一从底部向上生长，盈利绿色 / 亏损红色 / 无对局日 0 为灰色矮柱 */}
-                <Box position="relative" h="120px">
+                <Box position="relative" h="7.5rem">
                   <HStack spacing={1} h="100%" align="flex-end">
                     {profits.map((p, idx) => {
                       const isZero = p === 0;
@@ -1823,7 +1824,7 @@ function LootStats({ onSessionExpired }: { onSessionExpired?: () => void }) {
               <HStack justify="space-between" wrap="wrap" spacing={2}>
                 <Text fontSize="sm" fontWeight="600" color={textColor}>地图收益统计（{seasonName}）</Text>
                 <CustomSelect
-                  width="130px"
+                  width="min(8.125rem, 100%)"
                   value={curSeason}
                   onChange={(v) => { seasonTouchedRef.current = true; setCurSeason(v); }}
                   options={seasonList.filter((s) => String(s.season_id) !== "0").map((s) => ({
@@ -1876,6 +1877,7 @@ function LootStats({ onSessionExpired }: { onSessionExpired?: () => void }) {
 
 // ═══ 我的藏品（分类：武器 / 干员 / 载具 / 挂饰 / 典藏）═══
 function Collections() {
+  const bgValue2 = useColorModeValue("blackAlpha.100", "whiteAlpha.100");
   const { getActiveColor } = useThemeColor();
   const primaryColor = getActiveColor();
   const subTextColor = useColorModeValue("gray.500", "#888888");
@@ -2083,7 +2085,7 @@ function Collections() {
               >
                 <VStack spacing={1.5} align="stretch">
                   {img ? (
-                    <Box h="72px" borderRadius="md" overflow="hidden" bg="rgba(0,0,0,0.18)" display="flex" alignItems="center" justifyContent="center" position="relative">
+                    <Box h="4.5rem" borderRadius="md" overflow="hidden" bg="rgba(0,0,0,0.18)" display="flex" alignItems="center" justifyContent="center" position="relative">
                       <img loading="lazy" src={img.startsWith("//") ? "https:" + img : img} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
                         onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
                       {total > 1 && (
@@ -2093,7 +2095,7 @@ function Collections() {
                       )}
                     </Box>
                   ) : (
-                    <Box h="72px" borderRadius="md" bg="rgba(0,0,0,0.18)" display="flex" alignItems="center" justifyContent="center" position="relative">
+                    <Box h="4.5rem" borderRadius="md" bg="rgba(0,0,0,0.18)" display="flex" alignItems="center" justifyContent="center" position="relative">
                       <Package size={22} color={gc.isDarkMode ? "rgba(255,255,255,0.8)" : subTextColor} />
                       {total > 1 && (
                         <Badge position="absolute" top={1} right={1} fontSize="xs" borderRadius="full" bg="rgba(0,0,0,0.55)" color="#ffffff">
@@ -2153,10 +2155,10 @@ function Collections() {
                 <Text fontSize="xs" color={subTextColor} fontWeight={600}>{preview.cat}{preview.total > 1 ? ` · ×${preview.total}` : ""}</Text>
               </VStack>
               <IconButton aria-label="关闭" icon={<X size={20} />} size="sm" variant="ghost" color={textColor}
-                _hover={{ bg: useColorModeValue("blackAlpha.100", "whiteAlpha.100") }}
+                _hover={{ bg: bgValue2 }}
                 onClick={() => setPreview(null)} />
             </HStack>
-            <Box p={6} display="flex" alignItems="center" justifyContent="center" minH="260px">
+            <Box p={6} display="flex" alignItems="center" justifyContent="center" minH="16.25rem">
               {preview.img ? (
                 <img loading="lazy" src={preview.img.startsWith("//") ? "https:" + preview.img : preview.img}
                   alt=""
@@ -2311,9 +2313,9 @@ export default function DeltaStatsPage() {
               bg={`${primaryColor}14`}
               border="1px solid"
               borderColor={borderColor}
-              maxW="220px"
+              maxW="min(13.75rem, 100%)"
             >
-              <Box w="20px" h="20px" borderRadius="full" overflow="hidden" bg={`${primaryColor}22`} display="flex" alignItems="center" justifyContent="center" flexShrink={0}>
+              <Box w="1.25rem" h="20px" borderRadius="full" overflow="hidden" bg={`${primaryColor}22`} display="flex" alignItems="center" justifyContent="center" flexShrink={0}>
                 {userAvatar ? (
                   <img loading="lazy" src={userAvatar} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }}
                     onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />

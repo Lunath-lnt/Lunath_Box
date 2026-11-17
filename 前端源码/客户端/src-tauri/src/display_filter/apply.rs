@@ -8,12 +8,12 @@ use super::*;
 pub async fn get_displays() -> Result<Vec<DisplayInfo>, String> {
     #[cfg(target_os = "windows")]
     {
-        let displays = tauri::async_runtime::spawn_blocking(|| enumerate_displays_inner())
+        let displays = tauri::async_runtime::spawn_blocking(enumerate_displays_inner)
             .await.map_err(|e| format!("枚举显示器失败: {}", e))?;
 
         if !displays.is_empty() && displays.iter().all(|d| d.width <= 0 || d.height <= 0) {
             tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-            let retry = tauri::async_runtime::spawn_blocking(|| enumerate_displays_inner())
+            let retry = tauri::async_runtime::spawn_blocking(enumerate_displays_inner)
                 .await.map_err(|e| format!("枚举显示器重试失败: {}", e))?;
             if retry.iter().any(|d| d.width > 0 && d.height > 0) { return Ok(retry); }
         }
@@ -87,7 +87,7 @@ fn enumerate_screen_modes_inner() -> Vec<ScreenModeInfo> {
             let mut dm: DEVMODEW = std::mem::zeroed();
             dm.dmSize = std::mem::size_of::<DEVMODEW>() as u16;
             if EnumDisplaySettingsW(wide.as_ptr(), ENUM_CURRENT_SETTINGS, &mut dm) != 0 {
-                refresh_rate = dm.dmDisplayFrequency.max(0) as u32;
+                refresh_rate = dm.dmDisplayFrequency as u32;
             }
 
             let model = get_monitor_model_name(&device_name);
@@ -227,7 +227,7 @@ pub async fn download_icc_tools(window: Window) -> Result<String, String> {
             let chunk = chunk.map_err(|e| format!("下载滤镜工具包失败: {}", e))?;
             file.write_all(&chunk).map_err(|e| format!("写入临时文件失败: {}", e))?;
             downloaded += chunk.len() as u64;
-            let percent = if total == 0 { 0 } else { ((downloaded * 100) / total) as u8 };
+            let percent = (downloaded * 100).checked_div(total).unwrap_or(0) as u8;
             if percent != last_percent {
                 last_percent = percent;
                 emit_icc_tools_progress(&window, "downloading", percent, format!("下载中 {}%", percent));
@@ -367,7 +367,7 @@ impl<'a> DisplayOps<'a> {
                 }
                 // 用户导入 ICC —— 从保存的 ramp 重新应用
                 if let Some(ramp) = self
-                    .with_state(idx, |s| s.icc_ramp.clone())
+                    .with_state(idx, |s| s.icc_ramp)
                     .ok_or_else(|| format!("apply_filter[{}]: 显示器状态不存在，已拒绝操作", idx))?
                 {
                     let icc_data = build_icc_profile(&ramp, "LunathBox ICC Preset");
@@ -472,6 +472,7 @@ pub(crate) fn restore_display_default_if_current(idx: usize, generation: u64) ->
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn set_filter_settings(
     display_index: Option<usize>,
     temperature: i32, brightness: i32, contrast: i32, saturation: i32,

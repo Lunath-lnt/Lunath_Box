@@ -315,7 +315,7 @@ export default function ContextGuardPanel() {
               ))}
             </Box>
           )}
-          <Box maxH="190px" overflowY="auto">
+          <Box maxH="min(11.875rem, 45vh)" overflowY="auto">
             <VStack align="stretch" spacing={1}>
               {(view?.roots ?? []).map((root) => (
                 <HStack key={root.id} justify="space-between" spacing={3} px={1} py={1} borderBottom="1px solid" borderColor={rowBorder}>
@@ -326,7 +326,7 @@ export default function ContextGuardPanel() {
                     <Text fontSize="xs" color={subColor}>
                       {t("contextMenu.guardRootEntries", { n: root.entries })}
                     </Text>
-                    <Badge px={2} py={0.5} borderRadius="full" fontSize="10px" colorScheme={!root.exists ? "gray" : root.locked ? "green" : "orange"}>
+                    <Badge px={2} py={0.5} borderRadius="full" fontSize="0.625rem" colorScheme={!root.exists ? "gray" : root.locked ? "green" : "orange"}>
                       {!root.exists
                         ? t("contextMenu.guardRootMissing")
                         : root.locked
@@ -347,7 +347,7 @@ export default function ContextGuardPanel() {
             {t("contextMenu.guardSettingsTitle")}
           </Text>
           <HStack spacing={3} wrap="wrap">
-            <Box flex={1} minW="170px">
+            <Box flex={1} minW="min(10.625rem, 100%)">
               <Text fontSize="xs" color={labelColor} mb={1}>
                 {t("contextMenu.guardInterval")}
               </Text>
@@ -360,10 +360,10 @@ export default function ContextGuardPanel() {
                   { value: "120", label: t("contextMenu.guardSec120") },
                   { value: "600", label: t("contextMenu.guardSec600") },
                 ]}
-                width="150px"
+                width="min(9.375rem, 100%)"
               />
             </Box>
-            <Box flex={1} minW="170px">
+            <Box flex={1} minW="min(10.625rem, 100%)">
               <Text fontSize="xs" color={labelColor} mb={1}>
                 {t("contextMenu.guardWindow")}
               </Text>
@@ -376,10 +376,10 @@ export default function ContextGuardPanel() {
                   { value: "1800", label: t("contextMenu.guardWin30") },
                   { value: "7200", label: t("contextMenu.guardWin120") },
                 ]}
-                width="150px"
+                width="min(9.375rem, 100%)"
               />
             </Box>
-            <Box flex={1} minW="170px">
+            <Box flex={1} minW="min(10.625rem, 100%)">
               <Text fontSize="xs" color={labelColor} mb={1}>
                 {t("contextMenu.guardRepeatLimit")}
               </Text>
@@ -392,7 +392,7 @@ export default function ContextGuardPanel() {
                   { value: "3", label: t("contextMenu.guardThrice") },
                   { value: "5", label: t("contextMenu.guardFive") },
                 ]}
-                width="150px"
+                width="min(9.375rem, 100%)"
               />
             </Box>
           </HStack>
@@ -429,7 +429,7 @@ export default function ContextGuardPanel() {
             <Text fontSize="sm" fontWeight="bold" color={mainTextColor}>
               {t("contextMenu.guardEntriesTitle")}
             </Text>
-            <Box w="200px">
+            <Box w="min(12.5rem, 100%)">
               <Input size="xs" placeholder={t("contextMenu.guardSearch")} value={keyword} onChange={(e) => setKeyword(e.target.value)} />
             </Box>
           </HStack>
@@ -453,7 +453,7 @@ export default function ContextGuardPanel() {
             </Text>
           )}
 
-          <Box maxH="320px" overflowY="auto">
+          <Box maxH="min(20rem, 60vh)" overflowY="auto">
             <VStack align="stretch" spacing={1}>
               {filtered.map((e) => (
                 <HStack key={e.id} spacing={3} py={1} px={1} borderBottom="1px solid" borderColor={rowBorder} align="flex-start">
@@ -462,7 +462,7 @@ export default function ContextGuardPanel() {
                       <Text fontSize="sm" color={mainTextColor} noOfLines={1}>
                         {e.display}
                       </Text>
-                      <Badge px={1.5} py={0.5} borderRadius="full" fontSize="10px" colorScheme={e.state === "blocked" ? "red" : e.state === "trusted" ? "green" : "orange"}>
+                      <Badge px={1.5} py={0.5} borderRadius="full" fontSize="0.625rem" colorScheme={e.state === "blocked" ? "red" : e.state === "trusted" ? "green" : "orange"}>
                         {t(`contextMenu.guardState_${e.state}`)}
                       </Badge>
                     </HStack>
@@ -516,7 +516,7 @@ export default function ContextGuardPanel() {
                     <Text fontSize="xs" color={labelColor}>
                       {b.display}
                     </Text>
-                    <Text fontSize="10px" color={subColor}>
+                    <Text fontSize="0.625rem" color={subColor}>
                       {b.root_label} · {clockText(b.at)} · {b.stub_locked ? t("contextMenu.guardStubLocked") : t("contextMenu.guardStubUnlocked")}
                     </Text>
                   </VStack>
@@ -540,14 +540,14 @@ export default function ContextGuardPanel() {
               {t("contextMenu.guardNoEvents")}
             </Text>
           )}
-          <Box maxH="240px" overflowY="auto">
+          <Box maxH="min(15rem, 50vh)" overflowY="auto">
             <VStack align="stretch" spacing={1}>
               {(view?.events ?? []).map((ev, i) => (
                 <HStack key={`${ev.at}-${i}`} spacing={3} align="flex-start">
-                  <Text fontSize="xs" color={subColor} minW="64px">
+                  <Text fontSize="xs" color={subColor} minW="4rem">
                     {clockText(ev.at)}
                   </Text>
-                  <Badge px={1.5} py={0.5} borderRadius="full" fontSize="10px" colorScheme={ev.action === "force_blocked" || ev.action === "re_blocked" ? "red" : ev.action === "noticed" ? "orange" : "gray"}>
+                  <Badge px={1.5} py={0.5} borderRadius="full" fontSize="0.625rem" colorScheme={ev.action === "force_blocked" || ev.action === "re_blocked" ? "red" : ev.action === "noticed" ? "orange" : "gray"}>
                     {t(`contextMenu.guardEv_${ev.action}`)}
                   </Badge>
                   <VStack align="start" spacing={0} flex={1}>
@@ -555,7 +555,7 @@ export default function ContextGuardPanel() {
                       {ev.display || ev.root_label}
                       {ev.repeat > 0 ? ` · ${t("contextMenu.guardEvRepeat", { n: ev.repeat })}` : ""}
                     </Text>
-                    <Text fontSize="10px" color={subColor} wordBreak="break-all">
+                    <Text fontSize="0.625rem" color={subColor} wordBreak="break-all">
                       {ev.detail}
                     </Text>
                   </VStack>

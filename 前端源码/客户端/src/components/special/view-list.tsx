@@ -79,7 +79,7 @@ function SortableListItem({ tool, activeDrag }: { tool: ViewItem; activeDrag: bo
           position="absolute"
           top={2}
           right={2}
-          fontSize="10px"
+          fontSize="0.625rem"
           fontWeight="700"
           color={config.primaryColor}
           bg={hexToRgba(config.primaryColor, isDark ? 0.18 : 0.1)}
@@ -140,8 +140,8 @@ function SortableListItem({ tool, activeDrag }: { tool: ViewItem; activeDrag: bo
           display="flex"
           alignItems="center"
           justifyContent="center"
-          w="20px"
-          h="20px"
+          w="1.25rem"
+          h="1.25rem"
           borderRadius="4px"
           color={dragHandleColor}
           {...attributes}
@@ -245,7 +245,7 @@ export function ViewList({ tools, onReorder }: ViewListProps) {
               position="absolute"
               top={2}
               right={2}
-              fontSize="10px"
+              fontSize="0.625rem"
               fontWeight="700"
               color={config.primaryColor}
               bg={hexToRgba(config.primaryColor, isDark ? 0.18 : 0.1)}

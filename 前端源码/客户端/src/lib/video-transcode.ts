@@ -44,6 +44,29 @@ function extFromMime(mime: string): string {
   return mime.startsWith("video/mp4") ? "mp4" : "webm";
 }
 
+/** Windows 保留设备名：CON/PRN/AUX/NUL/COM1-9/LPT1-9，含「名字+扩展名」形态（如 con.tar.gz） */
+const RESERVED_NAME_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i;
+
+/**
+ * 把任意来源的文件名主干清洗成可安全落盘的默认名（导出对话框用）。
+ * 规则（逐条对应 Windows 文件名约束）：
+ * 1. 去掉一层原扩展名——导出扩展名由编码格式决定（mp4/webm），旧名字的扩展名不带过去；
+ * 2. 非法字符（< > : " / \ | ? * 与控制字符）连串替换为单个 `_`——路径分隔符一并消灭，
+ *    否则默认名会带出目录（目录穿越）或让保存对话框直接失败；
+ * 3. 裁掉首尾空白与结尾的点/空格/下划线（Windows 会静默裁剪结尾的点和空格）；
+ * 4. 按码点截断到 100 字符（不切开代理对），截完再收一次结尾；
+ * 5. 保留设备名加前缀 `_`（CON.mp4 也不合法，判定在第一个点之前）；
+ * 6. 全被清洗掉的空名回落到 fallback。
+ */
+export function sanitizeFileName(baseName: string, fallback = "wallpaper"): string {
+  let name = String(baseName ?? "").replace(/\.[^.]+$/, "");
+  name = name.replace(/[<>:"/\\|?*\u0000-\u001f]+/g, "_");
+  name = name.replace(/^\s+/, "").replace(/[.\s_]+$/, "");
+  name = Array.from(name).slice(0, 100).join("").replace(/[.\s_]+$/, "");
+  if (RESERVED_NAME_RE.test(name)) name = "_" + name;
+  return name || fallback;
+}
+
 /**
  * 把视频按目标分辨率/帧率重新编码并保存成另一个文件（像剪辑软件的「导出为」）。
  *
@@ -63,7 +86,7 @@ export async function transcodeVideoToFile(
   if (!mime) throw new Error("当前 WebView 不支持视频编码（MediaRecorder 不可用）");
 
   const ext = extFromMime(mime);
-  const safeName = (baseName || "wallpaper").replace(/\.[^.]+$/, "");
+  const safeName = sanitizeFileName(baseName);
   report(0, "正在选择导出位置…");
   const outPath = await invoke<string>("wallpaper_export_begin", {
     defaultName: safeName + "_" + opts.width + "x" + opts.height + "." + ext,

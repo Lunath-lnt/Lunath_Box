@@ -9,23 +9,38 @@ import de from "@/locales/de.json";
 const STORAGE_KEY = "i18nextLng";
 
 /** i18next / react-i18next / tauri 全部替换成可观测的假实现，只测纯逻辑与常量映射 */
+interface CapturedInitOptions {
+  lng?: string;
+  fallbackLng?: unknown;
+  supportedLngs?: unknown;
+  resources: Record<string, { translation: unknown }>;
+  interpolation: { escapeValue?: boolean };
+}
+
+type FakeI18n = {
+  use: () => FakeI18n;
+  init: (opts: CapturedInitOptions) => Promise<FakeI18n>;
+  on: (ev: string, cb: (lng: string) => void) => FakeI18n;
+};
+
 const h = vi.hoisted(() => {
   const state = {
-    initCalls: [] as any[],
+    initCalls: [] as CapturedInitOptions[],
     onEvents: [] as string[],
     onHandlers: {} as Record<string, (lng: string) => void>,
     invoke: vi.fn(),
   };
-  const fake: any = {};
-  fake.use = () => fake;
-  fake.init = (opts: any) => {
-    state.initCalls.push(opts);
-    return Promise.resolve(fake);
-  };
-  fake.on = (ev: string, cb: (lng: string) => void) => {
-    state.onEvents.push(ev);
-    state.onHandlers[ev] = cb;
-    return fake;
+  const fake: FakeI18n = {
+    use: () => fake,
+    init: (opts) => {
+      state.initCalls.push(opts);
+      return Promise.resolve(fake);
+    },
+    on: (ev, cb) => {
+      state.onEvents.push(ev);
+      state.onHandlers[ev] = cb;
+      return fake;
+    },
   };
   return { state, fake };
 });

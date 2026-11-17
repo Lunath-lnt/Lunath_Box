@@ -146,11 +146,11 @@ export function UnifiedSearchView({
           <ChakraImage
             src={coverProxyUrl(searchExpandedPlaylist.cover, proxyPort)}
             alt=""
-            w="40px"
-            h="40px"
+            w="2.5rem"
+            h="2.5rem"
             borderRadius="md"
             objectFit="cover"
-            fallback={<Box w="40px" h="40px" borderRadius="md" bg="gray.700" />}
+            fallback={<Box w="2.5rem" h="2.5rem" borderRadius="md" bg="gray.700" />}
           />
           <VStack spacing={0} align="start">
             <Text fontSize="md" fontWeight="bold" color={textColor} noOfLines={1}>
@@ -244,7 +244,7 @@ export function UnifiedSearchView({
           />
         </Tooltip>
         <Text fontSize="lg" fontWeight="bold" color={textColor}>
-          搜索 "{searchInput}"
+          搜索 &quot;{searchInput}&quot;
         </Text>
       </HStack>
 
@@ -364,11 +364,11 @@ export function UnifiedSearchView({
                         <ChakraImage
                           src={coverProxyUrl(pl.cover, proxyPort)}
                           alt=""
-                          w="48px"
-                          h="48px"
+                          w="3rem"
+                          h="3rem"
                           borderRadius="md"
                           objectFit="cover"
-                          fallback={<Box w="48px" h="48px" borderRadius="md" bg="gray.700" />}
+                          fallback={<Box w="3rem" h="3rem" borderRadius="md" bg="gray.700" />}
                         />
                         <VStack spacing={0} align="start" flex={1} minW={0}>
                           <Text color={textColor} fontSize="sm" fontWeight="medium" noOfLines={1}>
@@ -448,15 +448,15 @@ export function UnifiedSearchView({
                           }
                         >
                           <VStack spacing={2} align="center">
-                            <Box w="60px" h="60px" borderRadius="full" overflow="hidden" flexShrink={0}>
+                            <Box w="3.75rem" h="3.75rem" borderRadius="full" overflow="hidden" flexShrink={0}>
                               <ChakraImage
                                 src={coverProxyUrl(artist.pic_url || "", proxyPort)}
                                 alt=""
-                                w="60px"
-                                h="60px"
+                                w="3.75rem"
+                                h="3.75rem"
                                 objectFit="cover"
                                 fallback={
-                                  <Box w="60px" h="60px" bg="gray.700" display="flex" alignItems="center" justifyContent="center">
+                                  <Box w="3.75rem" h="3.75rem" bg="gray.700" display="flex" alignItems="center" justifyContent="center">
                                     <User size={28} color={subTextColor} />
                                   </Box>
                                 }

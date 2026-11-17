@@ -95,7 +95,7 @@ export const PlayerProgress = memo(function PlayerProgress({
 
   return (
     <HStack spacing={2}>
-      <Text color={subTextColor} fontSize="xs" w="40px" textAlign="center">
+      <Text color={subTextColor} fontSize="xs" w="2.5rem" textAlign="center">
         {formatTime(localCurrentTime)}
       </Text>
       <Box
@@ -122,7 +122,7 @@ export const PlayerProgress = memo(function PlayerProgress({
           "&::-moz-range-track": { ...rangeSliderSx["&::-moz-range-track"], background: "transparent" },
         }}
       />
-      <Text color={subTextColor} fontSize="xs" w="40px" textAlign="center">
+      <Text color={subTextColor} fontSize="xs" w="2.5rem" textAlign="center">
         {formatTime(localDuration)}
       </Text>
     </HStack>
@@ -176,7 +176,7 @@ export const PlayerBar = memo(function PlayerBar({ onExpand, hidden }: { onExpan
         flexShrink={0}
         sx={{ marginTop: "auto", position: "relative" }}
       >
-        <HStack spacing={4} align="center" justify="center" h="56px">
+        <HStack spacing={4} align="center" justify="center" h="3.5rem">
           <Text color={subTextColor} fontSize="sm">未播放音乐</Text>
         </HStack>
       </LiquidGlassCard>
@@ -213,14 +213,14 @@ export const PlayerBar = memo(function PlayerBar({ onExpand, hidden }: { onExpan
             <ChakraImage
               src={coverProxyUrl(currentSong.cover, proxyPort)}
               alt=""
-              w="48px"
-              h="48px"
+              w="3rem"
+              h="3rem"
               borderRadius="md"
               objectFit="cover"
-              fallback={<Box w="48px" h="48px" borderRadius="md" bg="gray.700" />}
+              fallback={<Box w="3rem" h="3rem" borderRadius="md" bg="gray.700" />}
             />
           </Box>
-          <VStack spacing={0} align="start" flexShrink={0} minW={0} maxW="200px">
+          <VStack spacing={0} align="start" flexShrink={0} minW={0} maxW="min(12.5rem, 100%)">
             <Text color={textColor} fontWeight="medium" fontSize="sm" noOfLines={1}>
               {currentSong.name}
             </Text>
@@ -260,7 +260,7 @@ export const PlayerBar = memo(function PlayerBar({ onExpand, hidden }: { onExpan
           </HStack>
 
           {/* 右侧：音质 + 音量 + 播放队列 */}
-          <HStack spacing={1} w="180px" ml="auto" onWheel={handleWheelVolume}>
+          <HStack spacing={1} w="min(11.25rem, 100%)" ml="auto" onWheel={handleWheelVolume}>
             <Menu>
               <Tooltip label="音质选择">
                 <MenuButton
@@ -281,7 +281,7 @@ export const PlayerBar = memo(function PlayerBar({ onExpand, hidden }: { onExpan
                 </MenuButton>
               </Tooltip>
               <Portal>
-                <MenuList minW="180px" bg={dropdownBg} borderColor={borderColor}>
+                <MenuList minW="min(11.25rem, 100%)" bg={dropdownBg} borderColor={borderColor}>
                   {QUALITY_OPTIONS.map((opt) => {
                     const isSvip = loginInfo?.is_svip ?? false;
                     const locked = opt.svip && !isSvip;
@@ -289,7 +289,7 @@ export const PlayerBar = memo(function PlayerBar({ onExpand, hidden }: { onExpan
                       <MenuItem
                         key={opt.value}
                         onClick={() => {
-                          if (!locked) useMusicStore.getState().setPlaybackQuality(opt.value as any);
+                          if (!locked) useMusicStore.getState().setPlaybackQuality(opt.value);
                         }}
                         bg={opt.value === playbackQuality ? `${activeColor}33` : undefined}
                         opacity={locked ? 0.4 : 1}
@@ -330,7 +330,7 @@ export const PlayerBar = memo(function PlayerBar({ onExpand, hidden }: { onExpan
             value={volume}
             onChange={(e) => useMusicStore.getState().setVolume(parseFloat((e.target as HTMLInputElement).value))}
             tabIndex={-1}
-            w="60px"
+            w="3.75rem"
             style={sliderBgStyle(activeColor, volume * 100, sliderTrackBg)}
             sx={{
               ...rangeSliderSx,

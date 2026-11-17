@@ -1,12 +1,12 @@
 [package]
 name = "lunathbox"
-version = "13.0.0"
+version = "13.0.1"
 description = "LunathBox - 为现代玩家打造的游戏工具箱"
 authors = ["Lunath"]
 license = "GPL-3.0"
 repository = ""
 edition = "2021"
-rust-version = "1.77.2"
+rust-version = "1.85"
 
 # 工作区：nx-dl-engine 为独立 crate（edition 2024，承载 FluxDown 搬运源码，
 # 隔离其 let-chains 等新语法对主工程 edition 的影响）

@@ -100,6 +100,10 @@ const menuCategoryLabels: Record<string, string> = {
 const menuCategoryOrder = ["all", "file", "folder", "desktop", "drive", "allFiles"] as const;
 
 export default function ContextMenuManagerPage() {
+  const inputGlassBgValue2 = useColorModeValue("#ffffff", "#1a1a1a");
+  const inputGlassBgValue = useColorModeValue("rgba(255,255,255,0.26)", "rgba(255,255,255,0.1)");
+  const tableBorderValue = useColorModeValue("gray.200", "#333333");
+  const tableBgValue = useColorModeValue("#ffffff", "#1a1a1a");
   const { t } = useTranslation();
   const toast = useDynamicIsland("rocket");
   const { liquidGlassEnabled } = useBackground();
@@ -138,17 +142,17 @@ export default function ContextMenuManagerPage() {
   const subTextColor = useColorModeValue("gray.500", "#ffffff");
   const tableBg = liquidGlassEnabled
     ? "rgba(255,255,255,0.7)"
-    : useColorModeValue("#ffffff", "#1a1a1a");
+    : tableBgValue;
   const tableBorder = liquidGlassEnabled
     ? "rgba(255,255,255,0.3)"
-    : useColorModeValue("gray.200", "#333333");
+    : tableBorderValue;
   const pathColor = useColorModeValue("gray.500", "#888888");
   const hoverBg = `${themeConfig.primaryColor}1F`;
   const deleteColor = useColorModeValue("red.500", "red.400");
   const restoreColor = themeConfig.primaryColor;
   const inputGlassBg = liquidGlassEnabled
-    ? useColorModeValue("rgba(255,255,255,0.26)", "rgba(255,255,255,0.1)")
-    : useColorModeValue("#ffffff", "#1a1a1a");
+    ? inputGlassBgValue
+    : inputGlassBgValue2;
   const inputGlassProps = {
     bg: inputGlassBg,
     borderColor: `${themeConfig.primaryColor}59`,

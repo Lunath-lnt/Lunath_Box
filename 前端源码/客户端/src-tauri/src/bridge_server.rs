@@ -58,6 +58,8 @@ static LAST_EXTENSION_PING_PORT: AtomicU64 = AtomicU64::new(0);
 pub struct DownloadRequest {
     pub url: String,
     pub file_name: Option<String>,
+    /// 扩展侧传入的保存目录（仅展示用，实际目录由应用设置决定，故不读取）
+    #[allow(dead_code)]
     pub save_dir: Option<String>,
     pub max_segments: Option<i32>,
 }
@@ -275,9 +277,9 @@ fn cmp_version(a: &str, b: &str) -> std::cmp::Ordering {
 /// 浏览器的 Secure Preferences 里 manifest.version 才是真版本 —— 一键安装目录
 /// （%LOCALAPPDATA%\LunathBox\Extension）是旧脚本解压的残留，永不更新；
 /// 浏览器 Extensions 目录里还可能有多个历史版本子目录，都不能取"第一个命中"。
-fn max_install_by_version<'a>(
-    list: Vec<&'a crate::extension_policy::BrowserInstallState>,
-) -> Option<&'a crate::extension_policy::BrowserInstallState> {
+fn max_install_by_version(
+    list: Vec<&crate::extension_policy::BrowserInstallState>,
+) -> Option<&crate::extension_policy::BrowserInstallState> {
     list.into_iter()
         .max_by(|a, b| cmp_version(&a.version, &b.version))
 }
@@ -335,8 +337,9 @@ fn detect_extension_install() -> ExtensionInstallInfo {
         .unwrap_or_default()
 }
 
-/// 云端扩展信息的缓存：(取回时刻, 内容)
-static EXTENSION_CACHE: LazyLock<Mutex<Option<(Instant, Option<ExtensionPackageInfo>)>>> =
+/// 云端扩展信息的缓存槽：(取回时刻, 内容)
+type ExtensionCacheSlot = Option<(Instant, Option<ExtensionPackageInfo>)>;
+static EXTENSION_CACHE: LazyLock<Mutex<ExtensionCacheSlot>> =
     LazyLock::new(|| Mutex::new(None));
 
 fn parse_package(text: &str) -> Option<ExtensionPackageInfo> {
@@ -509,7 +512,7 @@ async fn download_to_downloads(url: &str, file_name: &str) -> Result<ExtensionDo
     let dir = dirs::download_dir().ok_or_else(|| "找不到系统下载目录".to_string())?;
     std::fs::create_dir_all(&dir).map_err(|_| "无法创建下载目录".to_string())?;
     // 目标重名时追加序号（下载(1).crx），不覆盖用户已有的同名文件
-    let base = file_name.trim_end_matches(|c| c == '.').to_string();
+    let base = file_name.trim_end_matches('.').to_string();
     let stem = match base.rfind('.') { Some(i) => base[..i].to_string(), None => base.clone() };
     let ext = match base.rfind('.') { Some(i) => base[i..].to_string(), None => String::new() };
     let mut target_path = dir.join(file_name);
@@ -519,7 +522,7 @@ async fn download_to_downloads(url: &str, file_name: &str) -> Result<ExtensionDo
         n += 1;
     }
     let target = target_path.clone();
-    let used_name = target.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| file_name.to_string());
+    let _used_name = target.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| file_name.to_string());
 
     let mut file = std::fs::File::create(&target).map_err(|_| "无法写入下载目录".to_string())?;
     let mut hasher = Sha256::new();
@@ -824,6 +827,23 @@ struct ExtensionRevealQuery {
     path: String,
 }
 
+async fn handle_extension_reveal(
+    Query(query): Query<ExtensionRevealQuery>,
+) -> Json<serde_json::Value> {
+    let path = PathBuf::from(query.path);
+    // 只允许打开下载目录里的文件：这个接口不该被用来探任意路径
+    let allowed = dirs::download_dir()
+        .map(|dir| path.starts_with(dir))
+        .unwrap_or(false);
+    if !allowed {
+        return Json(serde_json::json!({ "ok": false, "error": "只能打开下载目录里的文件" }));
+    }
+    match reveal_in_explorer(&path) {
+        Ok(()) => Json(serde_json::json!({ "ok": true })),
+        Err(reason) => Json(serde_json::json!({ "ok": false, "error": reason })),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -939,19 +959,3 @@ mod tests {
     }
 }
 
-async fn handle_extension_reveal(
-    Query(query): Query<ExtensionRevealQuery>,
-) -> Json<serde_json::Value> {
-    let path = PathBuf::from(query.path);
-    // 只允许打开下载目录里的文件：这个接口不该被用来探任意路径
-    let allowed = dirs::download_dir()
-        .map(|dir| path.starts_with(dir))
-        .unwrap_or(false);
-    if !allowed {
-        return Json(serde_json::json!({ "ok": false, "error": "只能打开下载目录里的文件" }));
-    }
-    match reveal_in_explorer(&path) {
-        Ok(()) => Json(serde_json::json!({ "ok": true })),
-        Err(reason) => Json(serde_json::json!({ "ok": false, "error": reason })),
-    }
-}

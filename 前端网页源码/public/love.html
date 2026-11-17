@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="心境 · Lunath Box：写下此刻的心情，看看别人的心得。官网直接发布和阅读心情、心得，保留完整导航与悬浮条。">
 <title>心境 · Lunath Box</title>
-<link rel="canonical" href="https://lunath.top:8445/love.html">
+<link rel="canonical" href="https://lunath.top/love.html">
 <link rel="icon" href="logo/LunathBoxB.png" type="image/png">
 <link rel="alternate icon" href="favicon.ico" type="image/x-icon">
 <link rel="stylesheet" href="styles.index.css?v=137">
@@ -84,6 +84,9 @@
   @keyframes moodspin { to { transform:rotate(360deg); } }
   .mood-foot { padding:30px 0 0; text-align:center; color:var(--text-3,#8e8e93); font-size:12px; }
   .mood-foot a { color:var(--text-2,#52525b); }
+  /* 程序版形态（?mode=app，与客户端 MoodPage 契约一致）：不挂官网导航与悬浮条，只留核心体验 */
+  html.mode-app .nav, html.mode-app .nav-drawer, html.mode-app .lfb { display:none !important; }
+  html.mode-app .mood-toolbar a { display:none !important; }
   .mood-toast {
     position:fixed; z-index:900; left:50%; bottom:28px; transform:translateX(-50%) translateY(14px);
     padding:10px 18px; border-radius:10px; background:var(--invert,#18181b); color:var(--invert-text,#fff);
@@ -191,9 +194,20 @@
 </footer>
 
 <div class="mood-toast" id="toast"></div>
-<script src="assets/site-nav.js?v=2" defer></script>
-<script src="assets/dl-nav.js?v=3" defer></script>
-<script src="assets/float-bar.js?v=2" defer></script>
+<!-- 官网三件套按形态挂载：?mode=app（程序版）不挂导航与悬浮条；hidden-links 全形态都要 -->
+<script>
+(function(){
+  var app = new URLSearchParams(location.search).get("mode") === "app";
+  if (app) { document.documentElement.classList.add("mode-app"); return; }
+  ["site-nav.js?v=2","dl-nav.js?v=3","float-bar.js?v=2"].forEach(function(n){
+    var s = document.createElement("script");
+    s.src = "assets/" + n;
+    s.defer = true;
+    document.body.appendChild(s);
+  });
+})();
+</script>
+<script src="assets/hidden-links.js?v=3" defer></script>
 <script>
 (function(){
   'use strict';
@@ -283,7 +297,7 @@
       .finally(function(){ btn.disabled=false; btn.textContent="投出心声"; });
   });
   document.getElementById("shareBtn").addEventListener("click",function(){
-    var url="https://lunath.top:8445/love.html";
+    var url="https://lunath.top/love.html";
     if(navigator.share){ navigator.share({title:"心境 · Lunath Box",text:"写下一颗心，看看别人的心得。",url:url}).catch(function(){}); return; }
     if(navigator.clipboard){ navigator.clipboard.writeText(url).then(function(){toast("链接已复制，可以分享给朋友。");}).catch(function(){toast(url);}); return; }
     toast(url);

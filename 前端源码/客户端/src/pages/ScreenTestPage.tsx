@@ -178,7 +178,7 @@ function DeadPixelTest({ active }: { active: boolean }) {
             <Button size="sm" variant="outline" onClick={() => cycle(-1)}>
               {t("screenTest.prevColor")}
             </Button>
-            <Text fontSize="sm" fontWeight="bold" minW="72px" textAlign="center">
+            <Text fontSize="sm" fontWeight="bold" minW="4.5rem" textAlign="center">
               {labels[idx]}
             </Text>
             <Button size="sm" variant="outline" onClick={() => cycle(1)}>
@@ -322,7 +322,7 @@ function ResponseTimeTest({ active }: { active: boolean }) {
       }
       controls={
         <>
-          <HStack spacing={3} w="100%" maxW="320px">
+          <HStack spacing={3} w="100%" maxW="min(20rem, 100%)">
             <Text fontSize="sm" whiteSpace="nowrap">
               {t("screenTest.speed")}
             </Text>
@@ -332,7 +332,7 @@ function ResponseTimeTest({ active }: { active: boolean }) {
               </SliderTrack>
               <SliderThumb bg={activeColor} borderColor={activeColor} boxSize={4} />
             </Slider>
-            <Text fontSize="sm" whiteSpace="nowrap" minW="64px">
+            <Text fontSize="sm" whiteSpace="nowrap" minW="4rem">
               {speed} px/s
             </Text>
           </HStack>
@@ -786,7 +786,7 @@ function ViewingAngleTest({ active }: { active: boolean }) {
             <Box key={i} position="absolute" style={pos}>
               <HStack spacing={0}>
                 {swatches.map((c) => (
-                  <Box key={c} w="56px" h="56px" bg={c} />
+                  <Box key={c} w="3.5rem" h="56px" bg={c} />
                 ))}
               </HStack>
             </Box>

@@ -20,6 +20,7 @@ import type {
   DisplayInfo,
   FilterPreset,
   FilterSettings,
+  FilterToggleResult,
   GameEntry,
   GameFilterStatus,
   IccPresetInfo,
@@ -82,7 +83,7 @@ export default function DisplayFilterPage() {
 
   useEffect(() => {
     (async () => {
-      let v = await store.get<boolean>("lunathbox_auto_apply");
+      const v = await store.get<boolean>("lunathbox_auto_apply");
       if (v !== null && v !== undefined) {
         setAutoApplyOnStartup(v);
       } else {
@@ -113,7 +114,7 @@ export default function DisplayFilterPage() {
   // 恢复「使用多个滤镜」开关状态
   useEffect(() => {
     (async () => {
-      let v = await store.get<boolean>("lunathbox_multi_filter");
+      const v = await store.get<boolean>("lunathbox_multi_filter");
       if (v !== null && v !== undefined) {
         setMultiFilterEnabled(v);
       } else {
@@ -397,7 +398,7 @@ export default function DisplayFilterPage() {
   // 将当前选中组合同步到后端（主开关开启时即时应用；空组合 = 清除叠加）
   const syncStackToBackend = useCallback(async (ids: string[]) => {
     try {
-      const result: any = await invoke("apply_filter_stack", {
+      const result = await invoke<{ success: boolean; settings: FilterSettings }>("apply_filter_stack", {
         displayIndex: activeDisplayIndexRef.current,
         presetIds: ids,
       });
@@ -538,7 +539,7 @@ export default function DisplayFilterPage() {
       if (willEnable) {
         console.log("%c[FilterToggle] 检测 Gamma Ramp 支持状态...", "color: #2196F3");
         try {
-          const supportInfo: any = await invoke("check_gamma_support", {
+          const supportInfo = await invoke<{ supported: boolean; caps_value?: number; hdr_enabled?: boolean; reason?: string }>("check_gamma_support", {
             displayIndex: activeDisplayIndex,
           });
           console.log("%c[FilterToggle] Gamma Ramp 检测结果:", "color: #2196F3", {
@@ -562,12 +563,12 @@ export default function DisplayFilterPage() {
         displayIndex: activeDisplayIndex,
         presetIds: selectedStackIds,
       });
-      const result: any = useStack
-        ? await invoke("apply_filter_stack", {
+      const result = useStack
+        ? await invoke<FilterToggleResult>("apply_filter_stack", {
             displayIndex: activeDisplayIndex,
             presetIds: selectedStackIds,
           })
-        : await invoke("toggle_filter", { displayIndex: activeDisplayIndex });
+        : await invoke<FilterToggleResult>("toggle_filter", { displayIndex: activeDisplayIndex });
 
       console.log("%c[FilterToggle] toggle_filter 返回:", "color: #4CAF50", {
         success: result.success,
@@ -638,7 +639,7 @@ export default function DisplayFilterPage() {
     setInputVersion(v => v + 1);
     
     try {
-      const result: any = await invoke("apply_preset", {
+      const result = await invoke<{ success: boolean; settings?: FilterSettings; preview_filter?: string | null; preview_tint_color?: string | null; preview_tint_opacity?: number }>("apply_preset", {
         displayIndex: activeDisplayIndex,
         presetId: preset.id,
         isActive: settings.is_active,
@@ -731,7 +732,7 @@ export default function DisplayFilterPage() {
       
       // 应用已保存的自定义滤镜设置
       try {
-        const result: any = await invoke("set_filter_settings", {
+        const result = await invoke<{ success: boolean }>("set_filter_settings", {
           displayIndex: activeDisplayIndex,
           temperature: savedCustom.temperature,
           brightness: savedCustom.brightness,
@@ -828,7 +829,7 @@ export default function DisplayFilterPage() {
     const b_gamma = Math.max(0.5, Math.min(2.0, editValuesRef.current.b_gamma));
     
     try {
-      const result: any = await invoke("set_filter_settings", {
+      const result = await invoke<{ success: boolean }>("set_filter_settings", {
         displayIndex: activeDisplayIndex,
         temperature: temp,
         brightness: brightness,
@@ -963,7 +964,7 @@ export default function DisplayFilterPage() {
     setIccTintOpacity(0);
 
     try {
-      const result: any = await invoke("apply_user_filter_preset", {
+      const result = await invoke<{ success: boolean }>("apply_user_filter_preset", {
         displayIndex: activeDisplayIndex,
         id: preset.id,
         isActive: settings.is_active,
@@ -1049,7 +1050,7 @@ export default function DisplayFilterPage() {
     setActiveIccId(null);
     try {
       // Apply the 去曝光Pro ICC as display baseline
-      const result: any = await invoke("apply_icc_preset", { displayIndex: activeDisplayIndex, id: "builtin_LunathBox_DeExposurePro", isActive: settings.is_active });
+      const result = await invoke<{ success: boolean; settings?: FilterSettings }>("apply_icc_preset", { displayIndex: activeDisplayIndex, id: "builtin_LunathBox_DeExposurePro", isActive: settings.is_active });
       if (result.success) {
         const rs = result.settings;
         setSettings(prev => ({
@@ -1127,7 +1128,7 @@ export default function DisplayFilterPage() {
         return;
       }
 
-      const result: any = await invoke("import_icc_profile", { path: filePath });
+      const result = await invoke<{ success: boolean; preset: IccPresetInfo }>("import_icc_profile", { path: filePath });
       if (result.success && result.preset) {
         setIccPresets(prev => [...prev, result.preset]);
         toast({
@@ -1156,7 +1157,7 @@ export default function DisplayFilterPage() {
     setActivePresetId(""); // 取消内置预设选中状态
     setManualPresetChange(true);
     try {
-      const result: any = await invoke("apply_icc_preset", { displayIndex: activeDisplayIndex, id, isActive: settings.is_active });
+      const result = await invoke<{ success: boolean; settings?: FilterSettings; preview_filter?: string | null; preview_tint_color?: string | null; preview_tint_opacity?: number }>("apply_icc_preset", { displayIndex: activeDisplayIndex, id, isActive: settings.is_active });
       if (result.success) {
         // 存储 ICC 预览参数
         setIccPreviewFilter(result.preview_filter || null);
@@ -1215,7 +1216,7 @@ export default function DisplayFilterPage() {
     if (!deleteIccId) return;
     setIsLoading(true);
     try {
-      const result: any = await invoke("delete_icc_preset", { id: deleteIccId });
+      const result = await invoke<{ success: boolean }>("delete_icc_preset", { id: deleteIccId });
       if (result.success) {
         setIccPresets(prev => prev.filter(p => p.id !== deleteIccId));
         if (activeIccId === deleteIccId) {

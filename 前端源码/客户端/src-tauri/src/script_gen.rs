@@ -173,7 +173,7 @@ pub fn script_gen_make(id: String, params: HashMap<String, String>) -> Result<Ge
             v.push("shutdown /s /t ($minutes * 60)".into());
             v.join("\n")
         }
-        "flush_dns" => vec!["ipconfig /flushdns".to_string(), "Clear-DnsClientCache -ErrorAction SilentlyContinue".to_string(), "Write-Host 'DNS 缓存已清空'".to_string()].join("\n"),
+        "flush_dns" => ["ipconfig /flushdns".to_string(), "Clear-DnsClientCache -ErrorAction SilentlyContinue".to_string(), "Write-Host 'DNS 缓存已清空'".to_string()].join("\n"),
         "export_sysinfo" => {
             let outdir = path(&params, "outdir")?;
             let mut v: Vec<String> = Vec::new();

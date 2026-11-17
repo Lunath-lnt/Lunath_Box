@@ -16,7 +16,7 @@ export function PrismShell({ children }: { children: ReactNode }) {
         left="0"
         top="48px"
         right="0"
-        h="2px"
+        h="0.125rem"
         zIndex={998}
         pointerEvents="none"
       />

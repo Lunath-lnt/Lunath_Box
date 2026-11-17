@@ -251,7 +251,7 @@ export function RecommendPanel({
                         <Progress
                           value={qishuiDeps.progress}
                           size="xs"
-                          w="120px"
+                          w="7.5rem"
                           borderRadius="4px"
                           sx={{ "& > div": { background: activeColor } }}
                         />
@@ -419,8 +419,8 @@ export function RecommendPanel({
                   <VStack
                     spacing={0.5}
                     cursor="pointer"
-                    minW="60px"
-                    maxW="70px"
+                    minW="3.75rem"
+                    maxW="4.375rem"
                     flexShrink={0}
                     onClick={handleDailyRecommendClick}
                     _hover={{ transform: "scale(1.04)" }}
@@ -453,8 +453,8 @@ export function RecommendPanel({
                     key={chart.id}
                     spacing={0.5}
                     cursor="pointer"
-                    minW="60px"
-                    maxW="70px"
+                    minW="3.75rem"
+                    maxW="4.375rem"
                     flexShrink={0}
                     onClick={() => handleChartClick(chart)}
                     _hover={{ transform: "scale(1.04)" }}
@@ -503,7 +503,7 @@ export function RecommendPanel({
                 )) : (
                   <>
                     {[0, 1, 2, 3, 4, 5].map((i) => (
-                      <Box key={i} minW="60px" maxW="70px" flexShrink={0} borderRadius="lg" bg={itemHoverBg} sx={{ aspectRatio: "1 / 1" }} />
+                      <Box key={i} minW="3.75rem" maxW="4.375rem" flexShrink={0} borderRadius="lg" bg={itemHoverBg} sx={{ aspectRatio: "1 / 1" }} />
                     ))}
                   </>
                 )}

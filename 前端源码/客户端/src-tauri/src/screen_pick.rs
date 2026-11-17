@@ -36,13 +36,13 @@ pub async fn capture_screen(window: tauri::Window) -> Result<ScreenSnapshot, Str
     // 延时放在 Rust 侧：窗口隐藏后 WebView2 的 JS 定时器会被降频/冻结，前端等不准。
     tauri::async_runtime::spawn_blocking(move || {
         let _ = window.hide();
-        crate::emit_main_visibility(&window.app_handle(), false);
+        crate::emit_main_visibility(window.app_handle(), false);
         std::thread::sleep(std::time::Duration::from_millis(260));
         let shot = capture_blocking(hwnd, scale);
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
-        crate::emit_main_visibility(&window.app_handle(), true);
+        crate::emit_main_visibility(window.app_handle(), true);
         shot
     })
     .await
@@ -80,7 +80,7 @@ fn capture_blocking(hwnd: usize, scale_factor: f64) -> Result<ScreenSnapshot, St
                     .iter()
                     .min_by(|a, b| distance(&a.0, &center).partial_cmp(&distance(&b.0, &center)).unwrap())
                     .expect("monitors not empty");
-                nearest.clone()
+                *nearest
             });
 
         let rc = target.0;
@@ -154,7 +154,7 @@ pub(crate) fn grab_rect_rgba(
             return Err("创建位图失败".to_string());
         }
 
-        let old = SelectObject(hdc, hbmp as *mut c_void);
+        let old = SelectObject(hdc, hbmp);
         let blit_ok = BitBlt(
             hdc,
             0,
@@ -218,7 +218,7 @@ pub(crate) fn cursor_monitor_rect() -> Result<windows_sys::Win32::Foundation::RE
             let mut best: Option<(f64, windows_sys::Win32::Foundation::RECT)> = None;
             for (rc, _) in &monitors {
                 let d = distance(rc, &p);
-                if best.as_ref().map_or(true, |(bd, _)| d < *bd) {
+                if best.as_ref().is_none_or(|(bd, _)| d < *bd) {
                     best = Some((d, *rc));
                 }
             }

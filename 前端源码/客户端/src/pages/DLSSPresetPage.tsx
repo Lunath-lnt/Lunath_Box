@@ -268,13 +268,13 @@ function DLSSCard() {
                   <HStack spacing={2}>
                     <Badge bg={hexToRgba(themeConfig.primaryColor, 0.15)} color={themeConfig.primaryColor} borderRadius="full" px={2}>{currentPreset?.name}</Badge>
                     <Text fontSize="xs" color={subTextColor} noOfLines={1}>{currentPreset?.description}</Text>
-                    {currentPreset?.recommended && <Badge colorScheme="green" fontSize="8px">{t("deltaForce.recommended")}</Badge>}
+                    {currentPreset?.recommended && <Badge colorScheme="green" fontSize="0.5rem">{t("deltaForce.recommended")}</Badge>}
                   </HStack>
                   <ChevronDown size={16} />
                 </HStack>
               </LiquidGlassCard>
             </MenuButton>
-            <MenuList bg={menuListBg} borderColor={borderColor} maxH="300px" overflowY="auto">
+            <MenuList bg={menuListBg} borderColor={borderColor} maxH="min(18.75rem, 60vh)" overflowY="auto">
               {dlssPresets.map(preset => (
                 <MenuItem key={preset.id} onClick={() => setSelectedPreset(preset.id)} bg={selectedPreset === preset.id ? hoverBg : "transparent"} _hover={{ bg: hoverBg }}>
                   <HStack spacing={3} w="full" justify="space-between">
@@ -283,7 +283,7 @@ function DLSSCard() {
                       <Text fontSize="sm" color={textColor}>{preset.description}</Text>
                     </HStack>
                     <HStack spacing={2}>
-                      {preset.recommended && <Badge colorScheme="green" fontSize="8px">{t("deltaForce.recommended")}</Badge>}
+                      {preset.recommended && <Badge colorScheme="green" fontSize="0.5rem">{t("deltaForce.recommended")}</Badge>}
                       {selectedPreset === preset.id && <Check size={14} color={themeConfig.primaryColor} />}
                     </HStack>
                   </HStack>
@@ -307,7 +307,7 @@ function DLSSCard() {
                 </HStack>
               </LiquidGlassCard>
             </MenuButton>
-            <MenuList bg={menuListBg} borderColor={borderColor} maxH="300px" overflowY="auto">
+            <MenuList bg={menuListBg} borderColor={borderColor} maxH="min(18.75rem, 60vh)" overflowY="auto">
               {dlssQualityOptions.map(option => (
                 <MenuItem key={option.id} onClick={() => setSelectedQuality(option.id)} bg={selectedQuality === option.id ? hoverBg : "transparent"} _hover={{ bg: hoverBg }}>
                   <HStack spacing={3} w="full" justify="space-between">
@@ -337,7 +337,7 @@ function DLSSCard() {
                 </HStack>
               </LiquidGlassCard>
             </MenuButton>
-            <MenuList bg={menuListBg} borderColor={borderColor} maxH="300px" overflowY="auto">
+            <MenuList bg={menuListBg} borderColor={borderColor} maxH="min(18.75rem, 60vh)" overflowY="auto">
               {textureQualityOptions.map(option => (
                 <MenuItem key={option.id} onClick={() => setSelectedTextureQuality(option.id)} bg={selectedTextureQuality === option.id ? hoverBg : "transparent"} _hover={{ bg: hoverBg }}>
                   <HStack spacing={3} w="full" justify="space-between">
@@ -367,7 +367,7 @@ function DLSSCard() {
                 </HStack>
               </LiquidGlassCard>
             </MenuButton>
-            <MenuList bg={menuListBg} borderColor={borderColor} maxH="300px" overflowY="auto">
+            <MenuList bg={menuListBg} borderColor={borderColor} maxH="min(18.75rem, 60vh)" overflowY="auto">
               {antialiasingOptions.map(option => (
                 <MenuItem key={option.id} onClick={() => setSelectedAntialiasing(option.id)} bg={selectedAntialiasing === option.id ? hoverBg : "transparent"} _hover={{ bg: hoverBg }}>
                   <HStack spacing={3} w="full" justify="space-between">

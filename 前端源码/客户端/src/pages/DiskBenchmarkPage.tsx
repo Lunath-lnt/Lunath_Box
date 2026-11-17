@@ -273,10 +273,10 @@ export default function DiskBenchmarkPage() {
                           {p.letter}:
                         </Text>
                         <VStack spacing={0} align="start">
-                          <Text fontSize="xs" color={subColor} maxW="180px" noOfLines={1}>
+                          <Text fontSize="xs" color={subColor} maxW="min(11.25rem, 100%)" noOfLines={1}>
                             {p.model || p.fileSystem}
                           </Text>
-                          <Text fontSize="10px" color={subColor} style={{ fontVariantNumeric: "tabular-nums" }}>
+                          <Text fontSize="0.625rem" color={subColor} style={{ fontVariantNumeric: "tabular-nums" }}>
                             {t("diskBench.free")}: {p.freeGb.toFixed(0)} / {p.totalGb.toFixed(0)} GB
                           </Text>
                         </VStack>
@@ -300,7 +300,7 @@ export default function DiskBenchmarkPage() {
               </Text>
               <Select
                 size="sm"
-                w="110px"
+                w="min(6.875rem, 100%)"
                 borderRadius="lg"
                 value={String(blockSize)}
                 isDisabled={running}
@@ -319,7 +319,7 @@ export default function DiskBenchmarkPage() {
               </Text>
               <Select
                 size="sm"
-                w="100px"
+                w="min(6.25rem, 100%)"
                 borderRadius="lg"
                 value={String(threads)}
                 isDisabled={running}
@@ -357,7 +357,7 @@ export default function DiskBenchmarkPage() {
               />
             </HStack>
           </HStack>
-          <Text fontSize="10px" color={subColor}>
+          <Text fontSize="0.625rem" color={subColor}>
             {t("diskBench.advancedHint")}
           </Text>
         </VStack>
@@ -379,7 +379,7 @@ export default function DiskBenchmarkPage() {
                   {running ? `${fmt(snap.speedMbps)} MB/s` : `${(snap.elapsedMs / 1000).toFixed(1)} s`}
                 </Text>
               </HStack>
-              <Box h="6px" borderRadius="full" bg={trackColor} overflow="hidden">
+              <Box h="0.375rem" borderRadius="full" bg={trackColor} overflow="hidden">
                 <Box
                   h="100%"
                   w={`${Math.round(Math.max(0, Math.min(1, snap.progress)) * 100)}%`}
@@ -387,7 +387,7 @@ export default function DiskBenchmarkPage() {
                   transition="width 0.2s linear"
                 />
               </Box>
-              <HStack justify="space-between" fontSize="10px" color={subColor}>
+              <HStack justify="space-between" fontSize="0.625rem" color={subColor}>
                 <Text noOfLines={1} title={snap.filePath}>
                   {snap.filePath}
                 </Text>
@@ -424,7 +424,7 @@ export default function DiskBenchmarkPage() {
                     {c.unit}
                   </Text>
                 </HStack>
-                <Text fontSize="10px" color={subColor} noOfLines={2}>
+                <Text fontSize="0.625rem" color={subColor} noOfLines={2}>
                   {c.sub}
                 </Text>
               </VStack>
@@ -477,13 +477,13 @@ export default function DiskBenchmarkPage() {
                 <Text fontSize="xs" color={subColor} flex="1">
                   {t("diskBench.levelsBlock")}
                 </Text>
-                <Text fontSize="xs" color={subColor} w="48px">
+                <Text fontSize="xs" color={subColor} w="3rem">
                   {t("diskBench.levelsThreads")}
                 </Text>
-                <Text fontSize="xs" color={subColor} w="90px" textAlign="right">
+                <Text fontSize="xs" color={subColor} w="5.625rem" textAlign="right">
                   {t("diskBench.seqWrite")}
                 </Text>
-                <Text fontSize="xs" color={subColor} w="90px" textAlign="right">
+                <Text fontSize="xs" color={subColor} w="5.625rem" textAlign="right">
                   {t("diskBench.seqRead")}
                 </Text>
               </HStack>
@@ -492,13 +492,13 @@ export default function DiskBenchmarkPage() {
                   <Text fontSize="sm" color={mainTextColor} flex="1">
                     {fmtBlock(lv.blockSize)}
                   </Text>
-                  <Text fontSize="sm" color={subColor} w="48px">
+                  <Text fontSize="sm" color={subColor} w="3rem">
                     {lv.threads}
                   </Text>
                   <Text
                     fontSize="sm"
                     color={mainTextColor}
-                    w="90px"
+                    w="5.625rem"
                     textAlign="right"
                     style={{ fontVariantNumeric: "tabular-nums" }}
                   >
@@ -507,7 +507,7 @@ export default function DiskBenchmarkPage() {
                   <Text
                     fontSize="sm"
                     color={mainTextColor}
-                    w="90px"
+                    w="5.625rem"
                     textAlign="right"
                     style={{ fontVariantNumeric: "tabular-nums" }}
                   >
@@ -530,12 +530,12 @@ export default function DiskBenchmarkPage() {
                   {t("diskBench.slcHint")}
                 </Text>
               </HStack>
-              <Box h="88px" display="flex" alignItems="flex-end" gap="3px">
+              <Box h="5.5rem" display="flex" alignItems="flex-end" gap="3px">
                 {snap.slcSamples.map((v, i) => (
                   <Box
                     key={i}
                     flex={1}
-                    minW="3px"
+                    minW="0.1875rem"
                     h={`${Math.max(4, (v / Math.max(...snap.slcSamples, 1)) * 100)}%`}
                     bg={i === snap.slcSamples.length - 1 ? activeColor : trackColor}
                     borderRadius="2px"

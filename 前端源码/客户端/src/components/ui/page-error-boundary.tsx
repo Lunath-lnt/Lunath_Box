@@ -43,7 +43,7 @@ export class PageErrorBoundary extends Component<Props, State> {
   reset = () => this.setState({ error: null, info: "" });
 
   render() {
-    if (!this.state.error) return this.props.children as any;
+    if (!this.state.error) return this.props.children;
     // message / info 仍然留在 state 里（排查时可以从 React DevTools 看到），
     // 但不再传给界面 —— 用户需要的是一句能看懂的话和一个重试按钮。
     return <PageErrorFallback onRetry={this.reset} />;
@@ -72,30 +72,30 @@ function PageErrorFallback({ onRetry }: { onRetry: () => void }) {
       px={4}
     >
       <Box
-        maxW="620px"
+        maxW="min(38.75rem, calc(100vw - 2rem))"
         w="full"
         p={7}
-        borderRadius="18px"
+        borderRadius="1.125rem"
         bg={card}
         border="1px solid"
         borderColor={line}
         boxShadow="0 18px 50px rgba(0,0,0,0.18)"
       >
-        <Text fontSize="19px" fontWeight="700" mb={2}>
+        <Text fontSize="1.1875rem" fontWeight="700" mb={2}>
           这个页面加载失败了
         </Text>
-        <Text fontSize="13.5px" color={sub} mb={4} lineHeight="1.75">
+        <Text fontSize="0.84375rem" color={sub} mb={4} lineHeight="1.75">
           只是当前页面出了问题，标题栏、侧边栏和其它功能都还在正常跑。
           可以先重试，不行就回首页，或者换一页再用。
         </Text>
-        <Text fontSize="12.5px" color={sub} mb={5} lineHeight="1.7">
+        <Text fontSize="0.78125rem" color={sub} mb={5} lineHeight="1.7">
           这个页面加载失败了，请重试。反复失败可以先回首页，或者换一页再用。
         </Text>
         <HStack spacing={3}>
-          <Button onClick={onRetry} size="sm" colorScheme="blue" borderRadius="10px">
+          <Button onClick={onRetry} size="sm" colorScheme="blue" borderRadius="0.625rem">
             重试这一页
           </Button>
-          <Button onClick={goHome} size="sm" variant="outline" borderRadius="10px">
+          <Button onClick={goHome} size="sm" variant="outline" borderRadius="0.625rem">
             回到首页
           </Button>
         </HStack>

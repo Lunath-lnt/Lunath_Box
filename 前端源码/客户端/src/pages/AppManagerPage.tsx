@@ -106,7 +106,7 @@ function AppIcon({
       flexShrink={0}
     >
       {uri ? (
-        <Image src={uri} w="full" h="full" objectFit="cover" draggable={false} />
+        <Image src={uri} alt="" w="full" h="full" objectFit="cover" draggable={false} />
       ) : (
         <Text fontSize="lg" fontWeight="bold" color={textColor}>
           {name.trim().charAt(0).toUpperCase() || "?"}
@@ -305,12 +305,12 @@ export default function AppManagerPage() {
               color={headingColor}
             />
           </Tooltip>
-          <Box w="10px" />
+          <Box w="0.625rem" />
         </HStack>
       </HStack>
 
       <HStack spacing={3} w="full">
-        <Box position="relative" flex={1} minW="200px">
+        <Box position="relative" flex={1} minW="min(12.5rem, 100%)">
           <Search
             size={16}
             style={{
@@ -346,7 +346,7 @@ export default function AppManagerPage() {
         <CustomSelect
           value={sortKey}
           onChange={(v) => setSortKey(v as SortKey)}
-          width="180px"
+          width="min(11.25rem, 100%)"
           options={[
             { value: "name", label: "按名称排序" },
             { value: "publisher", label: "按发布者排序" },
@@ -368,10 +368,10 @@ export default function AppManagerPage() {
           {Array.from({ length: 6 }).map((_, i) => (
             <LiquidGlassCard key={i} p={4} borderRadius="8px">
               <HStack spacing={3}>
-                <Skeleton w="48px" h="48px" borderRadius="8px" />
+                <Skeleton w="3rem" h="48px" borderRadius="8px" />
                 <VStack align="start" spacing={1.5} flex={1}>
-                  <Skeleton h="16px" w="60%" />
-                  <Skeleton h="12px" w="40%" />
+                  <Skeleton h="1rem" w="60%" />
+                  <Skeleton h="0.75rem" w="40%" />
                 </VStack>
               </HStack>
             </LiquidGlassCard>
@@ -413,7 +413,7 @@ export default function AppManagerPage() {
                       </Text>
                       {app.display_version && (
                         <Badge
-                          fontSize="10px"
+                          fontSize="0.625rem"
                           colorScheme="blue"
                           borderRadius="6px"
                           variant="subtle"
@@ -587,7 +587,7 @@ function DetailRow({
   const labelColor = useColorModeValue("gray.500", "#888888");
   return (
     <HStack align="start" spacing={3}>
-      <Text color={labelColor} w="76px" flexShrink={0}>
+      <Text color={labelColor} w="4.75rem" flexShrink={0}>
         {label}
       </Text>
       <Text flex={1} wordBreak="break-all" fontSize="xs">

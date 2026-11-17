@@ -274,7 +274,7 @@ function App() {
             borderRadius="full"
             bg="rgba(0,0,0,0.62)"
             color="white"
-            fontSize="11px"
+            fontSize="0.6875rem"
             pointerEvents="none"
             boxShadow="0 4px 16px rgba(0,0,0,0.25)"
           >

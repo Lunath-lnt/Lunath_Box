@@ -8,9 +8,22 @@
  */
 export const BASE_URL: string = import.meta.env.BASE_URL || "/";
 
+/** 压掉重复斜杠（`//` 会被浏览器/静态服务器当成另一个地址 → 404），但不动 `scheme://` 里的双斜杠 */
+function collapseSlashes(value: string): string {
+  const scheme = /^[a-zA-Z][a-zA-Z\d+.-]*:\/\//.exec(value)?.[0] ?? "";
+  return scheme + value.slice(scheme.length).replace(/\/{2,}/g, "/");
+}
+
 export function asset(path: string): string {
   if (!path) return path;
   if (/^(https?:|data:|blob:|file:)/i.test(path)) return path;
-  const rel = path.startsWith("/") ? path.slice(1) : path;
-  return BASE_URL.endsWith("/") ? BASE_URL + rel : BASE_URL + "/" + rel;
+  // 协议相对地址（//host/path，恰好两个斜杠且后跟非斜杠）本身就是完整的 URL 引用：
+  // 拼 base 会拼出 "/demo//host/path"（双斜杠 → 404），必须原样直通。
+  // 三个及以上斜杠（///a.png）不是合法协议相对地址，按普通路径压平处理。
+  if (/^\/\/[^/]/.test(path)) return path;
+  // 路径侧去掉全部前导斜杠（不止一个），base 侧收掉尾斜杠，交界处固定补一个斜杠，
+  // 两侧再各自压平内部重复斜杠（如 base="/demo//"、path="/wall//a.png"）。
+  const rel = collapseSlashes(path).replace(/^\/+/, "");
+  const base = collapseSlashes(BASE_URL).replace(/\/+$/, "");
+  return base + "/" + rel;
 }

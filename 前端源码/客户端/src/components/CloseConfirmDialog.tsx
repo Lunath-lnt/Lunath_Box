@@ -82,7 +82,7 @@ export function CloseConfirmDialog({
             <LiquidGlassCard
               p={6}
               borderRadius="xl"
-              maxW="360px"
+              maxW="min(22.5rem, calc(100vw - 2rem))"
               w="90%"
               position="relative"
               zIndex={1}
@@ -102,7 +102,7 @@ export function CloseConfirmDialog({
                     variant="outline"
                     borderRadius="lg"
                     onClick={handleCloseApp}
-                    minW="100px"
+                    minW="6.25rem"
                   >
                     {t("closeDialog.closeApp")}
                   </LiquidGlassButton>
@@ -112,7 +112,7 @@ export function CloseConfirmDialog({
                     variant="solid"
                     borderRadius="lg"
                     onClick={handleMinimizeToTray}
-                    minW="100px"
+                    minW="6.25rem"
                   >
                     {t("closeDialog.minimizeToTray")}
                   </LiquidGlassButton>

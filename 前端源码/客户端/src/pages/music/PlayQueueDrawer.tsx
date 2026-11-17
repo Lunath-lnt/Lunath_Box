@@ -56,7 +56,7 @@ export const SortableQueueRow = memo(function SortableQueueRow({
       <HStack
         spacing={2}
         w="100%"
-        h="44px"
+        h="2.75rem"
         px={2}
         borderRadius="md"
         cursor="pointer"
@@ -83,9 +83,9 @@ export const SortableQueueRow = memo(function SortableQueueRow({
         </Box>
         {/* 序号固定宽度足够容纳四位数（队列上限 2000），nowrap 防止折行 */}
         <Text
-          fontSize="10px"
+          fontSize="0.625rem"
           color={isCurrent ? activeColor : subTextColor}
-          w="28px"
+          w="1.75rem"
           flexShrink={0}
           textAlign="center"
           whiteSpace="nowrap"
@@ -116,7 +116,7 @@ export const SortableQueueRow = memo(function SortableQueueRow({
           </Text>
         </VStack>
         {song.duration > 0 && (
-          <Text fontSize="10px" color={subTextColor} flexShrink={0}>
+          <Text fontSize="0.625rem" color={subTextColor} flexShrink={0}>
             {formatTime(song.duration / 1000)}
           </Text>
         )}
@@ -210,8 +210,8 @@ export const PlayQueueDrawer = memo(function PlayQueueDrawer({
         bg={dropdownBg}
         borderLeft="1px solid"
         borderColor={borderColor}
-        maxW="360px"
-        w="360px"
+        maxW="min(22.5rem, 100%)"
+        w="min(22.5rem, 100%)"
         display="flex"
         flexDirection="column"
       >

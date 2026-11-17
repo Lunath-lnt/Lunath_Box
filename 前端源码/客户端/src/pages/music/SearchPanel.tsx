@@ -95,8 +95,8 @@ export function SearchProviderSwitcher({ onSwitch }: { onSwitch?: (provider: Mus
               leftIcon={
                 <Box position="relative" display="flex" alignItems="center" flexShrink={0}>
                   <Box
-                    w="18px"
-                    h="18px"
+                    w="1.125rem"
+                    h="1.125rem"
                     borderRadius="4px"
                     overflow="hidden"
                     flexShrink={0}
@@ -117,8 +117,8 @@ export function SearchProviderSwitcher({ onSwitch }: { onSwitch?: (provider: Mus
                     position="absolute"
                     right="-3px"
                     bottom="-3px"
-                    w="9px"
-                    h="9px"
+                    w="0.5625rem"
+                    h="0.5625rem"
                     borderRadius="full"
                     border="2px solid"
                     borderColor={active ? activeColor : (liquidGlassEnabled ? glassBg : plainBg)}

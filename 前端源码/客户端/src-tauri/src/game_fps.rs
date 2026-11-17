@@ -441,6 +441,7 @@ mod etw {
     static PROCESS_HANDLE: AtomicU64 = AtomicU64::new(0);
 
     /// 每进程去重/信源状态（仅由 ProcessTrace 回调线程独占读写，无需锁）
+    #[derive(Default)]
     struct EtwProcState {
         /// 最近一次被计数的 Present（同帧去重基准）
         last_present_ticks: i64,
@@ -450,15 +451,7 @@ mod etw {
         last_win32k_ticks: i64,
     }
 
-    impl Default for EtwProcState {
-        fn default() -> Self {
-            Self {
-                last_present_ticks: 0,
-                last_history_ticks: 0,
-                last_win32k_ticks: 0,
-            }
-        }
-    }
+    
 
     /// ETW 回调运行时状态（全部由 ProcessTrace 回调线程独占，无需锁）
     struct EtwRuntime {
@@ -650,7 +643,7 @@ mod etw {
 
         let h = &(*record).EventHeader;
         let pid = h.ProcessId;
-        if pid <= 0 || pid == 4 || pid == *SELF_PID.get_or_init(|| std::process::id()) {
+        if pid == 0 || pid == 4 || pid == *SELF_PID.get_or_init(std::process::id) {
             return;
         }
         if pid == 0 {
@@ -1032,15 +1025,14 @@ fn process_tracker_loop() {
         // 2. 检测 FPS 过期（无匹配数据超过 3 秒 → 归零显示）
         let now = now_unix_ms();
         let last_frame = LAST_FRAME_TIME.load(Ordering::Relaxed);
-        if last_frame > 0 && now > last_frame + 3000 {
-            if SMOOTHED_FPS.load(Ordering::Relaxed) != 0 {
+        if last_frame > 0 && now > last_frame + 3000
+            && SMOOTHED_FPS.load(Ordering::Relaxed) != 0 {
                 log::info!(
                     "FPS监控: 帧率数据已过期 ({}ms 无匹配)，FPS 归零",
                     now - last_frame
                 );
                 SMOOTHED_FPS.store(0, Ordering::Relaxed);
             }
-        }
 
         // 3. 查询进程名（耗时操作放在后台线程）
         let pid = CURRENT_FG_PID.load(Ordering::Relaxed);

@@ -102,9 +102,9 @@ function NavButton({ item, isActive, isDropTarget, hoverBg, iconColor, activeIco
     : (item.customIcon || item.customIconDark);
 
   // 仅对始终显示标签的项（如 Steam）在文字模式下放大图标，其他自定义图标项保持原尺寸
-  const resolvedIconSize = (showText && item.alwaysShowLabel && item.customIconSize && item.customIconSize !== "22px")
-    ? "30px"
-    : (item.customIconSize || "22px");
+  const resolvedIconSize = (showText && item.alwaysShowLabel && item.customIconSize && item.customIconSize !== "1.375rem")
+    ? "1.875rem"
+    : (item.customIconSize || "1.375rem");
   const iconElement = isCustom ? (
     <Image
       src={resolvedCustomIcon}
@@ -153,8 +153,8 @@ function NavButton({ item, isActive, isDropTarget, hoverBg, iconColor, activeIco
             justify="center"
             gap={0.5}
             aria-label={item.ariaLabel}
-            w="48px"
-            h="48px"
+            w="3rem"
+            h="3rem"
             borderRadius="xl"
             cursor="pointer"
             bg={isDropTarget ? hoverBg : "transparent"}
@@ -188,8 +188,8 @@ function NavButton({ item, isActive, isDropTarget, hoverBg, iconColor, activeIco
                 _active={{ transform: "scale(0.95)" }}
                 transition="all 0.2s cubic-bezier(0.4, 0, 0.2, 1)"
                 size="lg"
-                w="48px"
-                h="48px"
+                w="3rem"
+                h="3rem"
               />
             </ChakraBox>
           </ChakraBox>
@@ -200,7 +200,7 @@ function NavButton({ item, isActive, isDropTarget, hoverBg, iconColor, activeIco
             top="-2px"
             right="-2px"
             colorScheme="purple"
-            fontSize="8px"
+            fontSize="0.5rem"
             px={1}
             py={0}
             borderRadius="full"
@@ -227,13 +227,13 @@ export function Sidebar() {
 
   useEffect(() => {
     (async () => {
-      let v = await store.get<boolean>("lunathbox_sidebar_show_label");
+      const v = await store.get<boolean>("lunathbox_sidebar_show_label");
       if (v !== null && v !== undefined) {
         setShowLabel(v);
       } else {
         setShowLabel(localStorage.getItem("lunathbox_sidebar_show_label") === "true");
       }
-      let nv = await store.get<string>("lunathbox_nav_position");
+      const nv = await store.get<string>("lunathbox_nav_position");
       if (nv === "top" || nv === "left") {
         setNavPosition(nv);
       } else {
@@ -309,7 +309,7 @@ export function Sidebar() {
       setNavVisibility(initial);
 
       // 读取导航栏排序
-      let orderStr = await store.get<string>("lunathbox_nav_order");
+      const orderStr = await store.get<string>("lunathbox_nav_order");
       if (orderStr) {
         try {
           const parsed = JSON.parse(orderStr) as string[];
@@ -350,7 +350,7 @@ export function Sidebar() {
   useEffect(() => {
     const handler = async () => {
       try {
-        let saved = await store.get<string>("lunathbox_nav_order");
+        const saved = await store.get<string>("lunathbox_nav_order");
         if (saved) {
           setNavOrder(JSON.parse(saved));
         } else {
@@ -418,7 +418,7 @@ export function Sidebar() {
     { path: "/optimization", icon: TrendingUp, ariaLabel: t("sidebar.optimization") },
     { path: "/music", icon: Music, ariaLabel: t("sidebar.music") },
     { path: "/wallpaper-engine", icon: Monitor, ariaLabel: t("sidebar.wallpaperEngine") },
-    { path: "/steam", icon: null, customIcon: steamIconLight, customIconDark: steamIconDark, customIconSize: "26px", ariaLabel: t("sidebar.steam"), alwaysShowLabel: true },
+    { path: "/steam", icon: null, customIcon: steamIconLight, customIconDark: steamIconDark, customIconSize: "1.625rem", ariaLabel: t("sidebar.steam"), alwaysShowLabel: true },
     { path: "/epic-free", icon: null, customIcon: epicGamesIcon, ariaLabel: t("sidebar.epicFree") },
     { path: "/custom", icon: LayoutGrid, ariaLabel: t("sidebar.custom") },
     { path: "/settings", icon: Settings, ariaLabel: t("sidebar.settings") },
@@ -724,14 +724,14 @@ export function Sidebar() {
     boxShadow: "2xl",
     py: 6,
     px: 2,
-    maxWidth: "64px",
+    maxWidth: "4rem",
     transition: containerTransition,
     sx: { WebkitBackfaceVisibility: "hidden" as const, backfaceVisibility: "hidden" as const },
   };
 
   const topContainerStyles = {
     position: "fixed" as const,
-    top: "54px",
+    top: "3.375rem",
     left: "50%",
     transform: "translateX(-50%) translateZ(0)",
     zIndex: 40,
@@ -739,7 +739,7 @@ export function Sidebar() {
     boxShadow: "2xl",
     py: 2,
     px: 3,
-    maxWidth: "2000px",
+    maxWidth: "min(100vw - 2rem, 125rem)",
     width: "max-content",
     transition: containerTransition,
     sx: { WebkitBackfaceVisibility: "hidden" as const, backfaceVisibility: "hidden" as const },

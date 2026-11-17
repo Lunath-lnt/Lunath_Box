@@ -115,7 +115,7 @@ function DetailRow({ label, value }: { label: string; value?: string | null }) {
   const textColor = useColorModeValue("gray.600", "#cccccc");
   return (
     <HStack align="start">
-      <Text w="64px" flexShrink={0} opacity={0.6}>
+      <Text w="4rem" flexShrink={0} opacity={0.6}>
         {label}
       </Text>
       <Text color={textColor} wordBreak="break-all">
@@ -169,7 +169,7 @@ function CommunityToolCard({
       <VStack align="start" spacing={3} h="full">
         <Flex h={12} w={12} align="center" justify="center" borderRadius="lg" bg={bg} overflow="hidden">
           {tool.icon_url ? (
-            // eslint-disable-next-line jsx-a11y/alt-text
+             
             <img loading="lazy" src={tool.icon_url} alt={tool.name} width={32} height={32} style={{ objectFit: "contain" }}  />
           ) : (
             <Icon as={GlyphIcon} boxSize={6} color={iconColor} />
@@ -391,7 +391,7 @@ export function CommunityToolSection() {
         <Text fontSize="sm" fontWeight="medium" color={sectionTitleColor} whiteSpace="nowrap">
           {t("tools.community.downloadDir")}
         </Text>
-        <Text fontSize="xs" color={mutedText} isTruncated maxW="340px">
+        <Text fontSize="xs" color={mutedText} isTruncated maxW="min(21.25rem, 100%)">
           {downloadDir}
         </Text>
         <Button size="xs" variant="outline" color={getActiveColor()} borderColor={getActiveColor()} onClick={pickDownloadDir}>
@@ -401,7 +401,7 @@ export function CommunityToolSection() {
 
       <HStack spacing={3} mb={4}>
         <CustomSelect
-        width="150px"
+        width="min(9.375rem, 100%)"
         value={category}
         onChange={setCategory}
         options={[
@@ -409,7 +409,7 @@ export function CommunityToolSection() {
           ...categories.map((c) => ({ value: c, label: c })),
         ]}
       />
-        <Input placeholder={t("tools.community.search")} value={search} onChange={(e) => setSearch(e.target.value)} size="sm" flex={1} maxW="320px" borderRadius="lg" {...themeFocus} />
+        <Input placeholder={t("tools.community.search")} value={search} onChange={(e) => setSearch(e.target.value)} size="sm" flex={1} maxW="min(20rem, 100%)" borderRadius="lg" {...themeFocus} />
       </HStack>
 
       {error && (
@@ -528,7 +528,7 @@ export function CommunityToolSection() {
               <DetailRow label="标签" value={detailLive?.tags?.join("  ") ?? "-"} />
               <DetailRow label="下载源" value={downloadSourceText(detailLive)} />
               <HStack align="start">
-                <Text w="64px" flexShrink={0} opacity={0.6}>
+                <Text w="4rem" flexShrink={0} opacity={0.6}>
                   官网
                 </Text>
                 {detailLive?.homepage ? (

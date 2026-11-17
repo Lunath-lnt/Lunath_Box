@@ -66,7 +66,7 @@ export function TitleBar() {
   useEffect(() => {
     (async () => {
       // lunathbox_search_bar_enabled
-      let sv = await store.get<boolean>("lunathbox_search_bar_enabled");
+      const sv = await store.get<boolean>("lunathbox_search_bar_enabled");
       if (sv !== null && sv !== undefined) {
         setSearchBarVisible(sv);
       } else {
@@ -74,7 +74,7 @@ export function TitleBar() {
         setSearchBarVisible(ls === null ? true : ls === "true");
       }
       // lunathbox_game_mode_enabled（顶栏游戏模式切换条显示）
-      let gm = await store.get<boolean>("lunathbox_game_mode_enabled");
+      const gm = await store.get<boolean>("lunathbox_game_mode_enabled");
       if (gm !== null && gm !== undefined) {
         setGameModeVisible(gm);
       } else {
@@ -82,7 +82,7 @@ export function TitleBar() {
         setGameModeVisible(ls === null ? true : ls === "true");
       }
       // lunathbox_nav_position
-      let nv = await store.get<string>("lunathbox_nav_position");
+      const nv = await store.get<string>("lunathbox_nav_position");
       if (nv === "top" || nv === "left") {
         setNavPosition(nv);
       } else {
@@ -281,7 +281,7 @@ export function TitleBar() {
         top={0}
         left={0}
         right={0}
-        h="48px"
+        h="3rem"
         zIndex={999}
         className="lunathbox-titlebar"
         data-scrolled={scrolled ? "1" : "0"}
@@ -296,7 +296,7 @@ export function TitleBar() {
           <Flex
             align="center"
             gap={3}
-            ml={navPosition === "top" ? "16px" : "112px"}
+            ml={navPosition === "top" ? "1rem" : "7rem"}
             transition="margin 0.4s cubic-bezier(0.4, 0, 0.2, 1)"
             onMouseDown={(e) => e.stopPropagation()}
           >
@@ -312,7 +312,7 @@ export function TitleBar() {
               </Box>
             )}
           </Flex>
-          <HStack id="window-controls" spacing={2} h="40px" align="center">
+          <HStack id="window-controls" spacing={2} h="2.5rem" align="center">
             {/* 沉浸页面全屏时游戏模式切换淡出，保留最小化/最大化/关闭 */}
             <Box
               transform="translateX(-12px)"
@@ -334,9 +334,9 @@ export function TitleBar() {
               bg={bgColor}
               backdropFilter="blur(12px) saturate(150%)"
               color={iconColor}
-              h="36px"
-              minW="36px"
-              w="36px"
+              h="2.25rem"
+              minW="2.25rem"
+              w="2.25rem"
               _hover={{
                 color: hoverColor,
                 bg: minimizeHoverBg,
@@ -356,9 +356,9 @@ export function TitleBar() {
               bg={bgColor}
               backdropFilter="blur(12px) saturate(150%)"
               color={iconColor}
-              h="36px"
-              minW="36px"
-              w="36px"
+              h="2.25rem"
+              minW="2.25rem"
+              w="2.25rem"
               _hover={{
                 color: hoverColor,
                 bg: minimizeHoverBg,
@@ -379,9 +379,9 @@ export function TitleBar() {
               bg={bgColor}
               backdropFilter="blur(12px) saturate(150%)"
               color={iconColor}
-              h="36px"
-              minW="36px"
-              w="36px"
+              h="2.25rem"
+              minW="2.25rem"
+              w="2.25rem"
               _hover={{
                 color: hoverColor,
                 bg: minimizeHoverBg,
@@ -402,9 +402,9 @@ export function TitleBar() {
               bg={bgColor}
               backdropFilter="blur(12px) saturate(150%)"
               color={iconColor}
-              h="36px"
-              minW="36px"
-              w="36px"
+              h="2.25rem"
+              minW="2.25rem"
+              w="2.25rem"
               _hover={{
                 color: "white",
                 bg: closeHoverColor,

@@ -245,7 +245,7 @@ export function PreviewComparer({
             ref={previewContainerRef}
             position="relative"
             w="full"
-            h="380px"
+            h="min(23.75rem, 55vh)"
             overflow="hidden"
             cursor="ew-resize"
             onMouseDown={handleSplitMouseDown}
@@ -319,7 +319,7 @@ export function PreviewComparer({
               top={0}
               bottom={0}
               left={`${splitPosition}%`}
-              width="3px"
+              width="0.1875rem"
               bg={primaryColor}
               transform="translateX(-50%)"
               boxShadow={`0 0 12px ${hexToRgba(primaryColor, 0.6)}`}
@@ -333,8 +333,8 @@ export function PreviewComparer({
               top="50%"
               left={`${splitPosition}%`}
               transform="translate(-50%, -50%)"
-              w="32px"
-              h="32px"
+              w="2rem"
+              h="2rem"
               borderRadius="full"
               bg={cardBg}
               border="2px solid"
@@ -346,7 +346,7 @@ export function PreviewComparer({
               justifyContent="center"
               pointerEvents="none"
             >
-              <Box fontSize="10px" color={primaryColor} fontWeight="700" letterSpacing="-1px" userSelect="none">
+              <Box fontSize="0.625rem" color={primaryColor} fontWeight="700" letterSpacing="-1px" userSelect="none">
                 ◀▶
               </Box>
             </Box>

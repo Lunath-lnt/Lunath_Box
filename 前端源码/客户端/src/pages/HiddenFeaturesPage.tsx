@@ -163,11 +163,11 @@ const EntryRow = memo(function EntryRow({
           <Text fontSize="xs" color={subLabelColor} fontFamily="mono">
             {entry.feature_id}
           </Text>
-          <Badge borderRadius="full" px={2} fontSize="10px" color={pc} bg={hexToRgba(pc, 0.12)}>
+          <Badge borderRadius="full" px={2} fontSize="0.625rem" color={pc} bg={hexToRgba(pc, 0.12)}>
             {PRIORITY_NAMES[entry.priority] ?? `P${entry.priority}`}
           </Badge>
           {entry.is_wexp && (
-            <Badge borderRadius="full" px={2} fontSize="10px" color="#E5A50A" bg={hexToRgba("#E5A50A", 0.12)}>
+            <Badge borderRadius="full" px={2} fontSize="0.625rem" color="#E5A50A" bg={hexToRgba("#E5A50A", 0.12)}>
               {t("hiddenFeatures.wexp")}
             </Badge>
           )}

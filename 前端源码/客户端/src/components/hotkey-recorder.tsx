@@ -271,7 +271,7 @@ export function HotkeyRecorder({
       transition="all 0.2s"
       _hover={{ borderColor: recordBorder }}
       outline="none"
-      minW="180px"
+      minW="min(11.25rem, 100%)"
       textAlign="center"
       userSelect="none"
     >
@@ -300,8 +300,8 @@ export function HotkeyRecorder({
               type="button"
               aria-label={`恢复默认 ${defaultValue}`}
               title={`恢复默认 ${defaultValue}`}
-              w="17px"
-              h="17px"
+              w="1.0625rem"
+              h="1.0625rem"
               display="flex"
               alignItems="center"
               justifyContent="center"
@@ -310,7 +310,7 @@ export function HotkeyRecorder({
               borderColor={borderColor}
               bg="transparent"
               color={subColor}
-              fontSize="11px"
+              fontSize="0.6875rem"
               lineHeight="1"
               onClick={(e: React.MouseEvent) => {
                 e.stopPropagation();
@@ -326,8 +326,8 @@ export function HotkeyRecorder({
             type="button"
             aria-label="解绑热键"
             title="解绑（设为未设置，不绑定任何键）"
-            w="17px"
-            h="17px"
+            w="1.0625rem"
+            h="1.0625rem"
             display="flex"
             alignItems="center"
             justifyContent="center"
@@ -336,7 +336,7 @@ export function HotkeyRecorder({
             borderColor={borderColor}
             bg="transparent"
             color={subColor}
-            fontSize="11px"
+            fontSize="0.6875rem"
             lineHeight="1"
             onClick={(e: React.MouseEvent) => {
               e.stopPropagation();

@@ -175,8 +175,8 @@ function KeyboardTestPage() {
           transition="background 60ms"
           userSelect="none"
         >
-          <Text fontSize="10px" noOfLines={1}>{def.label}</Text>
-          {n > 0 && <Text fontSize="9px" opacity={0.85} sx={{ fontVariantNumeric: "tabular-nums" }}>{n}</Text>}
+          <Text fontSize="0.625rem" noOfLines={1}>{def.label}</Text>
+          {n > 0 && <Text fontSize="0.5625rem" opacity={0.85} sx={{ fontVariantNumeric: "tabular-nums" }}>{n}</Text>}
         </Box>
       );
     },

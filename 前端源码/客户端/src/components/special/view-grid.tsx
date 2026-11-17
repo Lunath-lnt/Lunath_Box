@@ -66,7 +66,7 @@ function BetaTag({ color, isDark }: { color: string; isDark: boolean }) {
     <Box
       as="span"
       flexShrink={0}
-      fontSize="10px"
+      fontSize="0.625rem"
       fontWeight="700"
       lineHeight="1"
       letterSpacing="0.04em"
@@ -204,8 +204,8 @@ function SortableGridCard({ tool, columns }: { tool: ViewItem; columns: 3 | 4 })
         display="flex"
         alignItems="center"
         justifyContent="center"
-        w="22px"
-        h="22px"
+        w="1.375rem"
+        h="1.375rem"
         bg={dragHandleBg}
         _hover={{ bg: dragHandleHoverBg }}
         borderRadius="5px"

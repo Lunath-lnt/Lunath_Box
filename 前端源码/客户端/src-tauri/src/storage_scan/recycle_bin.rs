@@ -248,7 +248,7 @@ fn current_user_sid_uncached() -> Option<String> {
         }
 
         // 使用 u64 缓冲区保证 TOKEN_USER 在 Windows 目标上的对齐要求。
-        let mut buffer = vec![0u64; (required_size as usize + 7) / 8];
+        let mut buffer = vec![0u64; (required_size as usize).div_ceil(8)];
         let success = GetTokenInformation(
             token_handle,
             TokenUser,

@@ -24,7 +24,7 @@ export function CustomSelect({
   value, 
   onChange, 
   options, 
-  width = "140px",
+  width = "8.75rem",
   placeholder,
   direction = "down"
 }: CustomSelectProps) {
@@ -185,7 +185,7 @@ export function CustomSelect({
             overflowY="auto"
             sx={{
               "&::-webkit-scrollbar": {
-                width: "6px",
+                width: "0.375rem",
               },
               "&::-webkit-scrollbar-track": {
                 background: "transparent",

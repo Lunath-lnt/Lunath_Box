@@ -492,7 +492,7 @@ fn find_color_once(color: &str, tolerance: i32, region: &[i32]) -> Result<Option
     let tr = u8::from_str_radix(&hex[0..2], 16).map_err(|_| "颜色格式错误".to_string())? as i32;
     let tg = u8::from_str_radix(&hex[2..4], 16).map_err(|_| "颜色格式错误".to_string())? as i32;
     let tb = u8::from_str_radix(&hex[4..6], 16).map_err(|_| "颜色格式错误".to_string())? as i32;
-    let tol = tolerance.clamp(0, 255) as i32;
+    let tol = tolerance.clamp(0, 255);
 
     let (x, y, w, h) = if region.len() == 4 && region[2] > 0 && region[3] > 0 {
         (region[0], region[1], region[2], region[3])
@@ -675,7 +675,7 @@ fn exec_step(app: &tauri::AppHandle, st: &MacroStep, status: &mut MacroRunStatus
 
 fn run_macro(app: tauri::AppHandle, m: Macro) {
     let started_at = now_ms();
-    let rounds = m.repeat.max(1).min(MAX_ROUNDS);
+    let rounds = m.repeat.clamp(1, MAX_ROUNDS);
     let mut status = MacroRunStatus {
         running: true,
         macro_id: m.id.clone(),
@@ -1210,7 +1210,7 @@ fn combo_name(held: &[u16], main_vk: u16) -> String {
         parts.push("Win".to_string());
     }
     if let Some(n) = vk_to_name(main_vk) {
-        if !parts.iter().any(|p| *p == n) {
+        if !parts.contains(&n) {
             parts.push(n);
         }
     }

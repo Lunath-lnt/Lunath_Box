@@ -33,9 +33,9 @@ export function MosaicShell({ children }: { children: ReactNode }) {
         top="0"
         left="0"
         right="0"
-        h="104px"
+        h="6.5rem"
         align="flex-end"
-        pb="11px"
+        pb="0.6875rem"
         gap={1.5}
         px={5}
         overflowX="auto"
@@ -59,7 +59,7 @@ export function MosaicShell({ children }: { children: ReactNode }) {
                 as="span"
                 align="center"
                 gap={2}
-                h="34px"
+                h="2.125rem"
                 px={3.5}
                 whiteSpace="nowrap"
                 bg={isActive ? s.accent : "transparent"}
@@ -71,7 +71,7 @@ export function MosaicShell({ children }: { children: ReactNode }) {
                 <Box display="flex">
                   <NavGlyph item={item} size={16} />
                 </Box>
-                <Text fontSize="13px" fontWeight={isActive ? 650 : 500}>
+                <Text fontSize="0.8125rem" fontWeight={isActive ? 650 : 500}>
                   {item.shortLabel}
                 </Text>
               </Flex>
@@ -81,15 +81,15 @@ export function MosaicShell({ children }: { children: ReactNode }) {
       </Flex>
 
       <ContentFrame
-        paddingTop="120px"
-        paddingBottom="32px"
-        paddingLeft="40px"
-        paddingRight="40px"
-        maxWidth="1440px"
+        paddingTop="7.5rem"
+        paddingBottom="2rem"
+        paddingLeft="2.5rem"
+        paddingRight="2.5rem"
+        maxWidth="min(90rem, 100%)"
         centerContent
       >
         {location.pathname === "/" && tiles.length > 0 && (
-          <Flex gap="1px" mb={5} flexWrap="wrap" overflow="hidden" borderRadius="8px" bg={s.border}>
+          <Flex gap="1px" mb={5} flexWrap="wrap" overflow="hidden" borderRadius="0.5rem" bg={s.border}>
             {tiles.map((item) => (
               <Link key={item!.path} to={item!.path} style={{ flex: "1 1 220px", minWidth: 0 }}>
                 {/* 磁贴底色提到 0.86/0.8：原来 0.72 的半透面压在花壁纸上发灰发糊，
@@ -98,7 +98,7 @@ export function MosaicShell({ children }: { children: ReactNode }) {
                   as="span"
                   align="center"
                   gap={3}
-                  h="76px"
+                  h="4.75rem"
                   minW="0"
                   px={4}
                   borderRadius="0"
@@ -106,14 +106,14 @@ export function MosaicShell({ children }: { children: ReactNode }) {
                   transition="background-color .15s ease-out"
                   _hover={{ bg: s.dark ? "rgba(30,33,38,0.88)" : "rgba(255,255,255,0.94)" }}
                 >
-                  <Flex as="span" boxSize="32px" align="center" justify="center" color={s.muted}>
+                  <Flex as="span" boxSize="2rem" align="center" justify="center" color={s.muted}>
                     <NavGlyph item={item!} size={19} />
                   </Flex>
                   <Box>
-                    <Text fontSize="14px" fontWeight="650" color={s.text} lineHeight="1.3">
+                    <Text fontSize="0.875rem" fontWeight="650" color={s.text} lineHeight="1.3">
                       {item!.shortLabel}
                     </Text>
-                    <Text fontSize="11.5px" color={s.muted}>
+                    <Text fontSize="0.71875rem" color={s.muted}>
                       {TILE_SUBTITLE[item!.path] ?? item!.ariaLabel}
                     </Text>
                   </Box>

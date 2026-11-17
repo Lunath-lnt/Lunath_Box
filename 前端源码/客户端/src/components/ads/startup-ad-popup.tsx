@@ -74,7 +74,7 @@ export function StartupAdModal({ ads }: { ads: SplashAd[] }) {
           <Flex
             key={`splash-${index}`}
             w="100%"
-            h="300px"
+            h="min(18.75rem, 50vh)"
             align="center"
             justify="center"
             bg="blackAlpha.300"
@@ -126,8 +126,8 @@ export function StartupAdModal({ ads }: { ads: SplashAd[] }) {
             {ads.map((_, i) => (
               <Box
                 key={i}
-                w="7px"
-                h="7px"
+                w="0.4375rem"
+                h="0.4375rem"
                 borderRadius="full"
                 bg={i === index ? activeColor : "rgba(255,255,255,0.6)"}
                 transition="background 0.2s"

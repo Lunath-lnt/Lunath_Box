@@ -63,7 +63,7 @@ export function LiquidGlassCard({
   const frost = useCardFrost(defaultBg);
 
   const cardStyles = useMemo(() => {
-    const base: any = {
+    const base: BoxProps & { WebkitBackdropFilter?: string } = {
       bg: isReal ? "transparent" : glassOn ? glassBgColor : frost.bg,
       borderRadius: "xl" as const,
       border: isDashed ? "1px dashed" : "1px solid",
@@ -92,16 +92,16 @@ export function LiquidGlassCard({
       {/* 边缘折射条 —— 独立叠加层，仅覆盖边缘 10px，卡片内部完全不受影响 */}
       {isReal && svgSupported && (
         <>
-          <Box position="absolute" top={0} left={0} w="100%" h="10px" zIndex={0}
+          <Box position="absolute" top={0} left={0} w="100%" h="0.625rem" zIndex={0}
             backdropFilter={edgeFilter} sx={{ WebkitBackdropFilter: edgeFilter }}
             bg="transparent" pointerEvents="none" />
-          <Box position="absolute" bottom={0} left={0} w="100%" h="10px" zIndex={0}
+          <Box position="absolute" bottom={0} left={0} w="100%" h="0.625rem" zIndex={0}
             backdropFilter={edgeFilter} sx={{ WebkitBackdropFilter: edgeFilter }}
             bg="transparent" pointerEvents="none" />
-          <Box position="absolute" left={0} top={0} w="10px" h="100%" zIndex={0}
+          <Box position="absolute" left={0} top={0} w="0.625rem" h="100%" zIndex={0}
             backdropFilter={edgeFilter} sx={{ WebkitBackdropFilter: edgeFilter }}
             bg="transparent" pointerEvents="none" />
-          <Box position="absolute" right={0} top={0} w="10px" h="100%" zIndex={0}
+          <Box position="absolute" right={0} top={0} w="0.625rem" h="100%" zIndex={0}
             backdropFilter={edgeFilter} sx={{ WebkitBackdropFilter: edgeFilter }}
             bg="transparent" pointerEvents="none" />
         </>

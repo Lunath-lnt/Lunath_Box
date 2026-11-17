@@ -298,8 +298,11 @@ fn mean(values: &[f32]) -> Option<f32> {
     Some(round1(sum / values.len() as f32))
 }
 
+/// 聚合结果：(均值帧, low1, low01, CPU 均值, 内存峰值, 温度峰值)；每项无样本时为 None。
+type PerfAggregates = (Option<f32>, Option<f32>, Option<f32>, Option<f32>, Option<f32>, Option<f32>);
+
 /// 均值只统计有值的样本；一条都没有时返回 None
-fn aggregate(samples: &[PerfSample]) -> (Option<f32>, Option<f32>, Option<f32>, Option<f32>, Option<f32>, Option<f32>) {
+fn aggregate(samples: &[PerfSample]) -> PerfAggregates {
     let fps: Vec<f32> = samples.iter().filter_map(|s| s.fps.map(|v| v as f32)).collect();
     let low1: Vec<f32> = samples.iter().filter_map(|s| s.low1.map(|v| v as f32)).collect();
     let low01: Vec<f32> = samples.iter().filter_map(|s| s.low01.map(|v| v as f32)).collect();
@@ -361,7 +364,8 @@ fn load_sessions() -> Vec<PerfSession> {
         Err(_) => return Vec::new(),
     };
     let mut list = Vec::new();
-    for line in BufReader::new(file).lines().flatten() {
+    for line in BufReader::new(file).lines() {
+        let Ok(line) = line else { continue };
         let line = line.trim();
         if line.is_empty() {
             continue;
@@ -392,7 +396,7 @@ fn persist_session(session: &PerfSession) -> Result<(), String> {
     let mut list = load_sessions();
     list.retain(|s| s.id != session.id);
     list.push(session.clone());
-    list.sort_by(|a, b| a.started_at.cmp(&b.started_at));
+    list.sort_by_key(|a| a.started_at);
     if list.len() > SESSION_MAX {
         let drop = list.len() - SESSION_MAX;
         list.drain(0..drop);
@@ -496,7 +500,7 @@ pub async fn perf_stop() -> Result<PerfSession, String> {
 #[tauri::command]
 pub async fn perf_list(limit: Option<usize>) -> Result<Vec<PerfSession>, String> {
     let mut list = load_sessions();
-    list.sort_by(|a, b| b.started_at.cmp(&a.started_at));
+    list.sort_by_key(|a| std::cmp::Reverse(a.started_at));
     let n = limit.unwrap_or(50).clamp(1, SESSION_MAX);
     list.truncate(n);
     Ok(list)
@@ -667,6 +671,18 @@ pub async fn perf_state() -> Result<Option<ActiveCapture>, String> {
     }))
 }
 
+/// 给远端指令用的单行摘要：最近一次性能会话的平均帧
+pub fn perf_remote_summary_line() -> Result<String, String> {
+    let list = load_sessions();
+    match list.last() {
+        Some(s) => match s.avg_fps {
+            Some(f) => Ok(format!("最近一次会话《{}》平均帧 {:.0}", s.name, f)),
+            None => Ok(format!("最近一次会话《{}》没有有效帧率", s.name)),
+        },
+        None => Ok("还没有性能会话记录".to_string()),
+    }
+}
+
 // ====================== 聚合与结论自检 ======================
 
 #[cfg(test)]
@@ -728,16 +744,5 @@ mod tests {
 
         let none = build_verdict(None, None);
         assert!(none.contains("无法给出结论"), "缺数据要直说：{none}");
-    }
-}
-/// 给远端指令用的单行摘要：最近一次性能会话的平均帧
-pub fn perf_remote_summary_line() -> Result<String, String> {
-    let list = load_sessions();
-    match list.last() {
-        Some(s) => match s.avg_fps {
-            Some(f) => Ok(format!("最近一次会话《{}》平均帧 {:.0}", s.name, f)),
-            None => Ok(format!("最近一次会话《{}》没有有效帧率", s.name)),
-        },
-        None => Ok("还没有性能会话记录".to_string()),
     }
 }

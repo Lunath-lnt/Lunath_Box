@@ -16,7 +16,7 @@ fn run_ps_script(script: &str) -> Result<std::process::Output, String> {
     let script_path = tmp_dir.join(format!("lunathbox_{}.ps1", std::process::id()));
     fs::write(&script_path, script).map_err(|e| format!("写入临时脚本失败: {}", e))?;
     let result = Command::new(&ps_path)
-        .args(&["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", &script_path.to_string_lossy()])
+        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", &script_path.to_string_lossy()])
         .creation_flags(CREATE_NO_WINDOW)
         .output()
         .map_err(|e| format!("执行命令失败: {}", e));
@@ -54,7 +54,7 @@ fn to_wide(s: &str) -> Vec<u16> {
 fn clear_service_failure_actions(service_name: &str) -> Result<(), String> {
     // sc.exe failure <svc> reset=0 actions=""
     let result = std::process::Command::new("sc.exe")
-        .args(&["failure", service_name, "reset=", "0", "actions=", ""])
+        .args(["failure", service_name, "reset=", "0", "actions=", ""])
         .creation_flags(CREATE_NO_WINDOW)
         .output()
         .map_err(|e| format!("执行 sc.exe 失败: {}", e))?;
@@ -132,7 +132,7 @@ fn set_service_start_reg(service_name: &str, start_type: u32) -> Result<(), Stri
     let mut last_msg = String::new();
     for attempt in 1..=3 {
         let output = std::process::Command::new("cmd.exe")
-            .args(&["/c", &cmd])
+            .args(["/c", &cmd])
             .creation_flags(CREATE_NO_WINDOW)
             .output()
             .map_err(|e| format!("执行 cmd/reg 失败: {}", e))?;
@@ -168,7 +168,7 @@ unsafe fn control_service(service_name: &str, control: u32) -> Result<(), String
 
     let scm = OpenSCManagerW(std::ptr::null(), std::ptr::null(), SC_MANAGER_CONNECT);
     if scm.is_null() {
-        return Err(format!("无法打开 SCM (服务控制)"));
+        return Err("无法打开 SCM (服务控制)".to_string());
     }
 
     let svc_name = to_wide(service_name);
@@ -243,7 +243,7 @@ unsafe fn control_service(service_name: &str, control: u32) -> Result<(), String
 /// Helper: kill a process by name.
 fn kill_process(name: &str) {
     let _ = std::process::Command::new("taskkill")
-        .args(&["/f", "/im", name])
+        .args(["/f", "/im", name])
         .creation_flags(CREATE_NO_WINDOW)
         .output();
 }
@@ -317,16 +317,13 @@ fn schtasks_wu_tasks(enable: bool) -> Result<(), String> {
         // Skip tasks already in the desired state (fast path, no schtasks call).
         if enable && is_disabled {
             log::info!("计划任务 {} 已禁用，需启用", task_path);
-        } else if enable && is_ready {
-            already += 1;
-            continue;
-        } else if !enable && is_disabled {
+        } else if (enable && is_ready) || (!enable && is_disabled) {
             already += 1;
             continue;
         }
 
         let result = std::process::Command::new("schtasks")
-            .args(&["/change", "/tn", task_path, sch_action])
+            .args(["/change", "/tn", task_path, sch_action])
             .creation_flags(CREATE_NO_WINDOW)
             .output();
 
@@ -564,7 +561,7 @@ fn cleanup_software_distribution() {
     // No PowerShell: clear the folder via cmd rd /s /q (ignore failures — files may be in use).
     let cmd = format!("rd /s /q \"{}\"", path);
     let _ = std::process::Command::new("cmd.exe")
-        .args(&["/c", &cmd])
+        .args(["/c", &cmd])
         .creation_flags(CREATE_NO_WINDOW)
         .output();
     log::info!("已清理 SoftwareDistribution 文件夹");
@@ -714,7 +711,7 @@ fn get_service_start(service_name: &str) -> Option<u32> {
 
     // Fallback: use reg query via cmd.exe for reliable reading of ACL-protected keys
     let output = std::process::Command::new("cmd.exe")
-        .args(&[
+        .args([
             "/c",
             &format!(
                 "reg query \"HKLM\\SYSTEM\\CurrentControlSet\\Services\\{}\" /v Start",
@@ -759,7 +756,7 @@ fn are_update_dlls_renamed() -> bool {
 pub async fn check_windows_update_state() -> Result<serde_json::Value, String> {
     let services_to_check = ["wuauserv", "UsoSvc", "WaaSMedicSvc"];
     let services_disabled = services_to_check.iter().all(|svc| {
-            get_service_start(svc).map_or(false, |st| st == 4)
+            get_service_start(svc) == Some(4)
         });
     log::info!(
         "check_windows_update_state: services_disabled={} (wuauserv={:?} UsoSvc={:?} WaaSMedicSvc={:?})",
@@ -775,7 +772,7 @@ pub async fn check_windows_update_state() -> Result<serde_json::Value, String> {
         r"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU"
     ).and_then(|key| {
         key.get_value::<u32, _>("NoAutoUpdate")
-    }).map_or(false, |v| v == 1);
+    }).is_ok_and(|v| v == 1);
 
     let scheduler_disabled = check_schtasks_wu_disabled();
     let dlls_renamed = are_update_dlls_renamed();

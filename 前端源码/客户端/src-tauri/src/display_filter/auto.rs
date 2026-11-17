@@ -246,10 +246,10 @@ pub(crate) fn auto_rollback_failed_apply_global(
 
 /// 生产便捷封装：使用全局协调层实例 + 全局设备拓扑。
 pub(crate) fn auto_restore_decision_global(slot: &AutoOwnershipSlot, session: u64) -> AutoRestoreDecision {
-    auto_restore_decision(slot, session, &global_ops(), |idx| display_topology(idx))
+    auto_restore_decision(slot, session, &global_ops(), display_topology)
 }
 
 pub(crate) fn resolve_display_index(display_index: Option<usize>) -> usize {
-    display_index.unwrap_or_else(|| get_active_index())
+    display_index.unwrap_or_else(get_active_index)
 }
 

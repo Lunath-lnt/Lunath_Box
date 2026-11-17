@@ -1263,14 +1263,11 @@ pub async fn backup_restore(id: String, dry_run: bool) -> Result<RestoreResult, 
             restored: 0,
             skipped: Vec::new(),
         };
-        let mut processed = 0usize;
-
-        for (key, (entry, dir)) in merged {
+        for (processed, (key, (entry, dir))) in merged.into_iter().enumerate() {
             if processed >= ENTRY_MAX {
                 result.skipped.push("清单条目达到上限，剩余条目未处理".to_string());
                 break;
             }
-            processed += 1;
 
             if entry.rel.trim().is_empty() || entry.source.trim().is_empty() {
                 result

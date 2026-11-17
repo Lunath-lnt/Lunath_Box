@@ -143,7 +143,7 @@ export default function HomePage() {
 
   useEffect(() => {
     (async () => {
-      let saved = await store.get<boolean>("lunathbox_home_hardware_model_enabled");
+      const saved = await store.get<boolean>("lunathbox_home_hardware_model_enabled");
       if (saved !== null && saved !== undefined) {
         setHomeHardwareModelEnabled(saved);
       } else {
@@ -163,7 +163,7 @@ export default function HomePage() {
 
   useEffect(() => {
     (async () => {
-      let saved = await store.get<boolean>("lunathbox_game_win_key_card_enabled");
+      const saved = await store.get<boolean>("lunathbox_game_win_key_card_enabled");
       if (saved !== null && saved !== undefined) {
         setGameWinKeyCardEnabled(saved);
       } else {
@@ -183,7 +183,7 @@ export default function HomePage() {
 
   useEffect(() => {
     (async () => {
-      let saved = await store.get<boolean>("lunathbox_mood_card_enabled");
+      const saved = await store.get<boolean>("lunathbox_mood_card_enabled");
       if (saved !== null && saved !== undefined) {
         setMoodCardEnabled(saved);
       } else {
@@ -247,7 +247,7 @@ export default function HomePage() {
           moodCardEnabled ||
           gameWinKeyCardEnabled ||
           homeHardwareModelEnabled) && (
-        <Box position="absolute" bottom={4} left={4} w="360px">
+        <Box position="absolute" bottom={4} left={4} w="min(22.5rem, 100%)">
           <VStack spacing={2} align="stretch">
             {(randomImageReady && randomImageEnabled) || moodCardEnabled ? (
               <HStack spacing={2} align="stretch" w="full" justify="space-between">

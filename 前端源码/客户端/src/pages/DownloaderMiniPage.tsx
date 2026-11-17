@@ -153,7 +153,7 @@ export default function DownloaderMiniPage() {
     <Box w="100vw" h="100vh" bg={bg} overflow="hidden" userSelect="none" display="flex" flexDirection="column">
       {/* 标题栏 */}
       <HStack
-        h="42px"
+        h="2.625rem"
         px={3}
         bg={titlebarBg}
         borderBottom="1px solid"
@@ -162,10 +162,10 @@ export default function DownloaderMiniPage() {
         flexShrink={0}
       >
         <DownloadCloud size={15} color={themeColor} data-tauri-drag-region />
-        <Text fontSize="13px" fontWeight="bold" color={fg} data-tauri-drag-region>
+        <Text fontSize="0.8125rem" fontWeight="bold" color={fg} data-tauri-drag-region>
           {t("downloadAccel.miniTitle")}
         </Text>
-        <Text fontSize="11px" color={subText} data-tauri-drag-region>
+        <Text fontSize="0.6875rem" color={subText} data-tauri-drag-region>
           Lunath Box
         </Text>
         <HStack flex={1} justify="flex-end" spacing={1}>
@@ -226,7 +226,7 @@ export default function DownloaderMiniPage() {
               value: String(n),
               label: n === 0 ? t("downloadAccel.threadsAuto") : t("downloadAccel.threadsCount", { count: n }),
             }))}
-            width="140px"
+            width="min(8.75rem, 100%)"
           />
           <Button
             size="sm"
@@ -284,7 +284,7 @@ export default function DownloaderMiniPage() {
               return (
                 <Box key={task.id} bg={cardBg} border="1px solid" borderColor={borderColor} borderRadius="10px" p={3}>
                   <HStack justify="space-between" spacing={2}>
-                    <Text fontSize="13px" fontWeight="semibold" color={fg} isTruncated maxW="55%" title={task.fileName}>
+                    <Text fontSize="0.8125rem" fontWeight="semibold" color={fg} isTruncated maxW="55%" title={task.fileName}>
                       {task.fileName}
                     </Text>
                     <HStack spacing={1} flexShrink={0}>
@@ -343,7 +343,7 @@ export default function DownloaderMiniPage() {
                       />
                     </HStack>
                   </HStack>
-                  <HStack spacing={0.5} h="8px" mt={2} w="100%">
+                  <HStack spacing={0.5} h="0.5rem" mt={2} w="100%">
                     {segs.map((seg) => {
                       const span = seg.endByte - seg.startByte + 1;
                       const fillPct = span > 0 ? Math.min(100, (seg.downloadedBytes / span) * 100) : 0;
@@ -372,7 +372,7 @@ export default function DownloaderMiniPage() {
                       {task.status === STATUS_DOWNLOADING && <Loader2 size={11} className="spin" color={themeColor} />}
                       {task.status === STATUS_COMPLETED && <CheckCircle2 size={11} color="#35c86a" />}
                       {task.status === STATUS_ERROR && <AlertCircle size={11} color="#e05a5a" />}
-                      <Text fontSize="11px" color={subText}>
+                      <Text fontSize="0.6875rem" color={subText}>
                         {task.status === STATUS_DOWNLOADING
                           ? formatSpeed(task.speedBps)
                           : task.status === STATUS_ERROR
@@ -382,7 +382,7 @@ export default function DownloaderMiniPage() {
                               : t(`downloadAccel.status.${task.status === STATUS_COMPLETED ? "completed" : task.status === STATUS_PAUSED ? "paused" : "preparing"}`)}
                       </Text>
                     </HStack>
-                    <Text fontSize="11px" color={subText}>
+                    <Text fontSize="0.6875rem" color={subText}>
                       {formatBytes(task.downloadedBytes)}
                       {task.totalBytes > 0
                         ? ` / ${formatBytes(task.totalBytes)} · ${pct.toFixed(0)}%`
@@ -393,7 +393,7 @@ export default function DownloaderMiniPage() {
                     </Text>
                   </HStack>
                   {/* 大进度条 */}
-                  <Box h="3px" w="100%" bg={trackBg} borderRadius="2px" overflow="hidden" mt={1}>
+                  <Box h="0.1875rem" w="100%" bg={trackBg} borderRadius="2px" overflow="hidden" mt={1}>
                     <Box
                       h="100%"
                       w={`${pct}%`}
@@ -414,7 +414,7 @@ export default function DownloaderMiniPage() {
             <HStack justify="space-between" mb={2}>
               <HStack spacing={1.5}>
                 <History size={13} color={subText} />
-                <Text fontSize="12px" fontWeight="semibold" color={subText}>
+                <Text fontSize="0.75rem" fontWeight="semibold" color={subText}>
                   {t("downloadAccel.historyTitle")}
                 </Text>
               </HStack>
@@ -441,17 +441,17 @@ export default function DownloaderMiniPage() {
                       colorScheme={item.status === "completed" ? undefined : item.status === "cancelled" ? "orange" : "red"}
                       borderRadius="full"
                       px={1.5}
-                      fontSize="10px"
+                      fontSize="0.625rem"
                       flexShrink={0}
                     >
                       {t(`downloadAccel.historyStatus.${item.status}`)}
                     </Badge>
-                    <Text fontSize="11px" color={fg} isTruncated maxW="200px" title={item.fileName}>
+                    <Text fontSize="0.6875rem" color={fg} isTruncated maxW="200px" title={item.fileName}>
                       {item.fileName}
                     </Text>
                   </HStack>
                   <HStack spacing={2} flexShrink={0}>
-                    <Text fontSize="10px" color={subText}>
+                    <Text fontSize="0.625rem" color={subText}>
                       {formatHistorySize(item.size)} · {formatHistoryElapsed(item.elapsedSec)} · {formatHistoryTime(item.finishedAt)}
                     </Text>
                     <IconButton

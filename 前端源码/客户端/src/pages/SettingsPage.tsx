@@ -70,8 +70,8 @@ export default function SettingsPage() {
   }, [activeItem, jellyBounceEnabled]);
 
   return (
-    <Flex gap={6} pt={8}>
-      <Box w="180px" flexShrink={0} position="sticky" top={8} alignSelf="flex-start">
+    <Flex gap={6} pt={8} flexDirection={{ base: "column", md: "row" }}>
+      <Box w={{ base: "100%", md: "clamp(9.5rem, 15vw, 11.25rem)" }} flexShrink={0} position={{ base: "static", md: "sticky" }} top={8} alignSelf="flex-start">
         <VStack spacing={0.5} align="stretch">
           {settingItems.map((item) => {
             const Icon = item.icon;

@@ -127,11 +127,6 @@ pub async fn fetch_text(name: &str, path: &str) -> Result<(String, String), Stri
     Err(last_err)
 }
 
-/// 指向主域名的绝对地址（下载直链、页面入口这种只需要一个地方的场合）
-pub fn primary(path: &str) -> String {
-    format!("{}{}", BASES[0], path)
-}
-
 #[tauri::command]
 pub fn remote_sources() -> Vec<SourceStatus> {
     let mut list: Vec<SourceStatus> = match status_map().read() {

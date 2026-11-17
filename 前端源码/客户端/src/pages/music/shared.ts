@@ -1,5 +1,6 @@
 // 自 MusicPage.tsx 拆出：动画变体、通用样式工具与播放器常量
 import { lazy } from "react";
+import type { PlaybackQuality } from "@/types/music";
 
 // three.js 3D 地形场景只有「音域回响」这一种播放器样式用得到。拆成按需加载的独立 chunk，
 // 避免整包 three.js 跟着主包在每次启动时被解析编译——主包实测因此瘦身约 700KB。
@@ -102,7 +103,7 @@ export function sliderBgStyle(activeColor: string, pct: number, trackBg: string)
 // ═══════════════════════════════════════════════
 // 音质选项配置
 // ═══════════════════════════════════════════════
-export const QUALITY_OPTIONS: { value: string; label: string; desc: string; svip: boolean }[] = [
+export const QUALITY_OPTIONS: { value: PlaybackQuality; label: string; desc: string; svip: boolean }[] = [
   { value: "jymaster", label: "超清母带", desc: "SVIP 专属", svip: true },
   { value: "hires",    label: "高清臻音", desc: "1999k", svip: false },
   { value: "lossless", label: "无损",     desc: "1411k", svip: false },

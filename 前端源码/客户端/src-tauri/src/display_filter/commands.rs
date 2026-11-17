@@ -11,6 +11,7 @@ pub async fn get_custom_filter_settings(display_index: Option<usize>) -> Result<
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn save_custom_filter_settings(
     display_index: Option<usize>, temperature: i32, brightness: i32,
     contrast: i32, saturation: i32,
@@ -71,6 +72,7 @@ pub async fn get_user_filter_presets() -> Result<Vec<UserFilterPresetInfo>, Stri
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn save_user_filter_preset(
     id: Option<String>, name: String,
     temperature: i32, brightness: i32, contrast: i32, saturation: i32,
@@ -288,7 +290,7 @@ pub async fn apply_icc_preset(
         save_all_filter_states();
 
         Ok(with_display_state(idx, |state| FilterResult {
-            success: true, message: format!("ICC 预设已应用"),
+            success: true, message: "ICC 预设已应用".to_string(),
             skipped_stale: false,
             degraded: false,
             settings: Some(FilterSettings::from_display_state(state)),

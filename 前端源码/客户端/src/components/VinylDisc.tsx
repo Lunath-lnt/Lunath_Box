@@ -116,7 +116,7 @@ function VinylDiscInner({ isPlaying, accentColor, coverUrl }: VinylDiscProps) {
             boxShadow={`0 0 0 1px rgba(255,255,255,0.25), 0 6px 30px rgba(0,0,0,0.18)`}
           >
             {hasCover ? (
-              <Image src={coverUrl} w="100%" h="100%" objectFit="cover" draggable={false} />
+              <Image src={coverUrl} alt="" w="100%" h="100%" objectFit="cover" draggable={false} />
             ) : (
               <Box
                 w="100%"

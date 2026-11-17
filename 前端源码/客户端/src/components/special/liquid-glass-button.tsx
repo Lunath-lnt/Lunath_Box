@@ -1,15 +1,16 @@
 "use client";
 
-import { Button, useColorModeValue } from "@chakra-ui/react";
+import { Button, useColorModeValue, type ButtonProps } from "@chakra-ui/react";
 import { useBackground } from "@/contexts/background-context";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import { useLiquidGlassRefraction } from "@/components/special/liquid-glass-svg-filter";
 
-interface LiquidGlassButtonProps {
+type LiquidGlassButtonProps = ButtonProps & {
   children: React.ReactNode;
   className?: string;
-  [key: string]: any;
-}
+  /** 透传给底层 Button 的排版属性（如 tabular-nums） */
+  fontVariantNumeric?: string;
+};
 
 export function LiquidGlassButton({ children, className, ...props }: LiquidGlassButtonProps) {
   const { liquidGlassEnabled, liquidGlassBlur, liquidGlassMode } = useBackground();

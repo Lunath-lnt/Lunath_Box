@@ -9,8 +9,6 @@ use tokio::sync::RwLock;
 /// 外设驱动配置文件地址（gitee 仓库 Lunath/lunathbox，与 qq_groups.json / ads.json 同目录）。
 /// 数据文件更新后，应用在缓存过期后自动拉到最新列表，实现"外设驱动"栏目远程增改。
 const PERIPHERAL_DRIVERS_PATH: &str = "/config/peripheral_drivers.json";
-const CONNECT_TIMEOUT_SECS: u64 = 3;
-const REQUEST_TIMEOUT_SECS: u64 = 6;
 /// 内存缓存时长，避免每次进入外设驱动页面都请求 gitee
 const MEMORY_CACHE_TTL_SECS: u64 = 600;
 

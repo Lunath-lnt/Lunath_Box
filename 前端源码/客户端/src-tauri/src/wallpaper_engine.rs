@@ -22,7 +22,8 @@ pub const WINDOW_LABEL: &str = "wallpaper-engine";
 /// 引擎窗口前端路由
 pub const WINDOW_URL: &str = "/wallpaper-engine-window";
 /// 引擎窗口的浏览器参数：允许无手势自动播放，并关掉一堆无关后台服务
-const ENGINE_BROWSER_ARGS: &str = "--autoplay-policy=no-user-gesture-required --disable-background-networking --disable-client-side-phishing-detection --disable-component-update --disable-default-apps --disable-sync --disable-extensions";
+/// 引擎窗口浏览器参数必须与其它 WebView2 窗口完全一致（单一事实来源见 crate::WEBVIEW_BROWSER_ARGS）
+const ENGINE_BROWSER_ARGS: &str = crate::WEBVIEW_BROWSER_ARGS;
 
 /// 引擎设置；字段全部给默认值，旧配置文件缺字段也能读
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -264,7 +265,7 @@ pub fn autostart_if_needed(app: &AppHandle) {
 /// 主程序退出时是否要保留壁纸引擎（lib.rs 的 ExitRequested 里问）
 pub fn keep_alive_on_exit() -> bool {
     let s = load_settings();
-    s.enabled && s.keep_after_main_exit && !s.video_path.is_empty() && !s.video_path.is_empty()
+    s.enabled && s.keep_after_main_exit && !s.video_path.is_empty()
 }
 
 // ───────────────────────── 视频导出（转码落盘） ─────────────────────────
@@ -325,7 +326,12 @@ pub fn wallpaper_export_finish() -> Result<String, String> {
         .ok()
         .and_then(|mut g| g.take())
         .ok_or_else(|| "导出未开始".to_string())?;
-    let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+    // metadata 读取失败 ≠ 文件为空：前者状态未知（可能根本不存在或暂时不可访问），
+    // 不能谎报「转码失败」，更不能删文件；只有确认 0 字节才判转码失败并清理空文件
+    let size = match std::fs::metadata(&path) {
+        Ok(m) => m.len(),
+        Err(e) => return Err(format!("无法读取导出文件信息：{}", e)),
+    };
     if size == 0 {
         let _ = std::fs::remove_file(&path);
         return Err("导出的文件是空的，转码失败".to_string());
@@ -530,3 +536,319 @@ fn system_audio_playing() -> bool {
 fn system_audio_playing() -> bool {
     false
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// 用到进程内全局状态（SETTINGS / EXPORT_PATH）的用例统一拿这把锁，
+    /// 并配合 Restore 守卫把状态恢复原样（断言失败 panic 也会恢复）。
+    static STATE_LOCK: Mutex<()> = Mutex::new(());
+    static DIR_SEQ: AtomicUsize = AtomicUsize::new(0);
+
+    fn lock_state() -> std::sync::MutexGuard<'static, ()> {
+        STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// 作用域结束（含 panic 展开）时执行一次恢复闭包
+    struct Restore<F: FnOnce()>(Option<F>);
+    impl<F: FnOnce()> Drop for Restore<F> {
+        fn drop(&mut self) {
+            if let Some(f) = self.0.take() {
+                f();
+            }
+        }
+    }
+
+    /// 在 std::env::temp_dir() 下建独立子目录，测试结束自行清理
+    struct TempDir(std::path::PathBuf);
+    impl TempDir {
+        fn new(tag: &str) -> Self {
+            let dir = std::env::temp_dir().join(format!(
+                "lunathbox_wallpaper_test_{}_{}_{}",
+                tag,
+                std::process::id(),
+                DIR_SEQ.fetch_add(1, Ordering::SeqCst)
+            ));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).expect("创建临时目录应成功");
+            Self(dir)
+        }
+        fn path(&self) -> &std::path::Path {
+            &self.0
+        }
+    }
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// 默认值就是设置面板的初始状态：默认关、默认静音、三个省电策略暂停、出声时保持
+    #[test]
+    fn default_settings_match_documented_defaults() {
+        let s = WallpaperSettings::default();
+        assert!(!s.enabled, "默认不启用引擎");
+        assert!(s.video_path.is_empty(), "默认没有视频");
+        assert_eq!(s.fps_cap, 0, "0 = 跟随原始帧率");
+        assert!(s.muted, "默认静音");
+        assert!((s.volume - 0.6).abs() < f32::EPSILON);
+        assert_eq!(s.fit_mode, "cover");
+        assert!(!s.autostart_with_app);
+        assert!(!s.keep_after_main_exit);
+        assert_eq!(s.policy_battery, "pause");
+        assert_eq!(s.policy_locked, "pause");
+        assert_eq!(s.policy_fullscreen, "pause");
+        assert_eq!(s.policy_audio, "keep");
+        assert!(!s.low_power);
+        assert!(s.hardware_accel);
+        assert!(s.last_export_dir.is_empty());
+    }
+
+    /// 配置文件字段是 camelCase（与前端 LazyStore / settings 一致），往返序列化不丢字段
+    #[test]
+    fn settings_json_uses_camel_case_and_round_trips() {
+        let s = WallpaperSettings {
+            enabled: true,
+            video_path: "C:\\videos\\a.mp4".to_string(),
+            fps_cap: 30,
+            policy_battery: "stop".to_string(),
+            ..Default::default()
+        };
+
+        let text = serde_json::to_string(&s).expect("序列化应成功");
+        for key in ["fpsCap", "fitMode", "policyBattery", "keepAfterMainExit", "lastExportDir", "hardwareAccel"] {
+            assert!(text.contains(key), "JSON 应包含 camelCase 字段 {key}: {text}");
+        }
+        for snake in ["fps_cap", "fit_mode", "policy_battery"] {
+            assert!(!text.contains(snake), "JSON 不应出现 snake_case 字段 {snake}: {text}");
+        }
+
+        let back: WallpaperSettings = serde_json::from_str(&text).expect("反序列化应成功");
+        assert_eq!(
+            serde_json::to_string(&back).unwrap(),
+            text,
+            "往返序列化应无损"
+        );
+    }
+
+    /// 旧配置缺字段时用默认值补全：只写 enabled / videoPath 的半截配置也能安全读入
+    #[test]
+    fn settings_json_missing_fields_fall_back_to_defaults() {
+        let s: WallpaperSettings =
+            serde_json::from_str(r#"{"enabled":true,"videoPath":"D:/v.mp4"}"#)
+                .expect("缺字段配置应能读入");
+        assert!(s.enabled);
+        assert_eq!(s.video_path, "D:/v.mp4");
+        let d = WallpaperSettings::default();
+        assert_eq!(s.fps_cap, d.fps_cap);
+        assert_eq!(s.muted, d.muted);
+        assert_eq!(s.policy_battery, d.policy_battery);
+        assert_eq!(s.policy_audio, d.policy_audio);
+        assert_eq!(s.hardware_accel, d.hardware_accel);
+    }
+
+    /// 多余字段（未来版本或前端附加字段）不应导致读取失败
+    #[test]
+    fn settings_json_ignores_unknown_fields() {
+        let s: WallpaperSettings =
+            serde_json::from_str(r#"{"enabled":false,"someFutureField":{"a":1}}"#)
+                .expect("未知字段不应导致解析失败");
+        assert!(!s.enabled);
+    }
+
+    /// 引擎窗口 label / 路由 / 浏览器参数是与前端、capabilities/default.json 的三方契约
+    #[test]
+    fn window_label_url_and_browser_args_match_frontend_contract() {
+        assert_eq!(WINDOW_LABEL, "wallpaper-engine", "label 须与 capabilities 登记一致");
+        assert_eq!(WINDOW_URL, "/wallpaper-engine-window");
+        // 浏览器参数是全窗口一致的硬契约（WebView2 环境共享，参数不一致会导致窗口创建失败），
+        // 必须逐字符相等，只验 contains 会漏掉多余/缺失/顺序错误的参数
+        assert_eq!(
+            ENGINE_BROWSER_ARGS,
+            "--disable-features=MediaSessionService,HardwareMediaKeyHandling,msWebOOUI,msPdfOOUI,msSmartScreenProtection,msEdgeAutofill,msEdgeShopping,msEdgeWallet --autoplay-policy=no-user-gesture-required --disable-background-networking --disable-client-side-phishing-detection --disable-component-update --disable-default-apps --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-extensions --disable-sync",
+            "引擎窗口浏览器参数必须与其它窗口逐字符一致"
+        );
+        assert!(
+            ENGINE_BROWSER_ARGS.contains("--autoplay-policy=no-user-gesture-required"),
+            "壁纸视频需无手势自动播放: {ENGINE_BROWSER_ARGS}"
+        );
+    }
+
+    /// wide() 输出 UTF-16 且以 NUL 结尾（Win32 宽字符串约定）
+    #[cfg(windows)]
+    #[test]
+    fn wide_encodes_utf16_with_trailing_null() {
+        assert_eq!(wide(""), vec![0]);
+        assert_eq!(wide("AB"), vec![65, 66, 0]);
+        assert_eq!(wide("中"), vec![0x4E2D, 0]);
+    }
+
+    /// keep_alive_on_exit = 启用 && 保留开关 && 有视频，三个条件缺一不可
+    #[test]
+    fn keep_alive_on_exit_requires_enabled_keep_flag_and_video() {
+        let _g = lock_state();
+        let saved = SETTINGS.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let _restore = Restore(Some(move || {
+            *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = saved;
+        }));
+
+        let mut s = WallpaperSettings::default();
+        *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = Some(s.clone());
+        assert!(!keep_alive_on_exit(), "默认关闭");
+
+        s.enabled = true;
+        s.keep_after_main_exit = true;
+        s.video_path = "D:/v.mp4".to_string();
+        *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = Some(s.clone());
+        assert!(keep_alive_on_exit(), "启用 + 保留 + 有视频时退出应保留");
+
+        s.keep_after_main_exit = false;
+        *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = Some(s.clone());
+        assert!(!keep_alive_on_exit(), "未开保留开关时不保留");
+
+        s.keep_after_main_exit = true;
+        s.video_path = String::new();
+        *SETTINGS.lock().unwrap_or_else(|e| e.into_inner()) = Some(s);
+        assert!(!keep_alive_on_exit(), "没有视频时不保留");
+    }
+
+    /// 导出分片：base64 解码后按序追加到导出文件
+    #[test]
+    fn export_chunk_appends_decoded_bytes_in_order() {
+        use base64::Engine as _;
+        let _g = lock_state();
+        let dir = TempDir::new("chunk");
+        let file = dir.path().join("out.mp4");
+
+        let saved = EXPORT_PATH.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let _restore = Restore(Some(move || {
+            *EXPORT_PATH.lock().unwrap_or_else(|e| e.into_inner()) = saved;
+        }));
+        std::fs::File::create(&file).expect("创建导出文件应成功");
+        *EXPORT_PATH.lock().unwrap_or_else(|e| e.into_inner()) =
+            Some(file.to_string_lossy().into_owned());
+
+        let enc = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
+        wallpaper_export_chunk(enc(b"hello")).expect("第一片应写入");
+        wallpaper_export_chunk(enc(&[0u8, 1, 255])).expect("二进制片应写入");
+        wallpaper_export_chunk(enc(b"world")).expect("第三片应写入");
+
+        let bytes = std::fs::read(&file).expect("读取导出文件应成功");
+        let mut expect = b"hello".to_vec();
+        expect.extend_from_slice(&[0u8, 1, 255]);
+        expect.extend_from_slice(b"world");
+        assert_eq!(bytes, expect, "分片应按序完整拼接");
+    }
+
+    /// 非法 base64 直接报错，且不落盘
+    #[test]
+    fn export_chunk_rejects_invalid_base64() {
+        let _g = lock_state();
+        let dir = TempDir::new("badbase64");
+        let file = dir.path().join("out.mp4");
+
+        let saved = EXPORT_PATH.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let _restore = Restore(Some(move || {
+            *EXPORT_PATH.lock().unwrap_or_else(|e| e.into_inner()) = saved;
+        }));
+        std::fs::File::create(&file).expect("创建导出文件应成功");
+        *EXPORT_PATH.lock().unwrap_or_else(|e| e.into_inner()) =
+            Some(file.to_string_lossy().into_owned());
+
+        let err = wallpaper_export_chunk("!!!not-base64!!!".to_string())
+            .expect_err("非法 base64 应报错");
+        assert!(!err.is_empty());
+        assert_eq!(
+            std::fs::read(&file).unwrap(),
+            Vec::<u8>::new(),
+            "非法数据不应写入文件"
+        );
+    }
+
+    /// 没点「开始导出」就发分片：报「导出未开始」
+    #[test]
+    fn export_chunk_before_begin_reports_not_started() {
+        let _g = lock_state();
+        let saved = EXPORT_PATH.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let _restore = Restore(Some(move || {
+            *EXPORT_PATH.lock().unwrap_or_else(|e| e.into_inner()) = saved;
+        }));
+        *EXPORT_PATH.lock().unwrap_or_else(|e| e.into_inner()) = None;
+
+        let err = wallpaper_export_chunk("aGVsbG8=".to_string())
+            .expect_err("未开始导出时应报错");
+        assert!(err.contains("导出未开始"), "错误信息应说明原因: {err}");
+    }
+
+    /// 转码失败（0 字节）：报错并删掉空文件
+    #[test]
+    fn export_finish_removes_empty_file_and_reports_failure() {
+        let _g = lock_state();
+        let dir = TempDir::new("empty");
+        let file = dir.path().join("empty.mp4");
+
+        let saved = EXPORT_PATH.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let _restore = Restore(Some(move || {
+            *EXPORT_PATH.lock().unwrap_or_else(|e| e.into_inner()) = saved;
+        }));
+        std::fs::File::create(&file).expect("创建空文件应成功");
+        *EXPORT_PATH.lock().unwrap_or_else(|e| e.into_inner()) =
+            Some(file.to_string_lossy().into_owned());
+
+        let err = wallpaper_export_finish().expect_err("空文件应判为失败");
+        assert!(err.contains("空"), "错误信息应说明文件为空: {err}");
+        assert!(!file.exists(), "空文件应被清理");
+    }
+
+    /// metadata 读取失败（如文件根本不存在）不能混同「文件为空」：
+    /// 应报读取失败而不是转码失败，也不得触发删除
+    #[test]
+    fn export_finish_distinguishes_metadata_failure_from_empty_file() {
+        let _g = lock_state();
+        let dir = TempDir::new("metafail");
+        let file = dir.path().join("missing.mp4");
+
+        let saved = EXPORT_PATH.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let _restore = Restore(Some(move || {
+            *EXPORT_PATH.lock().unwrap_or_else(|e| e.into_inner()) = saved;
+        }));
+        // 故意不创建文件：metadata() 会失败，与「0 字节」是两种不同状态
+        *EXPORT_PATH.lock().unwrap_or_else(|e| e.into_inner()) =
+            Some(file.to_string_lossy().into_owned());
+
+        let err = wallpaper_export_finish().expect_err("metadata 失败应判为失败");
+        assert!(
+            err.contains("无法读取导出文件信息"),
+            "metadata 失败应报读取错误而非转码失败: {err}"
+        );
+        assert!(
+            !err.contains("转码失败"),
+            "metadata 失败不得混同「文件为空，转码失败」: {err}"
+        );
+    }
+
+    /// 正常导出：返回路径、清掉「导出中」标记（再次 finish 报未开始）
+    #[test]
+    fn export_finish_returns_path_and_clears_pending_export() {
+        let _g = lock_state();
+        let dir = TempDir::new("finish");
+        let file = dir.path().join("ok.mp4");
+
+        let saved = EXPORT_PATH.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let _restore = Restore(Some(move || {
+            *EXPORT_PATH.lock().unwrap_or_else(|e| e.into_inner()) = saved;
+        }));
+        std::fs::write(&file, b"data").expect("写入导出内容应成功");
+        *EXPORT_PATH.lock().unwrap_or_else(|e| e.into_inner()) =
+            Some(file.to_string_lossy().into_owned());
+
+        let got = wallpaper_export_finish().expect("有内容时应成功");
+        assert_eq!(got, file.to_string_lossy().into_owned());
+        assert!(file.exists(), "正常导出不应删除文件");
+        let err = wallpaper_export_finish().expect_err("结束后应无待完成导出");
+        assert!(err.contains("导出未开始"), "错误信息应说明原因: {err}");
+    }
+}
+

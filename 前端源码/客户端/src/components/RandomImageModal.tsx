@@ -198,15 +198,15 @@ export default function RandomImageModal({ isOpen, onClose }: RandomImageModalPr
           <VStack spacing={4} align="stretch">
             {/* 类别选择 */}
             <HStack spacing={4} align="center">
-              <Text fontSize="sm" color={labelColor} fontWeight="medium" w="56px" flexShrink={0}>
+              <Text fontSize="sm" color={labelColor} fontWeight="medium" w="3.5rem" flexShrink={0}>
                 {t("home.randomImage.categoryLabel") || "类别"}
               </Text>
-              <CustomSelect value={category} onChange={handleCategoryChange} options={categoryOptions} width="240px" />
+              <CustomSelect value={category} onChange={handleCategoryChange} options={categoryOptions} width="min(15rem, 100%)" />
             </HStack>
 
             {/* 子类别选择 */}
             <HStack spacing={4} align="center">
-              <Text fontSize="sm" color={labelColor} fontWeight="medium" w="56px" flexShrink={0}>
+              <Text fontSize="sm" color={labelColor} fontWeight="medium" w="3.5rem" flexShrink={0}>
                 {t("home.randomImage.typeLabel") || "子类别"}
               </Text>
               {typeless ? (
@@ -214,7 +214,7 @@ export default function RandomImageModal({ isOpen, onClose }: RandomImageModalPr
                   {t("home.randomImage.typeNotSupported") || "当前类别不支持子类别"}
                 </Text>
               ) : (
-                <CustomSelect value={imageType} onChange={setImageType} options={typeOptions} width="240px" />
+                <CustomSelect value={imageType} onChange={setImageType} options={typeOptions} width="min(15rem, 100%)" />
               )}
             </HStack>
 
@@ -223,7 +223,7 @@ export default function RandomImageModal({ isOpen, onClose }: RandomImageModalPr
               position="relative"
               borderRadius="lg"
               overflow="hidden"
-              h="320px"
+              h="min(20rem, 50vh)"
               bg={previewBg}
               border="1px solid"
               borderColor={previewBorder}

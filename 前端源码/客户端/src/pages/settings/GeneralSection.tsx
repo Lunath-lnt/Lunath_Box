@@ -413,7 +413,7 @@ function GeneralSettings() {
       }
 
       // 标题用户名（空 = 使用系统用户名）
-      let uname = await store.get<string>("lunathbox_home_username");
+      const uname = await store.get<string>("lunathbox_home_username");
       if (uname !== null && uname !== undefined) {
         setHomeUsername(uname);
       } else {
@@ -431,7 +431,7 @@ function GeneralSettings() {
       }
 
       // 导航位置
-      let nv = await store.get<string>("lunathbox_nav_position");
+      const nv = await store.get<string>("lunathbox_nav_position");
       if (nv === "top" || nv === "left") {
         setNavPosition(nv);
       } else {
@@ -440,7 +440,7 @@ function GeneralSettings() {
       }
 
       // 关闭行为
-      let cb = await store.get<string>("lunathbox_close_behavior");
+      const cb = await store.get<string>("lunathbox_close_behavior");
       if (cb) {
         setCloseBehavior(cb);
       } else {
@@ -449,7 +449,7 @@ function GeneralSettings() {
       }
 
       // 启动 Logo
-      let logo = await store.get<string>("lunathbox_splash_logo");
+      const logo = await store.get<string>("lunathbox_splash_logo");
       if (logo) {
         setSplashLogo(logo);
       } else {
@@ -474,7 +474,7 @@ function GeneralSettings() {
       setNavVisibility(visibilityMap);
 
       // 导航栏排序
-      let orderStr = await store.get<string>("lunathbox_nav_order");
+      const orderStr = await store.get<string>("lunathbox_nav_order");
       if (orderStr) {
         try {
           const parsed = JSON.parse(orderStr) as string[];
@@ -1009,7 +1009,7 @@ function GeneralSettings() {
                 { value: "ja", label: "日本語" },
                 { value: "de", label: "Deutsch" },
               ]}
-              width="180px"
+              width="min(11.25rem, 100%)"
             />
           </HStack>
         </LiquidGlassCard>
@@ -1034,7 +1034,7 @@ function GeneralSettings() {
                 {t("settings.generalSettings.cornerTopLeft")}
               </Text>
               <VStack spacing={0} align="stretch">
-                <HStack justify="space-between" py={2} minH="50px" align="center">
+                <HStack justify="space-between" py={2} minH="3.125rem" align="center">
                   <Box flex={1} pr={3}>
                     <Text fontSize="sm" color={labelColor} fontWeight="medium">
                       {t("settings.generalSettings.homeUsernameLabel")}
@@ -1060,8 +1060,8 @@ function GeneralSettings() {
                       size="sm"
                       pl={3}
                       pr={3}
-                      h="34px"
-                      width="160px"
+                      h="2.125rem"
+                      width="min(10rem, 100%)"
                       flexShrink={0}
                       borderRadius="lg"
                       bg={inputBg}
@@ -1077,7 +1077,7 @@ function GeneralSettings() {
                   </HStack>
                 </HStack>
                 <Divider />
-                <HStack justify="space-between" py={2} minH="50px" align="center">
+                <HStack justify="space-between" py={2} minH="3.125rem" align="center">
                   <Box flex={1}>
                     <Text fontSize="sm" color={labelColor} fontWeight="medium">
                       {t("settings.generalSettings.todayPopularityLabel")}
@@ -1090,7 +1090,7 @@ function GeneralSettings() {
                   />
                 </HStack>
                 <Divider />
-                <HStack justify="space-between" py={2} minH="50px" align="center">
+                <HStack justify="space-between" py={2} minH="3.125rem" align="center">
                   <Box flex={1}>
                     <Text fontSize="sm" color={labelColor} fontWeight="medium">
                       {t("settings.generalSettings.announcementLabel")}
@@ -1103,7 +1103,7 @@ function GeneralSettings() {
                   />
                 </HStack>
                 <Divider />
-                <HStack justify="space-between" py={2} minH="50px" align="center">
+                <HStack justify="space-between" py={2} minH="3.125rem" align="center">
                   <Box flex={1}>
                     <Text fontSize="sm" color={labelColor} fontWeight="medium">
                       {t("settings.generalSettings.randomQuoteLabel")}
@@ -1116,7 +1116,7 @@ function GeneralSettings() {
                   />
                 </HStack>
                 <Divider />
-                <HStack justify="space-between" py={2} minH="50px" align="center">
+                <HStack justify="space-between" py={2} minH="3.125rem" align="center">
                   <Box flex={1}>
                     <Text fontSize="sm" color={labelColor} fontWeight="medium">
                       {t("settings.generalSettings.searchBarLabel")}
@@ -1136,7 +1136,7 @@ function GeneralSettings() {
                 {t("settings.generalSettings.cornerBottomLeft")}
               </Text>
               <VStack spacing={0} align="stretch">
-                <HStack justify="space-between" py={2} minH="50px" align="center">
+                <HStack justify="space-between" py={2} minH="3.125rem" align="center">
                   <Box flex={1}>
                     <Text fontSize="sm" color={labelColor} fontWeight="medium">
                       {t("settings.generalSettings.randomImageLabel")}
@@ -1149,7 +1149,7 @@ function GeneralSettings() {
                   />
                 </HStack>
                 <Divider />
-                <HStack justify="space-between" py={2} minH="50px" align="center">
+                <HStack justify="space-between" py={2} minH="3.125rem" align="center">
                   <Box flex={1}>
                     <Text fontSize="sm" color={labelColor} fontWeight="medium">
                       {t("settings.generalSettings.moodCardLabel")}
@@ -1162,7 +1162,7 @@ function GeneralSettings() {
                   />
                 </HStack>
                 <Divider />
-                <HStack justify="space-between" py={2} minH="50px" align="center">
+                <HStack justify="space-between" py={2} minH="3.125rem" align="center">
                   <Box flex={1}>
                     <Text fontSize="sm" color={labelColor} fontWeight="medium">
                       {t("settings.generalSettings.gameWinKeyLabel")}
@@ -1175,7 +1175,7 @@ function GeneralSettings() {
                   />
                 </HStack>
                 <Divider />
-                <HStack justify="space-between" py={2} minH="50px" align="center">
+                <HStack justify="space-between" py={2} minH="3.125rem" align="center">
                   <Box flex={1}>
                     <Text fontSize="sm" color={labelColor} fontWeight="medium">
                       {t("settings.generalSettings.homeHardwareModelLabel")}
@@ -1195,7 +1195,7 @@ function GeneralSettings() {
                 {t("settings.generalSettings.cornerTopRight")}
               </Text>
               <VStack spacing={0} align="stretch">
-                <HStack justify="space-between" py={2} minH="50px" align="center">
+                <HStack justify="space-between" py={2} minH="3.125rem" align="center">
                   <Box flex={1}>
                     <Text fontSize="sm" color={labelColor} fontWeight="medium">
                       {t("settings.generalSettings.gameModeLabel")}
@@ -1208,7 +1208,7 @@ function GeneralSettings() {
                   />
                 </HStack>
                 <Divider />
-                <HStack justify="space-between" py={2} minH="50px" align="center">
+                <HStack justify="space-between" py={2} minH="3.125rem" align="center">
                   <Box flex={1}>
                     <Text fontSize="sm" color={labelColor} fontWeight="medium">
                       {t("settings.generalSettings.feedbackLabel")}
@@ -1221,7 +1221,7 @@ function GeneralSettings() {
                   />
                 </HStack>
                 <Divider />
-                <HStack justify="space-between" py={2} minH="50px" align="center">
+                <HStack justify="space-between" py={2} minH="3.125rem" align="center">
                   <Box flex={1}>
                     <Text fontSize="sm" color={labelColor} fontWeight="medium">
                       {t("settings.generalSettings.qqGroupCardLabel")}
@@ -1234,7 +1234,7 @@ function GeneralSettings() {
                   />
                 </HStack>
                 <Divider />
-                <HStack justify="space-between" py={2} minH="50px" align="center">
+                <HStack justify="space-between" py={2} minH="3.125rem" align="center">
                   <Box flex={1}>
                     <Text fontSize="sm" color={labelColor} fontWeight="medium">
                       {t("settings.generalSettings.docsCardLabel")}
@@ -1254,7 +1254,7 @@ function GeneralSettings() {
                 {t("settings.generalSettings.cornerBottomRight")}
               </Text>
               <VStack spacing={0} align="stretch">
-                <HStack justify="space-between" py={2} minH="50px" align="center">
+                <HStack justify="space-between" py={2} minH="3.125rem" align="center">
                   <Box flex={1}>
                     <Text fontSize="sm" color={labelColor} fontWeight="medium">
                       {t("settings.generalSettings.gameLauncherLabel")}
@@ -1308,8 +1308,8 @@ function GeneralSettings() {
                 )}
               </Box>
               <Box
-                w="48px"
-                h="48px"
+                w="3rem"
+                h="3rem"
                 borderRadius="md"
                 overflow="hidden"
                 border="1px solid"
@@ -1372,7 +1372,7 @@ function GeneralSettings() {
                 { value: "close", label: t("settings.generalSettings.closeDirectly") },
                 { value: "minimize", label: t("settings.generalSettings.minimizeToTray") },
               ]}
-              width="140px"
+              width="min(8.75rem, 100%)"
             />
           </HStack>
         </LiquidGlassCard>
@@ -1419,7 +1419,7 @@ function GeneralSettings() {
                   { value: "left", label: t("settings.generalSettings.navPositionLeft") },
                   { value: "top", label: t("settings.generalSettings.navPositionTop") },
                 ]}
-                width="100px"
+                width="min(6.25rem, 100%)"
               />
             </HStack>
             <Divider />
@@ -1439,7 +1439,7 @@ function GeneralSettings() {
                   { value: "false", label: t("settings.generalSettings.sidebarShowLabelNoText") },
                   { value: "true", label: t("settings.generalSettings.sidebarShowLabelWithText") },
                 ]}
-                width="100px"
+                width="min(6.25rem, 100%)"
               />
             </HStack>
             <Divider />

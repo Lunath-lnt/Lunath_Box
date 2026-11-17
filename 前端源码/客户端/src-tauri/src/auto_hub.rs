@@ -210,7 +210,7 @@ fn run_with_retry(job: &str, mut action: impl FnMut() -> Result<String, String>)
         )
     });
     let mut attempts = 0u32;
-    let mut last_err = String::new();
+    let mut last_err;
     loop {
         attempts += 1;
         match action() {

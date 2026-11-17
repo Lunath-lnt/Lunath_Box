@@ -645,7 +645,7 @@ export default function MonitorCenterPage() {
       <Text fontSize="sm">{label}</Text>
       <NumberInput
         size="sm"
-        maxW="110px"
+        maxW="min(6.875rem, 100%)"
         value={String(cfg[key] as number)}
         step={step}
         onChange={(_, v) => {
@@ -674,7 +674,7 @@ export default function MonitorCenterPage() {
               {sample.t > 0 ? t("monitorCenter.sampling") : t("monitorCenter.idle")}
             </Badge>
           </HStack>
-          <Text fontSize="xs" color={sub} maxW="440px" textAlign="right">
+          <Text fontSize="xs" color={sub} maxW="min(27.5rem, 100%)" textAlign="right">
             {t("monitorCenter.scopeNote")}
           </Text>
         </HStack>
@@ -788,7 +788,7 @@ export default function MonitorCenterPage() {
                       {fans.length ? (
                         fans.map((f) => (
                           <HStack key={f.hardware + f.name} justify="space-between" fontSize="sm">
-                            <Text maxW="180px" isTruncated title={f.hardware}>
+                            <Text maxW="min(11.25rem, 100%)" isTruncated title={f.hardware}>
                               {f.name}
                             </Text>
                             <Text color={f.kind === "Fan" && f.value <= 0.5 ? "orange.400" : sub}>
@@ -865,7 +865,7 @@ export default function MonitorCenterPage() {
                     <HStack spacing={4} flexWrap="wrap">
                       {series.map((s) => (
                         <HStack key={s.name} spacing={1}>
-                          <Box w="12px" h="3px" bg={s.color} borderRadius="full" />
+                          <Box w="0.75rem" h="3px" bg={s.color} borderRadius="full" />
                           <Text fontSize="xs" color={sub}>
                             {s.name}
                           </Text>
@@ -922,7 +922,7 @@ export default function MonitorCenterPage() {
                     <Tbody>
                       {rank.map((r) => (
                         <Tr key={r.pid}>
-                          <Td maxW="260px" isTruncated title={r.exe}>
+                          <Td maxW="min(16.25rem, 100%)" isTruncated title={r.exe}>
                             {r.name}
                           </Td>
                           <Td isNumeric>{r.pid}</Td>
@@ -977,7 +977,7 @@ export default function MonitorCenterPage() {
                     <HStack spacing={2}>
                       <Input
                         size="sm"
-                        maxW="240px"
+                        maxW="min(15rem, 100%)"
                         placeholder={t("monitorCenter.whitelistPlaceholder")}
                         value={whitelistDraft}
                         onChange={(e) => setWhitelistDraft(e.target.value)}
@@ -1041,7 +1041,7 @@ export default function MonitorCenterPage() {
                     <Tbody>
                       {leaks.map((l) => (
                         <Tr key={l.pid}>
-                          <Td maxW="240px" isTruncated title={l.exe}>
+                          <Td maxW="min(15rem, 100%)" isTruncated title={l.exe}>
                             {l.name}
                             {l.whitelisted ? (
                               <Badge ml={2} colorScheme="purple" fontSize="2xs">
@@ -1282,7 +1282,7 @@ export default function MonitorCenterPage() {
                           <VStack spacing={1}>
                             <Text fontSize="xs" color={sub}>{t("monitorCenter.chargeGuardLow")}</Text>
                             <NumberInput
-                              size="sm" w="110px" min={20} max={95} step={1}
+                              size="sm" w="min(6.875rem, 100%)" min={20} max={95} step={1}
                               value={chargeGuard.config.warnLow}
                               onChange={(_, v) => void saveChargeGuard({ warnLow: Number.isNaN(v) ? undefined : v })}
                             />
@@ -1290,7 +1290,7 @@ export default function MonitorCenterPage() {
                           <VStack spacing={1}>
                             <Text fontSize="xs" color={sub}>{t("monitorCenter.chargeGuardHigh")}</Text>
                             <NumberInput
-                              size="sm" w="110px" min={21} max={100} step={1}
+                              size="sm" w="min(6.875rem, 100%)" min={21} max={100} step={1}
                               value={chargeGuard.config.stopHigh}
                               onChange={(_, v) => void saveChargeGuard({ stopHigh: Number.isNaN(v) ? undefined : v })}
                             />

@@ -145,8 +145,8 @@ export function CurrentSettingsPanel({
                 if (!isNaN(v)) handleChange(v);
               }}
               size="xs"
-              w="56px"
-              h="22px"
+              w="3.5rem"
+              h="1.375rem"
               textAlign="right"
               fontWeight="600"
               fontSize="xs"
@@ -168,7 +168,7 @@ export function CurrentSettingsPanel({
             focusThumbOnChange={false}
             size="sm"
           >
-            <SliderTrack bg={sliderBg} h="3px" borderRadius="full">
+            <SliderTrack bg={sliderBg} h="0.1875rem" borderRadius="full">
               <SliderFilledTrack bg={dotColor} />
             </SliderTrack>
             <SliderThumb boxSize="12px" bg={dotColor} />
@@ -263,8 +263,8 @@ export function CurrentSettingsPanel({
                   if (!isNaN(v)) handleChange(v);
                 }}
                 size="xs"
-                w="60px"
-                h="22px"
+                w="3.75rem"
+                h="1.375rem"
                 textAlign="right"
                 fontWeight="600"
                 fontSize="xs"
@@ -275,7 +275,7 @@ export function CurrentSettingsPanel({
                 px={1.5}
                 _focus={{ borderColor: primaryColor, boxShadow: "none" }}
               />
-              <Text color={subTextColor} fontSize="xs" minW="16px">{unit}</Text>
+              <Text color={subTextColor} fontSize="xs" minW="1rem">{unit}</Text>
             </HStack>
           </HStack>
           <Slider
@@ -288,7 +288,7 @@ export function CurrentSettingsPanel({
             focusThumbOnChange={false}
             size="sm"
           >
-            <SliderTrack bg={sliderBg} h="3px" borderRadius="full">
+            <SliderTrack bg={sliderBg} h="0.1875rem" borderRadius="full">
               <SliderFilledTrack bg={primaryColor} />
             </SliderTrack>
             <SliderThumb boxSize="12px" bg={primaryColor} />
@@ -352,8 +352,8 @@ export function CurrentSettingsPanel({
             defaultValue={value}
             onChange={(e) => onChange(e.target.value)}
             size="xs"
-            w="70px"
-            h="24px"
+            w="4.375rem"
+            h="1.5rem"
             textAlign="right"
             fontWeight="600"
             color={textColor}
@@ -363,7 +363,7 @@ export function CurrentSettingsPanel({
             px={2}
             _focus={{ borderColor: primaryColor, boxShadow: "none" }}
           />
-          <Text color={subTextColor} fontSize="sm" minW="20px">
+          <Text color={subTextColor} fontSize="sm" minW="1.25rem">
             {unit}
           </Text>
         </HStack>
@@ -437,12 +437,12 @@ export function CurrentSettingsPanel({
               </Text>
 
               {activeIccId && (
-                <Text fontSize="9px" fontWeight="700" color={primaryColor} bg={`${primaryColor}20`} px={1} py={0.5} borderRadius="full">
+                <Text fontSize="0.5625rem" fontWeight="700" color={primaryColor} bg={`${primaryColor}20`} px={1} py={0.5} borderRadius="full">
                   ICC
                 </Text>
               )}
               {settings.stacked && !activeIccId && (
-                <Text fontSize="9px" fontWeight="700" color={primaryColor} bg={hexToRgba(primaryColor, 0.2)} px={1} py={0.5} borderRadius="full">
+                <Text fontSize="0.5625rem" fontWeight="700" color={primaryColor} bg={hexToRgba(primaryColor, 0.2)} px={1} py={0.5} borderRadius="full">
                   {t("displayFilter.stackedMode")}
                 </Text>
               )}
@@ -563,7 +563,7 @@ export function CurrentSettingsPanel({
                   />
                   {/* RGB Gamma Section */}
                   <Box pt={2} mt={1} borderTop="1px solid" borderColor={cardBorder}>
-                    <Text color={subTextColor} fontSize="10px" fontWeight="600" mb={2}>
+                    <Text color={subTextColor} fontSize="0.625rem" fontWeight="600" mb={2}>
                       {t("displayFilter.rgbGamma")}
                     </Text>
                     <VStack spacing={1.5} align="stretch">
@@ -637,10 +637,10 @@ export function CurrentSettingsPanel({
                   />
                   {/* 模式参数 */}
                   <Box mt={2} pt={2} borderTop="1px solid" borderColor={cardBorder}>
-                    <Text color={subTextColor} fontSize="10px" fontWeight="600" mb={1}>
+                    <Text color={subTextColor} fontSize="0.625rem" fontWeight="600" mb={1}>
                       {presets.find(p => p.id === activePresetId)?.name || "Mode"}
                     </Text>
-                    <Box fontSize="11px" color={subTextColor} lineHeight="1.6">
+                    <Box fontSize="0.6875rem" color={subTextColor} lineHeight="1.6">
                       {activeIccId ? (
                         // ICC 预设：显示从真实 ramp 反推的 gamma / S-Curve / RGB Boost
                         <>

@@ -126,6 +126,10 @@ import { motion, AnimatePresence } from "framer-motion";
 // Main MusicPage
 // ═══════════════════════════════════════════════
 export default function MusicPage() {
+  const borderColorValue = useColorModeValue("gray.200", "rgba(255,255,255,0.12)");
+  const bgValue = useColorModeValue("gray.100", "rgba(255,255,255,0.08)");
+  const artistTabActiveBgValue = useColorModeValue("white", "rgba(255,255,255,0.1)");
+  const artistTabBarBgValue = useColorModeValue("gray.100", "rgba(255,255,255,0.04)");
   // ── 使用独立选择器，每个字段用 Object.is 比较 ──
   // 比 useShallow 更可靠：播放时 timeupdate 只改 currentTime，
   // 这些选择器都不会触发重渲染
@@ -272,7 +276,7 @@ export default function MusicPage() {
     if (mvVideoRef.current) {
       mvVideoRef.current.volume = mvVolume;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [mvVolume]);
 
   const closeMvPlayer = useCallback(() => {
@@ -907,8 +911,8 @@ const chartIsGrid = playbackSource === "kugou" || playbackSource === "qqmusic";
   // 歌手详情视图
   // ═══════════════════════════════════════════════
   if (viewMode === "artistDetail") {
-    const artistTabBarBg = useColorModeValue("gray.100", "rgba(255,255,255,0.04)");
-    const artistTabActiveBg = useColorModeValue("white", "rgba(255,255,255,0.1)");
+    const artistTabBarBg = artistTabBarBgValue;
+    const artistTabActiveBg = artistTabActiveBgValue;
 
     const renderAlbumItem = (album: Album) => (
       <ArtistAlbumRow
@@ -989,11 +993,11 @@ const chartIsGrid = playbackSource === "kugou" || playbackSource === "qqmusic";
               <ChakraImage
                 src={coverProxyUrl(selectedArtist.pic_url || "", proxyPort)}
                 alt=""
-                w="56px"
-                h="56px"
+                w="3.5rem"
+                h="3.5rem"
                 borderRadius="full"
                 objectFit="cover"
-                fallback={<Box w="56px" h="56px" borderRadius="full" bg="gray.700" />}
+                fallback={<Box w="3.5rem" h="3.5rem" borderRadius="full" bg="gray.700" />}
               />
               <VStack spacing={0} align="start">
                 <Text fontSize="xl" fontWeight="bold" color={textColor}>
@@ -1210,9 +1214,9 @@ const chartIsGrid = playbackSource === "kugou" || playbackSource === "qqmusic";
             px={2.5}
             py={0.5}
             borderRadius="md"
-            bg={useColorModeValue("gray.100", "rgba(255,255,255,0.08)")}
+            bg={bgValue}
             border="1px solid"
-            borderColor={useColorModeValue("gray.200", "rgba(255,255,255,0.12)")}
+            borderColor={borderColorValue}
           >
             <Text fontSize="xs" color={subTextColor} fontWeight="medium" whiteSpace="nowrap">
               当前平台：{providerName}

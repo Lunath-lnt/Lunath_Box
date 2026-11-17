@@ -51,17 +51,23 @@
   });
   function start() {
     strip();
-    // 脚本/接口动态插入的链接(如运行时渲染的卡片)同样处理
+    // 脚本/接口动态插入的链接(如运行时渲染的卡片)同样处理；
+    // 运行时给 <a> 补写 href 的（如 float-bar.js 建链接后才赋值）也要抓，否则状态栏会漏地址
     if (window.MutationObserver) {
       new MutationObserver(function (muts) {
         muts.forEach(function (m) {
+          if (m.type === 'attributes') {
+            var t = m.target;
+            if (t.tagName === 'A' && t.hasAttribute('href')) strip(t.parentNode || document);
+            return;
+          }
           Array.prototype.forEach.call(m.addedNodes || [], function (n) {
             if (!n || n.nodeType !== 1) return;
             if (n.tagName === 'A' && n.hasAttribute('href')) strip(n.parentNode || document);
             else if (n.querySelector && n.querySelector('a[href]')) strip(n);
           });
         });
-      }).observe(document.documentElement, { childList: true, subtree: true });
+      }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
     }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

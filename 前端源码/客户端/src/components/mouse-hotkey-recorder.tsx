@@ -171,7 +171,7 @@ export function MouseHotkeyRecorder({
       transition="all 0.2s"
       _hover={{ borderColor: isRecording ? (isInvalid ? invalidBorder : recordBorder) : borderColor }}
       outline="none"
-      minW="180px"
+      minW="min(11.25rem, 100%)"
       textAlign="center"
       userSelect="none"
     >

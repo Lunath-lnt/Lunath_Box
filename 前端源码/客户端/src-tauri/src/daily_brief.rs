@@ -689,6 +689,19 @@ pub async fn brief_set_auto(app: AppHandle, enabled: bool, hour: u8) -> Result<B
     Ok(cfg)
 }
 
+/// 给远端指令用的单行摘要：只报分数与异常项，不展开细节
+pub fn brief_summary_line() -> Result<String, String> {
+    let path = brief_path(&today());
+    if !path.exists() {
+        return Ok("今天还没有生成体检简报".to_string());
+    }
+    match read_brief(&path) {
+        Ok(b) => Ok(format!("今日体检 {} 分，共 {} 项，异常 {} 项", b.score, b.items.len(),
+            b.items.iter().filter(|i| i.level == "bad").count())),
+        Err(e) => Err(format!("读取今日简报失败：{e}")),
+    }
+}
+
 // ====================== 结论与配置自检 ======================
 
 #[cfg(test)]
@@ -725,17 +738,5 @@ mod tests {
         let mut cfg = BriefConfig { auto_enabled: true, hour: 200, push_enabled: false };
         cfg.hour = cfg.hour.min(23);
         assert_eq!(cfg.hour, 23, "越界的小时数必须被夹住");
-    }
-}
-/// 给远端指令用的单行摘要：只报分数与异常项，不展开细节
-pub fn brief_summary_line() -> Result<String, String> {
-    let path = brief_path(&today());
-    if !path.exists() {
-        return Ok("今天还没有生成体检简报".to_string());
-    }
-    match read_brief(&path) {
-        Ok(b) => Ok(format!("今日体检 {} 分，共 {} 项，异常 {} 项", b.score, b.items.len(),
-            b.items.iter().filter(|i| i.level == "bad").count())),
-        Err(e) => Err(format!("读取今日简报失败：{e}")),
     }
 }

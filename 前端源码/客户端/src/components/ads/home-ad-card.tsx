@@ -15,7 +15,7 @@ function HomeAdCardItem({ ad }: { ad: HomeAd }) {
   return (
     <Flex
       w="100%"
-      h="150px"
+      h="clamp(8.5rem, 11vw, 9.375rem)"
       cursor={ad.link ? "pointer" : "default"}
       onClick={() => ad.link && openExternal(ad.link)}
       position="relative"
@@ -90,7 +90,7 @@ export function HomeAdCards({ ads }: { ads: HomeAd[] }) {
     <LiquidGlassCard
       className="no-bounce"
       p={0}
-      w="260px"
+      w="min(16.25rem, 100%)"
       transition="border-color 0.2s"
       overflow="hidden"
       _hover={{ borderColor: ad.link ? activeColor : undefined }}
@@ -113,8 +113,8 @@ export function HomeAdCards({ ads }: { ads: HomeAd[] }) {
           {ads.map((_, i) => (
             <Box
               key={i}
-              w="5px"
-              h="5px"
+              w="0.3125rem"
+              h="0.3125rem"
               borderRadius="full"
               bg={i === index ? activeColor : "rgba(255,255,255,0.6)"}
               transition="background 0.2s"

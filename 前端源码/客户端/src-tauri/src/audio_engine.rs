@@ -220,11 +220,11 @@ impl EqChain {
         }
         let q = 1.41;
         for ch in 0..num_channels {
-            for i in 0..num_bands {
+            for (i, band) in bands.iter().enumerate().take(num_bands) {
                 let idx = ch * num_bands + i;
                 if idx >= self.filters.len() { break; }
-                let freq = bands[i].freq;
-                let gain = bands[i].gain;
+                let freq = band.freq;
+                let gain = band.gain;
                 if i == 0 {
                     self.filters[idx].set_low_shelf(self.sample_rate, freq, gain, q);
                 } else if i == num_bands - 1 {
@@ -237,7 +237,7 @@ impl EqChain {
     }
 
     fn process_interleaved(&mut self, samples: &mut [f64], num_channels: usize) {
-        let num_bands = if num_channels > 0 { self.filters.len() / num_channels } else { 0 };
+        let num_bands = self.filters.len().checked_div(num_channels).unwrap_or(0);
         if num_bands == 0 { return; }
         let num_frames = samples.len() / num_channels;
         for frame in 0..num_frames {
@@ -829,7 +829,7 @@ fn audio_thread(
             if is_silent {
                 silence_packets += 1;
                 // Push silence
-                for _ in 0..num_samples { sample_buffer.push(0.0); }
+                sample_buffer.resize(sample_buffer.len() + num_samples, 0.0);
             } else {
                 audio_packets += 1;
                 if !first_audio_logged {
@@ -1051,7 +1051,7 @@ struct MonoFxChain {
 impl MonoFxChain {
     fn new(sample_rate: f64) -> Self {
         let mut clarity_hp = BiquadFilter::new();
-        clarity_hp.set_highpass(sample_rate, 4000.0, 0.7071); // Butterworth HP
+        clarity_hp.set_highpass(sample_rate, 4000.0, std::f64::consts::FRAC_1_SQRT_2); // Butterworth HP
 
         let mut bass_peq = BiquadFilter::new();
         bass_peq.set_peaking(sample_rate, 90.0, 0.0, 2.5);
@@ -1218,7 +1218,7 @@ impl SoundEffects {
         s = self.chain_l.process_compressor(s, params.dynamics);
         if params.ambience > 0.001 {
             let (rev_l, _) = self.reverb.process(s, params.ambience);
-            s = s + rev_l * params.ambience * 0.5;
+            s += rev_l * params.ambience * 0.5;
         }
         s.clamp(-4.0, 4.0)
     }
@@ -1238,8 +1238,8 @@ impl SoundEffects {
             let mono_in = (sl + sr) * 0.5;
             let (rev_l, rev_r) = self.reverb.process(mono_in, params.ambience);
             let wet = params.ambience * 0.5;
-            sl = sl + rev_l * wet;
-            sr = sr + rev_r * wet;
+            sl += rev_l * wet;
+            sr += rev_r * wet;
         }
         (sl, sr) = self.process_width(sl, sr, params.width);
         sl = self.chain_l.process_compressor(sl, params.dynamics);

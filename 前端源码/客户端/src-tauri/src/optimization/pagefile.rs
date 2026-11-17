@@ -216,9 +216,9 @@ fn recommend_pagefile(physical_mb: u64, current_pagefile_mb: u64) -> PagefileRec
         max = init;
     }
 
-    let verdict = if current_pagefile_mb < (init as u64 / 2) {
+    let verdict = if current_pagefile_mb < (init / 2) {
         "low"
-    } else if current_pagefile_mb > (max as u64 * 3 / 2) {
+    } else if current_pagefile_mb > (max * 3 / 2) {
         "high"
     } else {
         "ok"

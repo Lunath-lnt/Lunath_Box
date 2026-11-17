@@ -105,6 +105,7 @@ impl BoostStep {
 /// 加速状态
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
+#[derive(Default)]
 pub struct BoostStatus {
     pub active: bool,
     pub applied_at: Option<i64>,
@@ -112,22 +113,13 @@ pub struct BoostStatus {
     pub game_exe: Option<String>,
 }
 
-impl Default for BoostStatus {
-    fn default() -> Self {
-        Self {
-            active: false,
-            applied_at: None,
-            steps: Vec::new(),
-            game_exe: None,
-        }
-    }
-}
 
 /// state.json：状态 + 还原所需的原值。
 /// applied 标记与 prevPowerPlanGuid 是还原的唯一依据：
 /// 只有真正生效过的步骤才会在还原时被处理。
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
+#[derive(Default)]
 struct BoostState {
     status: BoostStatus,
     /// 加速前的电源计划 GUID；None = 没动过电源计划，还原时跳过
@@ -142,18 +134,6 @@ struct BoostState {
     scheduler_applied: bool,
 }
 
-impl Default for BoostState {
-    fn default() -> Self {
-        Self {
-            status: BoostStatus::default(),
-            prev_power_plan_guid: None,
-            network_applied: false,
-            dns_applied: false,
-            game_mode_was_on: false,
-            scheduler_applied: false,
-        }
-    }
-}
 
 // ─── 落盘 ───
 
@@ -240,7 +220,7 @@ fn exe_stem(exe: &str) -> String {
     let file = exe
         .trim()
         .trim_matches('"')
-        .rsplit(|c| c == '\\' || c == '/')
+        .rsplit(['\\', '/'])
         .next()
         .unwrap_or("")
         .trim();

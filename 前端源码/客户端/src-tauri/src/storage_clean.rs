@@ -519,13 +519,12 @@ pub async fn rebuild_icon_cache() -> Result<RebuildIconCacheResult, String> {
     //    用户的桌面丢在那里不启动。
     let mut explorer_restarted = false;
     if explorer_was_running {
-        if !explorer_running() {
-            if Command::new("explorer.exe").spawn().is_err() {
+        if !explorer_running()
+            && Command::new("explorer.exe").spawn().is_err() {
                 let _ = Command::new("cmd.exe")
                     .args(["/c", "start", "", "explorer.exe"])
                     .spawn();
             }
-        }
         explorer_restarted = true;
         tokio::time::sleep(std::time::Duration::from_millis(600)).await;
     }

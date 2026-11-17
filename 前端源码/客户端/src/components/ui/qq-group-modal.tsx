@@ -29,6 +29,7 @@ interface QqGroupModalProps {
 
 /** 官方 QQ 群弹窗：主题色适配，获取 gitee 上的群号列表 */
 export function QqGroupModal({ isOpen, onClose, onJoin }: QqGroupModalProps) {
+  const colorValue = useColorModeValue("#ffffff", "#1a1a1a");
   const { t } = useTranslation();
   const toast = useToast();
   const { getActiveColor } = useThemeColor();
@@ -112,8 +113,8 @@ export function QqGroupModal({ isOpen, onClose, onJoin }: QqGroupModalProps) {
                 >
                   <HStack spacing={2}>
                     <Box
-                      w="32px"
-                      h="32px"
+                      w="2rem"
+                      h="2rem"
                       borderRadius="md"
                       bg={group.icon ? "transparent" : getActiveColor()}
                       display="flex"
@@ -125,7 +126,7 @@ export function QqGroupModal({ isOpen, onClose, onJoin }: QqGroupModalProps) {
                       {group.icon ? (
                         <QqGroupIcon url={group.icon} size={32} />
                       ) : (
-                        <FaQq color={useColorModeValue("#ffffff", "#1a1a1a")} size={16} />
+                        <FaQq color={colorValue} size={16} />
                       )}
                     </Box>
                     <VStack spacing={0} align="start">

@@ -114,7 +114,7 @@ export function BuiltinPresetsSection({
                         px={1.5}
                         py={0.5}
                         borderRadius="full"
-                        fontSize="9px"
+                        fontSize="0.5625rem"
                         fontWeight="700"
                         pointerEvents="none"
                         zIndex={2}

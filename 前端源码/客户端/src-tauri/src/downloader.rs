@@ -1,8 +1,6 @@
 use std::fs;
 use std::fs::File;
 use std::io::Write;
-use std::process::Command;
-use std::os::windows::process::CommandExt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
@@ -250,11 +248,7 @@ pub async fn download_file(
             downloaded += chunk.len() as u64;
             last_data = std::time::Instant::now();
 
-            let progress = if total_size > 0 {
-                (downloaded * 100) / total_size
-            } else {
-                0
-            };
+            let progress = (downloaded * 100).checked_div(total_size).unwrap_or(0);
             // 有总长：进度前进才发；无总长：按时间发（进度恒 0，靠 downloaded 显示字节）
             let advanced = if total_size > 0 {
                 progress != last_emitted
@@ -399,3 +393,241 @@ pub async fn delete_download_file(file_path: String) -> Result<(), String> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::AtomicUsize;
+    use std::time::Instant;
+
+    /// 用到进程内全局状态（CANCEL_DOWNLOAD / PENDING_INSTALL）的用例统一拿锁并恢复原样
+    static STATE_LOCK: Mutex<()> = Mutex::new(());
+    static DIR_SEQ: AtomicUsize = AtomicUsize::new(0);
+
+    fn lock_state() -> std::sync::MutexGuard<'static, ()> {
+        STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// 作用域结束（含 panic 展开）时执行一次恢复闭包
+    struct Restore<F: FnOnce()>(Option<F>);
+    impl<F: FnOnce()> Drop for Restore<F> {
+        fn drop(&mut self) {
+            if let Some(f) = self.0.take() {
+                f();
+            }
+        }
+    }
+
+    /// 在 std::env::temp_dir() 下建独立子目录，测试结束自行清理
+    struct TempDir(std::path::PathBuf);
+    impl TempDir {
+        fn new(tag: &str) -> Self {
+            let dir = std::env::temp_dir().join(format!(
+                "lunathbox_downloader_test_{}_{}_{}",
+                tag,
+                std::process::id(),
+                DIR_SEQ.fetch_add(1, Ordering::SeqCst)
+            ));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).expect("创建临时目录应成功");
+            Self(dir)
+        }
+        fn path(&self) -> &std::path::Path {
+            &self.0
+        }
+    }
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// 不可达 CDN 域名统一改写到主站，由主站 302 到可达的签名链接
+    #[test]
+    fn normalize_gitcode_url_rewrites_unreachable_cdn_hosts() {
+        assert_eq!(
+            normalize_gitcode_url("https://test.gitcode.net/file/a.zip"),
+            "https://gitcode.com/file/a.zip"
+        );
+        assert_eq!(
+            normalize_gitcode_url("https://download.gitcode.net/file/a.zip"),
+            "https://gitcode.com/file/a.zip"
+        );
+        // http 也统一升级到 https 主站
+        assert_eq!(
+            normalize_gitcode_url("http://test.gitcode.net/file/a.zip"),
+            "https://gitcode.com/file/a.zip"
+        );
+        // 查询串（签名参数）原样保留
+        assert_eq!(
+            normalize_gitcode_url("https://download.gitcode.net/file/a.zip?token=xyz"),
+            "https://gitcode.com/file/a.zip?token=xyz"
+        );
+    }
+
+    /// 其它 URL 不做任何改写（含路径里恰好带同名字符串的地址）
+    #[test]
+    fn normalize_gitcode_url_leaves_other_urls_untouched() {
+        for url in [
+            "https://gitcode.com/file/a.zip",
+            "https://example.com/test.gitcode.net/x",
+            "https://file-cdn.gitcode.com/file/a.zip?sign=1",
+            "",
+        ] {
+            assert_eq!(normalize_gitcode_url(url), url, "{url} 不应被改写");
+        }
+    }
+
+    /// 下载进度事件负载字段契约（前端按 progress/total/downloaded 读取）
+    #[test]
+    fn download_progress_payload_keeps_snake_case_field_names() {
+        let v = serde_json::to_value(DownloadProgress {
+            progress: 50,
+            total: 200,
+            downloaded: 100,
+        })
+        .expect("进度负载应可序列化");
+        assert_eq!(v["progress"], 50);
+        assert_eq!(v["total"], 200);
+        assert_eq!(v["downloaded"], 100);
+    }
+
+    /// 文件已落盘时探测应立即返回，不空等
+    #[test]
+    fn wait_until_file_ready_returns_promptly_for_existing_file() {
+        let dir = TempDir::new("ready");
+        let file = dir.path().join("pkg.zip");
+        std::fs::write(&file, b"payload").expect("写入临时文件应成功");
+
+        let start = Instant::now();
+        wait_until_file_ready(&file.to_string_lossy());
+        assert!(
+            start.elapsed().as_millis() < 1_000,
+            "文件可打开时应立即返回，实际 {:?}",
+            start.elapsed()
+        );
+    }
+
+    /// 文件迟迟不可用时按有限次数重试后放弃返回，不无限阻塞
+    #[test]
+    fn wait_until_file_ready_gives_up_after_bounded_retries() {
+        let dir = TempDir::new("notready");
+        let missing = dir.path().join("never-exists.zip");
+
+        let start = Instant::now();
+        wait_until_file_ready(&missing.to_string_lossy());
+        // 重试窗口为 10 次 × 300ms，最多约 3s
+        assert!(
+            start.elapsed().as_secs() < 10,
+            "应在有限重试后返回，实际 {:?}",
+            start.elapsed()
+        );
+    }
+
+    /// 取消标志：置位后下载循环中止，重置后可开始新下载
+    #[test]
+    fn cancel_and_reset_toggle_the_cancel_flag() {
+        let _g = lock_state();
+        let saved = CANCEL_DOWNLOAD.load(Ordering::SeqCst);
+        let _restore = Restore(Some(move || {
+            CANCEL_DOWNLOAD.store(saved, Ordering::SeqCst);
+        }));
+
+        reset_download_cancel().expect("重置应成功");
+        assert!(!CANCEL_DOWNLOAD.load(Ordering::SeqCst), "重置后应可继续下载");
+
+        cancel_download().expect("取消应成功");
+        assert!(CANCEL_DOWNLOAD.load(Ordering::SeqCst), "取消标志应被置位");
+
+        reset_download_cancel().expect("重置应成功");
+        assert!(!CANCEL_DOWNLOAD.load(Ordering::SeqCst), "再次重置应清除标志");
+    }
+
+    /// 待安装标记：登记后可取出（取出即清除），clear 幂等清空
+    #[test]
+    fn pending_install_lifecycle_take_and_clear() {
+        let _g = lock_state();
+        let saved = PENDING_INSTALL.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let _restore = Restore(Some(move || {
+            *PENDING_INSTALL.lock().unwrap_or_else(|e| e.into_inner()) = saved;
+        }));
+
+        assert!(take_pending_install().is_none(), "初始应无待安装包");
+
+        *PENDING_INSTALL.lock().unwrap_or_else(|e| e.into_inner()) =
+            Some("C:/tmp/pkg.zip".to_string());
+        assert_eq!(
+            take_pending_install(),
+            Some("C:/tmp/pkg.zip".to_string()),
+            "应取回登记路径"
+        );
+        assert!(take_pending_install().is_none(), "取出即清除，不应重复给出");
+
+        *PENDING_INSTALL.lock().unwrap_or_else(|e| e.into_inner()) =
+            Some("C:/tmp/pkg2.zip".to_string());
+        clear_pending_install().expect("清除应成功");
+        assert!(take_pending_install().is_none(), "clear 后应清空");
+    }
+
+    /// 登记待安装：安装包不存在时报错且不落标记
+    #[test]
+    fn mark_pending_install_rejects_missing_file() {
+        let _g = lock_state();
+        let saved = PENDING_INSTALL.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let _restore = Restore(Some(move || {
+            *PENDING_INSTALL.lock().unwrap_or_else(|e| e.into_inner()) = saved;
+        }));
+        *PENDING_INSTALL.lock().unwrap_or_else(|e| e.into_inner()) = None;
+
+        let dir = TempDir::new("mark");
+        let missing = dir.path().join("no-such.zip");
+        let err = mark_pending_install(missing.to_string_lossy().into_owned())
+            .expect_err("不存在的安装包应被拒绝");
+        if auto_update_enabled() {
+            assert!(err.contains("not found"), "应说明文件不存在: {err}");
+        } else {
+            assert!(err.contains("Silent update disabled"), "静默更新关闭时应直接拒绝: {err}");
+        }
+        assert!(take_pending_install().is_none(), "拒绝登记后不应留下标记");
+    }
+
+    /// 登记待安装：文件存在且静默更新开启时登记成功；静默更新关闭时拒绝（退出时不自动安装）
+    #[test]
+    fn mark_pending_install_registers_existing_file_when_auto_update_enabled() {
+        let _g = lock_state();
+        let saved = PENDING_INSTALL.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let _restore = Restore(Some(move || {
+            *PENDING_INSTALL.lock().unwrap_or_else(|e| e.into_inner()) = saved;
+        }));
+        *PENDING_INSTALL.lock().unwrap_or_else(|e| e.into_inner()) = None;
+
+        let dir = TempDir::new("markok");
+        let pkg = dir.path().join("pkg.zip");
+        std::fs::write(&pkg, b"mz").expect("写入临时安装包应成功");
+        let path = pkg.to_string_lossy().into_owned();
+
+        if auto_update_enabled() {
+            mark_pending_install(path.clone()).expect("存在文件时应登记成功");
+            assert_eq!(take_pending_install(), Some(path));
+        } else {
+            let err = mark_pending_install(path).expect_err("静默更新关闭时应拒绝登记");
+            assert!(err.contains("Silent update disabled"), "应给出明确原因: {err}");
+            assert!(take_pending_install().is_none());
+        }
+    }
+
+    /// 删除下载文件：存在则删、不存在也幂等成功
+    #[tokio::test]
+    async fn delete_download_file_is_idempotent() {
+        let dir = TempDir::new("del");
+        let file = dir.path().join("pkg.zip");
+        std::fs::write(&file, b"data").expect("写入临时文件应成功");
+        let path = file.to_string_lossy().into_owned();
+
+        delete_download_file(path.clone()).await.expect("删除应成功");
+        assert!(!file.exists(), "文件应被删除");
+
+        delete_download_file(path).await.expect("删除不存在的文件应幂等成功");
+    }
+}
+

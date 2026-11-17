@@ -77,8 +77,8 @@ export const ProgressSection = memo(function ProgressSection({
   }, []);
 
   return (
-    <HStack spacing={3} w="100%" maxW="600px">
-      <Text color={subTextColor} fontSize="xs" w="45px" textAlign="center">
+    <HStack spacing={3} w="100%" maxW="min(37.5rem, 100%)">
+      <Text color={subTextColor} fontSize="xs" w="2.8125rem" textAlign="center">
         {formatTime(localCurrentTime)}
       </Text>
       <Box
@@ -105,7 +105,7 @@ export const ProgressSection = memo(function ProgressSection({
           "&::-moz-range-track": { ...rangeSliderSx["&::-moz-range-track"], background: "transparent" },
         }}
       />
-      <Text color={subTextColor} fontSize="xs" w="45px" textAlign="center">
+      <Text color={subTextColor} fontSize="xs" w="2.8125rem" textAlign="center">
         {formatTime(localDuration)}
       </Text>
     </HStack>

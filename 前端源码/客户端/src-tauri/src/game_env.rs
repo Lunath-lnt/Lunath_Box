@@ -302,13 +302,10 @@ pub async fn apply_game_env_tweaks(app: tauri::AppHandle, ids: Vec<String>) -> R
         for e in s.entries {
             let key = format!("{}\\{}", e.path, e.name);
             // 只在第一次应用时记录原值，重复点击不会把「已优化值」当成原值存下来
-            if !slot.contains_key(&key) {
+            slot.entry(key).or_insert_with(|| {
                 let current = read_value(e.path, e.name);
-                slot.insert(
-                    key,
-                    BackupEntry { existed: current.is_some(), value: current },
-                );
-            }
+                BackupEntry { existed: current.is_some(), value: current }
+            });
             write_target(e)?;
         }
     }

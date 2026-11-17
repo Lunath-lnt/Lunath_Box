@@ -3,11 +3,15 @@
 //! 解决的问题：扩展不是从应用商店装的（解压加载或注册表外部安装），
 //! Edge/Chrome 会把它标成"不是来自任何已知来源"并禁用，重启后还会再次禁用。
 //!
-//! 两件武器：
-//! 1. `ExtensionInstallAllowlist`（用户级策略）：把扩展 ID 加进白名单后，
+//! 三件武器：
+//! 1. `ExtensionInstallForcelist`（用户级策略）：浏览器启动时按更新地址
+//!    静默安装并强制启用本扩展，同时接管后续自动更新 —— 这是唯一在新版
+//!    Edge/Chrome 上稳定生效的非商店安装通道（拖入 crx、外部安装注册表
+//!    在 Chrome 75+/127+ 已分别被限制或移除）。
+//! 2. `ExtensionInstallAllowlist`（用户级策略）：把扩展 ID 加进白名单后，
 //!    浏览器把它当作"管理员允许的扩展"，不再因来源不明禁用。
-//! 2. `Extensions\<id>` 外部安装注册表：把 crx 注册成"来自其他源"的扩展，
-//!    浏览器启动时自动装载，用户不用手动去扩展页加载解压目录。
+//! 3. `Extensions\<id>` 外部安装注册表：把 crx 注册成"来自其他源"的扩展，
+//!    浏览器启动时自动装载（老通道，仅 Edge/Chrome 保留作兜底）。
 //!
 //! 扩展 ID 是稳定值：manifest.json 里写死了公钥（key 字段），无论在
 //! 哪台机器、哪个路径加载，ID 都不变 —— 白名单才有效。
@@ -18,6 +22,10 @@ use serde::Serialize;
 
 /// 扩展稳定 ID（来自 manifest.json 的 key 公钥，sha256 → a-p 映射）
 pub const EXTENSION_ID: &str = "edmkffcbijnhfjanpnnpifdgfkfgbini";
+
+/// 强制安装策略的更新地址（自托管 GUpdate protocol 2.0 清单）
+/// 必须是 https；扩展包 codebase 就在这里面声明
+pub const FORCELIST_UPDATE_URL: &str = "https://lunath.top:8445/extension.xml";
 
 /// 各浏览器的策略根键（HKCU 下）
 #[cfg(windows)]
@@ -41,6 +49,8 @@ pub struct BrowserPolicyState {
     pub browser: String,
     /// 白名单里已经有扩展 ID
     pub allowlisted: bool,
+    /// 强制安装条目（静默安装 + 自动更新通道）已就位
+    pub forcelisted: bool,
     /// 注册表外部安装条目存在（path 指向 crx）
     pub registered: bool,
 }
@@ -122,7 +132,77 @@ fn allowlist_has_one(policy_root: &str) -> bool {
     false
 }
 
-/// 外部安装注册表是否存在（Software\Microsoft\Edge\Extensions\<id>）
+/// Forcelist 条目标准格式："<扩展ID>;<更新URL>"
+pub fn forcelist_entry() -> String {
+    format!("{};{}", EXTENSION_ID, FORCELIST_UPDATE_URL)
+}
+
+/// 槽位值是否是本扩展的强制安装条目（只认 ID 前缀，URL 可能是旧的需修复）
+pub fn forcelist_matches(value: &str) -> bool {
+    let prefix = format!("{};", EXTENSION_ID);
+    value
+        .get(..prefix.len())
+        .map(|head| head.eq_ignore_ascii_case(&prefix))
+        .unwrap_or(false)
+}
+
+/// 确保强制安装条目在位（保留其他扩展条目；本扩展 URL 旧了就地修复）
+#[cfg(windows)]
+fn forcelist_ensure_one(policy_root: &str) -> Result<bool, String> {
+    use winreg::enums::{KEY_QUERY_VALUE, KEY_SET_VALUE};
+    let hkcu = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER);
+    let full_path = format!("{}\\ExtensionInstallForcelist", policy_root);
+    let key = hkcu
+        .create_subkey_with_flags(&full_path, KEY_SET_VALUE | KEY_QUERY_VALUE)
+        .map_err(|e| format!("创建 {} 失败: {}", full_path, e))?
+        .0;
+    let want = forcelist_entry();
+    for idx in 1..=64u32 {
+        let name = idx.to_string();
+        if let Ok(val) = key.get_value::<String, _>(&name) {
+            if !forcelist_matches(&val) {
+                continue;
+            }
+            if val == want {
+                return Ok(false);
+            }
+            key.set_value(&name, &want)
+                .map_err(|e| format!("更新 {} 失败: {}", full_path, e))?;
+            log::info!(
+                "[ext-policy] {} 强制安装条目已修复更新通道 ({})",
+                EXTENSION_ID,
+                full_path
+            );
+            return Ok(true);
+        }
+    }
+    for idx in 1..=64u32 {
+        let name = idx.to_string();
+        if key.get_value::<String, _>(&name).is_err() {
+            key.set_value(&name, &want)
+                .map_err(|e| format!("写入 {} 失败: {}", full_path, e))?;
+            log::info!("[ext-policy] {} 已加入强制安装 ({})", EXTENSION_ID, full_path);
+            return Ok(true);
+        }
+    }
+    Err(format!("强制安装 {} 槽位已满（1-64）", full_path))
+}
+
+/// 强制安装条目是否已就位
+#[cfg(windows)]
+fn forcelist_has_one(policy_root: &str) -> bool {
+    let full_path = format!("{}\\ExtensionInstallForcelist", policy_root);
+    for idx in 1..=64u32 {
+        if let Some(val) = reg_get_string(&full_path, &idx.to_string()) {
+            if forcelist_matches(&val) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// 外部安装注册表是否存在（Software\\Microsoft\\Edge\\Extensions\\<id>）
 #[cfg(windows)]
 fn external_registered(root: &str) -> bool {
     let full_path = format!("{}\\{}", root, EXTENSION_ID);
@@ -243,6 +323,7 @@ pub fn policy_status() -> ExtensionPolicyStatus {
             .map(|(name, root)| BrowserPolicyState {
                 browser: name.to_string(),
                 allowlisted: allowlist_has_one(root),
+                forcelisted: forcelist_has_one(root),
                 registered: EXTERNAL_INSTALL_ROOTS
                     .iter()
                     .find(|(n, _)| n == name)
@@ -272,7 +353,8 @@ pub fn policy_status() -> ExtensionPolicyStatus {
     }
 }
 
-/// 一键修复：把扩展 ID 写进全部支持浏览器的安装白名单。
+/// 一键修复：把扩展 ID 写进全部支持浏览器的强制安装策略与安装白名单。
+/// 强制安装（Forcelist）负责静默安装 + 强制启用 + 自动更新；白名单兜底防禁用。
 /// 返回本次实际新写入的浏览器列表（已经存在的跳过）。
 pub fn policy_fix() -> Result<Vec<String>, String> {
     #[cfg(windows)]
@@ -288,10 +370,19 @@ pub fn policy_fix() -> Result<Vec<String>, String> {
             if !installed {
                 continue;
             }
+            let mut touched = false;
             match allowlist_ensure_one(root) {
-                Ok(true) => changed.push(name.to_string()),
+                Ok(true) => touched = true,
                 Ok(false) => {}
                 Err(e) => errors.push(format!("{}: {}", name, e)),
+            }
+            match forcelist_ensure_one(root) {
+                Ok(true) => touched = true,
+                Ok(false) => {}
+                Err(e) => errors.push(format!("{}: {}", name, e)),
+            }
+            if touched {
+                changed.push(name.to_string());
             }
         }
         if errors.is_empty() {
@@ -319,15 +410,21 @@ pub fn register_install(crx_path: &str, version: &str) -> Result<Vec<String>, St
         let mut done = Vec::new();
         for (name, root) in EXTERNAL_INSTALL_ROOTS.iter() {
             external_register_one(root, crx_path, version)?;
-            // 顺带确保白名单：只写外部安装注册表、不写 ExtensionInstallAllowlist 时，
-            // 浏览器仍会把扩展判为"非商店来源"并禁用，一键安装等于白装。
-            // 写白名单失败不算安装失败（注册表已生效），只记日志，真实结果由回读决定。
-            if let Some((_, policy_root)) = POLICY_ROOTS.iter().find(|(n, _)| n == name) {
-                if let Err(e) = allowlist_ensure_one(policy_root) {
-                    log::warn!("[ext-policy] {} 白名单写入失败（外部安装已注册）: {}", name, e);
-                }
-            }
             done.push(name.to_string());
+        }
+        // 全部浏览器补策略：Forcelist（静默安装+强制启用+自动更新，新版浏览器
+        // 唯一稳定通道）+ Allowlist（防"来源不明"禁用）。写策略失败不算安装
+        // 失败（外部注册表已生效），只记日志，真实结果由回读决定。
+        for (name, policy_root) in POLICY_ROOTS.iter() {
+            if let Err(e) = forcelist_ensure_one(policy_root) {
+                log::warn!("[ext-policy] {} 强制安装策略写入失败: {}", name, e);
+            }
+            if let Err(e) = allowlist_ensure_one(policy_root) {
+                log::warn!("[ext-policy] {} 白名单写入失败: {}", name, e);
+            }
+            if !done.iter().any(|n| n == name) {
+                done.push(name.to_string());
+            }
         }
         Ok(done)
     }
@@ -375,4 +472,48 @@ pub fn extension_policy_fix() -> Result<Vec<String>, String> {
 #[tauri::command]
 pub fn extension_register_install(crx_path: String, version: String) -> Result<Vec<String>, String> {
     register_install(&crx_path, &version)
+}
+
+// ---------------------------------------------------------------------------
+// 测试（纯逻辑部分，不碰注册表）
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extension_id_is_stable_a_p_encoding() {
+        assert_eq!(EXTENSION_ID.len(), 32);
+        assert!(EXTENSION_ID.chars().all(|c| ('a'..='p').contains(&c)));
+    }
+
+    #[test]
+    fn forcelist_entry_matches_policy_spec() {
+        let entry = forcelist_entry();
+        assert!(entry.starts_with(&format!("{};", EXTENSION_ID)));
+        assert!(entry.ends_with("extension.xml"));
+        assert_eq!(entry.matches(';').count(), 1, "条目只允许一个分号");
+    }
+
+    #[test]
+    fn forcelist_matches_recognizes_own_entry_and_repairs_stale_url() {
+        assert!(forcelist_matches(&forcelist_entry()));
+        // ID 对但更新地址是旧的：判为本扩展条目，交由 ensure 原位修复
+        assert!(forcelist_matches(&format!("{};https://旧地址/x.xml", EXTENSION_ID)));
+    }
+
+    #[test]
+    fn forcelist_matches_rejects_foreign_or_malformed_values() {
+        assert!(!forcelist_matches("otherextensionid0123456789abcd;https://x/y.xml"));
+        assert!(!forcelist_matches(EXTENSION_ID), "没有 ; 的裸 ID 不是 Forcelist 条目");
+        assert!(!forcelist_matches(""));
+        assert!(!forcelist_matches(&format!("xx{}", forcelist_entry())));
+    }
+
+    #[test]
+    fn forcelist_matches_is_case_insensitive_on_id() {
+        let upper = format!("{};https://lunath.top:8445/extension.xml", EXTENSION_ID.to_ascii_uppercase());
+        assert!(forcelist_matches(&upper));
+    }
 }

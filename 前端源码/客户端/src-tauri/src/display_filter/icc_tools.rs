@@ -38,11 +38,12 @@ pub(crate) fn get_binaries_root_dir() -> Result<PathBuf, String> {
 
 /// 商店版(MSIX)安装目录只读时,滤镜工具包回退到本地应用数据目录。
 pub(crate) fn get_writable_binaries_dir() -> Result<PathBuf, String> {
-    let path = dirs::data_local_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("LunathBox")
-        .join("resources")
-        .join("binaries");
+    // 测试重定向：同 get_temp_icc_path / battery_guard::data_dir，测试进程写不了用户配置目录。
+    #[cfg(test)]
+    let base = std::env::temp_dir().join("lunathbox_test_data");
+    #[cfg(not(test))]
+    let base = dirs::data_local_dir().unwrap_or_else(|| PathBuf::from("."));
+    let path = base.join("LunathBox").join("resources").join("binaries");
     fs::create_dir_all(&path).map_err(|e| format!("无法创建滤镜工具目录: {}", e))?;
     Ok(path)
 }
@@ -186,6 +187,10 @@ pub(crate) fn apply_icc_via_xcalib(icc_path: &Path, display_index: usize) -> Res
 
 /// Get the temp ICC path for custom filter.
 pub(crate) fn get_temp_icc_path(display_index: usize, label: &str) -> PathBuf {
+// 测试重定向：同 battery_guard::data_dir，测试进程写不了用户配置目录。
+    #[cfg(test)]
+    let config_dir = std::env::temp_dir().join("lunathbox_test_data");
+    #[cfg(not(test))]
     let config_dir = dirs::config_dir().unwrap_or_else(|| PathBuf::from("."));
     let temp_dir = config_dir.join("LunathBox").join("temp");
     let _ = fs::create_dir_all(&temp_dir);
@@ -205,12 +210,11 @@ pub(crate) fn is_hdr_enabled() -> bool {
     {
         for name_result in video_settings.enum_values() {
             let (name, value) = match name_result { Ok(v) => v, Err(_) => continue };
-            if name.starts_with("EnableHdrForMonitor") {
-                if value.vtype == winreg::enums::REG_DWORD && value.bytes.len() >= 4 {
+            if name.starts_with("EnableHdrForMonitor")
+                && value.vtype == winreg::enums::REG_DWORD && value.bytes.len() >= 4 {
                     let val = u32::from_le_bytes([value.bytes[0], value.bytes[1], value.bytes[2], value.bytes[3]]);
                     if val == 1 { return true; }
                 }
-            }
         }
     }
     false
@@ -218,4 +222,105 @@ pub(crate) fn is_hdr_enabled() -> bool {
 
 #[cfg(not(target_os = "windows"))]
 pub(crate) fn is_hdr_enabled() -> bool { false }
+
+// ====================== ICC 工具层自检 ======================
+
+#[cfg(test)]
+mod icc_tools_tests {
+    use super::*;
+
+    /// 工具包下载地址契约：走 https 且指向 icc-tools.zip（商店版按需下载依赖此约定）
+    #[test]
+    fn download_url_points_to_icc_tools_zip_over_https() {
+        assert!(
+            ICC_TOOLS_DOWNLOAD_URL.starts_with("https://"),
+            "工具包必须走 https: {ICC_TOOLS_DOWNLOAD_URL}"
+        );
+        assert!(
+            ICC_TOOLS_DOWNLOAD_URL.ends_with("/icc-tools.zip"),
+            "下载物必须是 icc-tools.zip: {ICC_TOOLS_DOWNLOAD_URL}"
+        );
+    }
+
+    /// binaries 根目录必须落在名为 binaries 的目录下（各候选分支的共同约定）
+    #[test]
+    fn binaries_root_dir_resolves_under_a_binaries_folder() {
+        let dir = get_binaries_root_dir().expect("应能定位 resources/binaries");
+        assert_eq!(
+            dir.file_name().and_then(|n| n.to_str()),
+            Some("binaries"),
+            "根目录名应为 binaries: {:?}",
+            dir
+        );
+    }
+
+    /// 商店版回退目录：真实创建到本地应用数据下，且确实可写
+    #[test]
+    fn writable_binaries_dir_is_created_and_writable() {
+        let dir = get_writable_binaries_dir().expect("应能创建本地应用数据回退目录");
+        assert!(dir.is_dir(), "回退目录应已创建: {:?}", dir);
+        assert!(
+            dir.ends_with(PathBuf::from("LunathBox").join("resources").join("binaries")),
+            "回退目录约定为 LunathBox/resources/binaries: {:?}",
+            dir
+        );
+        assert!(test_writable(&dir), "新创建的回退目录应可写");
+    }
+
+    /// 可写探测：可写目录返回 true 且探针文件清理干净；不存在的目录返回 false
+    #[test]
+    fn test_writable_reports_true_and_cleans_probe() {
+        let dir = std::env::temp_dir()
+            .join(format!("lunathbox_icc_writable_test_{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&dir).expect("创建临时目录");
+        assert!(test_writable(&dir), "可写目录应探测为 true");
+        let leftover: Vec<_> = fs::read_dir(&dir)
+            .map(|rd| rd.filter_map(Result::ok).collect())
+            .unwrap_or_default();
+        assert!(leftover.is_empty(), "探针文件应被清理: {:?}", leftover);
+
+        let missing = dir.join("not_exists");
+        assert!(!test_writable(&missing), "不存在的目录应探测为 false");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// 找不到工具/预设时必须报错并带上文件名（不许静默给出错误路径）
+    #[test]
+    fn missing_tool_and_preset_report_error_with_filename() {
+        let err =
+            get_tool_path("__lunath_no_such_tool__.exe").expect_err("不存在的工具应报错");
+        assert!(err.contains("__lunath_no_such_tool__.exe"), "错误应带上文件名: {err}");
+
+        let err = get_builtin_icc_path("__lunath_no_such_preset__.icc")
+            .expect_err("不存在的预设应报错");
+        assert!(err.contains("__lunath_no_such_preset__.icc"), "错误应带上文件名: {err}");
+    }
+
+    /// 临时 ICC 路径：文件名带标签、屏幕序号与递增序号，且目录已创建
+    #[test]
+    fn temp_icc_path_encodes_label_display_and_unique_sequence() {
+        let a = get_temp_icc_path(2, "warm");
+        let b = get_temp_icc_path(2, "warm");
+        assert!(
+            a.parent().map(|p| p.exists()).unwrap_or(false),
+            "临时目录应已创建: {:?}",
+            a
+        );
+        let an = a.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string();
+        let bn = b.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string();
+        assert!(
+            an.starts_with("warm_display_2_") && an.ends_with(".icc"),
+            "文件名应带标签与屏幕序号: {an}"
+        );
+        assert_ne!(an, bn, "序号应递增，避免互相覆盖");
+    }
+
+    /// HDR 检测读真实注册表：不许 panic，同一环境下连续检测结果稳定
+    #[test]
+    fn hdr_detection_is_stable_and_panic_free() {
+        let first = is_hdr_enabled();
+        let second = is_hdr_enabled();
+        assert_eq!(first, second, "同一环境下连续检测应稳定");
+    }
+}
 

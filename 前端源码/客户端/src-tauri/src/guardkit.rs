@@ -83,21 +83,13 @@ pub struct CleanLog {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+#[derive(Default)]
 pub struct AutocleanState {
     pub config: AutocleanConfig,
     pub logs: Vec<CleanLog>,
     pub last_run: i64,
 }
 
-impl Default for AutocleanState {
-    fn default() -> Self {
-        AutocleanState {
-            config: AutocleanConfig::default(),
-            logs: Vec::new(),
-            last_run: 0,
-        }
-    }
-}
 
 static AUTOCLEAN: OnceLock<Mutex<AutocleanState>> = OnceLock::new();
 
@@ -391,7 +383,7 @@ pub async fn temp_view() -> Result<TempView, String> {
         config: st.0.clone(),
         running: GUARD_RUNNING.load(Ordering::SeqCst),
         events: st.1.iter().rev().take(30).cloned().collect(),
-        sensor_ready: crate::sensor::is_shutting_down() == false,
+        sensor_ready: !crate::sensor::is_shutting_down(),
         note: "温度数据来自硬件监控子进程；它没起来时本项只会安静待着，不会误报。".to_string(),
     })
 }

@@ -338,7 +338,7 @@ export default function OverlayPanelPage() {
 
   useEffect(() => {
     (async () => {
-      let v = await store.get<boolean>("lunathbox_auto_overlay");
+      const v = await store.get<boolean>("lunathbox_auto_overlay");
       if (v !== null && v !== undefined) {
         setAutoApplyOnStartup(v);
       } else {
@@ -886,8 +886,8 @@ export default function OverlayPanelPage() {
               >
                 <VStack spacing={2}>
                   <Box
-                    w="80px"
-                    h="16px"
+                    w="5rem"
+                    h="1rem"
                     bg="gray.500"
                     borderRadius="none"
                     opacity={0.6}
@@ -915,8 +915,8 @@ export default function OverlayPanelPage() {
               >
                 <VStack spacing={2}>
                   <Box
-                    w="64px"
-                    h="20px"
+                    w="4rem"
+                    h="1.25rem"
                     bg="gray.500"
                     borderRadius="full"
                     opacity={0.6}
@@ -944,9 +944,9 @@ export default function OverlayPanelPage() {
               >
                 <VStack spacing={2}>
                   <Box display="flex" flexDirection="column" gap="3px" alignItems="center">
-                    <Box w="48px" h="5px" bg="gray.500" borderRadius="sm" opacity={0.6} />
-                    <Box w="48px" h="5px" bg="gray.500" borderRadius="sm" opacity={0.6} />
-                    <Box w="48px" h="5px" bg="gray.500" borderRadius="sm" opacity={0.6} />
+                    <Box w="3rem" h="5px" bg="gray.500" borderRadius="sm" opacity={0.6} />
+                    <Box w="3rem" h="5px" bg="gray.500" borderRadius="sm" opacity={0.6} />
+                    <Box w="3rem" h="5px" bg="gray.500" borderRadius="sm" opacity={0.6} />
                   </Box>
                   <Text fontSize="sm" fontWeight="medium" color={subTextColor}>
                     {t("overlayPanel.styleOptionVerticalPanel") || "竖排面板"}

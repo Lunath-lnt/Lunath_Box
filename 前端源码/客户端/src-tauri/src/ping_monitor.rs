@@ -230,7 +230,6 @@ mod imp {
         RUNNING.store(true, Ordering::SeqCst);
 
         for t in list {
-            let gen = gen;
             let handle = std::thread::spawn(move || {
                 // 解析放在线程里做，避免 start 卡住 IPC
                 let ip = resolve(&t.host);

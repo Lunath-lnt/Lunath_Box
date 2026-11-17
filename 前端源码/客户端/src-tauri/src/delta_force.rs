@@ -93,9 +93,10 @@ fn fetch_delta_passwords_from_primary_api() -> Option<Vec<DeltaPasswordItem>> {
 /// 备用接口：https://api.s0o1.com/API/sjz/mm/
 /// 返回纯文本，格式形如：
 ///   1. 潮汐监狱
-///   具体点位：监狱行政区1楼大厅楼梯拐角处
-///   每日密码：0557
-///   地点图片：https://...
+///      具体点位：监狱行政区1楼大厅楼梯拐角处
+///      每日密码：0557
+///      地点图片：https://...
+///
 /// 即 "1." 之后是地图名，"每日密码：" 之后是密码
 fn parse_backup_password_text(text: &str) -> Vec<DeltaPasswordItem> {
     let map_re = regex::Regex::new(r"^\s*\d+\.\s*(.+?)\s*$").unwrap();
@@ -693,7 +694,7 @@ pub async fn open_platform_window(
     WebviewWindowBuilder::new(&app, &label, WebviewUrl::App(app_path.into()))
         .title(&title)
         // 与其它窗口保持一致的 WebView2 参数（禁用 Chromium 自动媒体会话，避免与 smtc.rs 会话重复）
-        .additional_browser_args("--disable-features=MediaSessionService,HardwareMediaKeyHandling,msWebOOUI,msPdfOOUI,msSmartScreenProtection,msEdgeAutofill,msEdgeShopping,msEdgeWallet --autoplay-policy=no-user-gesture-required --disable-background-networking --disable-client-side-phishing-detection --disable-component-update --disable-default-apps --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-extensions --disable-sync")
+        .additional_browser_args(crate::WEBVIEW_BROWSER_ARGS)
         .inner_size(1200.0, 800.0)
         .resizable(true)
         .center()
@@ -702,7 +703,7 @@ pub async fn open_platform_window(
         .on_new_window(move |new_url, _features| {
             if let Some(window) = app_clone.get_webview_window(&label_clone) {
                 let safe = new_url.as_str().replace('\\', "\\\\").replace('\'', "\\'");
-                let _ = window.eval(&format!(
+                let _ = window.eval(format!(
                     "var f=document.getElementById('viewer');if(f)f.src='{safe}';"
                 ));
             }
@@ -756,27 +757,4 @@ pub async fn cache_delta_image(app: tauri::AppHandle, url: String) -> Result<Str
     Ok(file.to_string_lossy().to_string())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
 
-    fn decode_utf16_le(bytes: &[u8]) -> String {
-        if bytes.len() >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE {
-            // skip BOM
-            let rest = &bytes[2..];
-            let mut u16s = Vec::with_capacity(rest.len() / 2);
-            for chunk in rest.chunks(2) {
-                if chunk.len() == 2 {
-                    let lo = chunk[0] as u16;
-                    let hi = chunk[1] as u16;
-                    u16s.push(lo | (hi << 8));
-                }
-            }
-            String::from_utf16(&u16s).unwrap_or_default()
-        } else {
-            String::from_utf8(bytes.to_vec()).unwrap_or_default()
-        }
-    }
-
-
-}

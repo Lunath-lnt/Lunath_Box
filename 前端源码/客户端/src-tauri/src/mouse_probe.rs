@@ -108,8 +108,8 @@ mod imp {
     }
 
     unsafe extern "system" fn mouse_proc(code: i32, wparam: usize, lparam: isize) -> isize {
-        if code >= 0 && wparam as u32 == WM_MOUSEMOVE && RUNNING.load(Ordering::Relaxed) {
-            if lparam != 0 {
+        if code >= 0 && wparam as u32 == WM_MOUSEMOVE && RUNNING.load(Ordering::Relaxed)
+            && lparam != 0 {
                 let ts = now_us();
                 SESSION_EVENTS.fetch_add(1, Ordering::Relaxed);
                 if let Ok(mut buf) = ring().lock() {
@@ -119,7 +119,6 @@ mod imp {
                     buf.push_back(ts);
                 }
             }
-        }
         CallNextHookEx(std::ptr::null_mut(), code, wparam, lparam)
     }
 

@@ -473,7 +473,7 @@ export default function DownloadAcceleratorPage() {
               fontSize="md"
               color={textColor}
               isTruncated
-              maxW="420px"
+              maxW="min(26.25rem, 100%)"
               title={task.fileName}
             >
               {task.fileName}
@@ -614,7 +614,7 @@ export default function DownloadAcceleratorPage() {
             )}
           </HStack>
           {task.errorMessage && (
-            <Text fontSize="xs" color="red.400" isTruncated maxW="380px">
+            <Text fontSize="xs" color="red.400" isTruncated maxW="min(23.75rem, 100%)">
               {task.errorMessage}
             </Text>
           )}
@@ -698,7 +698,7 @@ export default function DownloadAcceleratorPage() {
               fontWeight="semibold"
               color={textColor}
               isTruncated
-              maxW="300px"
+              maxW="min(18.75rem, 100%)"
               title={item.fileName}
             >
               {item.fileName}
@@ -735,7 +735,7 @@ export default function DownloadAcceleratorPage() {
               .filter((row) => row.value)
               .map((row) => (
                 <HStack key={row.label} spacing={2} align="center">
-                  <Text fontSize="xs" color={subTextColor} flexShrink={0} w="64px">
+                  <Text fontSize="xs" color={subTextColor} flexShrink={0} w="4rem">
                     {row.label}
                   </Text>
                   <Text
@@ -976,7 +976,7 @@ export default function DownloadAcceleratorPage() {
                 value: String(n),
                 label: n === 0 ? t("downloadAccel.threadsAuto") : t("downloadAccel.threadsCount", { count: n }),
               }))}
-              width="170px"
+              width="min(10.625rem, 100%)"
             />
             <Button
               leftIcon={<Link2 size={15} />}

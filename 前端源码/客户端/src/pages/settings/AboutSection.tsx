@@ -26,6 +26,11 @@ function FaviconIcon({ src, name, size = 22 }: { src: string; name: string; size
 }
 
 function AboutSettings() {
+  const colorValue5 = useColorModeValue("gray.400", "#6b7280");
+  const colorValue4 = useColorModeValue("#1a202c", "#ffffff");
+  const colorValue3 = useColorModeValue("#1a202c", "#ffffff");
+  const colorValue2 = useColorModeValue("#1a202c", "#ffffff");
+  const colorValue = useColorModeValue("#1a202c", "#ffffff");
   const { t } = useTranslation();
   const toast = useDynamicIsland("settings");
   const { getActiveColor } = useThemeColor();
@@ -209,11 +214,11 @@ function AboutSettings() {
       {/* 第一行：开源仓库 + 版本号（含更新状态） + 问题反馈 */}
       <HStack spacing={4} align="stretch" flexWrap="wrap" mb={4}>
         {/* 开源仓库：仅 GitCode */}
-        <LiquidGlassCard className="no-bounce" role="group" p={5} flex="1" minW="200px">
+        <LiquidGlassCard className="no-bounce" role="group" p={5} flex="1" minW="min(12.5rem, 100%)">
           <HStack spacing={4}>
             <Box
-              w="42px"
-              h="42px"
+              w="2.625rem"
+              h="2.625rem"
               borderRadius="lg"
               bg={iconBg}
               display="flex"
@@ -234,8 +239,8 @@ function AboutSettings() {
             <Flex align="center" gap={2}>
               <Tooltip label="GitCode">
                 <Box
-                  w="30px"
-                  h="30px"
+                  w="1.875rem"
+                  h="1.875rem"
                   borderRadius="md"
                   display="flex"
                   alignItems="center"
@@ -258,7 +263,7 @@ function AboutSettings() {
           role="group"
           p={5}
           flex="1"
-          minW="200px"
+          minW="min(12.5rem, 100%)"
           cursor={IS_STORE_BUILD || isDownloading || isDownloadComplete ? "default" : "pointer"}
           onClick={IS_STORE_BUILD ? undefined : handleVersionClick}
           tabIndex={0}
@@ -271,8 +276,8 @@ function AboutSettings() {
         >
           <HStack spacing={4}>
             <Box
-              w="42px"
-              h="42px"
+              w="2.625rem"
+              h="2.625rem"
               borderRadius="lg"
               bg={iconBg}
               display="flex"
@@ -281,13 +286,13 @@ function AboutSettings() {
               flexShrink={0}
             >
               {IS_STORE_BUILD ? (
-                <LuInfo size={22} color={useColorModeValue("#1a202c", "#ffffff")} />
+                <LuInfo size={22} color={colorValue} />
               ) : isChecking ? (
-                <LuRefreshCw className="animate-spin" size={22} color={useColorModeValue("#1a202c", "#ffffff")} />
+                <LuRefreshCw className="animate-spin" size={22} color={colorValue2} />
               ) : hasUpdate ? (
-                <LuDownload size={22} color={useColorModeValue("#1a202c", "#ffffff")} />
+                <LuDownload size={22} color={colorValue3} />
               ) : (
-                <LuCheck size={22} color={useColorModeValue("#1a202c", "#ffffff")} />
+                <LuCheck size={22} color={colorValue4} />
               )}
             </Box>
             <VStack spacing={1} align="start" flex={1}>
@@ -305,7 +310,7 @@ function AboutSettings() {
               </Text>
             </VStack>
             {!IS_STORE_BUILD && (
-              <Box color={useColorModeValue("gray.400", "#6b7280")} _groupHover={{ color: getActiveColor() }}>
+              <Box color={colorValue5} _groupHover={{ color: getActiveColor() }}>
                 <Text fontSize="xl" lineHeight="1">›</Text>
               </Box>
             )}
@@ -357,7 +362,7 @@ function AboutSettings() {
           role="group"
           p={5}
           flex="1"
-          minW="200px"
+          minW="min(12.5rem, 100%)"
           cursor="pointer"
           onClick={() => handleOpenLink("https://lunath.top:8445/feedback")}
           tabIndex={0}
@@ -370,8 +375,8 @@ function AboutSettings() {
         >
           <HStack spacing={4}>
             <Box
-              w="42px"
-              h="42px"
+              w="2.625rem"
+              h="2.625rem"
               borderRadius="lg"
               bg={iconBg}
               display="flex"
@@ -399,11 +404,11 @@ function AboutSettings() {
       {/* 第二行：作者（Lunath）+ 官方QQ群 */}
       <HStack spacing={4} align="stretch" flexWrap="wrap" mb={4}>
         {/* 作者 Lunath */}
-        <LiquidGlassCard className="no-bounce" role="group" p={5} flex="1" minW="200px">
+        <LiquidGlassCard className="no-bounce" role="group" p={5} flex="1" minW="min(12.5rem, 100%)">
           <HStack spacing={4}>
             <Box
-              w="42px"
-              h="42px"
+              w="2.625rem"
+              h="2.625rem"
               borderRadius="lg"
               overflow="hidden"
               display="flex"
@@ -441,7 +446,7 @@ function AboutSettings() {
           role="group"
           p={5}
           flex="1"
-          minW="200px"
+          minW="min(12.5rem, 100%)"
           cursor="pointer"
           onClick={onQqModalOpen}
           tabIndex={0}
@@ -454,8 +459,8 @@ function AboutSettings() {
         >
           <HStack spacing={4}>
             <Box
-              w="42px"
-              h="42px"
+              w="2.625rem"
+              h="2.625rem"
               borderRadius="lg"
               bg={iconBg}
               display="flex"
@@ -495,7 +500,7 @@ function AboutSettings() {
           <ChangelogGroups
             groups={changelogGroups}
             body={fallbackBody(currentRelease)}
-            maxH="360px"
+            maxH="min(22.5rem, 60vh)"
             accentColor={changelogScrollColor}
           />
         ) : (
@@ -513,8 +518,8 @@ function AboutSettings() {
             <HStack spacing={4} align="start">
               <VStack spacing={2}>
                 <Box
-                  w="132px"
-                  h="132px"
+                  w="8.25rem"
+                  aspectRatio="1"
                   borderRadius="lg"
                   overflow="hidden"
                   border="1px solid"
@@ -532,8 +537,8 @@ function AboutSettings() {
               </VStack>
               <VStack spacing={2}>
                 <Box
-                  w="132px"
-                  h="132px"
+                  w="8.25rem"
+                  aspectRatio="1"
                   borderRadius="lg"
                   overflow="hidden"
                   border="1px solid"

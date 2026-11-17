@@ -52,6 +52,7 @@ interface MemoryLimitResult {
 }
 
 export default function MemoryLimitPage() {
+  const bgValue = useColorModeValue("orange.50", "rgba(255, 165, 0, 0.1)");
   const [memoryStatus, setMemoryStatus] = useState<MemoryLimitStatus | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isApplying, setIsApplying] = useState(false);
@@ -268,7 +269,7 @@ export default function MemoryLimitPage() {
         <Heading size="lg" color={adaptiveTitle.text} textShadow={adaptiveTitle.shadow} fontWeight="700">
           {t("optimization.memoryLimit.title")}
         </Heading>
-        <Box w="100px" />
+        <Box w="min(6.25rem, 100%)" />
       </HStack>
 
       {isLoading ? (
@@ -384,7 +385,7 @@ export default function MemoryLimitPage() {
           <Alert
             status="warning"
             borderRadius="xl"
-            bg={useColorModeValue("orange.50", "rgba(255, 165, 0, 0.1)")}
+            bg={bgValue}
             borderLeft="4px solid"
             borderColor="orange.400"
           >
@@ -409,7 +410,7 @@ export default function MemoryLimitPage() {
               borderRadius="2xl"
               fontWeight="700"
               fontSize="md"
-              height="56px"
+              height="3.5rem"
               boxShadow={`0 4px 20px -5px ${themeColorRgba(0.5)}`}
               _hover={{
                 bg: themeColorRgba(0.85),
@@ -438,7 +439,7 @@ export default function MemoryLimitPage() {
               borderRadius="2xl"
               fontWeight="700"
               fontSize="md"
-              height="56px"
+              height="3.5rem"
               _hover={{
                 bg: restoreHoverBg,
               }}

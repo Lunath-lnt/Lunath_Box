@@ -246,6 +246,13 @@ function formatBytes(bytes: number | null): string {
 }
 
 export default function DiskHealthPage() {
+  const bgValue7 = useColorModeValue("gray.50", "rgba(255,255,255,0.03)");
+  const bgValue6 = useColorModeValue("gray.50", "rgba(255,255,255,0.03)");
+  const bgValue5 = useColorModeValue("gray.50", "rgba(255,255,255,0.03)");
+  const bgValue4 = useColorModeValue("gray.50", "rgba(255,255,255,0.03)");
+  const bgValue3 = useColorModeValue("gray.50", "rgba(255,255,255,0.03)");
+  const bgValue2 = useColorModeValue("gray.50", "rgba(255,255,255,0.03)");
+  const bgValue = useColorModeValue("gray.200", "gray.600");
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { getActiveColor } = useThemeColor();
@@ -387,7 +394,7 @@ export default function DiskHealthPage() {
                       >
                         {disk.health_percent !== null ? disk.health_percent : "--"}
                       </Text>
-                      <Text fontSize="10px" color={subTextColor} mt={0.5}>{t("diskHealth.health")}</Text>
+                      <Text fontSize="0.625rem" color={subTextColor} mt={0.5}>{t("diskHealth.health")}</Text>
                     </Box>
                   </HStack>
                 </HStack>
@@ -424,7 +431,7 @@ export default function DiskHealthPage() {
                       size="sm"
                       borderRadius="full"
                       colorScheme={part.usage_percent > 90 ? "red" : part.usage_percent > 75 ? "yellow" : "green"}
-                      bg={useColorModeValue("gray.200", "gray.600")}
+                      bg={bgValue}
                     />
                   </Box>
                 ))}
@@ -445,7 +452,7 @@ export default function DiskHealthPage() {
                       )}
                     </LiquidGlassCard>
                   ) : (
-                    <Box textAlign="center" p={3} borderRadius="lg" bg={useColorModeValue("gray.50", "rgba(255,255,255,0.03)")}>
+                    <Box textAlign="center" p={3} borderRadius="lg" bg={bgValue2}>
                       <HStack justify="center" mb={1}>
                         <Thermometer size={14} />
                         <Text fontSize="xs" color={subTextColor}>{t("diskHealth.temperature")}</Text>
@@ -480,7 +487,7 @@ export default function DiskHealthPage() {
                       )}
                     </LiquidGlassCard>
                   ) : (
-                    <Box textAlign="center" p={3} borderRadius="lg" bg={useColorModeValue("gray.50", "rgba(255,255,255,0.03)")}>
+                    <Box textAlign="center" p={3} borderRadius="lg" bg={bgValue3}>
                       <HStack justify="center" mb={1}>
                         <Clock size={14} />
                         <Text fontSize="xs" color={subTextColor}>{t("diskHealth.powerOnHours")}</Text>
@@ -515,7 +522,7 @@ export default function DiskHealthPage() {
                       )}
                     </LiquidGlassCard>
                   ) : (
-                    <Box textAlign="center" p={3} borderRadius="lg" bg={useColorModeValue("gray.50", "rgba(255,255,255,0.03)")}>
+                    <Box textAlign="center" p={3} borderRadius="lg" bg={bgValue4}>
                       <HStack justify="center" mb={1}>
                         <Power size={14} />
                         <Text fontSize="xs" color={subTextColor}>{t("diskHealth.powerOnCount")}</Text>
@@ -541,7 +548,7 @@ export default function DiskHealthPage() {
                       </Text>
                     </LiquidGlassCard>
                   ) : (
-                    <Box textAlign="center" p={3} borderRadius="lg" bg={useColorModeValue("gray.50", "rgba(255,255,255,0.03)")}>
+                    <Box textAlign="center" p={3} borderRadius="lg" bg={bgValue5}>
                       <HStack justify="center" mb={1}>
                         <Download size={14} />
                         <Text fontSize="xs" color={subTextColor}>{t("diskHealth.dataRead")}</Text>
@@ -563,7 +570,7 @@ export default function DiskHealthPage() {
                       </Text>
                     </LiquidGlassCard>
                   ) : (
-                    <Box textAlign="center" p={3} borderRadius="lg" bg={useColorModeValue("gray.50", "rgba(255,255,255,0.03)")}>
+                    <Box textAlign="center" p={3} borderRadius="lg" bg={bgValue6}>
                       <HStack justify="center" mb={1}>
                         <Upload size={14} />
                         <Text fontSize="xs" color={subTextColor}>{t("diskHealth.dataWritten")}</Text>
@@ -582,7 +589,7 @@ export default function DiskHealthPage() {
                       </Text>
                     </LiquidGlassCard>
                   ) : (
-                    <Box textAlign="center" p={3} borderRadius="lg" bg={useColorModeValue("gray.50", "rgba(255,255,255,0.03)")}>
+                    <Box textAlign="center" p={3} borderRadius="lg" bg={bgValue7}>
                       <Text fontSize="xs" color={subTextColor} mb={1}>{t("diskHealth.operationalStatus")}</Text>
                       <Text fontSize="sm" fontWeight="medium" color={textColor} noOfLines={1}>
                         {disk.operational_status}

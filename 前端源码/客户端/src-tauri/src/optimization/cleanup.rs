@@ -118,7 +118,7 @@ pub async fn optimize_privacy_services() -> Result<PrivacyServiceOptimizeResult,
 
     for service in target_services {
         let result = Command::new("powershell")
-            .args(&[
+            .args([
                 "-NoProfile",
                 "-ExecutionPolicy",
                 "Bypass",
@@ -164,7 +164,7 @@ pub async fn optimize_privacy_services() -> Result<PrivacyServiceOptimizeResult,
 pub async fn flush_dns() -> Result<DnsFlushResult, String> {
     if cfg!(target_os = "windows") {
         let result = Command::new("ipconfig")
-            .args(&["/flushdns"])
+            .args(["/flushdns"])
             .creation_flags(CREATE_NO_WINDOW)
             .output();
 

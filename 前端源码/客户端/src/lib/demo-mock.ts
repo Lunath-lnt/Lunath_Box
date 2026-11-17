@@ -1254,7 +1254,7 @@ const DEMO_MOCK_KEYS = [
   "count", "total", "size", "length", "id", "name", "path", "url", "message", "version", "value", "state", "status", "type", "mode",
 ];
 
-export function demoMagicMock(): any {
+export function demoMagicMock<T = unknown>(): T {
   const target = function () { return demoMagicMock(); };
   const handler: ProxyHandler<() => unknown> = {
     get(_t, prop) {
@@ -1297,7 +1297,7 @@ export function demoMagicMock(): any {
     apply: () => demoMagicMock(),
     construct: () => demoMagicMock(),
   };
-  return new Proxy(target, handler) as any;
+  return new Proxy(target, handler) as unknown as T;
 }
 
 /**

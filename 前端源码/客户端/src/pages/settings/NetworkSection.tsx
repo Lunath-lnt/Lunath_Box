@@ -8,6 +8,7 @@ import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
 import { LiquidGlassButton } from "@/components/special/liquid-glass-button";
 
 function NetworkSettings() {
+  const bgValue = useColorModeValue("gray.50", "#1a1a1a");
   const { t } = useTranslation();
   const titleColor = useColorModeValue("gray.800", "#ffffff");
   const labelColor = useColorModeValue("gray.700", "#ffffff");
@@ -200,12 +201,12 @@ function NetworkSettings() {
                 <HStack justify="space-between" align="center">
                   <HStack spacing={3}>
                     <Box
-                      w="32px"
-                      h="32px"
+                      w="2rem"
+                      h="2rem"
                       borderRadius="md"
                       overflow="hidden"
                       flexShrink={0}
-                      bg={useColorModeValue("gray.50", "#1a1a1a")}
+                      bg={bgValue}
                       display="flex"
                       alignItems="center"
                       justifyContent="center"
@@ -252,7 +253,7 @@ function NetworkSettings() {
                       fontSize="sm"
                       fontWeight="bold"
                       color={latencyColor}
-                      minW="60px"
+                      minW="3.75rem"
                       textAlign="right"
                     >
                       {getLatencyText(latency)}

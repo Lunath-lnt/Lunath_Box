@@ -67,7 +67,7 @@ fn get_current_memory_limit() -> Option<u64> {
     }
 
     let result = Command::new("bcdedit")
-        .args(&["/enum", "{current}"])
+        .args(["/enum", "{current}"])
         .creation_flags(CREATE_NO_WINDOW)
         .output();
 
@@ -251,7 +251,7 @@ fn enable_profile_single_process_privilege() -> bool {
             CloseHandle(token);
             return false;
         }
-        let mut tp = TOKEN_PRIVILEGES {
+        let tp = TOKEN_PRIVILEGES {
             PrivilegeCount: 1,
             Privileges: [LUID_AND_ATTRIBUTES {
                 Luid: luid,
@@ -261,7 +261,7 @@ fn enable_profile_single_process_privilege() -> bool {
         let ok = AdjustTokenPrivileges(
             token,
             0,
-            &mut tp,
+            &tp,
             0,
             std::ptr::null_mut(),
             std::ptr::null_mut(),
@@ -477,11 +477,7 @@ pub(crate) fn clean_standby_memory_inner() -> u64 {
     }
 
     let after = get_memory_info();
-    if after.available > before.available {
-        after.available - before.available
-    } else {
-        0
-    }
+    after.available.saturating_sub(before.available)
 }
 
 /// 按勾选项执行内存清理，返回释放的 MB。items 支持：
@@ -533,11 +529,7 @@ fn clean_items_inner(items: &[String]) -> u64 {
     });
 
     let after = get_memory_info();
-    if after.available > before.available {
-        after.available - before.available
-    } else {
-        0
-    }
+    after.available.saturating_sub(before.available)
 }
 
 /// 进程名是否在受保护名单内（两侧都转小写再比，不含 .exe）
@@ -580,7 +572,7 @@ pub(crate) fn trim_working_set_inner(target_pids: &[u32]) -> u64 {
             .unwrap_or(4)
             .clamp(1, 8)
             .min(targets.len());
-        let chunk_size = (targets.len() + worker_count - 1) / worker_count;
+        let chunk_size = targets.len().div_ceil(worker_count);
         let freed: Mutex<u64> = Mutex::new(0);
 
         let game_pids_ref = &game_pids;

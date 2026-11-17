@@ -237,7 +237,7 @@ fn record_history(entry: &TaskEntry, status: &str, size: i64) {
 #[tauri::command]
 pub async fn accel_history(limit: Option<usize>) -> Vec<DownloadHistoryItem> {
     let mut rows = read_history();
-    rows.sort_by(|a, b| b.finished_at.cmp(&a.finished_at));
+    rows.sort_by_key(|a| std::cmp::Reverse(a.finished_at));
     match limit {
         Some(n) => rows.into_iter().take(n).collect(),
         None => rows,
@@ -509,7 +509,7 @@ async fn prepare_and_launch(
     // 真实文件名去重（内存现役 id 全部避开；但排除占位任务自身——否则真实名与
     // 占位名相同时会被去重成 "(1)"，多注册一个任务、多弹一个窗）
     let placeholder_id_lc = placeholder.id.to_lowercase();
-    let mut avoid_ids: HashSet<String> = tasks()
+    let avoid_ids: HashSet<String> = tasks()
         .lock()
         .unwrap()
         .keys()
@@ -935,10 +935,7 @@ async fn run_task(
                 // 用户主动取消时历史已在 accel_cancel 里写过，这里不重复写；
                 // 纯暂停则完全不写历史（任务还在，可继续下载）。
                 entry.status.store(2, Ordering::Relaxed);
-                let segs = match db.load_segments(&entry.id).await {
-                    Ok(rows) => rows,
-                    Err(_) => Vec::new(),
-                };
+                let segs = db.load_segments(&entry.id).await.unwrap_or_default();
                 let dtos: Vec<SegmentDto> = segs
                     .into_iter()
                     .map(|s| SegmentDto {

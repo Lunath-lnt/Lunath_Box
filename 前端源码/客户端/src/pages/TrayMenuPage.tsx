@@ -16,7 +16,8 @@ interface MenuItemProps {
 function MenuItem({ icon, label, onClick, color }: MenuItemProps) {
   const hoverBg = useColorModeValue("rgba(0,0,0,0.06)", "rgba(255,255,255,0.08)");
   const activeBg = useColorModeValue("rgba(0,0,0,0.10)", "rgba(255,255,255,0.12)");
-  const labelColor = color ?? useColorModeValue("#1a1a1a", "#ffffff");
+  const defaultLabelColor = useColorModeValue("#1a1a1a", "#ffffff");
+  const labelColor = color ?? defaultLabelColor;
 
   return (
     <Box
@@ -26,18 +27,18 @@ function MenuItem({ icon, label, onClick, color }: MenuItemProps) {
       alignItems="center"
       gap={2}
       px={2.5}
-      h="44px"
+      h="2.75rem"
       border="none"
       bg="transparent"
       color={labelColor}
-      fontSize="13px"
+      fontSize="0.8125rem"
       cursor="pointer"
       transition="background 0.15s ease"
       _hover={{ bg: hoverBg }}
       _active={{ bg: activeBg }}
       onClick={onClick}
     >
-      <Box display="flex" alignItems="center" justifyContent="center" w="18px">
+      <Box display="flex" alignItems="center" justifyContent="center" w="1.125rem">
         {icon}
       </Box>
       <span>{label}</span>

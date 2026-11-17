@@ -119,7 +119,7 @@ export function UpdateModal() {
               </Text>
               <Box p={3} borderRadius="lg" bg={notesBg}>
                 {bodyText || groups.length ? (
-                  <ChangelogGroups groups={groups} body={bodyText} maxH="300px" columns={1} accentColor={activeColor} />
+                  <ChangelogGroups groups={groups} body={bodyText} maxH="min(18.75rem, 50vh)" columns={1} accentColor={activeColor} />
                 ) : (
                   <Text color={subLabelColor} fontSize="sm">
                     无更新说明
@@ -129,7 +129,7 @@ export function UpdateModal() {
             </Box>
             {isDownloading && !isDownloadComplete && (
               <Box w="full">
-                <Box w="full" h="6px" borderRadius="full" bg={notesBg} overflow="hidden">
+                <Box w="full" h="0.375rem" borderRadius="full" bg={notesBg} overflow="hidden">
                   <Box
                     h="full"
                     borderRadius="full"
@@ -147,7 +147,7 @@ export function UpdateModal() {
                   color={subLabelColor}
                   fontSize="xs"
                   mt={1}
-                  minW="44px"
+                  minW="2.75rem"
                 >
                   {downloadTotal > 0
                     ? `${t("settings.aboutSettings.updateModal.downloading")} ${Math.round(downloadProgress)}%`
@@ -199,8 +199,8 @@ export function UpdateModal() {
                 <HStack spacing={4} justify="center" w="full">
                   <VStack spacing={2}>
                     <Box
-                      w="144px"
-                      h="144px"
+                      w="min(9rem, 100%)"
+                      aspectRatio="1"
                       borderRadius="lg"
                       overflow="hidden"
                       border="1px solid"
@@ -224,8 +224,8 @@ export function UpdateModal() {
                   </VStack>
                   <VStack spacing={2}>
                     <Box
-                      w="144px"
-                      h="144px"
+                      w="min(9rem, 100%)"
+                      aspectRatio="1"
                       borderRadius="lg"
                       overflow="hidden"
                       border="1px solid"

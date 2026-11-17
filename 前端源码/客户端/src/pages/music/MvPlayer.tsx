@@ -90,7 +90,7 @@ export function MvPlayer({
     >
       <Box
         w="100%"
-        maxW="880px"
+        maxW="min(55rem, 100%)"
         onClick={(e) => e.stopPropagation()}
         sx={{
           "@keyframes mvPlayerSlideUp": {
@@ -195,8 +195,8 @@ export function MvPlayer({
             >
               {!mvIsPlaying && (
                 <Box
-                  w="64px"
-                  h="64px"
+                  w="4rem"
+                  h="4rem"
                   borderRadius="full"
                   bg="rgba(0,0,0,0.6)"
                   display="flex"
@@ -244,7 +244,7 @@ export function MvPlayer({
                   if (v.paused) v.play(); else v.pause();
                 }}
               />
-              <Text color="white" fontSize="xs" flexShrink={0} w="36px" textAlign="center">
+              <Text color="white" fontSize="xs" flexShrink={0} w="2.25rem" textAlign="center">
                 {formatTime(mvCurrentTime)}
               </Text>
               <Box
@@ -272,7 +272,7 @@ export function MvPlayer({
                   "&::-moz-range-track": { ...rangeSliderSx["&::-moz-range-track"], background: "transparent" },
                 }}
               />
-              <Text color="white" fontSize="xs" flexShrink={0} w="36px" textAlign="center">
+              <Text color="white" fontSize="xs" flexShrink={0} w="2.25rem" textAlign="center">
                 {formatTime(mvDuration)}
               </Text>
               <Box
@@ -303,7 +303,7 @@ export function MvPlayer({
                   left="50%"
                   bottom="100%"
                   mb={mvVolumeOpen ? "8px" : "0px"}
-                  w="90px"
+                  w="5.625rem"
                   h={mvVolumeOpen ? "90px" : "0px"}
                   opacity={mvVolumeOpen ? 1 : 0}
                   pointerEvents={mvVolumeOpen ? "auto" : "none"}
@@ -333,7 +333,7 @@ export function MvPlayer({
                       setMvVolume(vol);
                     }}
                     tabIndex={-1}
-                    w="90px"
+                    w="5.625rem"
                     flexShrink={0}
                     style={sliderBgStyle("#ffffff", mvVolume * 100, "rgba(255,255,255,0.3)")}
                     sx={{

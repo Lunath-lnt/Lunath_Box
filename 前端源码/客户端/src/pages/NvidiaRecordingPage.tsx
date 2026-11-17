@@ -249,8 +249,8 @@ function MvStylePlayer({
           >
             {!playing && ready && (
               <Box
-                w="64px"
-                h="64px"
+                w="4rem"
+                h="4rem"
                 borderRadius="full"
                 bg="rgba(0,0,0,0.6)"
                 display="flex"
@@ -293,7 +293,7 @@ function MvStylePlayer({
               _active={{ bg: "rgba(255,255,255,0.25)" }}
               onClick={togglePlay}
             />
-            <Text color="white" fontSize="xs" flexShrink={0} w="44px" textAlign="center">
+            <Text color="white" fontSize="xs" flexShrink={0} w="2.75rem" textAlign="center">
               {formatDuration(time)}
             </Text>
             <Box
@@ -321,7 +321,7 @@ function MvStylePlayer({
                 "&::-moz-range-track": { ...rangeSliderSx["&::-moz-range-track"], background: "transparent" },
               }}
             />
-            <Text color="white" fontSize="xs" flexShrink={0} w="44px" textAlign="center">
+            <Text color="white" fontSize="xs" flexShrink={0} w="2.75rem" textAlign="center">
               {formatDuration(duration)}
             </Text>
             {/* 音量 — 悬停弹出垂直音量条 */}
@@ -353,7 +353,7 @@ function MvStylePlayer({
                 left="50%"
                 bottom="100%"
                 mb={volumeOpen ? "8px" : "0px"}
-                w="90px"
+                w="5.625rem"
                 h={volumeOpen ? "90px" : "0px"}
                 opacity={volumeOpen ? 1 : 0}
                 pointerEvents={volumeOpen ? "auto" : "none"}
@@ -383,7 +383,7 @@ function MvStylePlayer({
                     setVolume(vol);
                   }}
                   tabIndex={-1}
-                  w="90px"
+                  w="5.625rem"
                   flexShrink={0}
                   style={sliderBgStyle("#ffffff", volume * 100, "rgba(255,255,255,0.3)")}
                   sx={{
@@ -537,6 +537,7 @@ function isUnderFolder(videoPath: string, folderPath: string): boolean {
 const THUMB_BATCH = 12;
 
 export default function NvidiaRecordingPage() {
+  const bgValue = useColorModeValue("white", "#141414");
   const { t } = useTranslation();
   const adaptiveTitle = useAdaptiveTextColor();
   const { config, getActiveColor, getHoverColor } = useThemeColor();
@@ -1143,7 +1144,7 @@ export default function NvidiaRecordingPage() {
       >
         <ModalOverlay />
         {detailVideo && (
-          <ModalContent bg={useColorModeValue("white", "#141414")} borderRadius="2xl">
+          <ModalContent bg={bgValue} borderRadius="2xl">
             <ModalHeader fontSize="md" color={textColor} pr={14}>
               <HStack spacing={2}>
                 <Info size={16} color={getActiveColor()} />
@@ -1324,8 +1325,8 @@ function VideoCard({
             position="absolute"
             top={2}
             left={2}
-            w="22px"
-            h="22px"
+            w="1.375rem"
+            h="1.375rem"
             borderRadius="full"
             border="2px solid"
             borderColor={selected ? accentColor : "rgba(255,255,255,0.9)"}
@@ -1550,8 +1551,8 @@ function FolderChip({
           align="center"
           justify="center"
           ml={1.5}
-          w="18px"
-          h="18px"
+          w="1.125rem"
+          h="1.125rem"
           flexShrink={0}
           borderRadius="full"
           color="inherit"

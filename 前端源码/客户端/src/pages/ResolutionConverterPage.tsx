@@ -310,6 +310,10 @@ function ResolutionSelector({
 }
 
 export default function ResolutionConverterPage() {
+  const bgValue4 = useColorModeValue("gray.50", "#1a1a1a");
+  const bgValue3 = useColorModeValue("white", "#1a1a1a");
+  const bgValue2 = useColorModeValue("white", "#1a1a1a");
+  const bgValue = useColorModeValue("white", "#1a1a1a");
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { liquidGlassEnabled } = useBackground();
@@ -582,7 +586,7 @@ export default function ResolutionConverterPage() {
                     value={customWidth}
                     onChange={(e) => setCustomWidth(e.target.value)}
                     placeholder={t("resolutionConverter.widthInputPlaceholder")}
-                    bg={useColorModeValue("white", "#1a1a1a")}
+                    bg={bgValue}
                   />
                 </Box>
                 <Box>
@@ -594,7 +598,7 @@ export default function ResolutionConverterPage() {
                     value={customHeight}
                     onChange={(e) => setCustomHeight(e.target.value)}
                     placeholder={t("resolutionConverter.heightInputPlaceholder")}
-                    bg={useColorModeValue("white", "#1a1a1a")}
+                    bg={bgValue2}
                   />
                 </Box>
                 <Box>
@@ -606,7 +610,7 @@ export default function ResolutionConverterPage() {
                     value={customRefreshRate}
                     onChange={(e) => setCustomRefreshRate(e.target.value)}
                     placeholder={t("resolutionConverter.refreshRateInputPlaceholder")}
-                    bg={useColorModeValue("white", "#1a1a1a")}
+                    bg={bgValue3}
                   />
                 </Box>
               </SimpleGrid>
@@ -811,7 +815,7 @@ export default function ResolutionConverterPage() {
                 justify="space-between"
                 p={3}
                 borderRadius="lg"
-                bg={useColorModeValue("gray.50", "#1a1a1a")}
+                bg={bgValue4}
               >
                 <Text color={textColor} fontWeight="500" fontSize="sm">
                   {r.width} × {r.height}

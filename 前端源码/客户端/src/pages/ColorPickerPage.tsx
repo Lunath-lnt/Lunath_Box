@@ -247,7 +247,7 @@ export default function ColorPickerPage() {
           </LiquidGlassCard>
         ) : (
           <HStack align="start" spacing={3} flexWrap="wrap" gap={3}>
-            <LiquidGlassCard p={2} flex={1} minW="320px">
+            <LiquidGlassCard p={2} flex={1} minW="min(20rem, 100%)">
               <Box
                 position="relative"
                 overflow="hidden"
@@ -279,8 +279,8 @@ export default function ColorPickerPage() {
                 <VStack spacing={2} align="stretch">
                   <HStack spacing={2}>
                     <Box
-                      w="44px"
-                      h="44px"
+                      w="2.75rem"
+                      h="2.75rem"
                       borderRadius="md"
                       borderWidth="1px"
                       borderColor={borderColor}
@@ -302,7 +302,7 @@ export default function ColorPickerPage() {
                     const value = mode === "hex" ? hex : mode === "rgb" ? rgbText : hslText;
                     return (
                       <HStack key={mode} justify="space-between" spacing={2}>
-                        <Text fontSize="xs" color={subColor} textTransform="uppercase" w="42px" flexShrink={0}>
+                        <Text fontSize="xs" color={subColor} textTransform="uppercase" w="2.625rem" flexShrink={0}>
                           {t(`colorPicker.${mode}`)}
                         </Text>
                         <Text
@@ -356,7 +356,7 @@ export default function ColorPickerPage() {
                         <Tooltip key={`${toHex(c)}-${i}`} label={toHex(c)}>
                           <Box
                             as="button"
-                            h="26px"
+                            h="1.625rem"
                             borderRadius="sm"
                             borderWidth="1px"
                             borderColor={borderColor}

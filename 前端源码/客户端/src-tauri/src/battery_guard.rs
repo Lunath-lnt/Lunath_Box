@@ -16,10 +16,15 @@ fn now_ms() -> i64 {
 }
 
 fn data_dir() -> PathBuf {
-    dirs::data_local_dir()
+    // 测试重定向：本机安全软件会拒写测试进程对用户配置目录的写入（os error 5），
+    // 测试期改走可写临时目录；#[cfg(test)] 不参与发行编译，不影响产品行为。
+    #[cfg(test)]
+    let base = std::env::temp_dir().join("lunathbox_test_data").join("LunathBox");
+    #[cfg(not(test))]
+    let base = dirs::data_local_dir()
         .unwrap_or_else(|| PathBuf::from("."))
-        .join("LunathBox")
-        .join("battery")
+        .join("LunathBox");
+    base.join("battery")
 }
 
 fn history_path() -> PathBuf {
@@ -348,7 +353,7 @@ fn save_guard(g: &ChargeGuard) -> Result<(), String> {
 
 /// 判定当前是否越界。返回中文说明；未越界返回空串。
 fn judge_charge(info: &BatteryInfo, g: &ChargeGuard) -> String {
-    if !g.enabled || !info.present || info.on_ac == false {
+    if !g.enabled || !info.present || !info.on_ac {
         return String::new();
     }
     let pct = match info.charge_pct {
@@ -445,6 +450,29 @@ mod guard_tests {
         let on = ChargeGuard { enabled: true, warn_low: 20, stop_high: 80, last_notice: String::new(), last_at: 0 };
         assert_eq!(judge_charge(&info(95, false), &on), "", "放电时不该提醒");
         assert_eq!(judge_charge(&info(50, true), &on), "", "区间内不该提醒");
+        // 没电池/读不到电量也不能瞎猜着提醒
+        let mut absent = info(95, true);
+        absent.present = false;
+        assert_eq!(judge_charge(&absent, &on), "", "没电池不该提醒");
+        let mut unknown = info(95, true);
+        unknown.charge_pct = None;
+        assert_eq!(judge_charge(&unknown, &on), "", "读不到电量不该提醒");
+    }
+
+    /// 边界值：恰好等于上/下限按越界提醒，一格之差不打扰用户
+    #[test]
+    fn judge_charge_boundaries_are_inclusive() {
+        let g = ChargeGuard { enabled: true, warn_low: 20, stop_high: 80, last_notice: String::new(), last_at: 0 };
+        assert!(
+            judge_charge(&info(80, true), &g).contains("拔掉电源"),
+            "恰好等于上限应提醒"
+        );
+        assert!(
+            judge_charge(&info(20, true), &g).contains("插上电源"),
+            "恰好等于下限应提醒"
+        );
+        assert_eq!(judge_charge(&info(79, true), &g), "", "上限内一格不该提醒");
+        assert_eq!(judge_charge(&info(21, true), &g), "", "下限内一格不该提醒");
     }
 
     /// 越界要说清当前值、阈值和该做什么。
@@ -459,20 +487,30 @@ mod guard_tests {
         assert!(low.contains("插上电源"), "要给出可执行动作：{low}");
     }
 
-    /// 阈值越界输入要被夹住，且下限不能大于等于上限。
+    /// 阈值越界输入要按 clamp 规则夹出精确值，且下限必须严格小于上限。
+    /// 规则（charge_guard_set）：lo = warn_low.clamp(20, 95)；hi = stop_high.clamp(lo + 1, 100)。
     #[test]
     fn thresholds_clamped_on_set() {
         let path = guard_path();
         let existed = path.exists();
         let backup = if existed { std::fs::read(&path).ok() } else { None };
 
-        let r = charge_guard_set(999, 5).expect("写入应成功");
-        let g: ChargeGuard = serde_json::from_value(r["config"].clone()).expect("配置应可反序列化");
-        let cfg = g.warn_low as u64;
-        let hi = g.stop_high as u64;
-        assert!((20..=100).contains(&cfg), "下限必须夹在 20..100，实际 {cfg}");
-        assert!((20..=100).contains(&hi), "上限必须夹在 20..100，实际 {hi}");
-        assert!(cfg < hi, "下限必须严格小于上限");
+        // (输入下限, 输入上限, 期望下限, 期望上限)
+        let cases: [(u32, u32, u32, u32); 4] = [
+            (999, 5, 95, 96),    // 下限溢出夹到 95，上限被顶到 lo+1
+            (5, 5, 20, 21),      // 双双过低：下限夹 20，上限顶到 21
+            (50, 500, 50, 100),  // 上限溢出夹到 100
+            (30, 80, 30, 80),    // 合法值原样保留
+        ];
+        for (warn_low, stop_high, want_lo, want_hi) in cases {
+            let r = charge_guard_set(warn_low, stop_high).expect("写入应成功");
+            let g: ChargeGuard =
+                serde_json::from_value(r["config"].clone()).expect("配置应可反序列化");
+            assert_eq!(g.warn_low, want_lo, "下限输入 {warn_low} 应夹到 {want_lo}");
+            assert_eq!(g.stop_high, want_hi, "上限输入 {stop_high} 应夹到 {want_hi}");
+            assert!(g.warn_low < g.stop_high, "下限必须严格小于上限");
+            assert!(g.enabled, "设置阈值即视为开启保护");
+        }
 
         if let Some(prev) = backup { let _ = std::fs::write(&path, prev); } else { let _ = std::fs::remove_file(&path); }
     }

@@ -115,7 +115,7 @@ export function RandomQuote() {
   };
 
   const cardContent = (
-    <VStack spacing={0.5} align="flex-start" minW="90px">
+    <VStack spacing={0.5} align="flex-start" minW="min(5.625rem, 100%)">
       <Text fontSize="2xs" color={labelColor}>
         {t("home.randomQuote")}
       </Text>
@@ -132,7 +132,7 @@ export function RandomQuote() {
 
   if (liquidGlassEnabled) {
     return (
-      <LiquidGlassCard py={2} px={3} minW="90px">
+      <LiquidGlassCard py={2} px={3} minW="min(5.625rem, 100%)">
         {cardContent}
       </LiquidGlassCard>
     );
@@ -146,7 +146,7 @@ export function RandomQuote() {
       borderColor={borderColor}
       py={2}
       px={3}
-      minW="90px"
+      minW="min(5.625rem, 100%)"
       cursor="pointer"
       _hover={{ borderColor: hoverBorderColor }}
       transition="border-color 0.2s"

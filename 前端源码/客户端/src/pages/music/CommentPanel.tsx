@@ -35,7 +35,7 @@ export interface CommentPanelProps {
   textColor: string;
   hoverBg: string;
   loginInfo: { logged_in: boolean; nickname?: string; avatar?: string } | null;
-  scrollbarSx: any;
+  scrollbarSx: ReturnType<typeof scrollbarSx>;
 }
 
 export const CommentPanel = memo(function CommentPanel({
@@ -95,12 +95,12 @@ export const CommentPanel = memo(function CommentPanel({
     // maxH="100%"：在虚拟列表里被固定行高容器约束（超出裁掉）；普通流式父容器下等价于不限制
     <VStack key={c.comment_id} spacing={1} align="stretch" p={3} borderRadius="md" maxH="100%" overflow="hidden" _hover={{ bg: hoverBg }} transition="background 0.15s">
       <HStack spacing={2}>
-        <Box w="28px" h="28px" borderRadius="full" overflow="hidden" flexShrink={0} bg="gray.600">
+        <Box w="1.75rem" h="1.75rem" borderRadius="full" overflow="hidden" flexShrink={0} bg="gray.600">
           <ChakraImage
             src={coverProxyUrl(c.avatar, proxyPort)}
             alt=""
-            w="28px"
-            h="28px"
+            w="1.75rem"
+            h="1.75rem"
             objectFit="cover"
             fallback={<User size={16} color={subTextColor} />}
           />
@@ -184,7 +184,7 @@ export const CommentPanel = memo(function CommentPanel({
         <Box flex={1} minH={0} display="flex" flexDirection="column">
           {/* 热门评论：条数少（通常个位数），保持普通渲染；限高兜底，防止极端情况把最新评论挤没 */}
           {comments.hot_comments.length > 0 && (
-            <Box maxH="240px" overflowY="auto" flexShrink={0} sx={scrollbarSx}>
+            <Box maxH="min(15rem, 50vh)" overflowY="auto" flexShrink={0} sx={scrollbarSx}>
               <Text fontSize="xs" fontWeight="bold" color={activeColor} mb={1} mt={2}>热门评论</Text>
               <VStack spacing={1} align="stretch">
                 {comments.hot_comments.map(renderCommentRow)}

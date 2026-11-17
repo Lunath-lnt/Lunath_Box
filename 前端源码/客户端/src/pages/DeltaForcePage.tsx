@@ -45,7 +45,7 @@ import {
   Globe,
   Flag,
   Map,
-  Image,
+  Image as ImageIcon,
   Dices,
   BarChart3,
 } from "lucide-react";
@@ -127,6 +127,8 @@ async function apiPost<T>(path: string, body?: unknown): Promise<T> {
 
 // ── PasswordCard (unchanged) ──
 function PasswordCard() {
+  const borderColorValue = useColorModeValue("gray.200", "#333333");
+  const bgValue = useColorModeValue("white", "#111111");
   const { t } = useTranslation();
   const toast = useDynamicIsland("target");
   const [passwords, setPasswords] = useState<DeltaPasswordItem[]>([]);
@@ -219,7 +221,7 @@ function PasswordCard() {
                 <Box
                   key={index}
                   flex="1"
-                  minW="140px"
+                  minW="min(8.75rem, 100%)"
                   cursor="pointer"
                   onClick={() => copyToClipboard(item.password, index)}
                 >
@@ -232,7 +234,7 @@ function PasswordCard() {
               <Box
                 key={index}
                 flex="1"
-                minW="140px"
+                minW="min(8.75rem, 100%)"
                 p={4}
                 borderRadius="xl"
                 bg={cardItemBg}
@@ -255,11 +257,11 @@ function PasswordCard() {
   }
   return (
     <Box
-      bg={useColorModeValue("white", "#111111")}
+      bg={bgValue}
       borderRadius="xl"
       p={5}
       border="1px solid"
-      borderColor={useColorModeValue("gray.200", "#333333")}
+      borderColor={borderColorValue}
     >
       {content}
     </Box>
@@ -484,7 +486,7 @@ function OfficialWallpaperCard() {
 
   const content = (
     <VStack align="center" spacing={3} py={2} justify="center" h="100%">
-      <Image size={28} color={primaryColor} />
+      <ImageIcon size={28} color={primaryColor} />
       <Text fontWeight="semibold" fontSize="sm" color={textColor} textAlign="center">
         {t("deltaForce.officialWallpaper", "官方壁纸")}
       </Text>
@@ -639,7 +641,7 @@ const LoadoutCard = memo(function LoadoutCard({
             onClick={() => onLike(item.id)}
             icon={<Heart size={14} fill={isLiked ? "currentColor" : "none"} />}
           />
-          <Text fontSize="sm" color={subTextColor} minW="20px">
+          <Text fontSize="sm" color={subTextColor} minW="1.25rem">
             {item.likes}
           </Text>
         </HStack>
@@ -667,6 +669,11 @@ const LoadoutCard = memo(function LoadoutCard({
 
 // ── GunLoadoutBrowser ──
 const GunLoadoutBrowser = memo(function GunLoadoutBrowser() {
+  const borderColorValue3 = useColorModeValue("gray.200", "#333333");
+  const bgValue4 = useColorModeValue("white", "#111111");
+  const borderColorValue2 = useColorModeValue("rgba(255,255,255,0.2)", "rgba(255,255,255,0.08)");
+  const bgValue3 = useColorModeValue("white", "#1a1a1a");
+  const bgValue2 = useColorModeValue("rgba(255,255,255,0.2)", "rgba(0,0,0,0.25)");
   const { t } = useTranslation();
   const toast = useDynamicIsland("target");
   const { getActiveColor } = useThemeColor();
@@ -1028,7 +1035,7 @@ const GunLoadoutBrowser = memo(function GunLoadoutBrowser() {
       {categoryPills}
 
       <HStack spacing={3} wrap="wrap">
-        <InputGroup maxW="280px" size="sm">
+        <InputGroup maxW="min(17.5rem, 100%)" size="sm">
           <InputLeftElement>
             <Search size={14} />
           </InputLeftElement>
@@ -1054,7 +1061,7 @@ const GunLoadoutBrowser = memo(function GunLoadoutBrowser() {
                 label: `${w.weapon_name} (${w.count})`,
               })),
             ]}
-            width="180px"
+            width="min(11.25rem, 100%)"
             placeholder={t("deltaForce.allWeapons")}
           />
         )}
@@ -1134,13 +1141,13 @@ const GunLoadoutBrowser = memo(function GunLoadoutBrowser() {
         <ModalContent
           bg={
             liquidGlassEnabled
-              ? useColorModeValue("rgba(255,255,255,0.2)", "rgba(0,0,0,0.25)")
-              : useColorModeValue("white", "#1a1a1a")
+              ? bgValue2
+              : bgValue3
           }
           backdropFilter={liquidGlassEnabled ? `blur(${effectiveBlur}px)` : undefined}
           borderColor={
             liquidGlassEnabled
-              ? useColorModeValue("rgba(255,255,255,0.2)", "rgba(255,255,255,0.08)")
+              ? borderColorValue2
               : undefined
           }
           color={useColorModeValue("#000", "#fff")}
@@ -1244,11 +1251,11 @@ const GunLoadoutBrowser = memo(function GunLoadoutBrowser() {
     <LiquidGlassCard p={5}>{weaponCodesContent}</LiquidGlassCard>
   ) : (
     <Box
-      bg={useColorModeValue("white", "#111111")}
+      bg={bgValue4}
       borderRadius="xl"
       p={5}
       border="1px solid"
-      borderColor={useColorModeValue("gray.200", "#333333")}
+      borderColor={borderColorValue3}
     >
       {weaponCodesContent}
     </Box>

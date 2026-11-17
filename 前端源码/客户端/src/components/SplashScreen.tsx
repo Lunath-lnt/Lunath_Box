@@ -78,8 +78,8 @@ export function SplashScreen() {
           as="img"
           src={logoSrc}
           alt="Lunath Box Logo"
-          maxH="150px"
-          maxW="300px"
+          maxH="min(9.375rem, 30vh)"
+          maxW="min(18.75rem, 100%)"
           objectFit="contain"
           draggable={false}
         />
@@ -92,13 +92,13 @@ export function SplashScreen() {
         left="50%"
         transform="translateX(-50%)"
         w="40%"
-        maxW="160px"
+        maxW="min(10rem, 100%)"
         zIndex="10"
         pointerEvents="none"
       >
         <Box
           bg="rgba(255,255,255,0.15)"
-          h="2px"
+          h="0.125rem"
           borderRadius="full"
           overflow="hidden"
         >

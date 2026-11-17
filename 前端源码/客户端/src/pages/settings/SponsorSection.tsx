@@ -110,11 +110,11 @@ function SponsorSettings() {
       </Text>
 
       <HStack spacing={6} align="stretch" justify="center">
-        <LiquidGlassCard p={6} boxShadow="sm" textAlign="center" maxW="240px">
+        <LiquidGlassCard p={6} boxShadow="sm" textAlign="center" maxW="min(15rem, 100%)">
           <VStack spacing={4}>
             <Box
-              w="180px"
-              h="180px"
+              w="11.25rem"
+              aspectRatio="1"
               borderRadius="xl"
               overflow="hidden"
               border="1px solid"
@@ -136,11 +136,11 @@ function SponsorSettings() {
           </VStack>
         </LiquidGlassCard>
 
-        <LiquidGlassCard p={6} boxShadow="sm" textAlign="center" maxW="240px">
+        <LiquidGlassCard p={6} boxShadow="sm" textAlign="center" maxW="min(15rem, 100%)">
           <VStack spacing={4}>
             <Box
-              w="180px"
-              h="180px"
+              w="11.25rem"
+              aspectRatio="1"
               borderRadius="xl"
               overflow="hidden"
               border="1px solid"
@@ -190,7 +190,7 @@ function SponsorSettings() {
                 key={index}
                 p={5}
                 textAlign="center"
-                minW="140px"
+                minW="min(8.75rem, 100%)"
                 flex="0 1 auto"
                 // 列表可能很长：content-visibility 让浏览器跳过视口外卡片的渲染/绘制，
                 // 只保留可见区的液态玻璃滤镜，滚动不卡且效果完整

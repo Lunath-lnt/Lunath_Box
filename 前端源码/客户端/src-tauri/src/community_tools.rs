@@ -5,7 +5,6 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
-use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex as StdMutex, OnceLock};
@@ -16,6 +15,7 @@ use tauri::{Emitter, Manager};
 use tauri_plugin_store::StoreExt;
 
 /// 读取社区工具列表时的最大并发请求数（GitCode 有 50/min 限流，宁可稍慢也不要触发 429）
+#[allow(dead_code)] // 供树驱动构建（build_tools_from_tree）预留
 const MAX_CONCURRENT: usize = 12;
 
 // ============================== 配置常量 ==============================
@@ -24,6 +24,7 @@ const OWNER: &str = "Lunath";
 const REPO: &str = "Lunath-Tools";
 const PLUGINS_PATH: &str = "plugins";
 const API_BASE: &str = "https://api.gitcode.com/api/v5";
+#[allow(dead_code)] // 供 parse_plugin_json 预留
 const RAW_BASE: &str = "https://gitcode.com/Lunath/Lunath-Tools/-/raw/main";
 const OAUTH_AUTHORIZE: &str = "https://gitcode.com/oauth/authorize";
 const OAUTH_TOKEN: &str = "https://gitcode.com/oauth/token";
@@ -359,8 +360,10 @@ fn clear_token(app: &tauri::AppHandle) {
 struct ContentEntry {
     #[serde(rename = "type")]
     kind: String,
+    #[allow(dead_code)] // 树驱动构建预留字段
     name: String,
     path: String,
+    #[allow(dead_code)] // 树驱动构建预留字段
     sha: Option<String>,
 }
 
@@ -379,6 +382,7 @@ fn parse_content_entries(v: &serde_json::Value) -> Vec<ContentEntry> {
 }
 
 /// 通过 contents 单文件接口获取 base64 content（带 429 限流重试）
+#[allow(dead_code)] // 树驱动构建链路预留，尚未接线
 async fn fetch_plugin_json(encoded_path: &str, token: &str) -> Option<String> {
     let v = api_get(
         token,
@@ -391,10 +395,11 @@ async fn fetch_plugin_json(encoded_path: &str, token: &str) -> Option<String> {
     let cleaned: String = content.chars().filter(|c| !c.is_whitespace()).collect();
     use base64::Engine as _;
     let bytes = base64::engine::general_purpose::STANDARD.decode(&cleaned).ok()?;
-    Some(String::from_utf8(bytes).ok()?)
+    String::from_utf8(bytes).ok()
 }
 
 /// 读取单个工具目录：列目录拿 sha 映射（图标 blob 直链用）+ 下载 plugin.json → 解析
+#[allow(dead_code)] // 树驱动构建链路预留，尚未接线
 async fn fetch_one_tool(
     token: &str,
     cat_name: &str,
@@ -421,6 +426,7 @@ async fn fetch_one_tool(
 }
 
 /// 通过 raw blob 直链拉取文件文本（raw 域不占 GitCode API 限流配额）
+#[allow(dead_code)] // 树驱动构建链路预留，尚未接线
 async fn fetch_raw_blob(sha: &str, file_name: &str) -> Option<String> {
     let url = format!(
         "https://raw.gitcode.com/{OWNER}/{REPO}/blobs/{}/{}",
@@ -441,6 +447,7 @@ async fn fetch_raw_blob(sha: &str, file_name: &str) -> Option<String> {
 
 /// 拉取整棵 plugins 目录树（带分页），返回 (path, type, sha)。
 /// GitCode 树接口默认每页 20，此前「截断约 20 条」正是因此；设 per_page=100 并翻页拿全量。
+#[allow(dead_code)] // 树驱动构建链路预留，尚未接线
 async fn fetch_tree_entries(token: &str) -> Result<Vec<(String, String, String)>, String> {
     let mut entries: Vec<(String, String, String)> = Vec::new();
     let prefix = format!("{PLUGINS_PATH}/");
@@ -476,6 +483,7 @@ async fn fetch_tree_entries(token: &str) -> Result<Vec<(String, String, String)>
 
 /// 树驱动构建：从一次目录树请求枚举全部工具，再经 raw blob 直链读 plugin.json。
 /// 相比旧版「contents 逐层遍历」（1 根 + N 分类 + 2×M 工具），API 调用数骤降至 1 次，彻底规避 429 限流。
+#[allow(dead_code)] // 树驱动构建链路预留，尚未接线
 async fn build_tools_from_tree(
     token: &str,
     sem: &Arc<Semaphore>,
@@ -564,6 +572,7 @@ async fn load_tools_inner() -> Result<Vec<CommunityTool>, String> {
     Ok(tools)
 }
 
+#[allow(dead_code)] // 树驱动构建链路预留，尚未接线
 fn parse_plugin_json(
     json: &str,
     category: &str,
@@ -1032,6 +1041,7 @@ async fn create_pr(
     Err(format!("无法解析 PR 链接，原始响应：{}", v))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_plugin_json(
     name: &str,
     description: &str,
@@ -1049,7 +1059,7 @@ fn build_plugin_json(
     tool_id: &str,
 ) -> String {
     let tag_list: Vec<String> = tags
-        .split(|c| c == ',' || c == '，' || c == ';' || c == '；')
+        .split([',', '，', ';', '；'])
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
         .collect();
@@ -1155,7 +1165,7 @@ fn prepare_icon_bytes(path: &str) -> Result<(Vec<u8>, String), String> {
             // 无法解码的图片格式：保留原始数据，但限制大小避免触发 contents 限制
             let bytes = std::fs::read(p).map_err(|e| format!("读取图标失败：{e}"))?;
             if (bytes.len() as u64) > MAX_CONTENTS_UPLOAD {
-                return Err(format!("图标超过限制，请使用较小的图片"));
+                return Err("图标超过限制，请使用较小的图片".to_string());
             }
             let ext = p.extension().and_then(|s| s.to_str()).unwrap_or("png").to_string();
             Ok((bytes, format!("{base_name}.{ext}")))
@@ -1902,11 +1912,7 @@ async fn download_from_raw(app: &tauri::AppHandle, relative_path: &str, dest: &P
         let chunk = chunk.map_err(|e| format!("下载失败：{e}"))?;
         std::io::Write::write_all(&mut file, &chunk).map_err(|e| format!("写入失败：{e}"))?;
         downloaded += chunk.len() as u64;
-        let percent = if total > 0 {
-            Some(((downloaded * 100) / total).min(100) as u32)
-        } else {
-            None
-        };
+        let percent = (downloaded * 100).checked_div(total).map(|p| p.min(100) as u32);
         emit_install_progress(app, "下载中...", percent);
     }
     Ok(())
@@ -1923,7 +1929,7 @@ fn safe_segment(s: &str) -> String {
 }
 
 /// 下载到「下载位置」根目录，命名 {分类}-{id}.{ext}，保证显示位置与实际文件位置一致
-fn archive_path(root: &PathBuf, category: &str, id: &str, ext: &str) -> PathBuf {
+fn archive_path(root: &Path, category: &str, id: &str, ext: &str) -> PathBuf {
     root.join(format!("{}-{}.{}", safe_segment(category), safe_segment(id), ext))
 }
 
@@ -2007,7 +2013,7 @@ pub async fn install_community_tool(
         };
         let ext = orig
             .split('/')
-            .last()
+            .next_back()
             .filter(|s| !s.is_empty())
             .and_then(|s| std::path::Path::new(s).extension())
             .map(|e| e.to_string_lossy().into_owned())
@@ -2033,11 +2039,7 @@ pub async fn install_community_tool(
             let chunk = chunk.map_err(|e| format!("下载失败：{e}"))?;
             std::io::Write::write_all(&mut file, &chunk).map_err(|e| format!("写入失败：{e}"))?;
             downloaded += chunk.len() as u64;
-            let percent = if total > 0 {
-                Some(((downloaded * 100) / total).min(100) as u32)
-            } else {
-                None
-            };
+            let percent = (downloaded * 100).checked_div(total).map(|p| p.min(100) as u32);
             emit_install_progress(&app, "下载中...", percent);
         }
         emit_install_progress(&app, "下载完成", Some(100));

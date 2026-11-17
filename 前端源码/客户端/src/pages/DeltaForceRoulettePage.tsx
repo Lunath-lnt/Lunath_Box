@@ -450,8 +450,8 @@ function SlotScroller({
                 {result.weapon.ammoPic && (
                   <HStack spacing={1} align="center">
                     <Box
-                      w="28px"
-                      h="28px"
+                      w="1.75rem"
+                      h="1.75rem"
                       borderRadius="md"
                       bg="blackAlpha.400"
                       overflow="hidden"
@@ -532,10 +532,10 @@ function SlotScroller({
           {/* 上排骨架：地图 / 主武器 */}
           <SimpleGrid columns={{ base: 1, md: 2 }} spacing={4}>
             {[0, 1].map((n) => (
-              <ResultCard key={n} icon={<Skeleton w="18px" h="18px" />} title=" ">
+              <ResultCard key={n} icon={<Skeleton w="1.125rem" h="18px" />} title=" ">
                 <Box
                   w="100%"
-                  h="180px"
+                  h="11.25rem"
                   borderRadius="lg"
                   bg="blackAlpha.200"
                   display="flex"
@@ -546,8 +546,8 @@ function SlotScroller({
                     ?
                   </Text>
                 </Box>
-                <Skeleton w="60%" h="16px" mt={2} />
-                <Skeleton w="30%" h="16px" mt={2} />
+                <Skeleton w="60%" h="1rem" mt={2} />
+                <Skeleton w="30%" h="1rem" mt={2} />
               </ResultCard>
             ))}
           </SimpleGrid>
@@ -555,11 +555,11 @@ function SlotScroller({
           {/* 下排骨架：干员 / 头盔 / 护甲 */}
           <SimpleGrid columns={{ base: 1, md: 3 }} spacing={4}>
             {[0, 1, 2].map((n) => (
-              <ResultCard key={n} icon={<Skeleton w="18px" h="18px" />} title=" ">
+              <ResultCard key={n} icon={<Skeleton w="1.125rem" h="18px" />} title=" ">
                 <VStack spacing={2} align="center">
                   <Box
-                    w="140px"
-                    h="140px"
+                    w="min(8.75rem, 100%)"
+                    h="8.75rem"
                     borderRadius="lg"
                     bg="blackAlpha.200"
                     display="flex"
@@ -570,8 +570,8 @@ function SlotScroller({
                       ?
                     </Text>
                   </Box>
-                  <Skeleton w="70%" h="16px" />
-                  <Skeleton w="40%" h="16px" />
+                  <Skeleton w="70%" h="1rem" />
+                  <Skeleton w="40%" h="1rem" />
                 </VStack>
               </ResultCard>
             ))}

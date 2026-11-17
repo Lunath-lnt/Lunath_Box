@@ -110,7 +110,7 @@ fn ensure_elevation() {
             exe.as_ptr(),
             std::ptr::null(),
             std::ptr::null(),
-            SW_SHOWNORMAL as i32,
+            SW_SHOWNORMAL,
         );
         log::info!(
             "[BOOT] UAC 提权返回 code={}，等待 {}ms",

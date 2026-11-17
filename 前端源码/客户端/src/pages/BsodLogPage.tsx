@@ -207,6 +207,7 @@ function MetricCard({ value, label, color }: { value: string | number; label: st
 // 崩溃记录展开行
 // ---------------------------------------------------------------------------
 function CrashRow({ c }: { c: CrashRecord }) {
+  const bgValue = useColorModeValue("gray.50", "#111111");
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const headingColor = useColorModeValue("gray.800", "#ffffff");
@@ -236,7 +237,7 @@ function CrashRow({ c }: { c: CrashRecord }) {
       </Tr>
       {open && (
         <Tr>
-          <Td colSpan={8} bg={useColorModeValue("gray.50", "#111111")}>
+          <Td colSpan={8} bg={bgValue}>
             <VStack align="stretch" spacing={3} py={2}>
               {c.sources.length > 0 && (
                 <Box>
@@ -252,7 +253,7 @@ function CrashRow({ c }: { c: CrashRecord }) {
                   <VStack align="stretch" spacing={1}>
                     {c.explains.map((e, i) => (
                       <HStack key={i} spacing={2} fontSize="sm">
-                        <Text fontFamily="mono" color={headingColor} minW="180px">Arg{i + 1} = {e.hex}</Text>
+                        <Text fontFamily="mono" color={headingColor} minW="min(11.25rem, 100%)">Arg{i + 1} = {e.hex}</Text>
                         <Text color={subTextColor}>{e.meaning}</Text>
                         {e.note && <Badge colorScheme="purple" fontSize="xs">{e.note}</Badge>}
                       </HStack>
@@ -387,6 +388,8 @@ function FindingCard({ f, index }: { f: Finding; index: number }) {
 // 主组件
 // ============================================================================
 export default function BsodLogPage() {
+  const borderColorValue2 = useColorModeValue("gray.200", "#333");
+  const borderColorValue = useColorModeValue("gray.200", "#333");
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { getActiveColor, config: themeConfig, getContrastTextColor } = useThemeColor();
@@ -490,7 +493,7 @@ export default function BsodLogPage() {
                 </HStack>
                 <Text fontSize="xs" color={subTextColor}>{t("bsodLog.generatedAt")}: {data.generated_at}</Text>
               </HStack>
-              <Box borderTopWidth="1px" borderColor={useColorModeValue("gray.200", "#333")} pt={3}>
+              <Box borderTopWidth="1px" borderColor={borderColorValue} pt={3}>
                 <SimpleGrid columns={{ base: 1, md: 2, lg: 4 }} spacing={2} fontSize="sm">
                   <Text color={subTextColor}>{t("bsodLog.os")}: <Text as="span" color={headingColor}>{data.system.caption} {data.system.build}</Text></Text>
                   <Text color={subTextColor}>{t("bsodLog.cpu")}: <Text as="span" color={headingColor}>{data.system.cpu_name} ({data.system.cpu_cores}C/{data.system.cpu_threads}T)</Text></Text>
@@ -551,7 +554,7 @@ export default function BsodLogPage() {
                     <Table size="sm" variant="ghost">
                       <Thead>
                         <Tr>
-                          <Th width="30px" />
+                          <Th width="1.875rem" />
                           <Th>{t("bsodLog.col.time")}</Th>
                           <Th>{t("bsodLog.col.code")}</Th>
                           <Th>{t("bsodLog.col.name")}</Th>
@@ -592,8 +595,8 @@ export default function BsodLogPage() {
                     ))}
                     <HStack spacing={1} ml="auto">
                       <IconSearch size={14} color={subTextColor} />
-                      <Box as="input" borderWidth="1px" borderColor={useColorModeValue("gray.200", "#333")}
-                        borderRadius="md" px={2} py={1} fontSize="xs" w="220px"
+                      <Box as="input" borderWidth="1px" borderColor={borderColorValue2}
+                        borderRadius="md" px={2} py={1} fontSize="xs" w="min(13.75rem, 100%)"
                         placeholder={t("bsodLog.searchPlaceholder")} />
                     </HStack>
                   </HStack>
@@ -602,7 +605,7 @@ export default function BsodLogPage() {
                       <Thead>
                         <Tr>
                           <Th>{t("bsodLog.col.time")}</Th>
-                          <Th width="80px">ID</Th>
+                          <Th width="5rem">ID</Th>
                           <Th>{t("bsodLog.col.provider")}</Th>
                           <Th>{t("bsodLog.col.level")}</Th>
                           <Th>{t("bsodLog.col.message")}</Th>
@@ -613,7 +616,7 @@ export default function BsodLogPage() {
                           <Tr key={i}>
                             <Td fontSize="xs" sx={{ whiteSpace: "nowrap" }}>{e.t}</Td>
                             <Td fontSize="xs" fontFamily="mono">{e.id}</Td>
-                            <Td fontSize="xs" maxW="220px" isTruncated>{e.prov}</Td>
+                            <Td fontSize="xs" maxW="min(13.75rem, 100%)" isTruncated>{e.prov}</Td>
                             <Td fontSize="xs">{e.level}</Td>
                             <Td fontSize="xs" color={subTextColor}>{e.msg}</Td>
                           </Tr>
@@ -656,7 +659,7 @@ export default function BsodLogPage() {
                         {data.dumps.map((d, i) => (
                           <Tr key={i}>
                             <Td fontSize="xs" sx={{ whiteSpace: "nowrap" }}>{d.mtime}</Td>
-                            <Td fontSize="xs" maxW="280px" isTruncated fontFamily="mono">{d.path}</Td>
+                            <Td fontSize="xs" maxW="min(17.5rem, 100%)" isTruncated fontFamily="mono">{d.path}</Td>
                             <Td fontSize="xs">{formatBytes(d.file_size)}</Td>
                             <Td fontSize="xs"><Badge colorScheme="telegram">{d.format}</Badge></Td>
                             <Td fontSize="xs" fontFamily="mono">{d.bugcheck_hex || "--"}</Td>

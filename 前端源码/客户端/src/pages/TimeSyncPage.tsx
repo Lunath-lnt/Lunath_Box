@@ -56,7 +56,7 @@ function MiniStat({ label, value, color }: { label: string; value: string; color
       >
         {value}
       </Text>
-      <Text fontSize="10px" color={subColor} noOfLines={1}>
+      <Text fontSize="0.625rem" color={subColor} noOfLines={1}>
         {label}
       </Text>
     </Box>
@@ -356,7 +356,7 @@ export default function TimeSyncPage() {
                       {card.syncedMsg}
                     </Text>
                   ) : (
-                    <Badge flexShrink={0} px={1.5} py={0.5} borderRadius="full" fontSize="10px" colorScheme={badgeScheme}>
+                    <Badge flexShrink={0} px={1.5} py={0.5} borderRadius="full" fontSize="0.625rem" colorScheme={badgeScheme}>
                       {badgeText}
                     </Badge>
                   )}

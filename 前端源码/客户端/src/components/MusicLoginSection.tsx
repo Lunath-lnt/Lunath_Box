@@ -134,7 +134,7 @@ export function VipBadge({
       px={1.5}
       py={0.5}
       borderRadius="sm"
-      fontSize="10px"
+      fontSize="0.625rem"
       fontWeight="bold"
       bg="linear-gradient(135deg, #f6d365 0%, #fda085 50%, #f6d365 100%)"
       color="#5a3000"
@@ -146,6 +146,7 @@ export function VipBadge({
 }
 
 export function MusicLoginSection() {
+  const hoverBgValue = useColorModeValue("gray.100", "#252525");
   const {
     loginInfo,
     loginInfos,
@@ -229,7 +230,7 @@ export function MusicLoginSection() {
   const platformModal = (
     <Modal isOpen={isSelecting} onClose={() => setIsSelecting(false)} isCentered>
       <ModalOverlay />
-      <ModalContent bg={modalBg} border="1px solid" borderColor={modalBorder} maxW="400px" mx={4}>
+      <ModalContent bg={modalBg} border="1px solid" borderColor={modalBorder} maxW="min(25rem, 100%)" mx={4}>
         <ModalHeader fontSize="md" pb={2}>
           选择登录平台
         </ModalHeader>
@@ -261,7 +262,7 @@ export function MusicLoginSection() {
                         {p.desc}
                       </Text>
                     </VStack>
-                    <Badge variant="subtle" colorScheme={loggedIn ? "green" : "gray"} fontSize="10px">
+                    <Badge variant="subtle" colorScheme={loggedIn ? "green" : "gray"} fontSize="0.625rem">
                       {loggedIn ? "已登录" : "未登录"}
                     </Badge>
                   </HStack>
@@ -278,7 +279,7 @@ export function MusicLoginSection() {
   const qishuiQrModal = (
     <Modal isOpen={qishuiQrOpen} onClose={() => closeQishuiQr()} isCentered>
       <ModalOverlay />
-      <ModalContent bg={modalBg} border="1px solid" borderColor={modalBorder} maxW="360px" mx={4}>
+      <ModalContent bg={modalBg} border="1px solid" borderColor={modalBorder} maxW="min(22.5rem, 100%)" mx={4}>
         <ModalHeader fontSize="md" pb={2}>
           汽水音乐扫码登录
         </ModalHeader>
@@ -356,12 +357,12 @@ export function MusicLoginSection() {
                 as={Box}
                 cursor="pointer"
                 borderRadius="md"
-                _hover={{ bg: useColorModeValue("gray.100", "#252525") }}
+                _hover={{ bg: hoverBgValue }}
                 p={1}
               >
                 <HStack spacing={2}>
                   <Avatar size="sm" src={coverProxyUrl(loginInfo.avatar, proxyPort)} />
-                  <VStack spacing={0} align="start" maxW="120px">
+                  <VStack spacing={0} align="start" maxW="min(7.5rem, 100%)">
                     <Text color={textColor} fontSize="sm" fontWeight="medium" noOfLines={1}>
                       {loginInfo.nickname}
                     </Text>
@@ -376,7 +377,7 @@ export function MusicLoginSection() {
                   <ChevronDown size={14} color={subTextColor} />
                 </HStack>
               </MenuButton>
-              <MenuList bg={menuBg} border="1px solid" borderColor={menuBorder} minW="200px">
+              <MenuList bg={menuBg} border="1px solid" borderColor={menuBorder} minW="min(12.5rem, 100%)">
                 {loggedInProviders.map((p) => {
                   const info = loginInfos[p.id]!;
                   return (
@@ -428,7 +429,7 @@ export function MusicLoginSection() {
           ) : (
             <HStack spacing={2}>
               <Avatar size="sm" src={coverProxyUrl(loginInfo.avatar, proxyPort)} />
-              <VStack spacing={0} align="start" maxW="120px">
+              <VStack spacing={0} align="start" maxW="min(7.5rem, 100%)">
                 <Text color={textColor} fontSize="sm" fontWeight="medium" noOfLines={1}>
                   {loginInfo.nickname}
                 </Text>

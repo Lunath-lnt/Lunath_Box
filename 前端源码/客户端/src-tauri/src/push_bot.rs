@@ -232,7 +232,7 @@ fn build_client() -> Result<reqwest::Client, String> {
 
 /// 响应体摘要：压成单行并截断，避免把整页 HTML 写进日志。
 fn trim_excerpt(text: &str, max_chars: usize) -> String {
-    let one = text.replace('\n', " ").replace('\r', " ");
+    let one = text.replace(['\n', '\r'], " ");
     let trimmed = one.trim();
     let total = trimmed.chars().count();
     let mut out: String = trimmed.chars().take(max_chars).collect();
@@ -459,7 +459,7 @@ fn build_boot_summary_text(brief_score: &str) -> String {
     };
 
     // 启动项数量：沿用安全中心已注册的启动项扫描结果，避免重复实现注册表遍历
-    let startup = match std::panic::catch_unwind(|| crate::security_center::sec_tamper_state()) {
+    let startup = match std::panic::catch_unwind(crate::security_center::sec_tamper_state) {
         Ok(state) => format!("{} 项", state.entries.len()),
         Err(_) => "未取到".to_string(),
     };
@@ -572,9 +572,11 @@ mod tests {
     /// 底线：没配好就不能发，绝不能拿空地址或 http 去外发。
     #[test]
     fn webhook_requires_https() {
-        let mut cfg = PushConfig::default();
-        cfg.kind = "webhook".into();
-        cfg.webhook_url = "http://example.com/hook".into();
+        let mut cfg = PushConfig {
+            kind: "webhook".into(),
+            webhook_url: "http://example.com/hook".into(),
+            ..Default::default()
+        };
         let (ok, why) = check_configured(&cfg);
         assert!(!ok, "http 地址必须被拒绝");
         assert!(!why.is_empty(), "要给出中文原因");
@@ -587,10 +589,12 @@ mod tests {
     /// Telegram 没有令牌时必须报错，且错误信息要告诉用户怎么配。
     #[test]
     fn telegram_requires_token() {
-        let mut cfg = PushConfig::default();
-        cfg.kind = "telegram".into();
-        cfg.chat_id = "123".into();
-        cfg.token_file = String::new();
+        let cfg = PushConfig {
+            kind: "telegram".into(),
+            chat_id: "123".into(),
+            token_file: String::new(),
+            ..Default::default()
+        };
         if std::env::var(TOKEN_ENV).is_err() {
             let (ok, why) = check_configured(&cfg);
             assert!(!ok, "没有令牌时必须判定为未配置");

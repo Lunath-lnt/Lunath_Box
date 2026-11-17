@@ -218,7 +218,7 @@ export default function LongScreenshotPanel() {
       <LiquidGlassCard p={5}>
         <VStack align="stretch" spacing={4}>
           <HStack spacing={3} wrap="wrap">
-            <Box flex={1} minW="180px">
+            <Box flex={1} minW="min(11.25rem, 100%)">
               <Text fontSize="xs" color={labelColor} mb={1}>
                 {t("longShot.maxFrames")}
               </Text>
@@ -231,10 +231,10 @@ export default function LongScreenshotPanel() {
                   { value: "80", label: t("longShot.frames80") },
                   { value: "120", label: t("longShot.frames120") },
                 ]}
-                width="160px"
+                width="min(10rem, 100%)"
               />
             </Box>
-            <Box flex={1} minW="180px">
+            <Box flex={1} minW="min(11.25rem, 100%)">
               <Text fontSize="xs" color={labelColor} mb={1}>
                 {t("longShot.wheelStep")}
               </Text>
@@ -247,13 +247,13 @@ export default function LongScreenshotPanel() {
                   { value: "5", label: t("longShot.wheel5") },
                   { value: "8", label: t("longShot.wheel8") },
                 ]}
-                width="160px"
+                width="min(10rem, 100%)"
               />
             </Box>
           </HStack>
 
           <HStack spacing={3} wrap="wrap">
-            <Button colorScheme="blue" onClick={handleStart} isDisabled={busy} minW="150px">
+            <Button colorScheme="blue" onClick={handleStart} isDisabled={busy} minW="min(9.375rem, 100%)">
               <HStack spacing={2}>
                 <Timer size={16} />
                 <Text>{countdown > 0 ? `${t("longShot.counting")} ${countdown}` : t("longShot.start")}</Text>

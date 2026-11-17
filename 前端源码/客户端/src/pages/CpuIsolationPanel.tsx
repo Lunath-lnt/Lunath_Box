@@ -557,7 +557,7 @@ export default function CpuIsolationPanel({
 
           <Box
             w="full"
-            maxH="220px"
+            maxH="min(13.75rem, 50vh)"
             overflowY="auto"
             borderRadius="xl"
             border="1px solid"
@@ -585,8 +585,8 @@ export default function CpuIsolationPanel({
                   transition="background 0.15s"
                 >
                   <Box
-                    w="8px"
-                    h="8px"
+                    w="0.5rem"
+                    h="0.5rem"
                     borderRadius="full"
                     bg={excludeProcess?.pid === proc.pid ? themeColorHex : "transparent"}
                     flexShrink={0}
@@ -615,7 +615,7 @@ export default function CpuIsolationPanel({
                   </Box>
                   <Text color={textColor} fontSize="sm" fontWeight="500" flex={1} isTruncated>{proc.name}</Text>
                   <Text color={subTextColor} fontSize="xs" flexShrink={0}>PID: {proc.pid}</Text>
-                  <Text color={subTextColor} fontSize="xs" flexShrink={0} minW="70px" textAlign="right">{proc.memory_mb.toFixed(0)} MB</Text>
+                  <Text color={subTextColor} fontSize="xs" flexShrink={0} minW="min(4.375rem, 100%)" textAlign="right">{proc.memory_mb.toFixed(0)} MB</Text>
                 </HStack>
               ))
             )}
@@ -696,7 +696,7 @@ export default function CpuIsolationPanel({
                 <SimpleGrid columns={{ base: 3, md: 5, lg: 8 }} spacing={2}>
                   {pCores.map((core) => (
                     <Box key={core.core_index} p={2} borderRadius="md" border="1px solid" borderColor={isoColorRgba(0.25)}>
-                      <Text color={isoColor} fontSize="10px" fontWeight="700" textAlign="center" mb={1}>P{core.core_index}</Text>
+                      <Text color={isoColor} fontSize="0.625rem" fontWeight="700" textAlign="center" mb={1}>P{core.core_index}</Text>
                       <VStack spacing={0}>
                         {core.logical_processors.map((lp) => (
                           <Checkbox
@@ -725,7 +725,7 @@ export default function CpuIsolationPanel({
                 <SimpleGrid columns={{ base: 3, md: 5, lg: 8 }} spacing={2}>
                   {eCores.map((core) => (
                     <Box key={core.core_index} p={2} borderRadius="md" border="1px solid" borderColor={hexToRgba(eCoreColor, 0.25)}>
-                      <Text color={eCoreColor} fontSize="10px" fontWeight="700" textAlign="center" mb={1}>E{core.core_index}</Text>
+                      <Text color={eCoreColor} fontSize="0.625rem" fontWeight="700" textAlign="center" mb={1}>E{core.core_index}</Text>
                       <VStack spacing={0}>
                         {core.logical_processors.map((lp) => (
                           <Checkbox
@@ -754,7 +754,7 @@ export default function CpuIsolationPanel({
                 <SimpleGrid columns={{ base: 3, md: 5, lg: 8 }} spacing={2}>
                   {unknownCores.map((core) => (
                     <Box key={core.core_index} p={2} borderRadius="md" border="1px solid" borderColor={cardBorder}>
-                      <Text color={textColor} fontSize="10px" fontWeight="700" textAlign="center" mb={1}>C{core.core_index}</Text>
+                      <Text color={textColor} fontSize="0.625rem" fontWeight="700" textAlign="center" mb={1}>C{core.core_index}</Text>
                       <VStack spacing={0}>
                         {core.logical_processors.map((lp) => (
                           <Checkbox
@@ -807,7 +807,7 @@ export default function CpuIsolationPanel({
           borderRadius="2xl"
           fontWeight="700"
           fontSize="md"
-          height="56px"
+          height="3.5rem"
           boxShadow={`0 4px 20px -5px ${isoColorRgba(0.5)}`}
           _hover={{ bg: hexToRgba(isoColor, 0.85), boxShadow: `0 6px 25px -5px ${isoColorRgba(0.6)}` }}
           _active={{ bg: hexToRgba(isoColor, 0.75) }}
@@ -830,7 +830,7 @@ export default function CpuIsolationPanel({
           borderRadius="2xl"
           fontWeight="700"
           fontSize="md"
-          height="56px"
+          height="3.5rem"
           _hover={{ bg: restoreBg, borderColor: isoColor, color: isoColor }}
           transition="all 0.2s cubic-bezier(0.4, 0, 0.2, 1)"
         >

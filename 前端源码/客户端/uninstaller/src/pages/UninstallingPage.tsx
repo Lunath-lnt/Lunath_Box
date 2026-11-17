@@ -46,7 +46,7 @@ export default function UninstallingPage({
         setStatusText(t("uninstall_done"));
         await new Promise((r) => setTimeout(r, 500));
         onComplete();
-      } catch (err: any) {
+      } catch (err) {
         onError(String(err));
       }
     };

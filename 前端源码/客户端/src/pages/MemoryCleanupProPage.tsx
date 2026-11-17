@@ -148,24 +148,32 @@ export default function MemoryCleanupProPage() {
     return q ? targets.filter((p) => p.name.toLowerCase().includes(q)) : targets;
   }, [targets, query]);
 
-  // 预览影响的进程数：只清本程序时固定为 1，否则为「本程序 + 勾选项」
-  const affectedCount = selfOnly ? 1 : 1 + selected.length;
+  // 统计口径：本程序自己总是被清理（固定计 1），勾选集合只应包含「其他进程」。
+  // 全选等入口可能把 is_self 的 PID 也塞进 selected，因此按 PID 排除自身后再计数，
+  // 否则本程序会被重复计数（「将影响 N 个进程」虚高、清理参数重复传自身）。
+  const selfPid = targets.find((p) => p.is_self)?.pid;
+  const extraPids = selected.filter((pid) => pid !== selfPid);
+  const affectedCount = selfOnly ? 1 : 1 + extraPids.length;
 
   const runClean = useCallback(async () => {
     setCleaning(true);
     setError(null);
     setMessage(null);
     try {
-      const pids = selfOnly ? [] : selected;
+      // 后端口径：自身总是隐式清理（trim_memory_selected_pids 会自己并入 self_pid），
+      // 这里只传「其他进程」，自身 PID 不重复传入，避免释放量被重复统计。
+      const pids = selfOnly ? [] : extraPids;
       const r = await invoke<CleanupResult>("trim_memory_selected_pids", { pids });
-      setMessage(r.freed_mb > 0 ? `${r.message}` : r.message);
+      // 后端 message 已含释放量文案（如「…释放 X MB」），直接展示；
+      // 修复前是 `r.freed_mb > 0 ? `${r.message}` : r.message`——两分支结果恒等的死三元。
+      setMessage(r.message);
       await loadStatus();
     } catch (e) {
       setError(String(e));
     } finally {
       setCleaning(false);
     }
-  }, [selfOnly, selected, loadStatus]);
+  }, [selfOnly, extraPids, loadStatus]);
 
   // 自动清理默认关闭：只有用户主动打开才启动，且清理目标同样限定为本程序
   const toggleAuto = useCallback(async (on: boolean) => {
@@ -291,7 +299,11 @@ export default function MemoryCleanupProPage() {
               </Badge>
               {previewed && !selfOnly && (
                 <HStack spacing={2}>
-                  <Button size="xs" variant="ghost" onClick={() => setSelected(targets.map((p) => p.pid))}>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    onClick={() => setSelected(targets.filter((p) => !p.is_self).map((p) => p.pid))}
+                  >
                     {t("memoryCleanupPro.selectAll")}
                   </Button>
                   <Button size="xs" variant="ghost" onClick={() => setSelected([])}>
@@ -313,7 +325,7 @@ export default function MemoryCleanupProPage() {
 
             {!selfOnly && previewed && (
               <>
-                <InputGroup size="sm" maxW="280px">
+                <InputGroup size="sm" maxW="min(17.5rem, 100%)">
                   <InputLeftElement pointerEvents="none">
                     <Search size={13} color={subColor} />
                   </InputLeftElement>
@@ -325,7 +337,7 @@ export default function MemoryCleanupProPage() {
                     borderColor={trackColor}
                   />
                 </InputGroup>
-                <Box maxH="280px" overflowY="auto">
+                <Box maxH="min(17.5rem, 50vh)" overflowY="auto">
                   <VStack align="stretch" spacing={1}>
                     {filtered.map((p) => (
                       <Checkbox
@@ -333,21 +345,22 @@ export default function MemoryCleanupProPage() {
                         size="sm"
                         isChecked={p.is_self || selected.includes(p.pid)}
                         isDisabled={p.is_self}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          if (p.is_self) return; // 自身总是被清理，不进入勾选集合（防重复计数）
                           setSelected((prev) =>
                             e.target.checked ? [...prev, p.pid] : prev.filter((id) => id !== p.pid)
-                          )
-                        }
+                          );
+                        }}
                       >
                         <HStack spacing={2}>
-                          <Text fontSize="sm" color={mainTextColor} noOfLines={1} maxW="240px">
+                          <Text fontSize="sm" color={mainTextColor} noOfLines={1} maxW="min(15rem, 100%)">
                             {p.name}
                           </Text>
                           <Text fontSize="xs" color={subColor} style={{ fontVariantNumeric: "tabular-nums" }}>
                             PID {p.pid} · {fmtMb(p.memory_mb)}
                           </Text>
                           {p.is_self && (
-                            <Badge fontSize="10px" colorScheme="blue">
+                            <Badge fontSize="0.625rem" colorScheme="blue">
                               {t("memoryCleanupPro.selfBadge")}
                             </Badge>
                           )}

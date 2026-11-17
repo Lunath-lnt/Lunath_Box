@@ -640,8 +640,6 @@ fn start_rebuild(app: &tauri::AppHandle, reason: &str) {
 /// checkpoint 先落盘位置与日志；熔断条件：本进程已重启过 MAX_RESTARTS 次，
 /// 或距上次自重启不足 RESTART_MIN_INTERVAL_MS（防止"一启动就崩"变成重启循环）。
 fn start_restart(app: &tauri::AppHandle, reason: &str) {
-    use log::Log as _;
-
     RECOVERY_LEVEL.store(3, Ordering::SeqCst);
     RECOVERY_ACTIONS.fetch_add(1, Ordering::SeqCst);
 

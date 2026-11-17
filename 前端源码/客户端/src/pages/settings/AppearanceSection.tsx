@@ -63,8 +63,8 @@ function ThemeColorSettings() {
               {PRESET_COLORS.map((preset) => (
                 <Tooltip key={preset.value} label={t(preset.labelKey)}>
                   <Box
-                    w="32px"
-                    h="32px"
+                    w="2rem"
+                    h="2rem"
                     borderRadius="lg"
                     bg={preset.value}
                     cursor="pointer"
@@ -105,6 +105,11 @@ function ThemeColorSettings() {
 }
 
 function AppearanceSettings() {
+  const bgValue3 = useColorModeValue("gray.200", "#222222");
+  const bgValue2 = useColorModeValue("gray.200", "#222222");
+  const bgValue = useColorModeValue("gray.200", "gray.700");
+  const borderColorValue2 = useColorModeValue("rgba(0,0,0,0.08)", "rgba(255,255,255,0.08)");
+  const borderColorValue = useColorModeValue("rgba(0,0,0,0.08)", "rgba(255,255,255,0.08)");
   const { t } = useTranslation();
   const { getActiveColor } = useThemeColor();
   const { font, setFont, fontOptions, importCustomFont, removeCustomFont, importing } = useFont();
@@ -439,7 +444,7 @@ function AppearanceSettings() {
               value={themeMode}
               onChange={handleThemeChange}
               options={themeOptions}
-              width="140px"
+              width="min(8.75rem, 100%)"
             />
           </HStack>
         </LiquidGlassCard>
@@ -481,10 +486,10 @@ function AppearanceSettings() {
               >
                 <HStack spacing={1.5} mb={2}>
                   {meta.swatch.map((c) => (
-                    <Box key={c} boxSize="14px" borderRadius="4px" bg={c} border="1px solid" borderColor={cardBorder} />
+                    <Box key={c} boxSize="0.875rem" borderRadius="0.25rem" bg={c} border="1px solid" borderColor={cardBorder} />
                   ))}
                   {isActive && (
-                    <Text fontSize="11px" color={getActiveColor()} fontWeight="semibold" ml="auto">
+                    <Text fontSize="0.6875rem" color={getActiveColor()} fontWeight="semibold" ml="auto">
                       {t("settings.appearanceSettings.uiStyleCurrent")}
                     </Text>
                   )}
@@ -526,7 +531,7 @@ function AppearanceSettings() {
                   {t("settings.appearanceSettings.motionDesc")}
                 </Text>
               </Box>
-              <CustomSelect value={motionLevel} onChange={changeMotionLevel} options={motionOptions} width="140px" />
+              <CustomSelect value={motionLevel} onChange={changeMotionLevel} options={motionOptions} width="min(8.75rem, 100%)" />
             </HStack>
             <Divider />
             {/* 性能自适应（默认开）：设备吃力时自动往下调，用户手动挑过档位就永久不再自动改 */}
@@ -558,7 +563,7 @@ function AppearanceSettings() {
                   {t("settings.appearanceSettings.shadowDesc")}
                 </Text>
               </Box>
-              <CustomSelect value={shadowLevel} onChange={changeShadowLevel} options={shadowOptions} width="140px" />
+              <CustomSelect value={shadowLevel} onChange={changeShadowLevel} options={shadowOptions} width="min(8.75rem, 100%)" />
             </HStack>
             <Divider />
             <HStack justify="space-between" py={2}>
@@ -570,7 +575,7 @@ function AppearanceSettings() {
                   {t("settings.appearanceSettings.fontSizeDesc")}
                 </Text>
               </Box>
-              <CustomSelect value={fontSizeLevel} onChange={changeFontSizeLevel} options={fontSizeOptions} width="140px" />
+              <CustomSelect value={fontSizeLevel} onChange={changeFontSizeLevel} options={fontSizeOptions} width="min(8.75rem, 100%)" />
             </HStack>
             <Divider />
             <HStack justify="space-between" py={2}>
@@ -582,7 +587,7 @@ function AppearanceSettings() {
                   {t("settings.appearanceSettings.fontWeightDesc")}
                 </Text>
               </Box>
-              <CustomSelect value={fontWeightLevel} onChange={changeFontWeightLevel} options={fontWeightOptions} width="140px" />
+              <CustomSelect value={fontWeightLevel} onChange={changeFontWeightLevel} options={fontWeightOptions} width="min(8.75rem, 100%)" />
             </HStack>
             <Divider />
             <HStack justify="space-between" py={2}>
@@ -594,7 +599,7 @@ function AppearanceSettings() {
                   {t("settings.appearanceSettings.gridColumnsDesc")}
                 </Text>
               </Box>
-              <CustomSelect value={gridColumnsSetting} onChange={changeGridColumns} options={gridColumnsOptions} width="140px" />
+              <CustomSelect value={gridColumnsSetting} onChange={changeGridColumns} options={gridColumnsOptions} width="min(8.75rem, 100%)" />
             </HStack>
             <Divider />
             <HStack justify="flex-end" py={2}>
@@ -635,7 +640,7 @@ function AppearanceSettings() {
                   value: opt.value,
                   label: opt.label,
                 }))}
-                width="180px"
+                width="min(11.25rem, 100%)"
               />
             </HStack>
             <Divider />
@@ -676,8 +681,8 @@ function AppearanceSettings() {
                     <HStack spacing={2}>
                       <Tooltip label={t("settings.appearanceSettings.removeFont")}>
                         <Box
-                          w="24px"
-                          h="24px"
+                          w="1.5rem"
+                          h="1.5rem"
                           borderRadius="md"
                           display="flex"
                           alignItems="center"
@@ -792,7 +797,7 @@ function AppearanceSettings() {
             />
           </HStack>
           {liquidGlassEnabled && (
-            <Box mt={4} pt={3} borderTop="1px solid" borderColor={useColorModeValue("rgba(0,0,0,0.08)", "rgba(255,255,255,0.08)")}>
+            <Box mt={4} pt={3} borderTop="1px solid" borderColor={borderColorValue}>
               <HStack justify="space-between" mb={2}>
                 <Text fontSize="sm" color={labelColor}>
                   {t("settings.appearanceSettings.liquidGlassModeLabel")}
@@ -800,7 +805,7 @@ function AppearanceSettings() {
                 <CustomSelect
                   value={liquidGlassMode}
                   onChange={(val) => setLiquidGlassMode(val as "normal" | "real")}
-                  width="160px"
+                  width="min(10rem, 100%)"
                   options={[
                     { value: "normal", label: t("settings.appearanceSettings.liquidGlassModeNormal") },
                     { value: "real", label: t("settings.appearanceSettings.liquidGlassModeReal") },
@@ -815,7 +820,7 @@ function AppearanceSettings() {
             </Box>
           )}
           {liquidGlassEnabled && liquidGlassMode === "normal" && (
-            <Box mt={4} pt={3} borderTop="1px solid" borderColor={useColorModeValue("rgba(0,0,0,0.08)", "rgba(255,255,255,0.08)")}>
+            <Box mt={4} pt={3} borderTop="1px solid" borderColor={borderColorValue2}>
               <HStack justify="space-between" mb={2}>
                 <Text fontSize="sm" color={labelColor}>
                   {t("settings.appearanceSettings.liquidGlassBlurLabel")}
@@ -829,7 +834,7 @@ function AppearanceSettings() {
                 step={1}
                 onChange={(val) => setLiquidGlassBlur(val)}
               >
-                <SliderTrack bg={useColorModeValue("gray.200", "gray.700")}>
+                <SliderTrack bg={bgValue}>
                   <SliderFilledTrack bg={getActiveColor()} />
                 </SliderTrack>
                 <SliderThumb />
@@ -1036,8 +1041,8 @@ function AppearanceSettings() {
                         <Box
                           key={preset.id}
                           position="relative"
-                          w="160px"
-                          h="90px"
+                          w="clamp(9rem, 14vw, 10rem)"
+                          aspectRatio="16 / 9"
                           borderRadius="lg"
                           overflow="hidden"
                           border="2px solid"
@@ -1087,8 +1092,8 @@ function AppearanceSettings() {
                       <Box
                         key={index}
                         position="relative"
-                        w="160px"
-                        h="90px"
+                        w="clamp(9rem, 14vw, 10rem)"
+                        aspectRatio="16 / 9"
                         borderRadius="lg"
                         overflow="hidden"
                         border="2px solid"
@@ -1163,7 +1168,7 @@ function AppearanceSettings() {
                             justify="center"
                             cursor="pointer"
                             onClick={handleAddClick}
-                            _hover={{ bg: useColorModeValue("gray.200", "#222222") }}
+                            _hover={{ bg: bgValue2 }}
                             transition="all 0.2s"
                           >
                             <LuUpload size={18} color={subLabelColor} />
@@ -1185,8 +1190,8 @@ function AppearanceSettings() {
                   <HStack spacing={2} justify="flex-end">
                     <Box
                       position="relative"
-                      w="160px"
-                      h="90px"
+                      w="clamp(9rem, 14vw, 10rem)"
+                      aspectRatio="16 / 9"
                       borderRadius="lg"
                       overflow="hidden"
                       border="2px solid"
@@ -1229,7 +1234,7 @@ function AppearanceSettings() {
                           justify="center"
                           cursor="pointer"
                           onClick={handleVideoAddClick}
-                          _hover={{ bg: useColorModeValue("gray.200", "#222222") }}
+                          _hover={{ bg: bgValue3 }}
                           transition="all 0.2s"
                           flexDirection="column"
                           gap={1}
@@ -1249,8 +1254,8 @@ function AppearanceSettings() {
                     <LiquidGlassCard px={4} py={3}>
                       <HStack spacing={3}>
                         <Box
-                          w="160px"
-                          h="90px"
+                          w="clamp(9rem, 14vw, 10rem)"
+                          aspectRatio="16 / 9"
                           borderRadius="lg"
                           overflow="hidden"
                           flexShrink={0}

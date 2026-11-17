@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-use std::time::Duration;
 
 /// 「官方推荐」条目（管理端 recommendations.json 下发，App 工具页官方推荐板块渲染）
 #[derive(Debug, Clone, Serialize, Deserialize)]

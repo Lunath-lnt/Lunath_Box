@@ -33,11 +33,11 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
         position="fixed"
         top="0"
         left="0"
-        bottom="26px"
-        w="236px"
+        bottom="1.625rem"
+        w="clamp(13rem, 18vw, 14.75rem)"
         direction="column"
         px={3}
-        pt="56px"
+        pt="3.5rem"
         pb={4}
         overflowY="auto"
         bg={s.dark ? "rgba(10,14,18,0.86)" : "rgba(248,250,252,0.9)"}
@@ -48,7 +48,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
         className="lunath-console-nav"
         sx={{ scrollbarWidth: "none" }}
       >
-        <Text fontFamily={MONO} fontSize="11px" letterSpacing="0.16em" color={s.accent} mb={1}>
+        <Text fontFamily={MONO} fontSize="0.6875rem" letterSpacing="0.16em" color={s.accent} mb={1}>
           LUNATH//CONSOLE
         </Text>
         <Box h="1px" bg={s.border} mb={4} />
@@ -60,7 +60,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
             <Box key={group} mb={5}>
               <Text
                 fontFamily={MONO}
-                fontSize="10px"
+                fontSize="0.625rem"
                 letterSpacing="0.14em"
                 color={s.muted}
                 mb={1.5}
@@ -74,7 +74,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
                     <Flex
                       align="center"
                       gap={2.5}
-                      h="30px"
+                      h="1.875rem"
                       pl={2}
                       borderLeft="2px solid"
                       borderColor={isActive ? s.accent : "transparent"}
@@ -92,7 +92,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
                       <Box display="flex" opacity={isActive ? 1 : 0.7}>
                         <NavGlyph item={item} size={15} />
                       </Box>
-                      <Text fontFamily={MONO} fontSize="12.5px" letterSpacing="0.02em">
+                      <Text fontFamily={MONO} fontSize="0.78125rem" letterSpacing="0.02em">
                         {item.shortLabel}
                       </Text>
                     </Flex>
@@ -104,7 +104,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
         })}
       </Flex>
 
-      <ContentFrame paddingTop="48px" paddingBottom="44px" paddingLeft="260px" paddingRight="28px">
+      <ContentFrame paddingTop="3rem" paddingBottom="2.75rem" paddingLeft="calc(clamp(13rem, 18vw, 14.75rem) + 1.5rem)" paddingRight="1.75rem">
         {children}
       </ContentFrame>
 
@@ -113,13 +113,13 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
         bottom="0"
         left="0"
         right="0"
-        h="26px"
+        h="1.625rem"
         align="center"
         gap={4}
         px={3}
-        pl="248px"
+        pl="calc(clamp(13rem, 18vw, 14.75rem) + 0.75rem)"
         fontFamily={MONO}
-        fontSize="11px"
+        fontSize="0.6875rem"
         color={s.muted}
         bg={s.dark ? "rgba(10,14,18,0.9)" : "rgba(248,250,252,0.92)"}
         borderTop="1px solid"

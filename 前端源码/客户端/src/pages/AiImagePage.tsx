@@ -270,7 +270,7 @@ export default function AiImagePage() {
 
         <HStack align="start" spacing={4} flex={1} wrap="wrap" style={{ alignItems: "flex-start" }}>
           {/* 左：提示词库（内置兜底 + 管理端下发覆盖） */}
-          <LiquidGlassCard p={4} flex="1 1 320px" minW="280px">
+          <LiquidGlassCard p={4} flex="1 1 320px" minW="min(17.5rem, 100%)">
             <VStack align="stretch" spacing={3}>
               <HStack justify="space-between">
                 <Text fontSize="sm" fontWeight="semibold" color={labelColor}>
@@ -305,7 +305,7 @@ export default function AiImagePage() {
               <Text fontSize="xs" color={subColor}>
                 {category.desc}
               </Text>
-              <VStack align="stretch" spacing={1} maxH="320px" overflowY="auto">
+              <VStack align="stretch" spacing={1} maxH="min(20rem, 60vh)" overflowY="auto">
                 {(category.items || []).map((item) => (
                   <Box
                     key={item.id}
@@ -337,7 +337,7 @@ export default function AiImagePage() {
           </LiquidGlassCard>
 
           {/* 右：编辑与出图 */}
-          <VStack align="stretch" spacing={4} flex="1 1 380px" minW="320px">
+          <VStack align="stretch" spacing={4} flex="1 1 380px" minW="min(20rem, 100%)">
             <LiquidGlassCard p={4}>
               <VStack align="stretch" spacing={3}>
                 <HStack justify="space-between">
@@ -354,7 +354,7 @@ export default function AiImagePage() {
                     editedRef.current = true;
                     setPrompt(e.target.value);
                   }}
-                  minH="150px"
+                  minH="9.375rem"
                   fontSize="sm"
                   borderColor="rgba(128,128,128,0.28)"
                 />
@@ -385,7 +385,7 @@ export default function AiImagePage() {
                         setSize(v);
                       }}
                       options={AGNES_SIZES.map((s) => ({ value: s, label: AGNES_SIZE_LABELS[s] || s }))}
-                      width="130px"
+                      width="min(8.125rem, 100%)"
                     />
                   </Box>
                   <Box>
@@ -399,7 +399,7 @@ export default function AiImagePage() {
                         setRatio(v);
                       }}
                       options={AGNES_RATIOS.map((r) => ({ value: r, label: AGNES_RATIO_LABELS[r] || r }))}
-                      width="130px"
+                      width="min(8.125rem, 100%)"
                     />
                   </Box>
                   <Box>
@@ -413,7 +413,7 @@ export default function AiImagePage() {
                         setModel(v);
                       }}
                       options={models.map((m) => ({ value: m, label: m }))}
-                      width="210px"
+                      width="min(13.125rem, 100%)"
                     />
                   </Box>
                 </HStack>
@@ -424,7 +424,7 @@ export default function AiImagePage() {
                     isLoading={busy}
                     isDisabled={!enabled}
                     loadingText={t("aiImage.generating")}
-                    minW="150px"
+                    minW="min(9.375rem, 100%)"
                   >
                     <HStack spacing={2}>
                       <Sparkles size={16} />
@@ -457,7 +457,7 @@ export default function AiImagePage() {
               </VStack>
             </LiquidGlassCard>
 
-            <LiquidGlassCard p={4} minH="260px">
+            <LiquidGlassCard p={4} minH="16.25rem">
               {busy && (
                 <VStack spacing={3} py={8}>
                   <Spinner size="lg" color={activeColor} />
@@ -474,7 +474,7 @@ export default function AiImagePage() {
                     borderRadius="md"
                     w="100%"
                     fit="contain"
-                    maxH="420px"
+                    maxH="min(26.25rem, 70vh)"
                   />
                   <HStack spacing={4} wrap="wrap">
                     <Text fontSize="xs" color={subColor}>

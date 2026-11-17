@@ -894,7 +894,7 @@ export default function StartupProcessOptimizePage() {
       try {
         const r = await invoke<{ success: boolean; message: string }>("optimize_game_priority", { gameId: id });
         toast({ title: r.message, status: r.success ? "success" : "info", duration: 2000 });
-      } catch (e: any) {
+      } catch (e) {
         toast({ title: String(e), status: "error", duration: 2000 });
       } finally {
         runBusy(id, "priority", false);
@@ -909,7 +909,7 @@ export default function StartupProcessOptimizePage() {
       try {
         const r = await invoke<{ success: boolean; message: string }>("optimize_game_affinity", { gameId: id, mask: null });
         toast({ title: r.message, status: r.success ? "success" : "info", duration: 2000 });
-      } catch (e: any) {
+      } catch (e) {
         toast({ title: String(e), status: "error", duration: 2000 });
       } finally {
         runBusy(id, "affinity", false);
@@ -924,7 +924,7 @@ export default function StartupProcessOptimizePage() {
       try {
         const r = await invoke<{ success: boolean; message: string }>("apply_game_ifeo", { gameId: id });
         toast({ title: r.message, status: r.success ? "success" : "info", duration: 2000 });
-      } catch (e: any) {
+      } catch (e) {
         toast({ title: String(e), status: "error", duration: 2000 });
       } finally {
         runBusy(id, "ifeo", false);
@@ -939,7 +939,7 @@ export default function StartupProcessOptimizePage() {
       try {
         const r = await invoke<{ success: boolean; message: string }>("restore_game_ifeo", { gameId: id });
         toast({ title: r.message, status: r.success ? "success" : "info", duration: 2000 });
-      } catch (e: any) {
+      } catch (e) {
         toast({ title: String(e), status: "error", duration: 2000 });
       } finally {
         runBusy(id, "ifeoRestore", false);
@@ -962,7 +962,7 @@ export default function StartupProcessOptimizePage() {
           status: ok ? "success" : "warning",
           duration: 2000,
         });
-      } catch (e: any) {
+      } catch (e) {
         toast({ title: String(e), status: "error", duration: 2000 });
       }
     },
@@ -976,7 +976,7 @@ export default function StartupProcessOptimizePage() {
       try {
         await invoke("restore_startup_optimize_now", { id: entry.startup_id });
         toast({ title: `已还原 ${entry.name}`, status: "success", duration: 2000 });
-      } catch (e: any) {
+      } catch (e) {
         toast({ title: String(e), status: "error", duration: 2000 });
       }
     },
@@ -993,7 +993,7 @@ export default function StartupProcessOptimizePage() {
       try {
         await invoke("launch_startup_entry", { id: entry.startup_id });
         toast({ title: `已启动 ${entry.name}，3 秒内自动应用优化`, status: "success", duration: 2500 });
-      } catch (e: any) {
+      } catch (e) {
         toast({ title: String(e), status: "error", duration: 3000 });
       } finally {
         runBusy(entry.id, "launch", false);
@@ -1065,7 +1065,7 @@ export default function StartupProcessOptimizePage() {
       };
       await persist([...entries, newEntry]);
       toast({ title: t("gameProcessOptimize.gameAdded"), status: "success", duration: 1500 });
-    } catch (e: any) {
+    } catch (e) {
       toast({ title: String(e), status: "error", duration: 2000 });
     }
   }, [entries, persist, toast, t, isDuplicate]);
@@ -1076,7 +1076,7 @@ export default function StartupProcessOptimizePage() {
       setProcesses(list);
       ensureIcons(list.map((p) => p.exe_path));
       onProcOpen();
-    } catch (e: any) {
+    } catch (e) {
       toast({ title: String(e), status: "error", duration: 2000 });
     }
   }, [onProcOpen, toast, ensureIcons]);
@@ -1114,7 +1114,7 @@ export default function StartupProcessOptimizePage() {
       const status = await invoke<FilterStatus>("get_game_filter_status");
       setFilterGames(status.games || []);
       onFilterOpen();
-    } catch (e: any) {
+    } catch (e) {
       toast({ title: String(e), status: "error", duration: 2000 });
     }
   }, [onFilterOpen, toast]);

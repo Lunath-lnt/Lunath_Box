@@ -57,11 +57,7 @@ pub async fn optimize_memory() -> Result<OptimizationResult, String> {
         });
 
         let after = get_memory_info();
-        let freed = if after.available > before.available {
-            after.available - before.available
-        } else {
-            0
-        };
+        let freed = after.available.saturating_sub(before.available);
 
         Ok(OptimizationResult {
             success: true,
@@ -98,7 +94,7 @@ pub async fn kill_wallpaper_engine() -> Result<ProcessKillResult, String> {
 
         for name in process_names {
             let result = Command::new("powershell")
-                .args(&[
+                .args([
                     "-NoProfile",
                     "-ExecutionPolicy",
                     "Bypass",

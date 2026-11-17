@@ -290,7 +290,7 @@ pub(crate) fn run_powercfg(args: &[&str]) -> std::io::Result<std::process::Outpu
     let powercfg_args = args.join(" ");
     let full_cmd = format!("chcp 65001 >nul && powercfg {}", powercfg_args);
     Command::new("cmd")
-        .args(&["/C", &full_cmd])
+        .args(["/C", &full_cmd])
         .creation_flags(CREATE_NO_WINDOW)
         .output()
 }

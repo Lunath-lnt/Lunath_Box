@@ -162,7 +162,7 @@ pub async fn get_random_image(
             // 额度」。访客额度同样出图（实测 200 + image/jpeg），所以这里丢掉密钥再走一次，
             // 而不是把 INVALID_API_KEY 直接抛给界面——否则用户没换密钥之前整个功能都是死的。
             Ok(resp)
-                if matches!(resp.status().as_u16(), 401 | 402 | 403)
+                if matches!(resp.status().as_u16(), 401..=403)
                     && key.is_some()
                     && attempt < MAX_TRANSIENT_RETRIES =>
             {
@@ -227,7 +227,7 @@ pub async fn get_random_image(
         let mut msg = body.trim().to_string();
         if msg.len() > 200 {
             msg.truncate(200);
-            msg.push_str("…");
+            msg.push('…');
         }
         (status.to_string(), msg)
     };

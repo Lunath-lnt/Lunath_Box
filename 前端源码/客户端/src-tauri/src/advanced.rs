@@ -153,7 +153,7 @@ pub async fn clear_cache(app: tauri::AppHandle) -> Result<u64, String> {
         if covers_dir.as_deref().map(|c| p.starts_with(c)).unwrap_or(false) {
             continue; // 跳过受保护的封面缓存
         }
-        if protected_files.iter().any(|f| *f == p) {
+        if protected_files.contains(&p) {
             continue; // 跳过受保护的登录态文件（Cookie / 个人信息缓存）
         }
         let size = if p.is_dir() { get_dir_size(&p) } else { 0 };

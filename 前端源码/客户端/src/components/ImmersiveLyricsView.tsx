@@ -88,7 +88,7 @@ function splitIntoLines(text: string): string[] {
   // 多句：贪心分两行，尽量均衡（第二行承接剩余所有句子）
   const totalLen = t.replace(/\s/g, "").length;
   const half = totalLen / 2;
-  let line1: string[] = [];
+  const line1: string[] = [];
   let acc = 0;
   for (const s of sentences) {
     const sz = s.replace(/\s/g, "").length;
@@ -258,7 +258,7 @@ function ImmersiveLyricsViewInner({
     }, EXIT_MS);
 
     startEnter(activeIndex);
-  }, [activeIndex]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activeIndex]);  
 
   // ── 颜色与字号派生 ──
   const isLightText = coverColor.isLight;

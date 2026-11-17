@@ -82,7 +82,7 @@ function MarqueeText({ text, color }: { text: string; color: string }) {
   }, [shouldScroll]);
 
   return (
-    <Box ref={containerRef} flex={1} overflow="hidden" position="relative" h="20px" display="flex" alignItems="center">
+    <Box ref={containerRef} flex={1} overflow="hidden" position="relative" h="1.25rem" display="flex" alignItems="center">
       {/* 隐藏的完整文本，仅用于测量真实宽度（不受 noOfLines 影响） */}
       <Text
         as="span"
@@ -578,7 +578,7 @@ export default function GameLauncher() {
         left={0}
         top={0}
         bottom={0}
-        w="5px"
+        w="0.3125rem"
         cursor="col-resize"
         zIndex={20}
         transition="background 0.15s"
@@ -592,7 +592,7 @@ export default function GameLauncher() {
         left={0}
         top={0}
         right={0}
-        h="5px"
+        h="0.3125rem"
         cursor="row-resize"
         zIndex={20}
         transition="background 0.15s"
@@ -605,8 +605,8 @@ export default function GameLauncher() {
         position="absolute"
         left={0}
         top={0}
-        w="14px"
-        h="14px"
+        w="0.875rem"
+        h="0.875rem"
         cursor="nwse-resize"
         zIndex={21}
         onMouseDown={onResizeStart("corner")}
@@ -616,8 +616,8 @@ export default function GameLauncher() {
           position="absolute"
           left="2px"
           top="2px"
-          w="8px"
-          h="8px"
+          w="0.5rem"
+          h="0.5rem"
           borderLeft="2px solid"
           borderTop="2px solid"
           borderColor={cornerColor}

@@ -74,7 +74,7 @@ fn detect_and_optimize_ace_processes() -> Vec<String> {
     let mut system = System::new();
     system.refresh_processes();
 
-    for (_, process) in system.processes() {
+    for process in system.processes().values() {
         let name = process.name().to_string();
         let name_lower = name.to_lowercase();
 
@@ -265,12 +265,11 @@ pub async fn boost_delta_force_priority() -> Result<ProcessOptimizeResult, Strin
     system.refresh_processes();
 
     let mut boosted = false;
-    for (_, process) in system.processes() {
-        if process.name().eq_ignore_ascii_case(target) {
-            if set_process_realtime_priority(process.pid().as_u32()) {
+    for process in system.processes().values() {
+        if process.name().eq_ignore_ascii_case(target)
+            && set_process_realtime_priority(process.pid().as_u32()) {
                 boosted = true;
             }
-        }
     }
 
     if boosted {
@@ -326,7 +325,7 @@ pub async fn boost_delta_force_affinity() -> Result<PriorityResult, String> {
 
     let mut found = false;
     let mut applied = false;
-    for (_, process) in system.processes() {
+    for process in system.processes().values() {
         if process.name().eq_ignore_ascii_case(target) {
             found = true;
             if set_process_affinity(process.pid().as_u32(), mask) {
@@ -393,7 +392,7 @@ pub async fn limit_ace_priority() -> Result<AcePartialResult, String> {
     let mut system = System::new();
     system.refresh_processes();
 
-    for (_, process) in system.processes() {
+    for process in system.processes().values() {
         let name = process.name().to_string();
         let name_lower = name.to_lowercase();
         if ACE_PROCESS_NAMES.iter().any(|n| n.to_lowercase() == name_lower) {
@@ -443,7 +442,7 @@ fn restrict_ace_affinity_impl(mask: u64, ok_template: &str) -> Result<AcePartial
     let mut system = System::new();
     system.refresh_processes();
 
-    for (_, process) in system.processes() {
+    for process in system.processes().values() {
         let name = process.name().to_string();
         let name_lower = name.to_lowercase();
         if ACE_PROCESS_NAMES.iter().any(|n| n.to_lowercase() == name_lower) {
@@ -560,7 +559,7 @@ pub async fn boost_delta_force_affinity_with_mask(mask: u64) -> Result<PriorityR
 
     let mut found = false;
     let mut applied = false;
-    for (_, process) in system.processes() {
+    for process in system.processes().values() {
         if process.name().eq_ignore_ascii_case(target) {
             found = true;
             if set_process_affinity(process.pid().as_u32(), mask) {
@@ -605,18 +604,17 @@ pub async fn optimize_all_game_processes() -> Result<AllGameOptimizeResult, Stri
 
     // 1) DeltaForce: 提升优先级为 RealTime
     let mut delta_boosted = false;
-    for (_, process) in system.processes() {
-        if process.name().eq_ignore_ascii_case(delta_target) {
-            if set_process_realtime_priority(process.pid().as_u32()) {
+    for process in system.processes().values() {
+        if process.name().eq_ignore_ascii_case(delta_target)
+            && set_process_realtime_priority(process.pid().as_u32()) {
                 delta_boosted = true;
             }
-        }
     }
 
     // 2) ACE: 优先级降为 Idle + 限制亲和性为 CPU0
     let mut ace_found: u32 = 0;
     let mut ace_count: u32 = 0;
-    for (_, process) in system.processes() {
+    for process in system.processes().values() {
         let name = process.name().to_string();
         let name_lower = name.to_lowercase();
         if ACE_PROCESS_NAMES.iter().any(|n| n.to_lowercase() == name_lower) {

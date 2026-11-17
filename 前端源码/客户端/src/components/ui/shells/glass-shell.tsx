@@ -37,15 +37,15 @@ export function GlassShell({ children }: { children: ReactNode }) {
            短窗口里 10 颗 60px 胶囊放不下，index.css 的 .lunath-glass-nav
            媒体查询会把胶囊收到 58px、间距 12px，和这里的 padding 一起保证
            默认窗口首屏能完整看到「首页」和「设置」。 */
-        top="56px"
-        bottom="14px"
-        pt="10px"
-        pb="10px"
-        left="2px"
-        w="94px"
+        top="3.5rem"
+        bottom="0.875rem"
+        pt="0.625rem"
+        pb="0.625rem"
+        left="0.125rem"
+        w="clamp(5.25rem, 7.5vw, 5.875rem)"
         display="flex"
         flexDirection="column"
-        gap="14px"
+        gap="0.875rem"
         overflowY="auto"
         overflowX="hidden"
         zIndex={997}
@@ -72,12 +72,12 @@ export function GlassShell({ children }: { children: ReactNode }) {
               <Flex
                 as="span"
                 w="100%"
-                h="60px"
+                h="3.75rem"
                 direction="column"
                 align="center"
                 justify="center"
-                gap="3px"
-                borderRadius="20px"
+                gap="0.1875rem"
+                borderRadius="1.25rem"
                 border="1px solid"
                 borderColor={
                   isActive
@@ -117,17 +117,17 @@ export function GlassShell({ children }: { children: ReactNode }) {
                   flexShrink={0}
                   lineHeight={0}
                   opacity={isActive ? 1 : 0.85}
-                  sx={{ "& img": { width: "20px", height: "20px", objectFit: "contain" } }}
+                  sx={{ "& img": { width: "1.25rem", height: "1.25rem", objectFit: "contain" } }}
                 >
                   <NavGlyph item={item} size={20} />
                 </Box>
                 <Text
-                  fontSize="11px"
+                  fontSize="0.6875rem"
                   fontWeight={isActive ? 600 : 500}
                   letterSpacing="0.01em"
                   whiteSpace="nowrap"
                   lineHeight="1.1"
-                  maxW="88px"
+                  maxW="min(5.5rem, 100%)"
                   overflow="hidden"
                   textOverflow="ellipsis"
                 >
@@ -140,11 +140,11 @@ export function GlassShell({ children }: { children: ReactNode }) {
       </Box>
 
       <ContentFrame
-        paddingTop="60px"
-        paddingBottom="36px"
-        paddingLeft="118px"
-        paddingRight="30px"
-        maxWidth="1560px"
+        paddingTop="3.75rem"
+        paddingBottom="2.25rem"
+        paddingLeft="calc(clamp(5.25rem, 7.5vw, 5.875rem) + 1.5rem)"
+        paddingRight="1.875rem"
+        maxWidth="min(97.5rem, 100%)"
       >
         {children}
       </ContentFrame>

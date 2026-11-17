@@ -17,7 +17,7 @@ pub fn ensure_sensor_monitor_window(
     let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App("sensor-monitor".into()))
         .title("LunathBox 传感器监控")
         // 与其它窗口保持一致的 WebView2 参数（禁用 Chromium 自动媒体会话，避免与 smtc.rs 会话重复）
-        .additional_browser_args("--disable-features=MediaSessionService,HardwareMediaKeyHandling,msWebOOUI,msPdfOOUI,msSmartScreenProtection,msEdgeAutofill,msEdgeShopping,msEdgeWallet --autoplay-policy=no-user-gesture-required --disable-background-networking --disable-client-side-phishing-detection --disable-component-update --disable-default-apps --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-extensions --disable-sync")
+        .additional_browser_args(crate::WEBVIEW_BROWSER_ARGS)
         .inner_size(1000.0, 700.0)
         .min_inner_size(600.0, 400.0)
         .resizable(true)
@@ -64,7 +64,7 @@ pub async fn open_sensor_monitor(app_handle: AppHandle) -> Result<(), String> {
 /// 使用 spawn_blocking 避免阻塞 Tauri 异步运行时
 #[tauri::command]
 pub async fn get_all_sensors() -> Result<SensorsResponse, String> {
-    match tauri::async_runtime::spawn_blocking(|| read_lhm_sensors()).await {
+    match tauri::async_runtime::spawn_blocking(read_lhm_sensors).await {
         Ok(result) => result,
         Err(e) => Err(format!("传感器查询任务失败: {}", e)),
     }

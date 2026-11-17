@@ -28,7 +28,7 @@ import {
   LuShieldCheck,
   LuCopy,
 } from "react-icons/lu";
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
@@ -59,7 +59,7 @@ import { APP_VERSION } from "@/lib/app-version";
 /** 浏览器授权状态（Rust extension_policy::extension_policy_status） */
 interface ExtensionPolicyStatus {
   extension_id: string;
-  policies: { browser: string; allowlisted: boolean; registered: boolean }[];
+  policies: { browser: string; allowlisted: boolean; forcelisted: boolean; registered: boolean }[];
   browsers: { browser: string; profile: string; installed: boolean; enabled: boolean; version: string }[];
 }
 
@@ -394,8 +394,8 @@ function ExtensionSettings() {
       <LiquidGlassCard p={5} boxShadow="sm" mb={4}>
         <HStack spacing={3} align="center" mb={4}>
           <Box
-            w="8px"
-            h="8px"
+            w="0.5rem"
+            h="0.5rem"
             borderRadius="full"
             bg={stateColor.fg}
             flexShrink={0}
@@ -443,7 +443,7 @@ function ExtensionSettings() {
                     await invoke("bridge_set_port", { port });
                     setBridgePort(port);
                     toast({ title: `已保存：重启应用后生效（新端口 ${port}）`, status: "success", duration: 3200, isClosable: true });
-                  } catch (e: any) {
+                  } catch (e) {
                     toast({ title: String(e || "保存失败"), status: "error", duration: 2600, isClosable: true });
                   } finally {
                     setPortSaving(false);
@@ -459,7 +459,7 @@ function ExtensionSettings() {
               并发分段（0 = 自动）
             </Text>
             <CustomSelect
-              width="120px"
+              width="min(7.5rem, 100%)"
               value={String(threadValue)}
               options={ACCEL_THREAD_OPTIONS.map((v) => ({
                 value: String(v),
@@ -472,7 +472,6 @@ function ExtensionSettings() {
               }}
             />
           </HStack>
-          <Box h="1px" bg={hairline} />
           <Box h="1px" bg={hairline} />
           <InfoRow
             label={t("settings.extensionSettings.desktopVersion")}
@@ -532,7 +531,7 @@ function ExtensionSettings() {
           <Text fontSize="sm" fontWeight="bold" color={labelColor}>
             {t("settings.extensionSettings.policyTitle")}
           </Text>
-          {policy && policy.policies.some((p) => p.allowlisted) && (
+          {policy && policy.policies.some((p) => p.allowlisted && p.forcelisted) && (
             <Badge bg="rgba(56,161,105,0.14)" color="#38a169" borderRadius="md" px={2} py={0.5} fontSize="xs">
               {t("settings.extensionSettings.policyOk")}
             </Badge>
@@ -554,7 +553,7 @@ function ExtensionSettings() {
           >
             {policyFixing
               ? t("settings.extensionSettings.policyFixing")
-              : policy?.policies.length && policy.policies.every((p) => p.allowlisted)
+              : policy?.policies.length && policy.policies.every((p) => p.allowlisted && p.forcelisted)
                 ? t("settings.extensionSettings.policyRewrite")
                 : t("settings.extensionSettings.policyFix")}
           </LiquidGlassButton>
@@ -563,12 +562,18 @@ function ExtensionSettings() {
         <VStack spacing={3} align="stretch">
           {policy && policy.policies.length > 0 ? (
             policy.policies.map((p) => (
-              <InfoRow
-                key={p.browser}
-                label={`${t("settings.extensionSettings.policyAllowlist")} · ${p.browser}`}
-                value={p.allowlisted ? t("settings.extensionSettings.policyAllowed") : t("settings.extensionSettings.policyMissing")}
-                valueColor={p.allowlisted ? "#38a169" : "#d69e2e"}
-              />
+              <Fragment key={p.browser}>
+                <InfoRow
+                  label={`${t("settings.extensionSettings.policyForcelist")} · ${p.browser}`}
+                  value={p.forcelisted ? t("settings.extensionSettings.policyAllowed") : t("settings.extensionSettings.policyMissing")}
+                  valueColor={p.forcelisted ? "#38a169" : "#d69e2e"}
+                />
+                <InfoRow
+                  label={`${t("settings.extensionSettings.policyAllowlist")} · ${p.browser}`}
+                  value={p.allowlisted ? t("settings.extensionSettings.policyAllowed") : t("settings.extensionSettings.policyMissing")}
+                  valueColor={p.allowlisted ? "#38a169" : "#d69e2e"}
+                />
+              </Fragment>
             ))
           ) : (
             <InfoRow
@@ -601,6 +606,12 @@ function ExtensionSettings() {
             <LuTriangleAlert size={14} color="#d69e2e" style={{ marginTop: 2 }} />
             <Text fontSize="sm" color={subLabelColor} lineHeight="1.6">
               {t("settings.extensionSettings.policyHint")}
+            </Text>
+          </HStack>
+          <HStack spacing={2} align="start">
+            <LuShieldCheck size={14} color="#38a169" style={{ marginTop: 2 }} />
+            <Text fontSize="sm" color={subLabelColor} lineHeight="1.6">
+              {t("settings.extensionSettings.policyForcelistHint")}
             </Text>
           </HStack>
           {policy && (
@@ -726,7 +737,7 @@ function ExtensionSettings() {
                 onClick={() => void handleInstall()}
                 leftIcon={<LuPuzzle size={14} />}
               >
-                一键安装到浏览器
+                {t("settings.extensionSettings.installOneClick")}
               </LiquidGlassButton>
             </HStack>
             {!hasUpdate && localVersion && (

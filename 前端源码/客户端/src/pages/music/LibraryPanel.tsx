@@ -124,6 +124,8 @@ export function LibraryPanel({
   memoScrollbarSx,
   downloadQishuiDeps,
 }: LibraryPanelProps) {
+  const bgValue2 = useColorModeValue(`${activeColor}1a`, `${activeColor}26`);
+  const bgValue = useColorModeValue(`${activeColor}1a`, `${activeColor}26`);
   return (
     <LiquidGlassCard p={4} flex={1} display="flex" flexDirection="column" overflow="hidden" minW={0}>
       {leftPanelView === "tracks" ? (
@@ -408,14 +410,14 @@ export function LibraryPanel({
           >
             <HStack spacing={3}>
               <Box
-                w="44px"
-                h="44px"
+                w="2.75rem"
+                h="2.75rem"
                 borderRadius="md"
                 flexShrink={0}
                 display="flex"
                 alignItems="center"
                 justifyContent="center"
-                bg={useColorModeValue(`${activeColor}1a`, `${activeColor}26`)}
+                bg={bgValue}
               >
                 <FileMusic size={22} color={activeColor} />
               </Box>
@@ -444,14 +446,14 @@ export function LibraryPanel({
           >
             <HStack spacing={3}>
               <Box
-                w="44px"
-                h="44px"
+                w="2.75rem"
+                h="2.75rem"
                 borderRadius="md"
                 flexShrink={0}
                 display="flex"
                 alignItems="center"
                 justifyContent="center"
-                bg={useColorModeValue(`${activeColor}1a`, `${activeColor}26`)}
+                bg={bgValue2}
               >
                 <History size={22} color={activeColor} />
               </Box>

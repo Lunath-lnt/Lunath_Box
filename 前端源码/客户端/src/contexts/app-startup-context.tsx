@@ -1117,7 +1117,7 @@ const saveOverlaySettings = async (settings: OverlaySettings) => {
     runStartup();
 
     return () => {};
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, []);
 
   return (

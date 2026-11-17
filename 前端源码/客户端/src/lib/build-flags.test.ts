@@ -9,7 +9,7 @@ async function loadFlag(value: string | undefined) {
   if (value === undefined) {
     vi.stubEnv("VITE_STORE_BUILD", "");
     // 复原成“未定义”而不是空串
-    delete (import.meta as any).env.VITE_STORE_BUILD;
+    delete (import.meta.env as Record<string, unknown>).VITE_STORE_BUILD;
   } else {
     vi.stubEnv("VITE_STORE_BUILD", value);
   }

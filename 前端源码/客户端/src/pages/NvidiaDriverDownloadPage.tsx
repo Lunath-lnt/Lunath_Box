@@ -65,6 +65,19 @@ interface GpuDetection {
 }
 
 export default function NvidiaDriverDownloadPage() {
+  const bgValue3 = useColorModeValue(
+                            "rgba(255,255,255,0.5)",
+                            "rgba(255,255,255,0.12)"
+                          );
+  const bgValue2 = useColorModeValue(
+                          "rgba(255,255,255,0.35)",
+                          "rgba(255,255,255,0.07)"
+                        );
+  const borderColorValue = useColorModeValue(
+                          "rgba(255,255,255,0.5)",
+                          "rgba(255,255,255,0.14)"
+                        );
+  const bgValue = useColorModeValue("red.50", "rgba(239, 68, 68, 0.1)");
   const { t } = useTranslation();
   const navigate = useNavigate();
   const toast = useDynamicIsland("download");
@@ -268,7 +281,7 @@ export default function NvidiaDriverDownloadPage() {
           <Alert
             status="error"
             borderRadius="xl"
-            bg={useColorModeValue("red.50", "rgba(239, 68, 68, 0.1)")}
+            bg={bgValue}
           >
             <AlertIcon />
             <Box>
@@ -332,7 +345,7 @@ export default function NvidiaDriverDownloadPage() {
                   >
                     {t("nvidiaDriverDownload.refresh")}
                   </Button>
-                  <InputGroup maxW="240px">
+                  <InputGroup maxW="min(15rem, 100%)">
                     <InputLeftElement pointerEvents="none">
                       <Search size={14} color={subTextColor} />
                     </InputLeftElement>
@@ -350,7 +363,7 @@ export default function NvidiaDriverDownloadPage() {
 
               {/* 加载中 */}
               {isLoading && (
-                <Flex w="full" justify="center" align="center" minH="150px">
+                <Flex w="full" justify="center" align="center" minH="9.375rem">
                   <VStack spacing={3}>
                     <Spinner size="lg" color={getActiveColor()} />
                     <Text fontSize="xs" color={subTextColor}>
@@ -363,31 +376,22 @@ export default function NvidiaDriverDownloadPage() {
               {/* 驱动列表 */}
               <>
                 {!isLoading && filteredDrivers.length > 0 && (
-                  <VStack spacing={2} align="stretch" w="full" maxH="500px" overflowY="auto">
+                  <VStack spacing={2} align="stretch" w="full" maxH="min(31.25rem, 70vh)" overflowY="auto">
                     {filteredDrivers.map((driver, idx) => (
                       <Box
                         key={driver.version}
                         p={3}
                         borderRadius="lg"
                         borderWidth="1px"
-                        borderColor={useColorModeValue(
-                          "rgba(255,255,255,0.5)",
-                          "rgba(255,255,255,0.14)"
-                        )}
-                        bg={useColorModeValue(
-                          "rgba(255,255,255,0.35)",
-                          "rgba(255,255,255,0.07)"
-                        )}
+                        borderColor={borderColorValue}
+                        bg={bgValue2}
                         sx={{
                           backdropFilter: "blur(14px) saturate(1.3)",
                           WebkitBackdropFilter: "blur(14px) saturate(1.3)",
                         }}
                         _hover={{
                           borderColor: getActiveColor(),
-                          bg: useColorModeValue(
-                            "rgba(255,255,255,0.5)",
-                            "rgba(255,255,255,0.12)"
-                          ),
+                          bg: bgValue3,
                           opacity: 1,
                         }}
                         transition="all 0.2s"
@@ -398,7 +402,7 @@ export default function NvidiaDriverDownloadPage() {
                             fontSize="xs"
                             color={subTextColor}
                             fontFamily="'MiSans', sans-serif"
-                            minW="28px"
+                            minW="1.75rem"
                             textAlign="right"
                           >
                             {idx + 1}
@@ -498,7 +502,7 @@ export default function NvidiaDriverDownloadPage() {
 
               {/* 搜索无结果 */}
               {!isLoading && filteredDrivers.length === 0 && drivers.length > 0 && (
-                <Flex w="full" justify="center" align="center" minH="100px">
+                <Flex w="full" justify="center" align="center" minH="6.25rem">
                   <VStack spacing={2}>
                     <AlertTriangle size={32} color={subTextColor} />
                     <Text fontSize="sm" color={subTextColor}>
@@ -510,7 +514,7 @@ export default function NvidiaDriverDownloadPage() {
 
               {/* 无驱动 */}
               {!isLoading && drivers.length === 0 && (
-                <Flex w="full" justify="center" align="center" minH="100px">
+                <Flex w="full" justify="center" align="center" minH="6.25rem">
                   <Text fontSize="sm" color={subTextColor}>
                     {t("nvidiaDriverDownload.noDrivers")}
                   </Text>

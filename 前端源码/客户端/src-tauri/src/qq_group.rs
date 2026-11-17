@@ -8,8 +8,6 @@ use tokio::sync::RwLock;
 
 /// 官方 QQ 群配置文件地址（gitee 仓库 Lunath/lunathbox，与 notice.json / sponsors.json 同目录）
 const QQ_GROUPS_PATH: &str = "/config/qq_groups.json";
-const CONNECT_TIMEOUT_SECS: u64 = 3;
-const REQUEST_TIMEOUT_SECS: u64 = 6;
 /// 内存缓存时长，避免每次打开弹窗都请求 gitee
 const MEMORY_CACHE_TTL_SECS: u64 = 600;
 

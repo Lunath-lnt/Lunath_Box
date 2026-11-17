@@ -13,7 +13,7 @@ pub struct IccPreset {
 impl IccPreset {
     pub(crate) fn to_ramp_array(&self) -> [[u16; 256]; 3] {
         let mut ramp = [[0u16; 256]; 3];
-        for c in 0..3 { for i in 0..256 { ramp[c][i] = self.ramp[c][i]; } }
+        for (c, chan) in ramp.iter_mut().enumerate() { chan.copy_from_slice(&self.ramp[c][..256]); }
         ramp
     }
 }

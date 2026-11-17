@@ -87,6 +87,10 @@ function SystemPlanCard({
   activateLoading: boolean;
   deleteLoading: boolean;
 }) {
+  const bgValue = useColorModeValue(
+                  "green.50",
+                  "rgba(72,187,120,0.1)"
+                );
   const { t } = useTranslation();
   const headingColor = useColorModeValue("gray.800", "#ffffff");
   const descColor = useColorModeValue("gray.500", "#ffffff");
@@ -134,10 +138,7 @@ function SystemPlanCard({
                 fontSize="xs"
                 fontWeight="bold"
                 colorScheme="green"
-                bg={useColorModeValue(
-                  "green.50",
-                  "rgba(72,187,120,0.1)"
-                )}
+                bg={bgValue}
               >
                 <HStack spacing={1}>
                   <CheckCircle size={10} />
@@ -189,6 +190,14 @@ function BuiltinPlanCard({
   importLoading: boolean;
   importActivateLoading: boolean;
 }) {
+  const bgValue3 = useColorModeValue(
+                    "gray.50",
+                    "rgba(128,128,128,0.15)"
+                  );
+  const bgValue2 = useColorModeValue(
+                  "blue.50",
+                  "rgba(66,153,225,0.1)"
+                );
   const { t } = useTranslation();
   const headingColor = useColorModeValue("gray.800", "#ffffff");
   const descColor = useColorModeValue("gray.500", "#ffffff");
@@ -236,10 +245,7 @@ function BuiltinPlanCard({
                 fontSize="xs"
                 fontWeight="medium"
                 colorScheme="blue"
-                bg={useColorModeValue(
-                  "blue.50",
-                  "rgba(66,153,225,0.1)"
-                )}
+                bg={bgValue2}
               >
                 {t("optimization.powerManagement.alreadyImported")}
               </Badge>
@@ -252,10 +258,7 @@ function BuiltinPlanCard({
                   fontSize="xs"
                   fontWeight="medium"
                   colorScheme="gray"
-                  bg={useColorModeValue(
-                    "gray.50",
-                    "rgba(128,128,128,0.15)"
-                  )}
+                  bg={bgValue3}
                 >
                   {t("optimization.powerManagement.notImported")}
                 </Badge>
@@ -290,6 +293,10 @@ function BuiltinPlanCard({
 }
 
 export default function PowerManagementPage() {
+  const bgValue4 = useColorModeValue(
+                    "green.50",
+                    "rgba(72,187,120,0.1)"
+                  );
   const { t } = useTranslation();
   const toast = useDynamicIsland("power");
 
@@ -622,10 +629,7 @@ export default function PowerManagementPage() {
                   fontSize="xs"
                   fontWeight="bold"
                   colorScheme="green"
-                  bg={useColorModeValue(
-                    "green.50",
-                    "rgba(72,187,120,0.1)"
-                  )}
+                  bg={bgValue4}
                 >
                   <HStack spacing={1}>
                     <CheckCircle size={12} />

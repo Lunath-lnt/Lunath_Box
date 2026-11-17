@@ -389,7 +389,7 @@ export default function CpuSchedulerPage() {
         <Heading size="lg" color={adaptiveTitle.text} textShadow={adaptiveTitle.shadow} fontWeight="700">
           {t("optimization.cpuScheduler.title")}
         </Heading>
-        <Box w="100px" />
+        <Box w="min(6.25rem, 100%)" />
       </HStack>
 
       {/* ── 模式切换 Tab ── */}
@@ -487,7 +487,7 @@ export default function CpuSchedulerPage() {
                     <Tooltip key={core.core_index} label={`P${core.core_index}: CPU ${core.logical_processors.join(", ")}`}>
                       <Box p={2} borderRadius="lg" border="1px solid" borderColor={themeColorRgba(0.3)} bg={themeColorRgba(0.08)}>
                         <Text color={themeColorHex} fontSize="xs" fontWeight="700" textAlign="center">P{core.core_index}</Text>
-                        <Text color={subTextColor} fontSize="10px" textAlign="center">{core.logical_processors.join(",")}</Text>
+                        <Text color={subTextColor} fontSize="0.625rem" textAlign="center">{core.logical_processors.join(",")}</Text>
                       </Box>
                     </Tooltip>
                   ))}
@@ -509,7 +509,7 @@ export default function CpuSchedulerPage() {
                     <Tooltip key={core.core_index} label={`E${core.core_index}: CPU ${core.logical_processors.join(", ")}`}>
                       <Box p={2} borderRadius="lg" border="1px solid" borderColor={hexToRgba(eCoreColor, 0.3)} bg={hexToRgba(eCoreColor, 0.08)}>
                         <Text color={eCoreColor} fontSize="xs" fontWeight="700" textAlign="center">E{core.core_index}</Text>
-                        <Text color={subTextColor} fontSize="10px" textAlign="center">{core.logical_processors.join(",")}</Text>
+                        <Text color={subTextColor} fontSize="0.625rem" textAlign="center">{core.logical_processors.join(",")}</Text>
                       </Box>
                     </Tooltip>
                   ))}
@@ -531,7 +531,7 @@ export default function CpuSchedulerPage() {
                     <Tooltip key={core.core_index} label={`Core ${core.core_index}: CPU ${core.logical_processors.join(", ")}`}>
                       <Box p={2} borderRadius="lg" border="1px solid" borderColor={cardBorder} bg={hoverBg}>
                         <Text color={textColor} fontSize="xs" fontWeight="700" textAlign="center">C{core.core_index}</Text>
-                        <Text color={subTextColor} fontSize="10px" textAlign="center">{core.logical_processors.join(",")}</Text>
+                        <Text color={subTextColor} fontSize="0.625rem" textAlign="center">{core.logical_processors.join(",")}</Text>
                       </Box>
                     </Tooltip>
                   ))}
@@ -578,7 +578,7 @@ export default function CpuSchedulerPage() {
 
           <Box
             w="full"
-            maxH="280px"
+            maxH="min(17.5rem, 55vh)"
             overflowY="auto"
             borderRadius="xl"
             border="1px solid"
@@ -606,7 +606,7 @@ export default function CpuSchedulerPage() {
                   transition="background 0.15s"
                 >
                   <Box
-                    w="8px" h="8px" borderRadius="full"
+                    w="0.5rem" h="8px" borderRadius="full"
                     bg={selectedProcess?.pid === proc.pid ? themeColorHex : "transparent"}
                     flexShrink={0}
                   />
@@ -634,8 +634,8 @@ export default function CpuSchedulerPage() {
                   </Box>
                   <Text color={textColor} fontSize="sm" fontWeight="500" flex={1} isTruncated>{proc.name}</Text>
                   <Text color={subTextColor} fontSize="xs" flexShrink={0}>PID: {proc.pid}</Text>
-                  <Text color={subTextColor} fontSize="xs" flexShrink={0} minW="70px" textAlign="right">{proc.memory_mb.toFixed(0)} MB</Text>
-                  <Text color={subTextColor} fontSize="xs" flexShrink={0} minW="50px" textAlign="right">{proc.cpu_usage.toFixed(1)}%</Text>
+                  <Text color={subTextColor} fontSize="xs" flexShrink={0} minW="min(4.375rem, 100%)" textAlign="right">{proc.memory_mb.toFixed(0)} MB</Text>
+                  <Text color={subTextColor} fontSize="xs" flexShrink={0} minW="min(3.125rem, 100%)" textAlign="right">{proc.cpu_usage.toFixed(1)}%</Text>
                 </HStack>
               ))
             )}
@@ -715,7 +715,7 @@ export default function CpuSchedulerPage() {
                     <SimpleGrid columns={{ base: 3, md: 5, lg: 8 }} spacing={2}>
                       {topology?.physical_cores.filter((c) => c.core_type === "Performance").map((core) => (
                         <Box key={core.core_index} p={2} borderRadius="md" border="1px solid" borderColor={themeColorRgba(0.2)}>
-                          <Text color={themeColorHex} fontSize="10px" fontWeight="700" textAlign="center" mb={1}>P{core.core_index}</Text>
+                          <Text color={themeColorHex} fontSize="0.625rem" fontWeight="700" textAlign="center" mb={1}>P{core.core_index}</Text>
                           <VStack spacing={0}>
                             {core.logical_processors.map((lp) => (
                               <Checkbox
@@ -744,7 +744,7 @@ export default function CpuSchedulerPage() {
                     <SimpleGrid columns={{ base: 3, md: 5, lg: 8 }} spacing={2}>
                       {topology?.physical_cores.filter((c) => c.core_type === "Efficiency").map((core) => (
                         <Box key={core.core_index} p={2} borderRadius="md" border="1px solid" borderColor={hexToRgba(eCoreColor, 0.2)}>
-                          <Text color={eCoreColor} fontSize="10px" fontWeight="700" textAlign="center" mb={1}>E{core.core_index}</Text>
+                          <Text color={eCoreColor} fontSize="0.625rem" fontWeight="700" textAlign="center" mb={1}>E{core.core_index}</Text>
                           <VStack spacing={0}>
                             {core.logical_processors.map((lp) => (
                               <Checkbox
@@ -773,7 +773,7 @@ export default function CpuSchedulerPage() {
                     <SimpleGrid columns={{ base: 3, md: 5, lg: 8 }} spacing={2}>
                       {unknownCores.map((core) => (
                         <Box key={core.core_index} p={2} borderRadius="md" border="1px solid" borderColor={cardBorder}>
-                          <Text color={textColor} fontSize="10px" fontWeight="700" textAlign="center" mb={1}>C{core.core_index}</Text>
+                          <Text color={textColor} fontSize="0.625rem" fontWeight="700" textAlign="center" mb={1}>C{core.core_index}</Text>
                           <VStack spacing={0}>
                             {core.logical_processors.map((lp) => (
                               <Checkbox
@@ -829,7 +829,7 @@ export default function CpuSchedulerPage() {
                     borderRadius="2xl"
                     fontWeight="700"
                     fontSize="md"
-                    height="56px"
+                    height="3.5rem"
                     boxShadow={`0 4px 20px -5px ${themeColorRgba(0.5)}`}
                     _hover={{ bg: themeColorRgba(0.85), boxShadow: `0 6px 25px -5px ${themeColorRgba(0.6)}` }}
                     _active={{ bg: themeColorRgba(0.75) }}
@@ -849,7 +849,7 @@ export default function CpuSchedulerPage() {
                     borderRadius="2xl"
                     fontWeight="700"
                     fontSize="md"
-                    height="56px"
+                    height="3.5rem"
                     boxShadow={`0 4px 20px -5px ${themeColorRgba(0.5)}`}
                     _hover={{ bg: themeColorRgba(0.85), boxShadow: `0 6px 25px -5px ${themeColorRgba(0.6)}` }}
                     _active={{ bg: themeColorRgba(0.75) }}
@@ -870,7 +870,7 @@ export default function CpuSchedulerPage() {
                     borderRadius="2xl"
                     fontWeight="700"
                     fontSize="md"
-                    height="56px"
+                    height="3.5rem"
                     _hover={{ bg: restoreHoverBg }}
                     transition="all 0.2s cubic-bezier(0.4, 0, 0.2, 1)"
                   >

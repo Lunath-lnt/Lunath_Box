@@ -200,7 +200,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   const subText = useColorModeValue("gray.500", "gray.400");
   return (
     <HStack spacing={2} align="flex-start">
-      <Text w="104px" pt={1} fontSize="sm" color={subText}>
+      <Text w="6.5rem" pt={1} fontSize="sm" color={subText}>
         {label}
       </Text>
       <HStack spacing={2} flex={1} wrap="wrap">
@@ -295,12 +295,12 @@ function StepEditor({
       )}
       {(step.kind === "click" || step.kind === "drag") && (
         <Row label="键位">
-          <Select size="sm" w="110px" value={step.button} onChange={(e) => onChange({ button: e.target.value })}>
+          <Select size="sm" w="6.875rem" value={step.button} onChange={(e) => onChange({ button: e.target.value })}>
             <option value="left">左键</option>
             <option value="right">右键</option>
             <option value="middle">中键</option>
           </Select>
-          {step.kind === "click" && <Num value={step.clicks} set={(v) => onChange({ clicks: v })} w="90px" min={1} />}
+          {step.kind === "click" && <Num value={step.clicks} set={(v) => onChange({ clicks: v })} w="5.625rem" min={1} />}
           {step.kind === "click" && (
             <Text fontSize="sm" color={subText}>
               2 = 双击
@@ -312,12 +312,12 @@ function StepEditor({
         <Row label="按键">
           <Input
             size="sm"
-            w="240px"
+            w="min(15rem, 100%)"
             placeholder="Ctrl+C / F5 / Enter"
             value={step.key}
             onChange={(e) => onChange({ key: e.target.value })}
           />
-          <Num value={step.clicks} set={(v) => onChange({ clicks: v })} w="90px" min={1} />
+          <Num value={step.clicks} set={(v) => onChange({ clicks: v })} w="5.625rem" min={1} />
           <Text fontSize="sm" color={subText}>
             重复次数
           </Text>
@@ -325,12 +325,12 @@ function StepEditor({
       )}
       {step.kind === "text" && (
         <Row label="文本">
-          <Textarea size="sm" rows={2} w="320px" value={step.text} onChange={(e) => onChange({ text: e.target.value })} />
+          <Textarea size="sm" rows={2} w="min(20rem, 100%)" value={step.text} onChange={(e) => onChange({ text: e.target.value })} />
         </Row>
       )}
       {step.kind === "delay" && (
         <Row label="等待">
-          <Num value={step.ms} set={(v) => onChange({ ms: v })} w="140px" min={0} />
+          <Num value={step.ms} set={(v) => onChange({ ms: v })} w="min(8.75rem, 100%)" min={0} />
           <Text fontSize="sm">毫秒</Text>
         </Row>
       )}
@@ -354,7 +354,7 @@ function StepEditor({
         <Row label="模板图">
           <Input
             size="sm"
-            w="300px"
+            w="min(18.75rem, 100%)"
             placeholder="模板图片的绝对路径"
             value={step.image}
             onChange={(e) => onChange({ image: e.target.value })}
@@ -367,7 +367,7 @@ function StepEditor({
       {(step.kind === "findImage" || step.kind === "waitImage") && (
         <>
           <Row label="相似度阈值">
-            <Num value={step.threshold} set={(v) => onChange({ threshold: v })} w="100px" />
+            <Num value={step.threshold} set={(v) => onChange({ threshold: v })} w="min(6.25rem, 100%)" />
             <Text fontSize="sm" color={subText}>
               0~1，越大越严格，建议 0.9
             </Text>
@@ -375,7 +375,7 @@ function StepEditor({
           <Row label="搜索区">
             <Input
               size="sm"
-              w="260px"
+              w="min(16.25rem, 100%)"
               placeholder="留空 = 主屏全屏，或填 x,y,w,h"
               value={step.region.join(",")}
               onChange={(e) => {
@@ -397,7 +397,7 @@ function StepEditor({
           <Row label="目标颜色">
             <Input
               size="sm"
-              w="140px"
+              w="min(8.75rem, 100%)"
               placeholder="#RRGGBB"
               value={step.color}
               onChange={(e) => onChange({ color: e.target.value })}
@@ -407,7 +407,7 @@ function StepEditor({
             </Button>
           </Row>
           <Row label="容差">
-            <Num value={step.tolerance} set={(v) => onChange({ tolerance: v })} w="100px" min={0} />
+            <Num value={step.tolerance} set={(v) => onChange({ tolerance: v })} w="min(6.25rem, 100%)" min={0} />
             <Text fontSize="sm" color={subText}>
               0~255，每个通道允许的偏差
             </Text>
@@ -432,7 +432,7 @@ function StepEditor({
         step.kind === "findColor" ||
         step.kind === "waitColor") && (
         <Row label="等待上限">
-          <Num value={step.timeoutMs} set={(v) => onChange({ timeoutMs: v })} w="140px" min={0} />
+          <Num value={step.timeoutMs} set={(v) => onChange({ timeoutMs: v })} w="min(8.75rem, 100%)" min={0} />
           <Text fontSize="sm" color={subText}>
             毫秒，0 = 默认 5 秒，超时即报错停下
           </Text>
@@ -736,7 +736,7 @@ export default function MacroPage() {
   };
 
   return (
-    <Box px={{ base: 4, md: 8 }} py={6} maxW="1200px" mx="auto">
+    <Box px={{ base: 4, md: 8 }} py={6} maxW="min(75rem, 100%)" mx="auto">
       <HStack mb={5} spacing={3}>
         <IconButton
           aria-label="back"
@@ -792,7 +792,7 @@ export default function MacroPage() {
             <BlockCard>
               <HStack spacing={3} wrap="wrap">
                 <Input
-                  w="220px"
+                  w="min(13.75rem, 100%)"
                   size="sm"
                   value={current.name}
                   placeholder={t("macro.namePlaceholder")}
@@ -800,11 +800,11 @@ export default function MacroPage() {
                 />
                 <HStack spacing={1}>
                   <Text fontSize="sm">{t("macro.repeat")}</Text>
-                  <Num value={current.repeat} set={(v) => patchCurrent({ repeat: v })} w="90px" min={1} />
+                  <Num value={current.repeat} set={(v) => patchCurrent({ repeat: v })} w="5.625rem" min={1} />
                 </HStack>
                 <HStack spacing={1}>
                   <Text fontSize="sm">{t("macro.interval")}</Text>
-                  <Num value={current.intervalMs} set={(v) => patchCurrent({ intervalMs: v })} w="110px" min={0} />
+                  <Num value={current.intervalMs} set={(v) => patchCurrent({ intervalMs: v })} w="6.875rem" min={0} />
                 </HStack>
                 <Button
                   size="sm"
@@ -833,7 +833,7 @@ export default function MacroPage() {
                 <Text fontSize="sm" color={subText}>
                   {t("macro.delayRun")}
                 </Text>
-                <Num value={delaySecs} set={setDelaySecs} w="90px" min={1} />
+                <Num value={delaySecs} set={setDelaySecs} w="5.625rem" min={1} />
                 <Text fontSize="sm" color={subText}>
                   秒后自动开始
                 </Text>
@@ -875,7 +875,7 @@ export default function MacroPage() {
                 <Text fontWeight="semibold">{t("macro.stepsTitle")}</Text>
                 <Select
                   size="sm"
-                  w="190px"
+                  w="min(11.875rem, 100%)"
                   value=""
                   onChange={(e) => {
                     if (e.target.value) {
@@ -905,7 +905,7 @@ export default function MacroPage() {
                     cursor="pointer"
                     onClick={() => setSelected(i)}
                   >
-                    <Text w="34px" fontSize="sm" color={subText}>
+                    <Text w="2.125rem" fontSize="sm" color={subText}>
                       {i + 1}
                     </Text>
                     <Switch
@@ -914,7 +914,7 @@ export default function MacroPage() {
                       onClick={(e) => e.stopPropagation()}
                       onChange={(e) => patchStep(i, { enabled: e.target.checked })}
                     />
-                    <Badge w="106px">{t("macro.kind." + s.kind)}</Badge>
+                    <Badge w="6.625rem">{t("macro.kind." + s.kind)}</Badge>
                     <Text fontSize="sm" flex={1} noOfLines={1}>
                       {describeStep(s)}
                     </Text>
@@ -986,7 +986,7 @@ export default function MacroPage() {
           <HStack spacing={2} wrap="wrap">
             <Input
               size="sm"
-              w="320px"
+              w="min(20rem, 100%)"
               placeholder={t("macro.exportPlaceholder")}
               value={ioPath}
               onChange={(e) => setIoPath(e.target.value)}
@@ -1029,8 +1029,8 @@ export default function MacroPage() {
             {runs.slice(0, 12).map((r, i) => (
               <HStack key={i} fontSize="sm" spacing={3}>
                 <Badge colorScheme={r.ok ? "green" : "red"}>{r.ok ? t("macro.runOk") : t("macro.runFail")}</Badge>
-                <Text w="150px">{r.macroName || t("macro.untitled")}</Text>
-                <Text w="170px" color={subText}>
+                <Text w="min(9.375rem, 100%)">{r.macroName || t("macro.untitled")}</Text>
+                <Text w="min(10.625rem, 100%)" color={subText}>
                   {fmtTime(r.startedAt)}
                 </Text>
                 <Text flex={1} noOfLines={1}>

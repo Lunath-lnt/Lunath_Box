@@ -304,6 +304,7 @@ const CleanItemCard = memo(function CleanItemCard({
   onToggleSelect,
   primaryColor,
 }: CleanItemCardProps) {
+  const hoverBorderColorValue = useColorModeValue("gray.300", "#444444");
   const { t } = useTranslation();
   const { liquidGlassEnabled } = useBackground();
   const headingColor = useColorModeValue("gray.800", "#ffffff");
@@ -311,7 +312,7 @@ const CleanItemCard = memo(function CleanItemCard({
   const pathColor = useColorModeValue("gray.400", "#666666");
   const hoverBorderColor = liquidGlassEnabled
     ? "rgba(255,255,255,0.5)"
-    : useColorModeValue("gray.300", "#444444");
+    : hoverBorderColorValue;
   const IconComponent = getItemIcon(item.id);
 
   const hasContent = item.exists && item.size_bytes > 0;
@@ -532,7 +533,7 @@ const JunkCategoryCard = memo(function JunkCategoryCard({
 
       {/* 仅展开时才挂载文件列表,避免大量 DOM 常驻导致勾选/切换卡顿 */}
       {isExpanded && (
-        <Box maxH="320px" overflowY="auto" borderTop="1px solid" borderColor={dividerColor}>
+        <Box maxH="min(20rem, 60vh)" overflowY="auto" borderTop="1px solid" borderColor={dividerColor}>
           {visibleFiles.map((file, index) => (
             <Flex
               key={`${file.path}-${index}`}
@@ -548,7 +549,7 @@ const JunkCategoryCard = memo(function JunkCategoryCard({
                     {file.path}
                   </Text>
                 </Tooltip>
-                <Text fontSize="10px" color={pathColor}>
+                <Text fontSize="0.625rem" color={pathColor}>
                   {file.original_path
                     ? `原位置: ${file.original_path}`
                     : formatTime(file.modified_time)}
@@ -633,7 +634,7 @@ const BigFilesTable = memo(function BigFilesTable({
           </Badge>
         </HStack>
       </HStack>
-      <Box maxH="480px" overflowY="auto">
+      <Box maxH="min(30rem, 70vh)" overflowY="auto">
         <Table size="sm" variant="simple">
           <Thead>
             <Tr>
@@ -651,7 +652,7 @@ const BigFilesTable = memo(function BigFilesTable({
                 <Td fontSize="xs" color={subTextColor}>
                   {index + 1}
                 </Td>
-                <Td fontSize="xs" maxW="300px">
+                <Td fontSize="xs" maxW="min(18.75rem, 100%)">
                   <Tooltip label={file.path}>
                     <Text isTruncated color={headingColor}>
                       {file.path}
@@ -1654,7 +1655,7 @@ export default function StorageCleanPage() {
                 </HStack>
               </HStack>
               {ruleUpdateMsg && (
-                <Text fontSize="10px" color={themeConfig.primaryColor} alignSelf="flex-end">
+                <Text fontSize="0.625rem" color={themeConfig.primaryColor} alignSelf="flex-end">
                   {ruleUpdateMsg}
                 </Text>
               )}
@@ -1707,7 +1708,7 @@ export default function StorageCleanPage() {
                       <MenuButton
                         as={Button}
                         size="sm"
-                        w="150px"
+                        w="min(9.375rem, 100%)"
                         leftIcon={<HardDrive size={15} color={themeColorHex} />}
                         rightIcon={<ChevronDown size={14} color={subTextColor} />}
                         isDisabled={bigScanning || drives.length === 0}
@@ -1725,11 +1726,11 @@ export default function StorageCleanPage() {
                       </MenuButton>
                       <Portal>
                         <MenuList
-                          w="150px"
-                          minW="150px"
+                          w="min(9.375rem, 100%)"
+                          minW="min(9.375rem, 100%)"
                           bg={selectBg}
                           borderColor={themeColorRgba(0.3)}
-                          maxH="260px"
+                          maxH="min(16.25rem, 55vh)"
                           overflowY="auto"
                           zIndex={9999}
                         >

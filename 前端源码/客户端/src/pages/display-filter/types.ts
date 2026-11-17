@@ -23,6 +23,14 @@ export interface FilterSettings {
   stack_preset_ids: string[];
 }
 
+export interface FilterToggleResult {
+  success: boolean;
+  message?: string;
+  settings: FilterSettings;
+  skipped_stale?: boolean;
+  degraded?: boolean;
+}
+
 export interface FilterPreset {
   id: string;
   name: string;

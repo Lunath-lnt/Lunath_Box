@@ -163,8 +163,8 @@ fn find_pids_by_name(system: &System, process_name: &str) -> Vec<u32> {
         return Vec::new();
     }
     let mut pids = Vec::new();
-    for (_, process) in system.processes() {
-        if strip_exe_suffix(&process.name().to_string()).eq_ignore_ascii_case(want) {
+    for process in system.processes().values() {
+        if strip_exe_suffix(process.name()).eq_ignore_ascii_case(want) {
             pids.push(process.pid().as_u32());
         }
     }
@@ -625,6 +625,7 @@ fn sync_gpu_pref(new: &[StartupOptimizeEntry], old: &[StartupOptimizeEntry]) {
 /// - 已不再勾选 GPU（或配置被删）→ 精确还原
 /// - 仍勾选但没勾「永久增强」→ 同样还原（此刻进程肯定没跑，下次启动前会重新写）
 /// - 仍勾选且「永久增强」→ 值留着、记录也留着，日后取消勾选仍能还原
+///
 /// 备份表以外的注册表值一律不碰：那是用户自己在图形设置里设的。
 fn cleanup_stale_gpu_pref(entries: &[StartupOptimizeEntry]) {
     let wanted: HashMap<String, bool> = entries
@@ -817,7 +818,7 @@ pub fn select_startup_directory() -> Vec<StartupExeInfo> {
             }
         }
     }
-    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    out.sort_by_key(|a| a.name.to_lowercase());
     out
 }
 

@@ -238,7 +238,7 @@ export default function WallpaperEnginePage() {
 
   return (
     <Box p={6} overflowY="auto" h="full">
-      <VStack align="stretch" spacing={5} maxW="1120px" mx="auto">
+      <VStack align="stretch" spacing={5} maxW="min(70rem, 100%)" mx="auto">
         <HStack justify="space-between" align="flex-start" flexWrap="wrap" gap={3}>
           <Box>
             <Heading size="md" color={labelColor}>
@@ -338,7 +338,7 @@ export default function WallpaperEnginePage() {
                 <Text fontSize="sm" color={labelColor} mb={1}>
                   声音
                 </Text>
-                <HStack spacing={3} h="32px">
+                <HStack spacing={3} h="2rem">
                   <Switch isChecked={!settings.muted} onChange={(e) => patch({ muted: !e.target.checked })} />
                   <Text fontSize="sm" color={subColor}>
                     {settings.muted ? "静音" : "有声"}
@@ -348,7 +348,7 @@ export default function WallpaperEnginePage() {
             </SimpleGrid>
             {!settings.muted && (
               <HStack spacing={3}>
-                <Text fontSize="sm" color={subColor} minW="40px">
+                <Text fontSize="sm" color={subColor} minW="2.5rem">
                   音量
                 </Text>
                 <Slider value={settings.volume * 100} onChange={(v) => patch({ volume: v / 100 })} max={100} flex={1}>
@@ -357,7 +357,7 @@ export default function WallpaperEnginePage() {
                   </SliderTrack>
                   <SliderThumb />
                 </Slider>
-                <Text fontSize="sm" color={subColor} minW="44px" textAlign="right">
+                <Text fontSize="sm" color={subColor} minW="2.75rem" textAlign="right">
                   {Math.round(settings.volume * 100)}%
                 </Text>
               </HStack>
@@ -456,7 +456,7 @@ export default function WallpaperEnginePage() {
                 borderBottom="1px solid"
                 borderColor={borderColor}
               >
-                <HStack spacing={2} color={labelColor} minW="240px">
+                <HStack spacing={2} color={labelColor} minW="min(15rem, 100%)">
                   {row.icon}
                   <VStack align="start" spacing={0}>
                     <Text fontSize="sm" fontWeight="medium">

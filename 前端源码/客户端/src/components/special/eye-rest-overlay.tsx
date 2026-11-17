@@ -71,7 +71,7 @@ export function EyeRestOverlay() {
       });
     }, 1000);
     return () => clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [breaking]);
 
   const finishBreak = () => {

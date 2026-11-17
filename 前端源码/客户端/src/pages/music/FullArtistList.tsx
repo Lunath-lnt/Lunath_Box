@@ -67,17 +67,17 @@ export function FullArtistList({
         onClick={() => onArtistClick(artist)}
         transition="background 0.15s"
       >
-        <Box w="48px" h="48px" borderRadius="md" overflow="hidden" flexShrink={0}>
+        <Box w="3rem" h="3rem" borderRadius="md" overflow="hidden" flexShrink={0}>
           <ChakraImage
             src={coverProxyUrl(artist.pic_url || "", proxyPort)}
             alt=""
-            w="48px"
-            h="48px"
+            w="3rem"
+            h="3rem"
             objectFit="cover"
             fallback={
               <Box
-                w="48px"
-                h="48px"
+                w="3rem"
+                h="3rem"
                 bg="gray.700"
                 display="flex"
                 alignItems="center"
@@ -123,7 +123,7 @@ export function FullArtistList({
           />
         </Tooltip>
         <Text fontSize="lg" fontWeight="bold" color={textColor}>
-          全部歌手 - "{searchInput}"
+          全部歌手 - &quot;{searchInput}&quot;
         </Text>
         <Text color={subTextColor} fontSize="sm">
           ({artistSearchResults.length})

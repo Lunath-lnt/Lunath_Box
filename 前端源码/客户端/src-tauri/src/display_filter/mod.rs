@@ -82,8 +82,7 @@ mod delta_icc_tests {
 #[cfg(all(test, target_os = "windows"))]
 mod coordination_tests {
     use super::*;
-    use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
-    use std::sync::mpsc::{channel, RecvTimeoutError};
+    use std::sync::mpsc::channel;
     use std::sync::Arc;
     use std::sync::Mutex as StdMutex;
     use std::thread;
@@ -98,10 +97,10 @@ mod coordination_tests {
         Clear,
     }
 
-    /// 测试注入：置位后，假后端的 `clear` 模拟生产后端在系统关机/注销时的行为——
-    /// 跳过外部进程且**不报告清除成功**（返回 Err）。仅测试模块内可见。
-    /// 用 thread_local 而非进程级静态：cargo test 默认并行运行各测试线程，
-    /// 进程级标志会在测试间泄漏（一个测试置位会污染并行测试的 clear 语义）。
+    // 测试注入：置位后，假后端的 `clear` 模拟生产后端在系统关机/注销时的行为——
+    // 跳过外部进程且**不报告清除成功**（返回 Err）。仅测试模块内可见。
+    // 用 thread_local 而非进程级静态：cargo test 默认并行运行各测试线程，
+    // 进程级标志会在测试间泄漏（一个测试置位会污染并行测试的 clear 语义）。
     thread_local! {
         static TEST_FORCE_SYSTEM_SHUTDOWN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     }
@@ -156,7 +155,7 @@ mod coordination_tests {
                 (0..count).map(|_| Mutex::new(None)).collect(),
             );
             let shutting_down = AtomicBool::new(false);
-            let ops = DisplayOps {
+            let _ops = DisplayOps {
                 states: &states,
                 op_locks: &op_locks,
                 ramps: &ramps,
@@ -240,7 +239,7 @@ mod coordination_tests {
     }
 
     impl GammaBackend for FakeBackend {
-        fn read(&self, display: usize) -> Result<GammaRamp, String> {
+        fn read(&self, _display: usize) -> Result<GammaRamp, String> {
             self.order.lock().unwrap().push(Op::Capture);
             self.maybe_pause(Op::Capture);
             if *self.fail.lock().unwrap() == Some(Op::Capture) {
@@ -248,7 +247,7 @@ mod coordination_tests {
             }
             Ok([[1u16; 256]; 3])
         }
-        fn write(&self, display: usize, ramp: &GammaRamp) -> Result<(), String> {
+        fn write(&self, _display: usize, ramp: &GammaRamp) -> Result<(), String> {
             self.order.lock().unwrap().push(Op::Write);
             self.maybe_pause(Op::Write);
             if *self.fail.lock().unwrap() == Some(Op::Write) {
@@ -257,7 +256,7 @@ mod coordination_tests {
             *self.screen.lock().unwrap() = *ramp;
             Ok(())
         }
-        fn apply_icc(&self, display: usize, path: &Path) -> Result<(), String> {
+        fn apply_icc(&self, _display: usize, _path: &Path) -> Result<(), String> {
             self.order.lock().unwrap().push(Op::ApplyIcc);
             self.maybe_pause(Op::ApplyIcc);
             if *self.fail.lock().unwrap() == Some(Op::ApplyIcc) {
@@ -266,7 +265,7 @@ mod coordination_tests {
             *self.screen.lock().unwrap() = [[2u16; 256]; 3];
             Ok(())
         }
-        fn clear(&self, display: usize) -> Result<(), String> {
+        fn clear(&self, _display: usize) -> Result<(), String> {
             self.order.lock().unwrap().push(Op::Clear);
             self.maybe_pause(Op::Clear);
             if *self.fail.lock().unwrap() == Some(Op::Clear) {
@@ -432,7 +431,7 @@ mod coordination_tests {
         let apply_pos = order.iter().position(|o| *o == Op::ApplyIcc).unwrap();
         let write_pos = order.iter().position(|o| *o == Op::Write).unwrap();
         assert!(apply_pos < write_pos, "必须先应用后恢复: {:?}", order);
-        assert_eq!(ctx.ops.with_state(0, |s| s.restore_pending).unwrap(), false, "恢复完成后标记应清除");
+        assert!(!ctx.ops.with_state(0, |s| s.restore_pending).unwrap(), "恢复完成后标记应清除");
     }
 
     // ─── 场景 7：退出后提交新应用 → 被拒绝，不发生物理写屏 ───
@@ -522,7 +521,7 @@ mod coordination_tests {
         let _ = (g1, g2);
         // 放行写回：第一次恢复完成（精确恢复，ramp 删除、pending 清除）。
         ctx.release_pause();
-        restore_thread.join().unwrap();
+        let _ = restore_thread.join().unwrap();
         // 最终：pending 已清除，屏幕回到原始 ramp（没有丢失最终恢复任务）。
         assert!(!ctx.ops.with_state(0, |s| s.restore_pending).unwrap(), "最终恢复任务不得丢失");
         assert_eq!(ctx.screen_value(), [[1u16; 256]; 3], "最终屏幕必须恢复");
@@ -1051,7 +1050,7 @@ mod coordination_tests {
     #[test]
     fn mark_applied_rejected_after_feature_disabled() {
         let ctx = TestContext::new(1);
-        let g1 = ctx.ops.submit(0, |s| {
+        let _g1 = ctx.ops.submit(0, |s| {
             s.filter_active = true;
             bump_operation_generation(s)
         }).unwrap();
@@ -1230,7 +1229,7 @@ mod coordination_tests {
             let guard = state.lock().unwrap();
             auto_update_control_state_with(guard, &slot, true).unwrap()
         };
-        assert!(reopen.0 == false, "无 Restoring 归属");
+        assert!(!reopen.0, "无 Restoring 归属");
         let current_generation = reopen.1; // 9
         // 旧线程（N=7）尝试登记：即使当前 enabled=true，代次不匹配 → 拒绝。
         let guard = state.lock().unwrap();
@@ -1395,10 +1394,9 @@ mod coordination_tests {
     /// 构造最小 ICC：头部 + 1 个标签。
     fn make_min_icc(tag: &[u8; 4], tag_data: &[u8]) -> Vec<u8> {
         let data_off = 132u32 + 12; // tag 表从 132，数据紧随其后（144）。
-        let mut buf = Vec::new();
         // 头部 128 字节：大小(0)、magic(36)、... 其余填充 0。
-        buf.resize(128, 0u8);
-        buf[0..4].copy_from_slice(&((data_off + tag_data.len() as u32)).to_be_bytes());
+        let mut buf = vec![0u8; 128];
+        buf[0..4].copy_from_slice(&(data_off + tag_data.len() as u32).to_be_bytes());
         buf[36..40].copy_from_slice(b"acsp");
         // 标签表（128 起）：tag_count=1（用 extend 追加，不做越界切片）。
         buf.extend_from_slice(&1u32.to_be_bytes());
@@ -1473,8 +1471,7 @@ mod coordination_tests {
         let r_trc_off = data_off + vcgt_bad.len() as u32;
         let g_trc_off = r_trc_off + trc.len() as u32;
         let b_trc_off = g_trc_off + trc.len() as u32;
-        let mut buf = Vec::new();
-        buf.resize(128, 0u8);
+        let mut buf = vec![0u8; 128];
         buf[0..4].copy_from_slice(&(b_trc_off + trc.len() as u32).to_be_bytes());
         buf[36..40].copy_from_slice(b"acsp");
         buf.extend_from_slice(&tag_count.to_be_bytes());
@@ -1507,8 +1504,7 @@ mod coordination_tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("missing.icc");
         // 仅一个无关标签（如 desc），无 vcgt/TRC。
-        let mut buf = Vec::new();
-        buf.resize(128, 0u8);
+        let mut buf = vec![0u8; 128];
         buf[36..40].copy_from_slice(b"acsp");
         // tag_count=1（extend 追加，不做越界切片）。
         buf.extend_from_slice(&1u32.to_be_bytes());

@@ -65,6 +65,9 @@ interface ServiceItem {
 }
 
 export default function StartupManagerPage() {
+  const colorValue = useColorModeValue("orange.600", "orange.300");
+  const tableBorderValue = useColorModeValue("gray.200", "#333333");
+  const tableBgValue = useColorModeValue("#ffffff", "#1a1a1a");
   const { t } = useTranslation();
   const toast = useDynamicIsland("rocket");
   const { liquidGlassEnabled } = useBackground();
@@ -76,10 +79,10 @@ export default function StartupManagerPage() {
   const subTextColor = useColorModeValue("gray.500", "#ffffff");
   const tableBg = liquidGlassEnabled
     ? "rgba(255,255,255,0.7)"
-    : useColorModeValue("#ffffff", "#1a1a1a");
+    : tableBgValue;
   const tableBorder = liquidGlassEnabled
     ? "rgba(255,255,255,0.3)"
-    : useColorModeValue("gray.200", "#333333");
+    : tableBorderValue;
   const pathColor = useColorModeValue("gray.500", "#888888");
   const hoverBg = `${themeConfig.primaryColor}1F`;
   const deleteColor = useColorModeValue("red.500", "red.400");
@@ -341,7 +344,7 @@ export default function StartupManagerPage() {
               </Text>
               <LiquidGlassButton
                 leftIcon={<RefreshCw size={16} />}
-                onClick={doScan}
+                onClick={() => doScan()}
                 isLoading={isScanning}
                 size="sm"
                 variant="outline"
@@ -522,7 +525,7 @@ export default function StartupManagerPage() {
             </HStack>
 
             {!isAppAdmin && (
-              <Text color={useColorModeValue("orange.600", "orange.300")} fontSize="xs">
+              <Text color={colorValue} fontSize="xs">
                 {t("optimization.startupManager.serviceAdminRequired")}
               </Text>
             )}

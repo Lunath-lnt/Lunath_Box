@@ -139,10 +139,10 @@ export function AnnouncementCard() {
         {hasUnread && (
           <Box
             position="absolute"
-            top="-2px"
-            right="-8px"
-            w="8px"
-            h="8px"
+            top="-0.125rem"
+            right="-0.5rem"
+            w="0.5rem"
+            h="0.5rem"
             bg="red.500"
             borderRadius="full"
           />
@@ -164,14 +164,14 @@ export function AnnouncementCard() {
         <ModalCloseButton />
         <ModalBody pb={6} overflowY="auto" sx={{
           "&::-webkit-scrollbar": {
-            width: "6px",
+            width: "0.375rem",
           },
           "&::-webkit-scrollbar-track": {
             background: "transparent",
           },
           "&::-webkit-scrollbar-thumb": {
             background: useColorModeValue("gray.300", "gray.600"),
-            borderRadius: "3px",
+            borderRadius: "0.1875rem",
           },
         }}>
           {loading ? (
@@ -223,7 +223,7 @@ export function AnnouncementCard() {
   return (
     <>
       {liquidGlassEnabled ? (
-        <LiquidGlassCard py={2} px={3} w="90px" onClick={handleOpenModal}>
+        <LiquidGlassCard py={2} px={3} w="5.625rem" onClick={handleOpenModal}>
           {cardContent}
         </LiquidGlassCard>
       ) : (
@@ -234,7 +234,7 @@ export function AnnouncementCard() {
           borderColor={borderColor}
           py={2}
           px={3}
-          w="90px"
+          w="5.625rem"
           onClick={handleOpenModal}
           cursor="pointer"
           _hover={{ borderColor: countColor }}

@@ -72,6 +72,18 @@ function VendorCard({
   onToggleSelect: () => void;
   onToggleExpand: () => void;
 }) {
+  const borderColorValue2 = useColorModeValue(
+                            "rgba(0,0,0,0.03)",
+                            "rgba(255,255,255,0.05)"
+                          );
+  const borderColorValue = useColorModeValue(
+                            "rgba(0,0,0,0.06)",
+                            "rgba(255,255,255,0.08)"
+                          );
+  const bgValue = useColorModeValue(
+                      "rgba(0,0,0,0.02)",
+                      "rgba(255,255,255,0.03)"
+                    );
   const { t } = useTranslation();
   const headingColor = useColorModeValue("gray.800", "#ffffff");
   const descColor = useColorModeValue("gray.500", "#ffffff");
@@ -146,21 +158,12 @@ function VendorCard({
                     key={idx}
                     p={3}
                     borderRadius="lg"
-                    bg={useColorModeValue(
-                      "rgba(0,0,0,0.02)",
-                      "rgba(255,255,255,0.03)"
-                    )}
+                    bg={bgValue}
                     border="1px solid"
                     borderColor={
                       dir.exists
-                        ? useColorModeValue(
-                            "rgba(0,0,0,0.06)",
-                            "rgba(255,255,255,0.08)"
-                          )
-                        : useColorModeValue(
-                            "rgba(0,0,0,0.03)",
-                            "rgba(255,255,255,0.05)"
-                          )
+                        ? borderColorValue
+                        : borderColorValue2
                     }
                   >
                     <Text fontSize="sm" fontWeight="semibold" color={headingColor}>

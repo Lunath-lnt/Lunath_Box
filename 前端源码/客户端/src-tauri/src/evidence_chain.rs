@@ -233,7 +233,7 @@ fn update_index(meta: EvidenceMeta) -> Result<(), String> {
     let mut index = read_index();
     index.items.retain(|m| m.id != meta.id);
     index.items.push(meta);
-    index.items.sort_by(|a, b| a.built_at.cmp(&b.built_at));
+    index.items.sort_by_key(|a| a.built_at);
     if index.items.len() > INDEX_MAX {
         let drop = index.items.len() - INDEX_MAX;
         index.items.drain(0..drop);
@@ -593,7 +593,7 @@ fn collect_all(built_at: i64) -> (Vec<EvidenceSection>, Vec<EvidenceEvent>, Vec<
         sections.push(section);
         events.append(&mut evs);
     }
-    events.sort_by(|a, b| a.t.cmp(&b.t));
+    events.sort_by_key(|a| a.t);
     if events.len() > EVENTS_MAX {
         let drop = events.len() - EVENTS_MAX;
         events.drain(0..drop);
@@ -695,7 +695,7 @@ pub async fn evidence_build(app: AppHandle) -> Result<EvidenceReport, String> {
 pub async fn evidence_list(limit: Option<usize>) -> Result<Vec<EvidenceMeta>, String> {
     let take = limit.unwrap_or(LIST_DEFAULT).clamp(1, INDEX_MAX);
     let mut items = read_index().items;
-    items.sort_by(|a, b| b.built_at.cmp(&a.built_at));
+    items.sort_by_key(|a| std::cmp::Reverse(a.built_at));
     items.truncate(take);
     Ok(items)
 }

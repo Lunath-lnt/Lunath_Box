@@ -173,7 +173,7 @@ function DesktopLyricsSettingsModalInner({
         bg={modalBg}
         borderColor={modalBorderColor}
         borderRadius="xl"
-        maxWidth="860px"
+        maxWidth="min(53.75rem, calc(100vw - 2rem))"
         w="100%"
         maxHeight="70vh"
         display="flex"

@@ -35,7 +35,7 @@ extern "system" {
     ) -> BOOL;
 }
 
-pub const FSCTL_ENUM_USN_DATA: DWORD = (9 << 16) | (0 << 14) | (44 << 2) | 3;
+pub const FSCTL_ENUM_USN_DATA: DWORD = (9 << 16) | (44 << 2) | 3;
 pub const ERROR_HANDLE_EOF: DWORD = 38;
 pub const USN_BUFFER_SIZE: usize = 1024 * 1024;
 const MFT_METADATA_MAX: u64 = 25;
@@ -323,7 +323,7 @@ impl NtfsFileMetadataReader {
         let volume_path = format!("\\\\.\\{}:", drive_letter);
         let volume = fs::OpenOptions::new()
             .read(true)
-            .share_mode((FILE_SHARE_READ | FILE_SHARE_WRITE) as u32)
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
             .open(&volume_path)
             .map_err(|error| format!("打开 NTFS 卷失败: {}", error))?;
 

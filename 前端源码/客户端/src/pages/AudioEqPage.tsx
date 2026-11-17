@@ -351,19 +351,19 @@ function EqBandSlider({
         fontSize="xs"
         fontWeight="bold"
         color={gain > 0 ? "green.500" : gain < 0 ? "orange.500" : valueColor}
-        minH="16px"
+        minH="1rem"
       >
         {gain > 0 ? "+" : ""}{gain.toFixed(0)}
       </Text>
 
       {/* 垂直滑块 */}
-      <Box position="relative" h="120px" w="32px" display="flex" justifyContent="center">
+      <Box position="relative" h="7.5rem" w="32px" display="flex" justifyContent="center">
         {/* 滑轨 */}
         <Box
           position="absolute"
           left="50%"
           transform="translateX(-50%)"
-          w="6px"
+          w="0.375rem"
           h="full"
           borderRadius="full"
           bg={sTrackBg}
@@ -374,8 +374,8 @@ function EqBandSlider({
           left="50%"
           transform="translateX(-50%)"
           top="50%"
-          w="16px"
-          h="2px"
+          w="1rem"
+          h="0.125rem"
           bg={sZeroBg}
           borderRadius="full"
         />
@@ -384,7 +384,7 @@ function EqBandSlider({
           position="absolute"
           left="50%"
           transform="translateX(-50%)"
-          w="6px"
+          w="0.375rem"
           borderRadius="full"
           bg={activeColor}
           top={gain >= 0 ? `${100 - gainPercent}%` : "50%"}
@@ -397,8 +397,8 @@ function EqBandSlider({
           left="50%"
           transform="translate(-50%, -50%)"
           top={`${100 - gainPercent}%`}
-          w="16px"
-          h="16px"
+          w="1rem"
+          h="1rem"
           borderRadius="full"
           bg={activeColor}
           cursor="pointer"
@@ -435,6 +435,9 @@ function EqBandSlider({
 
 // ===== 主页面组件 =====
 export default function AudioEqPage() {
+  const borderColorValue2 = useColorModeValue("gray.100", "#333");
+  const bgValue = useColorModeValue("white", "#1a1a1a");
+  const borderColorValue = useColorModeValue("white", "#222");
   const { t } = useTranslation();
   const navigate = useNavigate();
   const toast = useDynamicIsland("audio");
@@ -1011,7 +1014,7 @@ ${bandsStr}`;
 
   if (loading) {
     return (
-      <Box pt={8} display="flex" justifyContent="center" alignItems="center" minH="400px">
+      <Box pt={8} display="flex" justifyContent="center" alignItems="center" minH="25rem">
         <VStack spacing={4}>
           <Spinner size="xl" color={activeColor} />
           <Text color={descColor}>{t("audioEq.loading")}</Text>
@@ -1195,8 +1198,8 @@ ${bandsStr}`;
           <HStack spacing={4} align="center" flexWrap="wrap">
             {/* 左侧：音频设备选择（Chakra UI FormControl） */}
             <FormControl
-              minW="240px"
-              maxW="340px"
+              minW="min(15rem, 100%)"
+              maxW="min(21.25rem, 100%)"
               display="inline-flex"
               flexDirection="row"
               alignItems="center"
@@ -1260,7 +1263,7 @@ ${bandsStr}`;
                 }}
               />
             </Box>
-            <Text fontSize="sm" fontWeight="bold" color={preamp === 0 ? descColor : (preamp > 0 ? "#38A169" : "#E53E3E")} minW="40px" textAlign="right">
+            <Text fontSize="sm" fontWeight="bold" color={preamp === 0 ? descColor : (preamp > 0 ? "#38A169" : "#E53E3E")} minW="2.5rem" textAlign="right">
               {preamp > 0 ? "+" : ""}{preamp} dB
             </Text>
           </HStack>
@@ -1325,16 +1328,16 @@ ${bandsStr}`;
                           <Text fontSize="sm" fontWeight="medium" color={labelColor}>{label}</Text>
                           <Text fontSize="xs" color={descColor}>{desc}</Text>
                         </HStack>
-                        <Text fontSize="sm" fontWeight="bold" color={fx[key] > 0 ? activeColor : descColor} minW="28px" textAlign="right">
+                        <Text fontSize="sm" fontWeight="bold" color={fx[key] > 0 ? activeColor : descColor} minW="1.75rem" textAlign="right">
                           {Math.round(fx[key] * 10)}
                         </Text>
                       </HStack>
-                      <Box position="relative" h="20px" display="flex" alignItems="center">
-                        <Box w="full" h="6px" borderRadius="3px" bg="#8884" position="relative" overflow="visible">
+                      <Box position="relative" h="1.25rem" display="flex" alignItems="center">
+                        <Box w="full" h="0.375rem" borderRadius="3px" bg="#8884" position="relative" overflow="visible">
                           <Box h="full" borderRadius="3px" bg={activeColor} w={`${fx[key] * 100}%`} transition="width 0.12s ease-out" />
                           <Box position="absolute" top="50%" left={`${fx[key] * 100}%`} transform="translate(-50%, -50%)"
-                            w="16px" h="16px" borderRadius="full" bg={activeColor}
-                            border="2px solid" borderColor={useColorModeValue("white", "#222")}
+                            w="1rem" h="1rem" borderRadius="full" bg={activeColor}
+                            border="2px solid" borderColor={borderColorValue}
                             boxShadow="0 1px 4px rgba(0,0,0,0.3)" pointerEvents="none" transition="left 0.12s ease-out" />
                         </Box>
                         <input type="range" min={0} max={10} step={1} value={Math.round(fx[key] * 10)}
@@ -1361,10 +1364,10 @@ ${bandsStr}`;
           </Box>
 
           {/* 右侧占位（保持宽度） */}
-          <Box w="230px" flexShrink={0} />
+          <Box w="min(14.375rem, 100%)" flexShrink={0} />
 
           {/* 预设卡片：绝对定位，top=0 bottom=0 强制限高 */}
-          <Box position="absolute" right={0} top={0} bottom={0} w="230px" display="flex" flexDirection="column" overflow="hidden">
+          <Box position="absolute" right={0} top={0} bottom={0} w="min(14.375rem, 100%)" display="flex" flexDirection="column" overflow="hidden">
             <LiquidGlassCard p={4} flex={1} display="flex" flexDirection="column" minH={0} overflow="hidden">
               <Tabs index={tabIndex} onChange={setTabIndex} variant="soft-rounded" size="sm" isFitted
                 display="flex" flexDirection="column" flex={1} minH={0}>
@@ -1561,7 +1564,7 @@ ${bandsStr}`;
       {/* 保存为预设 模态框 */}
       <Modal isOpen={saveModalOpen} onClose={onSaveModalClose} isCentered size="sm">
         <ModalOverlay bg="blackAlpha.600" />
-        <ModalContent bg={useColorModeValue("white", "#1a1a1a")} border="1px solid" borderColor={useColorModeValue("gray.100", "#333")}>
+        <ModalContent bg={bgValue} border="1px solid" borderColor={borderColorValue2}>
           <ModalHeader fontSize="md" color={headingColor}>保存为预设</ModalHeader>
           <ModalCloseButton color={descColor} />
           <ModalBody>

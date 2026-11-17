@@ -168,7 +168,7 @@ export function NavLinkText({ item, active }: { item: NavItem; active: boolean }
   return (
     <Text
       as="span"
-      fontSize="13px"
+      fontSize="0.8125rem"
       fontWeight={active ? 600 : 400}
       color={active ? s.accent : s.text}
       whiteSpace="nowrap"

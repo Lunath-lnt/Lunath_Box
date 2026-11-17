@@ -34,11 +34,11 @@ function Row({ label, value, valueColor, title }: { label: string; value: string
   const fg = useColorModeValue("gray.800", "#f2f4f8");
   return (
     <HStack justify="space-between" align="start">
-      <Text fontSize="13px" color={labelColor} flexShrink={0} w="104px">
+      <Text fontSize="0.8125rem" color={labelColor} flexShrink={0} w="104px">
         {label}
       </Text>
       <Text
-        fontSize="13px"
+        fontSize="0.8125rem"
         fontWeight="medium"
         color={valueColor || fg}
         wordBreak="break-all"
@@ -154,7 +154,7 @@ export default function DlPopupPage() {
     <Box w="100vw" h="100vh" bg={bg} overflow="hidden" userSelect="none" display="flex" flexDirection="column">
       {/* 自绘标题栏：可拖拽 + 最小化 + 关闭 */}
       <HStack
-        h="40px"
+        h="2.5rem"
         px={3}
         bg={titlebarBg}
         borderBottom="1px solid"
@@ -167,7 +167,7 @@ export default function DlPopupPage() {
         {/* 10：文件名前加文件图标，一眼识别这是下载任务窗口 */}
         <FileText size={14} color={subText} data-tauri-drag-region />
         <Text
-          fontSize="13px"
+          fontSize="0.8125rem"
           fontWeight="semibold"
           color={fg}
           flex={1}
@@ -247,7 +247,7 @@ export default function DlPopupPage() {
 
             {/* 分段块进度条（NDM 风格：一块一段） */}
             <Box>
-              <Box h="16px" w="100%" bg={trackBg} borderRadius="6px" overflow="hidden" className={task && task.totalBytes <= 0 ? "accel-indeterminate" : undefined}>
+              <Box h="1rem" w="100%" bg={trackBg} borderRadius="6px" overflow="hidden" className={task && task.totalBytes <= 0 ? "accel-indeterminate" : undefined}>
                 <Box
                   h="100%"
                   w={task && task.totalBytes > 0 ? `${pct}%` : "30%"}
@@ -257,7 +257,7 @@ export default function DlPopupPage() {
               </Box>
               {segs.length > 1 && (
                 <>
-                  <HStack spacing={0.5} mt={2} h="14px" w="100%">
+                  <HStack spacing={0.5} mt={2} h="0.875rem" w="100%">
                     {segs.map((seg) => {
                       const span = seg.endByte - seg.startByte + 1;
                       const fillPct =

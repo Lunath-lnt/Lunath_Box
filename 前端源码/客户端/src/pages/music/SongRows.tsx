@@ -35,8 +35,8 @@ export const ProviderTag = memo(function ProviderTag({ provider }: { provider: s
           as="img"
           src={meta.logo}
           alt=""
-          w="12px"
-          h="12px"
+          w="0.75rem"
+          h="0.75rem"
           borderRadius="full"
           objectFit="cover"
           bg="white"
@@ -98,6 +98,7 @@ export const SongRow = memo(function SongRow({
   onToggleLike,
   onArtistClick,
 }: SongRowProps) {
+  const bgValue = useColorModeValue("gray.100", "rgba(255,255,255,0.08)");
   return (
     <HStack
       key={`${song.provider}-${song.id}-${index}`}
@@ -114,11 +115,11 @@ export const SongRow = memo(function SongRow({
         src={coverProxyUrl(song.cover, proxyPort)}
         alt=""
         loading="lazy"
-        w="40px"
-        h="40px"
+        w="2.5rem"
+        h="2.5rem"
         borderRadius="md"
         objectFit="cover"
-        fallback={<Box w="40px" h="40px" borderRadius="md" bg="gray.700" />}
+        fallback={<Box w="2.5rem" h="2.5rem" borderRadius="md" bg="gray.700" />}
       />
       <VStack spacing={0} align="start" flex={1} minW={0}>
         <Text color={textColor} fontSize="sm" noOfLines={1} fontWeight={isCurrent ? "bold" : "normal"}>
@@ -158,9 +159,9 @@ export const SongRow = memo(function SongRow({
       {song.language > 0 && song.language <= 4 && (
         <Box
           as="span"
-          fontSize="10px"
+          fontSize="0.625rem"
           color={subTextColor}
-          bg={useColorModeValue("gray.100", "rgba(255,255,255,0.08)")}
+          bg={bgValue}
           px={1.5}
           py={0.5}
           borderRadius="sm"
@@ -268,8 +269,8 @@ export const LocalSongRow = memo(function LocalSongRow({
       transition="background 0.15s"
     >
       <Box
-        w="40px"
-        h="40px"
+        w="2.5rem"
+        h="2.5rem"
         borderRadius="md"
         flexShrink={0}
         position="relative"
@@ -411,11 +412,11 @@ export const HistorySongRow = memo(function HistorySongRow({
         src={coverProxyUrl(song.cover, proxyPort)}
         alt=""
         loading="lazy"
-        w="40px"
-        h="40px"
+        w="2.5rem"
+        h="2.5rem"
         borderRadius="md"
         objectFit="cover"
-        fallback={<Box w="40px" h="40px" borderRadius="md" bg="gray.700" />}
+        fallback={<Box w="2.5rem" h="2.5rem" borderRadius="md" bg="gray.700" />}
       />
       <VStack spacing={0} align="start" flex={1} minW={0}>
         <Text color={textColor} fontSize="sm" noOfLines={1} fontWeight={isCurrent ? "bold" : "normal"}>
@@ -428,7 +429,7 @@ export const HistorySongRow = memo(function HistorySongRow({
       </VStack>
       <ProviderTag provider={song.provider} />
       {/* 固定宽：相对时间文本长短会变，不锁定宽度会让行内右侧元素左右抖动 */}
-      <Text color={subTextColor} fontSize="xs" w="62px" flexShrink={0} textAlign="right" whiteSpace="nowrap">
+      <Text color={subTextColor} fontSize="xs" w="3.875rem" flexShrink={0} textAlign="right" whiteSpace="nowrap">
         {formatCommentTime(entry.playedAt)}
       </Text>
       {/* 行内按钮用原生 title 而不是 Chakra Tooltip：与 SongRow 同一考虑，虚拟列表滚动时 Tooltip 是掉帧主因 */}

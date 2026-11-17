@@ -27,16 +27,15 @@ pub struct RegValueConflict {
     pub target: String,
     /// 涉及的 .reg 名（不含扩展名）
     pub names: Vec<String>,
-    /// 各自写入的值
+    /// 出现过的不同目标值（升序去重；与 names 无一一对应关系）
     pub values: Vec<String>,
 }
 
 /// 已登记的「单选组」：同一时刻只允许一个生效，因此值天然不同，不算意外冲突。
 /// 每一项是一组互斥的 .reg 名（不带扩展名）。新增单选组必须登记到这里，
 /// 否则 aq_registry_has_no_unregistered_value_conflicts 测试会失败。
-/// 注：白名单只在回归测试里消费（生产路径只返回冲突、不做过滤），
-/// 因此对非测试构建显式放行 dead_code，避免"未使用"告警掩盖真实问题。
-#[allow(dead_code)]
+/// 生产扫描（scan_aq_registry_conflicts）也消费它：把「设计上的单选」从真实冲突里
+/// 剔除，前端卡片只标记真实冲突，单选组由前端拦截索引兜底（保证批量只能选一个）。
 pub(crate) const SINGLE_CHOICE_GROUPS: &[&[&str]] = &[&[
     "win32Priority_program",
     "win32Priority_background",
@@ -58,14 +57,37 @@ fn normalize_reg_value(raw: &str) -> String {
     v.replace("\\\"", "\"")
 }
 
+/// 把 .reg 值的 hex 续行拼回完整值：hex 系列值（hex: / hex(2): / hex(5): …）行尾的 "\"
+/// 表示数据段延续到下一行，须去掉行尾 "\" 并直接拼接下一行内容（数据段以逗号分隔）。
+/// 字符串值结尾的 "\" 是转义内容而非续行符，不参与拼接。
+fn join_continuations(first: &str, lines: &[&str], i: &mut usize) -> String {
+    let mut value = first.trim().to_string();
+    if !value.to_ascii_lowercase().starts_with("hex") {
+        return value;
+    }
+    while value.ends_with('\\') {
+        value.pop();
+        if *i >= lines.len() {
+            break;
+        }
+        value.push_str(lines[*i].trim());
+        *i += 1;
+    }
+    value
+}
+
 /// 解析一段 .reg 内容，提取它写入/删除的全部值。
-/// 跳过注释与文件头；[-KEY] 删键行不产生 (key,value) 记录（整键删除另行处理）。
+/// 跳过注释与文件头；[-KEY] 删键行不产生 (key,value) 记录（整键删除另行处理）；
+/// hex 值的续行（行尾 "\"）拼回完整值，避免值被截断导致漏判/误判冲突。
 pub(crate) fn collect_value_writes(content: &str) -> Vec<RegValueWrite> {
     let mut out: Vec<RegValueWrite> = Vec::new();
     let mut current_key: Option<String> = None;
+    let lines: Vec<&str> = content.lines().collect();
+    let mut i = 0;
 
-    for line in content.lines() {
-        let line = line.trim();
+    while i < lines.len() {
+        let line = lines[i].trim();
+        i += 1;
         if line.is_empty() || line.starts_with(';') || line.starts_with("Windows Registry Editor") {
             continue;
         }
@@ -81,19 +103,20 @@ pub(crate) fn collect_value_writes(content: &str) -> Vec<RegValueWrite> {
         let Some(ref key) = current_key else { continue };
 
         if let Some(value) = line.strip_prefix("@=") {
+            let value = join_continuations(value, &lines, &mut i);
             out.push(RegValueWrite {
                 key: key.clone(),
                 name: String::new(),
-                value: normalize_reg_value(value),
+                value: normalize_reg_value(&value),
             });
         } else if let Some(rest) = line.strip_prefix('"') {
             if let Some(eq_pos) = rest.find("\"=") {
                 let name = rest[..eq_pos].replace("\\\"", "\"").to_lowercase();
-                let value = normalize_reg_value(&rest[eq_pos + 2..]);
+                let value = join_continuations(&rest[eq_pos + 2..], &lines, &mut i);
                 out.push(RegValueWrite {
                     key: key.clone(),
                     name,
-                    value,
+                    value: normalize_reg_value(&value),
                 });
             }
         }
@@ -136,8 +159,7 @@ pub(crate) fn find_value_conflicts(files: &[(String, String)]) -> Vec<RegValueCo
 }
 
 /// 该冲突是否属于已登记的「单选组」（成员集合完全一致才算，避免漏判/误判）。
-/// 同样只在回归测试里消费，非测试构建放行 dead_code。
-#[allow(dead_code)]
+/// 生产扫描用它剔除「设计上的单选」，回归测试用它区分两类冲突。
 pub(crate) fn is_single_choice_conflict(conflict: &RegValueConflict) -> bool {
     SINGLE_CHOICE_GROUPS.iter().any(|group| {
         let mut expected: Vec<&str> = group.to_vec();
@@ -178,10 +200,23 @@ pub(crate) fn load_aq_registry_files() -> Result<Vec<(String, String)>, String> 
     Ok(files)
 }
 
-/// 遍历 aq_registry 找同键不同值的冲突（供前端执行前提示）
+/// 剔除已登记的「单选组」，只留真实冲突（扫描命令的对外契约）。
+/// 只有成员集合完全一致的整组才剔除；子集/超集属于真实冲突，必须保留。
+pub(crate) fn exclude_single_choice_groups(
+    conflicts: Vec<RegValueConflict>,
+) -> Vec<RegValueConflict> {
+    conflicts
+        .into_iter()
+        .filter(|c| !is_single_choice_conflict(c))
+        .collect()
+}
+
+/// 遍历 aq_registry 找同键不同值的真实冲突（供前端执行前提示/卡片标记）。
+/// 已登记的「单选组」不返回：那是设计上的互斥而非意外冲突，
+/// 前端拦截索引会另行并入单选组，保证批量执行时同样只能选一个。
 pub(crate) fn scan_aq_registry_conflicts() -> Result<Vec<RegValueConflict>, String> {
     let files = load_aq_registry_files()?;
-    Ok(find_value_conflicts(&files))
+    Ok(exclude_single_choice_groups(find_value_conflicts(&files)))
 }
 
 /// 扫描 aq_registry 里的同键值冲突，供前端批量执行前判断"同一键被多个项写不同值"
@@ -256,6 +291,18 @@ mod tests {
                 group,
                 conflicts
             );
+            let mut expect_names: Vec<String> = group.iter().map(|s| s.to_string()).collect();
+            expect_names.sort();
+            assert_eq!(
+                conflicts[0].names, expect_names,
+                "单选组全体成员都应参与该冲突"
+            );
+            assert_eq!(
+                conflicts[0].values.len(),
+                group.len(),
+                "单选组每档应写互不相同的值，实际: {:?}",
+                conflicts[0].values
+            );
             assert!(
                 is_single_choice_conflict(&conflicts[0]),
                 "单选组 {:?} 未被识别为已登记单选组",
@@ -323,21 +370,264 @@ mod tests {
         assert_eq!(conflicts.len(), 1, "只应报出 V 的冲突: {:#?}", conflicts);
         assert_eq!(conflicts[0].target, "hkey_local_machine\\software\\t|v");
         assert_eq!(conflicts[0].names, vec!["a".to_string(), "b".to_string()]);
+        // values 是升序去重的全部不同目标值（a 写 dword:0、b 删值 "-"）
+        assert_eq!(
+            conflicts[0].values,
+            vec!["-".to_string(), "dword:0".to_string()],
+            "应记录全部不同的目标值"
+        );
         assert!(!is_single_choice_conflict(&conflicts[0]), "该组未登记为单选组");
     }
 
-    /// 端到端：aq_registry 扫描命令返回的冲突必须全部是已登记单选组
+    /// 端到端：扫描命令只返回「真实冲突」，已登记的单选组必须被剔除
+    /// （前端卡片只标记真实冲突；单选组由前端拦截索引兜底，保证批量只能选一个）
     #[test]
-    fn scan_aq_registry_conflicts_only_reports_registered_single_choice_groups() {
-        let conflicts = scan_aq_registry_conflicts().expect("应能扫描 aq_registry");
-        for c in &conflicts {
+    fn scan_aq_registry_conflicts_excludes_registered_single_choice_groups() {
+        let files = load_aq_registry_files().expect("应能读取 aq_registry 目录");
+        let all = find_value_conflicts(&files);
+        let scanned = scan_aq_registry_conflicts().expect("应能扫描 aq_registry");
+
+        // 过滤输入必须非空：win32Priority 三档确实产生「同键不同值」，否则过滤是空转
+        assert!(
+            all.iter().any(is_single_choice_conflict),
+            "win32Priority 三档应产生被过滤的单选组冲突: {:#?}",
+            all
+        );
+        // 剔除的恰是已登记单选组：剩余数量与逐条核对都要对得上
+        assert_eq!(
+            scanned.len(),
+            all.iter().filter(|c| !is_single_choice_conflict(c)).count(),
+            "扫描应只剔除已登记单选组: {:#?}",
+            scanned
+        );
+        for c in &scanned {
             assert!(
-                is_single_choice_conflict(c),
-                "扫描到未登记的冲突: {} <- {:?} = {:?}",
+                !is_single_choice_conflict(c),
+                "已登记单选组不应作为冲突返回: {} <- {:?} = {:?}",
                 c.target,
                 c.names,
                 c.values
             );
         }
+        // 当前 aq_registry 不应存在真实冲突；此断言变红说明引入了未登记的冲突，需修复或登记
+        assert!(
+            scanned.is_empty(),
+            "aq_registry 存在未登记的真实冲突: {:#?}",
+            scanned
+        );
     }
 }
+
+/// 补充边界用例：归一化、.reg 解析与冲突判定的边角输入（与上方 tests 回归用例互补）
+#[cfg(test)]
+mod edge_case_tests {
+    use super::*;
+
+    /// dword 边角输入：空前缀、大小写前缀、非法十六进制都按"原样保留"处理
+    #[test]
+    fn normalize_reg_value_handles_unusual_dwords() {
+        assert_eq!(normalize_reg_value("dword:"), "dword:", "空十六进制按原样保留");
+        assert_eq!(normalize_reg_value("DWORD:10"), "dword:16", "前缀大小写不敏感，十六进制 0x10 归一为十进制 16");
+        assert_eq!(normalize_reg_value(" dword:16 "), "dword:22", "前后空白先裁剪，十六进制按值归一");
+        assert_eq!(normalize_reg_value("dword:zz"), "dword:zz", "非法十六进制按原样保留");
+    }
+
+    /// 字符串值里的 .reg 转义引号要还原，其余内容（大小写）原样保留
+    #[test]
+    fn normalize_reg_value_unescapes_quoted_string_values() {
+        let raw = String::from("\"He said \\\"hi\\\"\"");
+        let expected = String::from("\"He said \"hi\"\"");
+        assert_eq!(normalize_reg_value(&raw), expected);
+        assert_eq!(normalize_reg_value("\"False\""), "\"False\"");
+    }
+
+    /// 多键段解析：值归属到"当前键"；hex 续行并入上一条记录，注释/空行/文件头都不产生记录
+    #[test]
+    fn collect_value_writes_attributes_values_to_current_key_and_skips_noise() {
+        let content = "Windows Registry Editor Version 5.00\n\n; 注释\n\
+                       [HKEY_LOCAL_MACHINE\\SOFTWARE\\Alpha]\n\
+                       \"V1\"=dword:00000001\n\
+                       \"Long\"=hex(2):41,42,43,\\\n\
+                         44,45\n\
+                       \"V2\"=\"x\"\n\
+                       [HKEY_CURRENT_USER\\SOFTWARE\\Beta]\n\
+                       @=\"root\"\n\
+                       \"V1\"=dword:00000002\n";
+        let writes = collect_value_writes(content);
+        assert_eq!(writes.len(), 5, "续行并入上一条、不产生新记录: {:#?}", writes);
+        assert_eq!(writes[0].key, "hkey_local_machine\\software\\alpha");
+        assert_eq!(writes[0].name, "v1");
+        assert_eq!(writes[0].value, "dword:1");
+        // hex 续行必须拼回完整值：只记首段会截断值，导致漏判/误判冲突
+        assert_eq!(writes[1].name, "long");
+        assert_eq!(
+            writes[1].value, "hex(2):41,42,43,44,45",
+            "行尾反斜杠续行应拼回完整值: {:#?}",
+            writes[1]
+        );
+        assert_eq!(writes[2].name, "v2");
+        assert_eq!(writes[2].value, "\"x\"");
+        assert_eq!(writes[3].key, "hkey_current_user\\software\\beta", "切换键段后归属新键");
+        assert_eq!(writes[3].name, "", "默认值名字为空串");
+        assert_eq!(writes[3].value, "\"root\"");
+        assert_eq!(writes[4].name, "v1");
+        assert_eq!(writes[4].value, "dword:2");
+    }
+
+    /// 同值多文件不算冲突：只有"同键不同值"才是批量下发的随机性来源
+    #[test]
+    fn find_value_conflicts_same_value_from_two_files_is_not_a_conflict() {
+        let files = vec![
+            (
+                "a".to_string(),
+                "[HKEY_LOCAL_MACHINE\\SOFTWARE\\T]
+\"V\"=dword:00000001
+".to_string(),
+            ),
+            (
+                "b".to_string(),
+                "[HKEY_LOCAL_MACHINE\\SOFTWARE\\T]
+\"V\"=dword:1
+".to_string(),
+            ),
+        ];
+        let conflicts = find_value_conflicts(&files);
+        assert!(conflicts.is_empty(), "等价 dword 的同值写入不应报冲突: {:#?}", conflicts);
+    }
+
+    /// 默认值（@=）冲突时目标展示为 |(默认值)，与具名值区分
+    #[test]
+    fn find_value_conflicts_marks_default_value_target() {
+        let files = vec![
+            (
+                "a".to_string(),
+                "[HKEY_LOCAL_MACHINE\\SOFTWARE\\T]
+@=dword:0
+".to_string(),
+            ),
+            (
+                "b".to_string(),
+                "[HKEY_LOCAL_MACHINE\\SOFTWARE\\T]
+@=dword:1
+".to_string(),
+            ),
+        ];
+        let conflicts = find_value_conflicts(&files);
+        assert_eq!(conflicts.len(), 1);
+        assert_eq!(
+            conflicts[0].target,
+            "hkey_local_machine\\software\\t|(默认值)",
+            "默认值冲突应有专门展示: {:#?}",
+            conflicts[0]
+        );
+        assert_eq!(conflicts[0].names, vec!["a".to_string(), "b".to_string()]);
+        assert_eq!(
+            conflicts[0].values,
+            vec!["dword:0".to_string(), "dword:1".to_string()],
+            "应记录全部不同的目标值"
+        );
+    }
+
+    /// 多组冲突按目标稳定排序（前端展示与测试断言都依赖确定性）
+    #[test]
+    fn find_value_conflicts_orders_output_by_target() {
+        let files = vec![
+            (
+                "b".to_string(),
+                "[HKEY_LOCAL_MACHINE\\SOFTWARE\\Z]
+\"W\"=dword:1
+".to_string(),
+            ),
+            (
+                "c".to_string(),
+                "[HKEY_LOCAL_MACHINE\\SOFTWARE\\Z]
+\"W\"=dword:2
+".to_string(),
+            ),
+            (
+                "d".to_string(),
+                "[HKEY_LOCAL_MACHINE\\SOFTWARE\\A]
+\"V\"=dword:1
+".to_string(),
+            ),
+            (
+                "e".to_string(),
+                "[HKEY_LOCAL_MACHINE\\SOFTWARE\\A]
+\"V\"=dword:2
+".to_string(),
+            ),
+        ];
+        let conflicts = find_value_conflicts(&files);
+        assert_eq!(conflicts.len(), 2);
+        // 目标升序且具体到条：SOFTWARE\A 排在 SOFTWARE\Z 之前
+        assert_eq!(
+            conflicts[0].target, "hkey_local_machine\\software\\a|v",
+            "输出应按目标升序稳定排列: {:#?}",
+            conflicts
+        );
+        assert_eq!(conflicts[1].target, "hkey_local_machine\\software\\z|w");
+        assert_eq!(conflicts[0].names, vec!["d".to_string(), "e".to_string()], "文件名应排序去重");
+        assert_eq!(
+            conflicts[0].values,
+            vec!["dword:1".to_string(), "dword:2".to_string()],
+            "应记录全部不同的目标值"
+        );
+        assert_eq!(conflicts[1].names, vec!["b".to_string(), "c".to_string()]);
+    }
+
+    /// 单选组白名单只认"成员集合完全一致"，子集/超集都不算，避免漏判误判
+    #[test]
+    fn is_single_choice_conflict_requires_exact_member_set() {
+        let mk = |names: &[&str]| RegValueConflict {
+            target: "t|v".to_string(),
+            names: names.iter().map(|s| s.to_string()).collect(),
+            values: vec!["dword:0".to_string()],
+        };
+        let full: Vec<&str> = SINGLE_CHOICE_GROUPS[0].to_vec();
+        assert!(is_single_choice_conflict(&mk(&full)), "完全一致应识别为单选组");
+
+        let mut subset = full.clone();
+        subset.pop();
+        assert!(!is_single_choice_conflict(&mk(&subset)), "缺员不应被当作单选组");
+
+        let mut superset = full.clone();
+        superset.push("extra_reg");
+        assert!(!is_single_choice_conflict(&mk(&superset)), "多员不应被当作单选组");
+    }
+
+    /// 扫描过滤只剔除「成员集合完全一致」的已登记单选组；
+    /// 真实冲突与单选组子集冲突都必须保留（合成数据，不依赖磁盘上的 .reg 现状）
+    #[test]
+    fn exclude_single_choice_groups_keeps_real_conflicts_only() {
+        let single = RegValueConflict {
+            target: "hkey_local_machine\\system\\currentcontrolset\\control\\prioritycontrol|win32priorityseparation".to_string(),
+            names: vec![
+                "win32Priority_background".to_string(),
+                "win32Priority_extreme".to_string(),
+                "win32Priority_program".to_string(),
+            ],
+            values: vec![
+                "dword:24".to_string(),
+                "dword:38".to_string(),
+                "dword:42".to_string(),
+            ],
+        };
+        let real = RegValueConflict {
+            target: "hkey_local_machine\\software\\x|v".to_string(),
+            names: vec!["a".to_string(), "b".to_string()],
+            values: vec!["dword:0".to_string(), "dword:1".to_string()],
+        };
+        let mut subset_names = single.names.clone();
+        subset_names.pop();
+        let subset = RegValueConflict {
+            target: single.target.clone(),
+            names: subset_names,
+            values: vec!["dword:38".to_string(), "dword:42".to_string()],
+        };
+        let kept = exclude_single_choice_groups(vec![single, real.clone(), subset.clone()]);
+        assert_eq!(kept.len(), 2, "只应剔除完整的已登记单选组: {:#?}", kept);
+        assert_eq!(kept[0].target, real.target, "真实冲突必须保留");
+        assert_eq!(kept[1].target, subset.target, "单选组子集属真实冲突，必须保留");
+    }
+}
+

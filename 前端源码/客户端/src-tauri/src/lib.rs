@@ -154,6 +154,11 @@ pub(crate) static MUSIC_ONLY_MODE: AtomicBool = AtomicBool::new(false);
 /// 供启动诊断判断“是否只启动后端、前端未起来”。
 pub(crate) static AUTOSTART_FRONTEND_READY: AtomicBool = AtomicBool::new(false);
 
+/// 所有 WebView2 窗口共用的浏览器启动参数（单一事实来源）。
+/// 禁用 Chromium 自动媒体会话，避免与 smtc.rs 注册的「Lunath Box」媒体会话重复；
+/// 参数必须全窗口一致，否则 WebView2 环境冲突导致窗口创建失败（wry 会整体替换默认参数）。
+pub(crate) const WEBVIEW_BROWSER_ARGS: &str = "--disable-features=MediaSessionService,HardwareMediaKeyHandling,msWebOOUI,msPdfOOUI,msSmartScreenProtection,msEdgeAutofill,msEdgeShopping,msEdgeWallet --autoplay-policy=no-user-gesture-required --disable-background-networking --disable-client-side-phishing-detection --disable-component-update --disable-default-apps --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-extensions --disable-sync";
+
 /// 按需创建竖排悬浮框窗口（不常驻，启用时创建、关闭时销毁）。
 /// 创建后 visible(false)，前端渲染完成后调用 `vertical_overlay_ready` 命令 show，避免白屏闪烁。
 pub fn ensure_vertical_overlay<R: tauri::Runtime>(
@@ -170,7 +175,7 @@ pub fn ensure_vertical_overlay<R: tauri::Runtime>(
         .title("LunathBox Vertical Overlay")
         // 与其它窗口保持一致的 WebView2 参数：禁用 Chromium 自动媒体会话，
         // 避免与 smtc.rs 注册的「Lunath Box」媒体会话重复（参数必须全窗口一致，否则 WebView2 环境冲突导致窗口创建失败）
-        .additional_browser_args("--disable-features=MediaSessionService,HardwareMediaKeyHandling,msWebOOUI,msPdfOOUI,msSmartScreenProtection,msEdgeAutofill,msEdgeShopping,msEdgeWallet --autoplay-policy=no-user-gesture-required --disable-background-networking --disable-client-side-phishing-detection --disable-component-update --disable-default-apps --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-extensions --disable-sync")
+        .additional_browser_args(WEBVIEW_BROWSER_ARGS)
         .inner_size(220.0, 400.0)
         .resizable(false)
         .decorations(false)
@@ -206,7 +211,7 @@ pub fn ensure_mood_window<R: tauri::Runtime>(
         .title("心境")
         // 与其它窗口保持一致的 WebView2 参数：禁用 Chromium 自动媒体会话，
         // 避免与 smtc.rs 注册的「Lunath Box」媒体会话重复（参数必须全窗口一致，否则 WebView2 环境冲突导致窗口创建失败）
-        .additional_browser_args("--disable-features=MediaSessionService,HardwareMediaKeyHandling,msWebOOUI,msPdfOOUI,msSmartScreenProtection,msEdgeAutofill,msEdgeShopping,msEdgeWallet --autoplay-policy=no-user-gesture-required --disable-background-networking --disable-client-side-phishing-detection --disable-component-update --disable-default-apps --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-extensions --disable-sync")
+        .additional_browser_args(WEBVIEW_BROWSER_ARGS)
         .inner_size(1000.0, 700.0)
         .resizable(true)
         .center()
@@ -355,7 +360,7 @@ fn set_main_webview_memory_level<R: tauri::Runtime>(app: &tauri::AppHandle<R>, l
         if let Some(win) = app.get_webview_window("main") {
             let sent = win.with_webview(move |webview| unsafe {
                 let controller = webview.controller();
-                if let Some(core) = controller.CoreWebView2().ok() {
+                if let Ok(core) = controller.CoreWebView2() {
                     if let Ok(c19) = core.cast::<ICoreWebView2_19>() {
                         let level = if low {
                             COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW

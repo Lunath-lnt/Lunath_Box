@@ -7,8 +7,6 @@ use tokio::sync::RwLock;
 
 const NOTICE_PATH: &str = "/config/notice.json";
 const CACHE_FILE_NAME: &str = "announcement_cache.json";
-const CONNECT_TIMEOUT_SECS: u64 = 3;
-const REQUEST_TIMEOUT_SECS: u64 = 5;
 const MEMORY_CACHE_TTL_SECS: u64 = 30;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

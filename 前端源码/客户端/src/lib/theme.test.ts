@@ -91,14 +91,22 @@ describe("resolveScheme", () => {
   });
 });
 
+type ThemeView = {
+  config: { initialColorMode: string; useSystemColorMode: boolean };
+  colors: { brand: Record<string, string> };
+  fonts: Record<string, string>;
+  components: { Button: { baseStyle: { borderRadius: string; _active: { transform: string }; [key: string]: unknown } } };
+};
+
 describe("theme 对象", () => {
   it("首帧初始 colorMode 为 light（测试环境无系统深色偏好）", () => {
-    expect((theme as any).config.initialColorMode).toBe("light");
-    expect((theme as any).config.useSystemColorMode).toBe(false);
+    const t = theme as unknown as ThemeView;
+    expect(t.config.initialColorMode).toBe("light");
+    expect(t.config.useSystemColorMode).toBe(false);
   });
 
   it("品牌色阶、字体栈、按钮圆角按配置注入", () => {
-    const t = theme as any;
+    const t = theme as unknown as ThemeView;
     expect(t.colors.brand[500]).toBe("#6366f1");
     expect(t.fonts.heading).toBe(
       'var(--app-font-family, system-ui), "Segoe UI", "Microsoft YaHei", sans-serif',

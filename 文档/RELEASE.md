@@ -46,14 +46,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File installer/build-release.ps1
 - 官网：从 `/root/backups/` 取回被替换文件
 - 源码：`git revert` 对应提交，或切回上一个 tag
 
-## 本版直链（v13.0.0，2026-11-16-2）
+## 本版直链（v13.0.1，2026-11-17）
 
 | 用途 | 地址 |
 |---|---|
-| 主链（网盘直链） | 待上传：上传 `Lunath_Box_13.0.0.exe` 到文件站后回填，并同步云端 `downloads.json` |
-| 备用（GitCode Release） | https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.0.0/Lunath_Box_13.0.0.exe （需先建 v13.0.0 Release 并上传） |
+| 主链（网盘直链） | 待上传：上传 `Lunath_Box_13.0.1.exe` 到文件站后回填，并同步云端 `downloads.json` |
+| 备用（GitCode Release） | https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.0.1/Lunath_Box_13.0.1.exe （需先建 v13.0.1 Release 并上传） |
 | 官网下载页 | https://lunath.top:8445/download.html |
-| 校验值 | `发布版/SHA256_13.0.0.txt`（67,849,728 字节，sha256 BBFC5999BDDF57D94E851559FAA08C7C5AF9A115C3E1F67BC7A0A9232FFDC1D6） |
+| 校验值 | `发布版/SHA256_13.0.1.txt`（字节数与 sha256 于本次重建后回填） |
 
 本轮构建实测（2026-11-16 12:09）：流水线六段全绿（client → main → uninstaller → payload → installer → verify），`verify-package.ps1` 输出 PASS（图标、requireAdministrator 清单、自解压结构、载荷版本自检）。
 安装器 67,849,728 字节，内嵌 payload.zip 60.4 MB / 352 条目，payload SHA256 `6F0DC16269F074FF60F908968E3934CDA7A5A6D7DD5A14D71B6BE85D03B87782`；

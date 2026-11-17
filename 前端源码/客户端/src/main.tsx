@@ -19,6 +19,7 @@ import { LiquidGlassSvgFilter } from "./components/special/liquid-glass-svg-filt
 import theme from "./lib/theme";
 import { initAppearanceQuality } from "./lib/appearance-quality";
 import { installImageRetry } from "./lib/img-retry";
+import { installLinkShield } from "./lib/link-shield";
 import { mockIPC, mockWindows, mockConvertFileSrc } from "@tauri-apps/api/mocks";
 import { demoHandleIPC } from "./lib/demo-mock";
 import { IS_DEMO_BUILD } from "@/lib/build-flags";
@@ -28,6 +29,9 @@ initAppearanceQuality();
 
 // 图标加载失败后 <img> 自己不会再试，启动期偶发的资源失败就变成一片空白图标
 installImageRetry();
+
+// 演示站：链接隐藏化（站规：悬停时浏览器状态栏不显示任何链接地址）；桌面端无此问题，不启用
+if (IS_DEMO_BUILD) installLinkShield();
 
 const emotionCache = createCache({
   key: "css",

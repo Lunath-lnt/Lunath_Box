@@ -562,7 +562,7 @@ fn with_sys<R>(f: impl FnOnce(&System) -> R) -> R {
 fn sum_net(nets: &Networks) -> (u64, u64) {
     let mut rx = 0u64;
     let mut tx = 0u64;
-    for (_, n) in nets.list() {
+    for n in nets.list().values() {
         rx = rx.saturating_add(n.received());
         tx = tx.saturating_add(n.transmitted());
     }
@@ -785,6 +785,7 @@ fn build_ctx() -> JudgeCtx {
 }
 
 /// 打分并生成中文理由。返回 (分数, 是否可疑, 理由)。
+#[allow(clippy::too_many_arguments)]
 fn judge(
     ctx: &JudgeCtx,
     pid: u32,
@@ -1264,6 +1265,16 @@ pub async fn net_guard_terminate(pid: u32, confirm: bool) -> Result<String, Stri
         .map_err(|e| format!("结束进程线程失败：{e}"))?
 }
 
+/// 给远端指令用的单行摘要：只报当前评分最高的进程名与分数
+/// 复用内部 collect（同步、不需要 AppHandle），只做一次采样取最高分，不动后台线程。
+pub fn net_guard_remote_summary_line() -> Result<String, String> {
+    let snap = collect();
+    match snap.processes.iter().max_by_key(|p| p.score) {
+        Some(p) => Ok(format!("当前评分最高：{}（{} 分）", p.name, p.score)),
+        None => Ok("当前没有监测到对外连接".to_string()),
+    }
+}
+
 // ====================== 评分规则自检 ======================
 
 #[cfg(test)]
@@ -1284,7 +1295,7 @@ mod tests {
     #[test]
     fn self_and_system_never_flagged() {
         let c0 = ctx();
-        let (score, sus, why) = judge(&c0, 4242, "lunathbox.exe", "d:\\any\\where.exe", 900, &[], 99.0, "");
+        let (score, sus, _) = judge(&c0, 4242, "lunathbox.exe", "d:\\any\\where.exe", 900, &[], 99.0, "");
         assert_eq!(score, 0, "自身进程必须零分，实际 {score}");
         assert!(!sus, "自身进程不能被判可疑");
 
@@ -1320,14 +1331,5 @@ mod tests {
         let (score, sus, why) = judge(&c0, 2000, "firefox.exe", "c:\\program files\\mozilla\\firefox.exe", 2, &[], 3.0, "explorer.exe");
         assert!(!sus, "普通有窗口的程序不能被判可疑，实际 {score}");
         assert!(!why.is_empty(), "无论是否可疑都要有一句说明");
-    }
-}
-/// 给远端指令用的单行摘要：只报当前评分最高的进程名与分数
-/// 复用内部 collect（同步、不需要 AppHandle），只做一次采样取最高分，不动后台线程。
-pub fn net_guard_remote_summary_line() -> Result<String, String> {
-    let snap = collect();
-    match snap.processes.iter().max_by_key(|p| p.score) {
-        Some(p) => Ok(format!("当前评分最高：{}（{} 分）", p.name, p.score)),
-        None => Ok("当前没有监测到对外连接".to_string()),
     }
 }

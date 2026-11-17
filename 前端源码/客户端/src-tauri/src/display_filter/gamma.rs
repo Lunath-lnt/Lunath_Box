@@ -67,7 +67,13 @@ pub(crate) fn build_gamma_ramp(
     let (r_gamma, g_gamma, b_gamma) = custom_gamma.unwrap_or((gamma, gamma, gamma));
     let mut ramp = [[0u16; 256]; 3];
 
-    for i in 0..256 {
+    let [ramp_r, ramp_g, ramp_b] = &mut ramp;
+    for (i, ((r_slot, g_slot), b_slot)) in ramp_r
+        .iter_mut()
+        .zip(ramp_g.iter_mut())
+        .zip(ramp_b.iter_mut())
+        .enumerate()
+    {
         let input = i as f64 / 255.0;
 
         let (r_adj, g_adj, b_adj) = if use_per_channel {
@@ -100,15 +106,15 @@ pub(crate) fn build_gamma_ramp(
         let g_out = if (sat_factor - 1.0).abs() > 0.001 { luma + (g_final - luma) * sat_factor } else { g_final };
         let b_out = if (sat_factor - 1.0).abs() > 0.001 { luma + (b_final - luma) * sat_factor } else { b_final };
 
-        ramp[0][i] = r_out.clamp(0.0, 65535.0) as u16;
-        ramp[1][i] = g_out.clamp(0.0, 65535.0) as u16;
-        ramp[2][i] = b_out.clamp(0.0, 65535.0) as u16;
+        *r_slot = r_out.clamp(0.0, 65535.0) as u16;
+        *g_slot = g_out.clamp(0.0, 65535.0) as u16;
+        *b_slot = b_out.clamp(0.0, 65535.0) as u16;
     }
 
     // Monotonic constraint
-    for channel in 0..3 {
+    for channel in &mut ramp {
         for i in 1..256 {
-            if ramp[channel][i] < ramp[channel][i - 1] { ramp[channel][i] = ramp[channel][i - 1]; }
+            if channel[i] < channel[i - 1] { channel[i] = channel[i - 1]; }
         }
     }
     ramp[0][0] = 0; ramp[1][0] = 0; ramp[2][0] = 0;
@@ -184,14 +190,14 @@ pub(crate) fn derive_params_from_icc_ramp(ramp: &[[u16; 256]; 3]) -> (i32, i32, 
     // 对比度：暗部(32..96)与亮部(160..224)增益之比，比值越大对比度越高
     let mut dark_sum = 0.0; let mut dark_count = 0u32;
     let mut light_sum = 0.0; let mut light_count = 0u32;
-    for c in 0..3 {
+    for chan in ramp.iter().take(3) {
         for i in 32..96 {
             let identity = (i as u32 * 256) as u16;
-            if identity > 0 { dark_sum += ramp[c][i as usize] as f64 / identity as f64; dark_count += 1; }
+            if identity > 0 { dark_sum += chan[i as usize] as f64 / identity as f64; dark_count += 1; }
         }
         for i in 160..224 {
             let identity = (i as u32 * 256) as u16;
-            if identity > 0 { light_sum += ramp[c][i as usize] as f64 / identity as f64; light_count += 1; }
+            if identity > 0 { light_sum += chan[i as usize] as f64 / identity as f64; light_count += 1; }
         }
     }
     let dark_avg = if dark_count > 0 { dark_sum / dark_count as f64 } else { 1.0 };
@@ -283,24 +289,24 @@ pub(crate) fn parse_icc_file(file_path: &str) -> Result<IccPreset, String> {
         if curve_type == b"curv" {
             let count = read_u32_be(&data, off + 8) as usize;
             if off + 12 + count * 2 > data.len() { return Err("曲线数据长度超出文件范围".to_string()); }
-            if count == 0 { for i in 0..256 { ramp[i] = (i * 257) as u16; } }
+            if count == 0 { for (i, v) in ramp.iter_mut().enumerate() { *v = (i * 257) as u16; } }
             else if count == 1 {
                 let gamma = read_u16_be(&data, off + 12) as f64 / 256.0;
-                for i in 0..256 { ramp[i] = ((i as f64 / 255.0).powf(gamma) * 65535.0).clamp(0.0, 65535.0) as u16; }
+                for (i, v) in ramp.iter_mut().enumerate() { *v = ((i as f64 / 255.0).powf(gamma) * 65535.0).clamp(0.0, 65535.0) as u16; }
             } else {
-                for i in 0..256 {
+                for (i, v) in ramp.iter_mut().enumerate() {
                     let src_idx = (i as f64 / 255.0 * (count - 1) as f64) as usize;
                     let frac = (i as f64 / 255.0 * (count - 1) as f64) - src_idx as f64;
                     let v0 = read_u16_be(&data, off + 12 + src_idx * 2);
                     let v1 = if src_idx + 1 < count { read_u16_be(&data, off + 12 + (src_idx + 1) * 2) } else { v0 };
-                    ramp[i] = ((v0 as f64 + (v1 as f64 - v0 as f64) * frac) as u16).min(65535);
+                    *v = (v0 as f64 + (v1 as f64 - v0 as f64) * frac) as u16;
                 }
             }
         } else if curve_type == b"para" {
             if off + 16 > data.len() { return Err("参数化曲线数据不完整".to_string()); }
             let func_type = read_u16_be(&data, off + 8);
             let params_offset = off + 12;
-            for i in 0..256 {
+            for (i, v) in ramp.iter_mut().enumerate() {
                 let x = i as f64 / 255.0;
                 let y = match func_type {
                     0 => { let g = read_s15fixed16(&data, params_offset); x.powf(g) }
@@ -310,7 +316,7 @@ pub(crate) fn parse_icc_file(file_path: &str) -> Result<IccPreset, String> {
                     4 => { let g = read_s15fixed16(&data, params_offset); let a = read_s15fixed16(&data, params_offset + 4); let b = read_s15fixed16(&data, params_offset + 8); let c = read_s15fixed16(&data, params_offset + 12); let d = read_s15fixed16(&data, params_offset + 16); let e = read_s15fixed16(&data, params_offset + 20); let f = read_s15fixed16(&data, params_offset + 24); if x >= d { (a * x + b).max(0.0).powf(g) + e } else { c * x + f } }
                     _ => return Err(format!("不支持的参数化曲线函数类型: {}", func_type)),
                 };
-                ramp[i] = (y.clamp(0.0, 1.0) * 65535.0).clamp(0.0, 65535.0) as u16;
+                *v = (y.clamp(0.0, 1.0) * 65535.0).clamp(0.0, 65535.0) as u16;
             }
         } else {
             return Err(format!("不支持的曲线类型: {:?}（仅支持 'curv' 和 'para'）", std::str::from_utf8(curve_type).unwrap_or("?")));
@@ -333,9 +339,9 @@ pub(crate) fn parse_icc_file(file_path: &str) -> Result<IccPreset, String> {
         let data_end = data_start + channels * entries * entry_size;
         if data_end > data.len() { return Err("vcgt 数据超出文件范围".to_string()); }
         let mut ramp = [[0u16; 256]; 3];
-        for ch in 0..3 {
+        for (ch, chan) in ramp.iter_mut().enumerate() {
             let ch_start = data_start + ch * entries * entry_size;
-            for i in 0..entries { ramp[ch][i] = read_u16_be(&data, ch_start + i * entry_size); }
+            for (i, v) in chan.iter_mut().enumerate().take(entries) { *v = read_u16_be(&data, ch_start + i * entry_size); }
         }
         Ok(ramp)
     };
@@ -412,7 +418,7 @@ pub(crate) fn build_icc_profile(ramp: &[[u16; 256]; 3], description: &str) -> Ve
     // vcgt
     { let mut d = Vec::new(); d.extend_from_slice(b"vcgt"); d.extend_from_slice(&[0u8; 4]);
       push_u32_be(&mut d, 0); push_u16_be(&mut d, 3); push_u16_be(&mut d, 256); push_u16_be(&mut d, 2);
-      for ch in 0..3 { for i in 0..256 { push_u16_be(&mut d, ramp[ch][i]); } }
+      for chan in ramp.iter().take(3) { for &v in chan.iter() { push_u16_be(&mut d, v); } }
       blocks.push((*b"vcgt", d)); }
 
     let num_tags = blocks.len();

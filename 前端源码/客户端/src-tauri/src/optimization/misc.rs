@@ -88,8 +88,7 @@ pub fn restart_graphics_driver() -> Result<PerfTweakResult, String> {
     let mut devices: Vec<SP_DEVINFO_DATA> = Vec::new();
     let mut index = 0u32;
     loop {
-        let mut dev_info = SP_DEVINFO_DATA::default();
-        dev_info.cbSize = size_of::<SP_DEVINFO_DATA>() as u32;
+        let mut dev_info = SP_DEVINFO_DATA { cbSize: size_of::<SP_DEVINFO_DATA>() as u32, ..Default::default() };
         match unsafe { SetupDiEnumDeviceInfo(devs, index, &mut dev_info) } {
             Ok(()) => {
                 devices.push(dev_info);

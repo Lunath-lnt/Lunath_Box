@@ -330,7 +330,7 @@ export default function OpsCenterPage() {
                       <HStack><Text fontSize="sm">{t("opsCenter.briefAuto")}</Text>
                         <Switch isChecked={!!briefCfg?.autoEnabled} onChange={(e) => saveBriefCfg({ autoEnabled: e.target.checked })} /></HStack>
                       <HStack><Text fontSize="sm">{t("opsCenter.briefHour")}</Text>
-                        <Input size="sm" w="70px" value={briefCfg?.hour ?? 9}
+                        <Input size="sm" w="4.375rem" value={briefCfg?.hour ?? 9}
                           onChange={(e) => setBriefCfg(briefCfg ? { ...briefCfg, hour: Number(e.target.value) || 0 } : null)}
                           onBlur={() => saveBriefCfg({})} /></HStack>
                     </HStack>
@@ -416,14 +416,14 @@ export default function OpsCenterPage() {
                   <VStack align="stretch" spacing={3}>
                     <Text color={subText} fontSize="sm">{t("opsCenter.backupHint")}</Text>
                     <HStack spacing={3}>
-                      <Select size="sm" maxW="150px" value={backupCfg?.mode || "auto"}
+                      <Select size="sm" maxW="min(9.375rem, 100%)" value={backupCfg?.mode || "auto"}
                         onChange={(e) => saveBackupCfg({ mode: e.target.value })}>
                         <option value="auto">{t("opsCenter.modeAuto")}</option>
                         <option value="full">{t("opsCenter.modeFull")}</option>
                         <option value="incremental">{t("opsCenter.modeIncremental")}</option>
                       </Select>
                       <HStack><Text fontSize="sm">{t("opsCenter.maxTotal")}</Text>
-                        <Input size="sm" w="90px" value={backupCfg?.maxTotalMb ?? 2048}
+                        <Input size="sm" w="5.625rem" value={backupCfg?.maxTotalMb ?? 2048}
                           onChange={(e) => setBackupCfg(backupCfg ? { ...backupCfg, maxTotalMb: Number(e.target.value) || 0 } : null)}
                           onBlur={() => saveBackupCfg({})} /></HStack>
                       <Button size="sm" variant="outline" onClick={makePlan}>{t("opsCenter.makePlan")}</Button>
@@ -481,7 +481,7 @@ export default function OpsCenterPage() {
                       <HStack><Text fontSize="sm">{t("opsCenter.watch")}</Text>
                         <Switch isChecked={!!guardCfg?.enabled} onChange={(e) => saveGuardCfg({ enabled: e.target.checked })} /></HStack>
                       <HStack><Text fontSize="sm">{t("opsCenter.threshold")}</Text>
-                        <Input size="sm" w="100px" value={guardCfg?.thresholdKbps ?? 1024}
+                        <Input size="sm" w="min(6.25rem, 100%)" value={guardCfg?.thresholdKbps ?? 1024}
                           onChange={(e) => setGuardCfg(guardCfg ? { ...guardCfg, thresholdKbps: Number(e.target.value) || 0 } : null)}
                           onBlur={() => saveGuardCfg({})} /></HStack>
                       {snapshot && <Badge>{t("opsCenter.down")} {(snapshot.downKbps / 1024).toFixed(2)} MB/s · {t("opsCenter.up")} {(snapshot.upKbps / 1024).toFixed(2)} MB/s</Badge>}
@@ -492,11 +492,11 @@ export default function OpsCenterPage() {
                         {(snapshot?.processes || []).slice(0, 25).map((p) => (
                           <Tr key={p.pid} bg={p.suspicious ? "red.50" : undefined}>
                             <Td>{p.pid}</Td>
-                            <Td maxW="220px" overflow="hidden" title={p.path}>{p.name}</Td>
+                            <Td maxW="min(13.75rem, 100%)" overflow="hidden" title={p.path}>{p.name}</Td>
                             <Td>{p.connCount}</Td>
                             <Td>{p.cpu.toFixed(1)}%</Td>
                             <Td><Badge colorScheme={p.score >= 60 ? "red" : p.score >= 30 ? "orange" : "gray"}>{p.score}</Badge></Td>
-                            <Td fontSize="sm" color={subText} maxW="260px" title={p.reason}>{p.reason}</Td>
+                            <Td fontSize="sm" color={subText} maxW="min(16.25rem, 100%)" title={p.reason}>{p.reason}</Td>
                             <Td><Button size="xs" variant="ghost" colorScheme="red" isDisabled={!p.suspicious} onClick={() => setConfirmKill(p)}>{t("opsCenter.endProcess")}</Button></Td>
                           </Tr>
                         ))}
@@ -516,9 +516,9 @@ export default function OpsCenterPage() {
                     <HStack spacing={3}>
                       <HStack><Text fontSize="sm">{t("opsCenter.aiEnabled")}</Text>
                         <Switch isChecked={!!aiCfg?.enabled} onChange={(e) => saveAiCfg({ enabled: e.target.checked })} /></HStack>
-                      <Input size="sm" w="260px" placeholder="https://api.openai.com/v1" value={aiCfg?.baseUrl || ""}
+                      <Input size="sm" w="min(16.25rem, 100%)" placeholder="https://api.openai.com/v1" value={aiCfg?.baseUrl || ""}
                         onChange={(e) => setAiCfg(aiCfg ? { ...aiCfg, baseUrl: e.target.value } : null)} onBlur={() => saveAiCfg({})} />
-                      <Input size="sm" w="180px" placeholder="模型名" value={aiCfg?.model || ""}
+                      <Input size="sm" w="min(11.25rem, 100%)" placeholder="模型名" value={aiCfg?.model || ""}
                         onChange={(e) => setAiCfg(aiCfg ? { ...aiCfg, model: e.target.value } : null)} onBlur={() => saveAiCfg({})} />
                     </HStack>
                     <Text fontSize="sm" color={subText}>{t("opsCenter.aiKeyHint")}</Text>
@@ -550,7 +550,7 @@ export default function OpsCenterPage() {
                         <Tbody>
                           {scores.slice(0, 20).map((s) => (
                             <Tr key={s.pid}>
-                              <Td>{s.pid}</Td><Td maxW="220px">{s.name}</Td>
+                              <Td>{s.pid}</Td><Td maxW="min(13.75rem, 100%)">{s.name}</Td>
                               <Td><Badge colorScheme={s.score >= 60 ? "red" : s.score >= 30 ? "orange" : "gray"}>{s.score}</Badge></Td>
                               <Td fontSize="sm" color={subText}>{s.reasons.join("；")}</Td>
                             </Tr>
@@ -571,17 +571,17 @@ export default function OpsCenterPage() {
                     <HStack spacing={3}>
                       <HStack><Text fontSize="sm">{t("opsCenter.aiEnabled")}</Text>
                         <Switch isChecked={!!pushCfg?.enabled} onChange={(e) => savePushCfg({ enabled: e.target.checked })} /></HStack>
-                      <Select size="sm" maxW="150px" value={pushCfg?.kind || "telegram"} onChange={(e) => savePushCfg({ kind: e.target.value })}>
+                      <Select size="sm" maxW="min(9.375rem, 100%)" value={pushCfg?.kind || "telegram"} onChange={(e) => savePushCfg({ kind: e.target.value })}>
                         <option value="telegram">Telegram</option>
                         <option value="webhook">Webhook</option>
                       </Select>
-                      <Input size="sm" w="200px" placeholder="chat id" value={pushCfg?.chatId || ""}
+                      <Input size="sm" w="min(12.5rem, 100%)" placeholder="chat id" value={pushCfg?.chatId || ""}
                         onChange={(e) => setPushCfg(pushCfg ? { ...pushCfg, chatId: e.target.value } : null)} onBlur={() => savePushCfg({})} />
-                      <Input size="sm" w="260px" placeholder="webhook https 地址" value={pushCfg?.webhookUrl || ""}
+                      <Input size="sm" w="min(16.25rem, 100%)" placeholder="webhook https 地址" value={pushCfg?.webhookUrl || ""}
                         onChange={(e) => setPushCfg(pushCfg ? { ...pushCfg, webhookUrl: e.target.value } : null)} onBlur={() => savePushCfg({})} />
                     </HStack>
                     <HStack spacing={3}>
-                      <Input size="sm" w="320px" placeholder={t("opsCenter.tokenFile")} value={pushCfg?.tokenFile || ""}
+                      <Input size="sm" w="min(20rem, 100%)" placeholder={t("opsCenter.tokenFile")} value={pushCfg?.tokenFile || ""}
                         onChange={(e) => setPushCfg(pushCfg ? { ...pushCfg, tokenFile: e.target.value } : null)} onBlur={() => savePushCfg({})} />
                       <HStack><Text fontSize="sm">{t("opsCenter.bootPush")}</Text>
                         <Switch isChecked={!!pushCfg?.bootSummary} onChange={(e) => savePushCfg({ bootSummary: e.target.checked })} /></HStack>
@@ -589,7 +589,7 @@ export default function OpsCenterPage() {
                     <HStack spacing={2}>
                       <Button size="sm" onClick={() => doPush("test")} isLoading={busy}>{t("opsCenter.pushTest")}</Button>
                       <Button size="sm" onClick={() => doPush("boot")} isLoading={busy}>{t("opsCenter.pushBoot")}</Button>
-                      <Input size="sm" w="280px" placeholder={t("opsCenter.pushText")} value={pushText} onChange={(e) => setPushText(e.target.value)} />
+                      <Input size="sm" w="min(17.5rem, 100%)" placeholder={t("opsCenter.pushText")} value={pushText} onChange={(e) => setPushText(e.target.value)} />
                       <Button size="sm" onClick={() => doPush("text")} isLoading={busy}>{t("opsCenter.pushSend")}</Button>
                     </HStack>
                     {pushStatus && (

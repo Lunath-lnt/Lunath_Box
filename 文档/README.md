@@ -2,7 +2,7 @@
 
 为 PC 玩家打造的一站式游戏工具箱，基于木流老师的 NexBox 二次开发。
 
-- 当前版本：**v12.8.5**（2026-11-16）
+- 当前版本：**v13.0.1**（2026-11-17）
 - 开源仓库：https://gitcode.com/Lunath/Lunath_Box
 - 官网：https://lunath.top:8445 （443 有丢包，日常走 8445，2053 为备用）
 
@@ -10,7 +10,7 @@
 
 | 文件 | 内容 |
 |---|---|
-| `CHANGELOG.md` | 全版本更新记录（46 个版本，最新在最上面） |
+| `CHANGELOG.md` | 全版本更新记录（33 个版本，最新在最上面） |
 | `PROJECT.md` | 项目结构：四个端、技术栈、源码位置、构建入口 |
 | `RELEASE.md` | 发布流程：版本真值、构建命令、上传位置、验收与回滚 |
 | `LEGAL.md` | 版权、GPL-3.0、原项目署名、第三方许可 |
@@ -22,9 +22,9 @@
 
 ## 快速开始
 
-1. 主链：https://dl.lunath.top:8445/lzyyx/lunathbox1285
-2. 备用：https://gitcode.com/Lunath/Lunath_Box/releases/download/v12.8.5/Lunath_Box_12.8.5.exe
-3. 本地安装包：`发布版/Lunath_Box_12.8.5.exe`，校验值见 `发布版/SHA256_12.8.5.txt`
+1. 主链：待定（主链接另行提供后回填）
+2. 备用：https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.0.1/Lunath_Box_13.0.1.exe （需先建 v13.0.1 Release 并上传）
+3. 本地安装包：`发布版/Lunath_Box_13.0.1.exe`，校验值见 `发布版/SHA256_13.0.1.txt`
 4. 源码构建见 `RELEASE.md`
 
 ## 维护约定

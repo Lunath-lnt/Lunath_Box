@@ -29,19 +29,6 @@ pub struct KeyCount {
     pub count: u64,
 }
 
-impl KeyboardProbeStats {
-    fn idle() -> Self {
-        Self {
-            running: false,
-            pressed: Vec::new(),
-            counts: Vec::new(),
-            total_presses: 0,
-            max_simultaneous: 0,
-            recent_keys: Vec::new(),
-        }
-    }
-}
-
 #[tauri::command]
 pub fn start_keyboard_probe() -> Result<(), String> {
     imp::start()

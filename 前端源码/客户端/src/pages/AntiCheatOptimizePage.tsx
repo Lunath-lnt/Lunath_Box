@@ -154,6 +154,7 @@ function ActionItem({
 }
 
 export default function AntiCheatOptimizePage() {
+  const bgValue = useColorModeValue("gray.200", "gray.600");
   const { t } = useTranslation();
   const toast = useDynamicIsland("shield");
   const navigate = useNavigate();
@@ -233,7 +234,7 @@ export default function AntiCheatOptimizePage() {
       const result = await invoke<{ success: boolean; message: string; count?: number; found_count?: number }>(cmd, { groupKey: g.key });
       setOpt(g.key, field, { running: false, message: result.message, foundCount: result.found_count ?? 0, modifiedCount: result.count ?? 0 });
       toast({ title: result.message, status: result.success ? "success" : "info", duration: 2200 });
-    } catch (e: any) {
+    } catch (e) {
       setOpt(g.key, field, { running: false, message: String(e), foundCount: 0, modifiedCount: 0 });
       toast({ title: String(e), status: "error", duration: 2200 });
     }
@@ -245,7 +246,7 @@ export default function AntiCheatOptimizePage() {
       await invoke("anticheat_set_auto_detect", { groupKey: g.key, enabled });
       setAutoDetect((p) => ({ ...p, [g.key]: { ...(p[g.key] ?? { enabled: false, is_running: false, last_check: null, total_optimized: 0, currently_optimized: [] }), enabled } }));
       toast({ title: enabled ? "已启用自动检测" : "已禁用自动检测", status: "success", duration: 2200 });
-    } catch (e: any) {
+    } catch (e) {
       toast({ title: String(e), status: "error", duration: 2200 });
     } finally {
       setAutoDetectLoading((p) => ({ ...p, [g.key]: false }));
@@ -289,7 +290,7 @@ export default function AntiCheatOptimizePage() {
                 isDisabled={autoDetectLoading[g.key]}
                 size="sm"
                 sx={{
-                  "& > span": { bg: ad?.enabled ? getActiveColor() : useColorModeValue("gray.200", "gray.600") },
+                  "& > span": { bg: ad?.enabled ? getActiveColor() : bgValue },
                   "& > span > span": { bg: "white" },
                 }}
                 aria-label="auto detect"

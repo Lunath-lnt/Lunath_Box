@@ -17,7 +17,7 @@ use tauri::Manager;
 
 /// 全项目窗口共用的 WebView2 启动参数（与 tauri.conf.json / 既有窗口构造逐字一致）。
 /// 本项目窗口的 WebView2 环境要求参数一致，不一致会导致窗口创建失败。
-const WINDOW_BROWSER_ARGS: &str = "--disable-features=MediaSessionService,HardwareMediaKeyHandling,msWebOOUI,msPdfOOUI,msSmartScreenProtection,msEdgeAutofill,msEdgeShopping,msEdgeWallet --autoplay-policy=no-user-gesture-required --disable-background-networking --disable-client-side-phishing-detection --disable-component-update --disable-default-apps --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-extensions --disable-sync";
+const WINDOW_BROWSER_ARGS: &str = crate::WEBVIEW_BROWSER_ARGS;
 
 /// 悬浮窗当前是否应该显示（启动恢复 + 设置开关共用）
 static FLOAT_ENABLED: AtomicBool = AtomicBool::new(false);
@@ -113,7 +113,7 @@ fn ensure_popup_window(
         .additional_browser_args(WINDOW_BROWSER_ARGS);
 
     // 第一个窗口居中；多个任务同时到达时每窗错开 26px，看得清是分开的两个下载
-    let mut builder = builder;
+    let builder = builder;
     let builder = if idx > 0.0 {
         builder.position(160.0 + idx * 26.0, 120.0 + idx * 26.0)
     } else {

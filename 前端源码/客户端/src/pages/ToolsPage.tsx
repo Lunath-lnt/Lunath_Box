@@ -193,6 +193,7 @@ function ThirdPartyToolCard({
   onAddCustomTool?: (toolId: string, filePath: string) => void;
   onRemoveCustomTool?: (toolId: string) => void;
 }) {
+  const bgValue = useColorModeValue("gray.100", "gray.700");
   const { t } = useTranslation();
   const [installed, setInstalled] = useState(initialInstalled);
   const [isAdding, setIsAdding] = useState(false);
@@ -387,8 +388,8 @@ function ThirdPartyToolCard({
             <Image
               src={toolIconImage}
               alt={tool.name}
-              w="32px"
-              h="32px"
+              w="2rem"
+              h="2rem"
               objectFit="contain"
               fallback={<Icon as={FallbackIcon} boxSize={6} color={iconColor} />}
             />
@@ -448,7 +449,7 @@ function ThirdPartyToolCard({
             isLoading={isAdding}
             isDisabled={isAdding}
             _hover={{
-              bg: useColorModeValue("gray.100", "gray.700"),
+              bg: bgValue,
             }}
             onClick={handleCustomButtonClick}
           />
@@ -1075,7 +1076,7 @@ export default function ToolsPage() {
   return (
     <Flex gap={6} pt={8}>
       {!IS_STORE_BUILD && (
-        <Box w="180px" flexShrink={0} position="sticky" top={8} alignSelf="flex-start">
+        <Box w="min(11.25rem, 100%)" flexShrink={0} position="sticky" top={8} alignSelf="flex-start">
           <VStack spacing={0.5} align="stretch">
             {menuItems.map((item) => (
               <LiquidGlassMenuItem

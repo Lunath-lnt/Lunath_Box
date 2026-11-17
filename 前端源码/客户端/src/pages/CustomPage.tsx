@@ -204,7 +204,7 @@ function AddToolModal({
                       right="4px"
                       bg={badgeBg}
                       color={badgeColor}
-                      fontSize="9px"
+                      fontSize="0.5625rem"
                       fontWeight="bold"
                       px={1.5}
                       py={0.5}
@@ -213,9 +213,9 @@ function AddToolModal({
                       {count}
                     </Box>
                   )}
-                  <Flex align="center" justify="center" h="32px">
+                  <Flex align="center" justify="center" h="2rem">
                     {item.customIcon ? (
-                      <Box as="img" src={item.customIcon} w="24px" h="24px" objectFit="contain" alt="" />
+                      <Box as="img" src={item.customIcon} w="1.5rem" h="24px" objectFit="contain" alt="" />
                     ) : (
                       <Icon as={item.icon} boxSize={6} color={iconColor} />
                     )}
@@ -344,15 +344,15 @@ function DraggableCard({
             right="2px"
             zIndex={5}
             borderRadius="full"
-            minW="20px"
-            h="20px"
+            minW="1.25rem"
+            h="1.25rem"
             bg={settingBtnBg}
             _hover={{ bg: settingBtnHoverBg }}
             data-card-action
             onMouseDown={(e) => e.stopPropagation()}
           />
         </PopoverTrigger>
-        <PopoverContent bg={popoverBg} borderColor={borderColor} width="180px" zIndex={10000} onMouseDown={(e) => e.stopPropagation()}>
+        <PopoverContent bg={popoverBg} borderColor={borderColor} width="min(11.25rem, 100%)" zIndex={10000} onMouseDown={(e) => e.stopPropagation()}>
           <PopoverArrow />
           <PopoverBody>
             <VStack spacing={2}>
@@ -399,7 +399,7 @@ function DraggableCard({
       >
         <Flex direction="column" align="center" justify="center" h="100%" p={2} gap={2}>
           {item?.customIcon ? (
-            <Box as="img" src={item.customIcon} w="28px" h="28px" objectFit="contain" alt="" flexShrink={0} />
+            <Box as="img" src={item.customIcon} w="1.75rem" h="28px" objectFit="contain" alt="" flexShrink={0} />
           ) : (
             item && <Icon as={item.icon} boxSize={7} color={iconColor} flexShrink={0} />
           )}
@@ -415,8 +415,8 @@ function DraggableCard({
         position="absolute"
         right={0}
         bottom={0}
-        w="16px"
-        h="16px"
+        w="1rem"
+        h="1rem"
         cursor="nwse-resize"
         zIndex={5}
         onMouseDown={onResizeStart}
@@ -425,8 +425,8 @@ function DraggableCard({
           position="absolute"
           right="2px"
           bottom="2px"
-          w="10px"
-          h="10px"
+          w="0.625rem"
+          h="0.625rem"
           borderRight="2.5px solid"
           borderBottom="2.5px solid"
           borderColor={resizeHandleColor}
@@ -651,7 +651,7 @@ export default function CustomPage() {
         overflow="auto"
         borderRadius="xl"
         position="relative"
-        minH="300px"
+        minH="18.75rem"
         onContextMenu={handleCanvasContextMenu}
         sx={{
           "&::-webkit-scrollbar": { width: "6px", height: "6px" },
@@ -659,7 +659,7 @@ export default function CustomPage() {
         }}
       >
         {config.cards.length === 0 ? (
-          <Flex direction="column" align="center" justify="center" h="100%" minH="300px" gap={4}>
+          <Flex direction="column" align="center" justify="center" h="100%" minH="18.75rem" gap={4}>
             <Icon as={LayoutGrid} boxSize={12} color={emptyIconColor} />
             <Text color={descColor} fontSize="sm">
               {t("customPage.emptyHint")}

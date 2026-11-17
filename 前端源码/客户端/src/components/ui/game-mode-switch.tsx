@@ -175,7 +175,7 @@ export function GameModeSwitch() {
         align="center"
         gap={2}
         px={3}
-        py="5px"
+        py="0.3125rem"
         borderRadius="full"
         bg={trackBg}
         border="1px solid"
@@ -196,8 +196,8 @@ export function GameModeSwitch() {
           display="flex"
           alignItems="center"
           justifyContent="center"
-          w="26px"
-          h="26px"
+          w="1.625rem"
+          h="1.625rem"
           borderRadius="full"
           ml={0.5}
           color={textColor}
@@ -221,7 +221,7 @@ export function GameModeSwitch() {
             transition={{ duration: 0.15 }}
             style={{
               position: "absolute",
-              top: "calc(100% + 8px)",
+              top: "calc(100% + 0.5rem)",
               right: 0,
               zIndex: 30,
               pointerEvents: "auto",
@@ -234,7 +234,7 @@ export function GameModeSwitch() {
               borderColor={popupBorderColor}
               borderRadius="lg"
               boxShadow="lg"
-              minW="260px"
+              minW="min(16.25rem, calc(100vw - 2rem))"
               style={{ backdropFilter: popupBackdropFilter, WebkitBackdropFilter: popupBackdropFilter }}
             >
               <HStack justify="space-between" px={5} py={4} spacing={4}>

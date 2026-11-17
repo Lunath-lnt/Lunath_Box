@@ -195,7 +195,7 @@ export default function MemoryRankPage() {
             onChange={(e) => setKeyword(e.target.value)}
             placeholder={t("memoryRank.searchPlaceholder")}
             size="sm"
-            maxW="260px"
+            maxW="min(16.25rem, 100%)"
             borderRadius="lg"
             border="1px solid"
             borderColor={borderColor}
@@ -220,7 +220,7 @@ export default function MemoryRankPage() {
                 <VStack key={`${row.name}-${i}`} align="stretch" spacing={1} px={2.5} py={2} borderRadius="lg" bg={rowBg}>
                   <HStack justify="space-between" spacing={3}>
                     <HStack spacing={2} minW={0}>
-                      <Text fontSize="xs" color={subColor} w="20px" textAlign="right">
+                      <Text fontSize="xs" color={subColor} w="1.25rem" textAlign="right">
                         {i + 1}
                       </Text>
                       <Text fontSize="sm" color={mainTextColor} noOfLines={1} flex={1} title={row.name}>
@@ -236,12 +236,12 @@ export default function MemoryRankPage() {
                       <Text fontSize="sm" fontWeight="bold" color={mainTextColor} style={{ fontVariantNumeric: "tabular-nums" }}>
                         {row.totalMb >= 1024 ? `${(row.totalMb / 1024).toFixed(2)} GB` : `${Math.round(row.totalMb)} MB`}
                       </Text>
-                      <Text fontSize="xs" color={subColor} w="46px" textAlign="right" style={{ fontVariantNumeric: "tabular-nums" }}>
+                      <Text fontSize="xs" color={subColor} w="2.875rem" textAlign="right" style={{ fontVariantNumeric: "tabular-nums" }}>
                         {totalMb > 0 ? `${((row.totalMb / totalMb) * 100).toFixed(1)}%` : "--"}
                       </Text>
                     </HStack>
                   </HStack>
-                  <Box h="4px" borderRadius="full" bg={trackBg} overflow="hidden">
+                  <Box h="0.25rem" borderRadius="full" bg={trackBg} overflow="hidden">
                     <Box h="100%" borderRadius="full" bg={activeColor} w={`${peak > 0 ? Math.max(2, (row.totalMb / peak) * 100) : 0}%`} />
                   </Box>
                 </VStack>

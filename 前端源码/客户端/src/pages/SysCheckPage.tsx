@@ -329,7 +329,7 @@ export default function SysCheckPage() {
               <Text fontSize="xs" color={colors.bad}>
                 {t("syscheck.failed")}
               </Text>
-              <Text fontSize="10px" color={colors.sub}>
+              <Text fontSize="0.625rem" color={colors.sub}>
                 {err}
               </Text>
             </VStack>
@@ -399,7 +399,7 @@ export default function SysCheckPage() {
                     </Text>
                   </HStack>
                 ))}
-                <Text fontSize="10px" color={colors.sub}>
+                <Text fontSize="0.625rem" color={colors.sub}>
                   {boot.note}
                 </Text>
               </VStack>
@@ -414,7 +414,7 @@ export default function SysCheckPage() {
           detail={
             startup ? (
               <VStack align="stretch" spacing={1}>
-                <Text fontSize="10px" color={colors.sub}>
+                <Text fontSize="0.625rem" color={colors.sub}>
                   {t("syscheck.startupTotal", { n: startup.total })} · {t("syscheck.startupSuspect", { n: startup.suspicious_count })}
                 </Text>
                 {startup.entries.slice(0, 40).map((e, i) => (
@@ -427,17 +427,17 @@ export default function SysCheckPage() {
                         {e.resolved ? (e.target_exists ? t("syscheck.startupTargetOk") : t("syscheck.startupTargetGone")) : t("syscheck.startupNoPath")}
                       </Text>
                     </HStack>
-                    <Text fontSize="10px" color={colors.sub} wordBreak="break-all">
+                    <Text fontSize="0.625rem" color={colors.sub} wordBreak="break-all">
                       {e.command}
                     </Text>
                     {e.hits.length > 0 && (
-                      <Text fontSize="10px" color={colors.bad}>
+                      <Text fontSize="0.625rem" color={colors.bad}>
                         {e.hits.join("；")}
                       </Text>
                     )}
                   </VStack>
                 ))}
-                <Text fontSize="10px" color={colors.sub}>
+                <Text fontSize="0.625rem" color={colors.sub}>
                   {startup.note}
                 </Text>
               </VStack>
@@ -447,7 +447,7 @@ export default function SysCheckPage() {
             startup && startup.entries.length > 0 ? (
               <VStack align="stretch" spacing={2}>
                 <HStack spacing={2} wrap="wrap">
-                  <Select size="xs" w="240px" value={startupPick} onChange={(e) => setStartupPick(e.target.value)}>
+                  <Select size="xs" w="min(15rem, 100%)" value={startupPick} onChange={(e) => setStartupPick(e.target.value)}>
                     {startup.entries.map((e, i) => (
                       <option key={`${e.source}-${e.name}-${i}`} value={String(i)}>
                         {e.source} · {e.name}
@@ -471,7 +471,7 @@ export default function SysCheckPage() {
                     {t("syscheck.revealFile")}
                   </Button>
                 </HStack>
-                <Text fontSize="10px" color={colors.sub}>
+                <Text fontSize="0.625rem" color={colors.sub}>
                   {t("syscheck.startupHint")}
                 </Text>
               </VStack>
@@ -513,12 +513,12 @@ export default function SysCheckPage() {
                     <Text fontSize="xs" color={colors.label}>
                       {c.name} · {c.driver}
                     </Text>
-                    <Text fontSize="10px" color={colors.sub}>
+                    <Text fontSize="0.625rem" color={colors.sub}>
                       {t("syscheck.linkNow")} {c.current_gen} / {c.current_width} · {t("syscheck.linkMax")} {c.max_gen} / {c.max_width}
                     </Text>
                   </VStack>
                 ))}
-                <Text fontSize="10px" color={colors.sub}>
+                <Text fontSize="0.625rem" color={colors.sub}>
                   {link.note}
                 </Text>
               </VStack>
@@ -539,7 +539,7 @@ export default function SysCheckPage() {
                 <Button size="xs" variant="outline" isDisabled={busy} onClick={() => act("syscheck_set_hags", { enable: false }, () => rescanOne("syscheck_hags", setHags))}>
                   {t("syscheck.turnOff")}
                 </Button>
-                <Text fontSize="10px" color={colors.sub}>
+                <Text fontSize="0.625rem" color={colors.sub}>
                   {t("syscheck.needReboot")}
                 </Text>
               </HStack>
@@ -570,12 +570,12 @@ export default function SysCheckPage() {
           detail={
             usb ? (
               <VStack align="stretch" spacing={0}>
-                <Text fontSize="10px" color={colors.sub}>
+                <Text fontSize="0.625rem" color={colors.sub}>
                   {t("syscheck.usbCount", { n: usb.device_count })}
                 </Text>
                 {showDetail &&
                   usb.devices.slice(0, 12).map((d) => (
-                    <Text key={d} fontSize="10px" color={colors.label}>
+                    <Text key={d} fontSize="0.625rem" color={colors.label}>
                       · {d}
                     </Text>
                   ))}
@@ -626,7 +626,7 @@ export default function SysCheckPage() {
                     <Text>{r.servers.length ? r.servers.join("、") : t("syscheck.dnsAuto")}</Text>
                   </HStack>
                 ))}
-                <Text fontSize="10px" color={colors.sub}>
+                <Text fontSize="0.625rem" color={colors.sub}>
                   {dns.note}
                 </Text>
               </VStack>
@@ -636,14 +636,14 @@ export default function SysCheckPage() {
             dns && dns.rows.length > 0 ? (
               <VStack align="stretch" spacing={2}>
                 <HStack spacing={2} wrap="wrap">
-                  <Select size="xs" w="150px" value={dnsIface} onChange={(e) => setDnsIface(e.target.value)}>
+                  <Select size="xs" w="min(9.375rem, 100%)" value={dnsIface} onChange={(e) => setDnsIface(e.target.value)}>
                     {dns.rows.map((r) => (
                       <option key={r.alias} value={r.alias}>
                         {r.alias}
                       </option>
                     ))}
                   </Select>
-                  <Select size="xs" w="170px" value={dnsPreset} onChange={(e) => setDnsPreset(e.target.value)}>
+                  <Select size="xs" w="min(10.625rem, 100%)" value={dnsPreset} onChange={(e) => setDnsPreset(e.target.value)}>
                     {dns.presets.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.label}
@@ -685,7 +685,7 @@ export default function SysCheckPage() {
                     <Text>{s.current}</Text>
                   </HStack>
                 ))}
-                <Text fontSize="10px" color={colors.sub}>
+                <Text fontSize="0.625rem" color={colors.sub}>
                   {nic.note}
                 </Text>
               </VStack>
@@ -696,12 +696,12 @@ export default function SysCheckPage() {
               <VStack align="stretch" spacing={2}>
                 {nic.settings.slice(0, 8).map((s) => (
                   <HStack key={`set-${s.alias}-${s.key}`} spacing={2} wrap="wrap">
-                    <Text fontSize="xs" color={colors.label} minW="170px">
+                    <Text fontSize="xs" color={colors.label} minW="min(10.625rem, 100%)">
                       {s.alias} · {s.display_name}
                     </Text>
                     <Select
                       size="xs"
-                      w="190px"
+                      w="min(11.875rem, 100%)"
                       value=""
                       onChange={(e) => {
                         const picked = e.target.value;
@@ -731,7 +731,7 @@ export default function SysCheckPage() {
             refresh ? (
               <VStack align="stretch" spacing={1}>
                 {uniqDevices.map((m) => (
-                  <Text key={m.device} fontSize="10px" color={colors.label}>
+                  <Text key={m.device} fontSize="0.625rem" color={colors.label}>
                     {m.device} · {m.width}×{m.height}
                   </Text>
                 ))}
@@ -753,7 +753,7 @@ export default function SysCheckPage() {
                     {hz} Hz
                   </Button>
                 ))}
-                <Text fontSize="10px" color={colors.sub}>
+                <Text fontSize="0.625rem" color={colors.sub}>
                   {t("syscheck.refreshNote")}
                 </Text>
               </HStack>
@@ -771,7 +771,7 @@ export default function SysCheckPage() {
                 <Text fontSize="xs" color={colors.label}>
                   {t("syscheck.brightnessNow")} {brightness.current}%
                 </Text>
-                <Text fontSize="10px" color={colors.sub}>
+                <Text fontSize="0.625rem" color={colors.sub}>
                   {brightness.note}
                 </Text>
               </VStack>
@@ -781,10 +781,10 @@ export default function SysCheckPage() {
             brightness?.supported ? (
               <VStack align="stretch" spacing={1}>
                 <HStack spacing={3} wrap="wrap">
-                  <Text fontSize="xs" color={colors.label} minW="84px">
+                  <Text fontSize="xs" color={colors.label} minW="min(5.25rem, 100%)">
                     {t("syscheck.brightnessNow")} {brightVal}%
                   </Text>
-                  <Box flex={1} minW="180px">
+                  <Box flex={1} minW="min(11.25rem, 100%)">
                     <Slider
                       min={0}
                       max={100}
@@ -802,12 +802,12 @@ export default function SysCheckPage() {
                     </Slider>
                   </Box>
                 </HStack>
-                <Text fontSize="10px" color={colors.sub}>
+                <Text fontSize="0.625rem" color={colors.sub}>
                   {t("syscheck.brightnessDrag")}
                 </Text>
               </VStack>
             ) : brightness ? (
-              <Text fontSize="10px" color={colors.sub}>
+              <Text fontSize="0.625rem" color={colors.sub}>
                 {t("syscheck.brightnessUnsupported")}
               </Text>
             ) : null
@@ -823,7 +823,7 @@ export default function SysCheckPage() {
               <VStack align="stretch" spacing={2}>
                 {runtimeGroups.map((g) => (
                   <VStack key={g} align="stretch" spacing={0}>
-                    <Text fontSize="10px" fontWeight="bold" color={colors.label}>
+                    <Text fontSize="0.625rem" fontWeight="bold" color={colors.label}>
                       {t(`syscheck.group_${g}`)}
                     </Text>
                     {runtimes.rows
@@ -834,14 +834,14 @@ export default function SysCheckPage() {
                             <Text>{r.label}</Text>
                             <Text color={r.mismatch ? colors.bad : colors.sub}>{runtimeRight(r)}</Text>
                           </HStack>
-                          <Text fontSize="10px" color={colors.sub} wordBreak="break-all">
+                          <Text fontSize="0.625rem" color={colors.sub} wordBreak="break-all">
                             {r.remark}
                           </Text>
                         </VStack>
                       ))}
                   </VStack>
                 ))}
-                <Text fontSize="10px" color={colors.sub}>
+                <Text fontSize="0.625rem" color={colors.sub}>
                   {runtimes.note}
                 </Text>
               </VStack>

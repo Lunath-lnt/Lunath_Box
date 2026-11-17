@@ -112,7 +112,7 @@ const OptimizeCard = memo(function OptimizeCard({
               {t(item.titleKey)}
             </Text>
             <Badge
-              fontSize="9px"
+              fontSize="0.5625rem"
               colorScheme={
                 item.risk === "low" ? "green" : item.risk === "medium" ? "orange" : "red"
               }
@@ -127,7 +127,7 @@ const OptimizeCard = memo(function OptimizeCard({
             {/* 同键冲突标记：该项与同组其它项写同一个注册表键，批量下发结果随机 */}
             {hasConflict && (
               <Badge
-                fontSize="9px"
+                fontSize="0.5625rem"
                 colorScheme="red"
                 variant="solid"
                 borderRadius="full"
@@ -157,7 +157,7 @@ const OptimizeCard = memo(function OptimizeCard({
               value: opt.value,
               label: t(opt.labelKey),
             }))}
-            width="140px"
+            width="min(8.75rem, 100%)"
           />
         </Box>
       ) : (
@@ -745,7 +745,7 @@ export default function SystemOptimizerPage() {
       <Box pt={8}>
         {liquidGlassEnabled ? (
           <LiquidGlassCard w="full" boxShadow="2xl" overflow="hidden" position="relative" p={6}>
-            <Flex w="full" minH="360px" align="center" justify="center" direction="column" gap={4}>
+            <Flex w="full" minH="22.5rem" align="center" justify="center" direction="column" gap={4}>
               <Spinner size="xl" color={activeColor} thickness="3px" />
               <Text color={subTextColor} fontSize="sm">
                 {t("systemOptimizer.loading")}
@@ -754,7 +754,7 @@ export default function SystemOptimizerPage() {
           </LiquidGlassCard>
         ) : (
           <Box bg={cardBg} borderRadius="xl" borderWidth="1px" borderColor={cardBorder} w="full" boxShadow="2xl" overflow="hidden" position="relative" p={6}>
-            <Flex w="full" minH="360px" align="center" justify="center" direction="column" gap={4}>
+            <Flex w="full" minH="22.5rem" align="center" justify="center" direction="column" gap={4}>
               <Spinner size="xl" color={activeColor} thickness="3px" />
               <Text color={subTextColor} fontSize="sm">
                 {t("systemOptimizer.loading")}

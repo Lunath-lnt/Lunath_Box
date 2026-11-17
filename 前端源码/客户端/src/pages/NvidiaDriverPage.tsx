@@ -136,6 +136,15 @@ const SETTING_IDS: Record<string, number> = {
 };
 
 export default function NvidiaDriverPage() {
+  const bgValue8 = useColorModeValue("gray.100", "gray.700");
+  const bgValue7 = useColorModeValue("white", "#0a0a0a");
+  const bgValue6 = useColorModeValue("white", "#0a0a0a");
+  const bgValue5 = useColorModeValue("gray.50", "#111111");
+  const bgValue4 = useColorModeValue("red.50", "rgba(239, 68, 68, 0.1)");
+  const colorValue = useColorModeValue("orange.500", "orange.300");
+  const bgValue3 = useColorModeValue("gray.100", "gray.700");
+  const bgValue2 = useColorModeValue("orange.50", "rgba(255, 152, 0, 0.1)");
+  const bgValue = useColorModeValue("gray.100", "gray.700");
   const { t } = useTranslation();
   const navigate = useNavigate();
   const toast = useDynamicIsland("gpu");
@@ -373,7 +382,7 @@ export default function NvidiaDriverPage() {
   if (isLoading) {
     return (
       <Box pt={8}>
-        <Flex justify="center" align="center" minH="200px">
+        <Flex justify="center" align="center" minH="12.5rem">
           <Spinner size="xl" color={getActiveColor()} />
         </Flex>
       </Box>
@@ -387,7 +396,7 @@ export default function NvidiaDriverPage() {
         <VStack spacing={6} align="start">
           <HStack>
             <Box as="button" onClick={() => navigate(-1)} p={1} borderRadius="md"
-              _hover={{ bg: useColorModeValue("gray.100", "gray.700") }}>
+              _hover={{ bg: bgValue }}>
               <ArrowLeft size={20} />
             </Box>
             <Heading size="lg" color={adaptiveTitle.text} textShadow={adaptiveTitle.shadow}>
@@ -395,7 +404,7 @@ export default function NvidiaDriverPage() {
             </Heading>
           </HStack>
 
-          <Alert status="warning" borderRadius="xl" bg={useColorModeValue("orange.50", "rgba(255, 152, 0, 0.1)")}>
+          <Alert status="warning" borderRadius="xl" bg={bgValue2}>
             <AlertIcon />
             <Box>
               <AlertTitle>未检测到 NVIDIA 显卡</AlertTitle>
@@ -417,7 +426,7 @@ export default function NvidiaDriverPage() {
         <VStack spacing={6} align="start">
           <HStack>
             <Box as="button" onClick={() => navigate(-1)} p={1} borderRadius="md"
-              _hover={{ bg: useColorModeValue("gray.100", "gray.700") }}>
+              _hover={{ bg: bgValue3 }}>
               <ArrowLeft size={20} />
             </Box>
             <Heading size="lg" color={adaptiveTitle.text} textShadow={adaptiveTitle.shadow}>
@@ -432,7 +441,7 @@ export default function NvidiaDriverPage() {
           >
             <VStack spacing={4} align="start">
               <HStack spacing={3}>
-                <Box color={useColorModeValue("orange.500", "orange.300")}>
+                <Box color={colorValue}>
                   <AlertTriangle size={32} />
                 </Box>
                 <VStack align="start" spacing={0}>
@@ -446,7 +455,7 @@ export default function NvidiaDriverPage() {
               </HStack>
 
               {/* 诊断结论 */}
-              <Alert status="error" borderRadius="lg" bg={useColorModeValue("red.50", "rgba(239, 68, 68, 0.1)")}>
+              <Alert status="error" borderRadius="lg" bg={bgValue4}>
                 <AlertIcon />
                 <Box>
                   <AlertTitle fontSize="sm">诊断结果</AlertTitle>
@@ -462,7 +471,7 @@ export default function NvidiaDriverPage() {
                   w="full"
                   p={4}
                   borderRadius="lg"
-                  bg={useColorModeValue("gray.50", "#111111")}
+                  bg={bgValue5}
                   borderWidth="1px"
                   borderColor={borderColor}
                 >
@@ -551,11 +560,11 @@ export default function NvidiaDriverPage() {
                         DLL 导出函数（前 {diagnostic.exports.length} 个{diagnostic.export_count > 50 ? `，共 ${diagnostic.export_count} 个` : ""}）
                       </Text>
                       <Box
-                        maxH="120px"
+                        maxH="min(7.5rem, 30vh)"
                         overflowY="auto"
                         p={2}
                         borderRadius="md"
-                        bg={useColorModeValue("white", "#0a0a0a")}
+                        bg={bgValue6}
                         borderWidth="1px"
                         borderColor={borderColor}
                       >
@@ -592,7 +601,7 @@ export default function NvidiaDriverPage() {
                             w="full"
                             p={2}
                             borderRadius="md"
-                            bg={useColorModeValue("white", "#0a0a0a")}
+                            bg={bgValue7}
                             borderWidth="1px"
                             borderColor={dll.has_initialize ? "green.300" : borderColor}
                           >
@@ -685,7 +694,7 @@ export default function NvidiaDriverPage() {
         <HStack w="full" justify="space-between">
           <HStack>
             <Box as="button" onClick={() => navigate(-1)} p={1} borderRadius="md"
-              _hover={{ bg: useColorModeValue("gray.100", "gray.700") }}>
+              _hover={{ bg: bgValue8 }}>
               <ArrowLeft size={20} />
             </Box>
             <Heading size="lg" color={adaptiveTitle.text} textShadow={adaptiveTitle.shadow}>

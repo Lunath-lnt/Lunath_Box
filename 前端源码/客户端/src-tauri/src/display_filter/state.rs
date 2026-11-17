@@ -291,7 +291,7 @@ impl<'a> DisplayOps<'a> {
         let states = lock.as_ref()?;
         let state = states.get(idx)?;
         let mut state = state.lock().unwrap();
-        Some(f(&mut *state))
+        Some(f(&mut state))
     }
 
     /// **退出准入的原子边界**：在同一状态锁内先检查退出标志，通过后才允许
@@ -310,7 +310,7 @@ impl<'a> DisplayOps<'a> {
             return None;
         }
         let mut state = state.lock().unwrap();
-        Some(f(&mut *state))
+        Some(f(&mut state))
     }
 
     /// 退出第一步：在**同一状态锁保护下**置位退出标志并使所有已有任务失效。
@@ -327,7 +327,7 @@ impl<'a> DisplayOps<'a> {
                 state.filter_active = false;
                 state.icc_active = false;
                 state.active_icc_id = None;
-                bump_operation_generation(&mut *state)
+                bump_operation_generation(&mut state)
             })
             .collect()
     }
@@ -460,7 +460,7 @@ impl<'a> DisplayOps<'a> {
         let slot = self.ramps.lock().unwrap();
         let cell = slot.get(idx)?;
         let guard = cell.lock().unwrap();
-        guard.clone()
+        *guard
     }
 
     /// 确认恢复成功后清除保存的原始 ramp。
@@ -545,7 +545,7 @@ impl<'a> DisplayOps<'a> {
         let num_displays = cleanup_generations.len();
         let mut summary = CleanupSummary::default();
 
-        for i in 0..num_displays {
+        for (i, gen) in cleanup_generations.iter().enumerate().take(num_displays) {
             // 迭代索引来自 begin_shutdown 返回的长度，恒有效；仍防御性处理 None。
             let operation_lock = self.op_lock(i);
             let Some(operation_lock) = operation_lock else {
@@ -559,11 +559,11 @@ impl<'a> DisplayOps<'a> {
             let current_generation = self
                 .with_state(i, |s| s.operation_generation)
                 .unwrap_or(u64::MAX); // 状态缺失视为异常版本，仍尝试恢复（restore 会报错）
-            if current_generation != cleanup_generations[i] {
+            if current_generation != *gen {
                 log::error!(
                     "cleanup[{}]: 意外版本变化 ({} -> {})，仍在本锁内执行恢复",
                     i,
-                    cleanup_generations[i],
+                    *gen,
                     current_generation
                 );
             }
@@ -615,7 +615,7 @@ where F: FnOnce(&mut DisplayState) -> R {
     let states = lock.as_ref().unwrap();
     let idx = idx.min(states.len() - 1);
     let mut state = states[idx].lock().unwrap();
-    f(&mut *state)
+    f(&mut state)
 }
 
 /// 当前连接的显示器数量（与 DISPLAY_STATES 键位一致，至少为 1）。
@@ -665,7 +665,7 @@ pub(crate) fn auto_register_owned(
         session_counter,
         slot,
         &global_ops(),
-        |i| display_topology(i),
+        display_topology,
         None,
     )
 }
@@ -676,6 +676,7 @@ pub(crate) fn auto_register_owned(
 /// 控制锁保持到条件开启与归属登记**完成之后**才释放；锁内短暂取得状态锁/归属锁，
 /// 不跨物理写屏或 await。
 /// `before_enable` 测试钩子：在条件开启前于控制锁内调用（生产传 None）。
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn auto_register_owned_with(
     guard: std::sync::MutexGuard<'_, AutoControlState>,
     idx: usize,

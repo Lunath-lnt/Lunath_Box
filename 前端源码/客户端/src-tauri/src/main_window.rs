@@ -132,8 +132,6 @@ const FIX_WINDOW_H: f64 = 980.0;
 
 /// 22：默认窗口 1450x980 屏幕物理像素（用户指定），按物理像素钉定，任何缩放档一致。
 /// 次元玻璃侧栏为弹性布局，任何高度都能完整显示。
-
-
 pub fn enforce_default_physical_size<R: Runtime>(app: &AppHandle<R>) {
     let Some(window) = app.get_webview_window("main") else {
         return;
@@ -221,7 +219,7 @@ pub fn wire_main_window<R: Runtime>(app: &AppHandle<R>) {
             // 同一个窗口要恢复"关闭=隐藏到托盘"的完整版语义。
             if crate::DOWNLOADER_ONLY_MODE.load(std::sync::atomic::Ordering::SeqCst) {
                 log::info!("[EXIT] 下载器小窗 CloseRequested → 退出进程");
-                let _ = win.app_handle().exit(0);
+                win.app_handle().exit(0);
                 return;
             }
             log::info!("[EXIT] 主窗口 CloseRequested → 隐藏到托盘（不是退出）");

@@ -49,6 +49,8 @@ function matchSearch(query: string, item: SearchItem, t: (key: string) => string
 }
 
 export function GlobalSearch() {
+  const bgValue2 = useColorModeValue("gray.100", "gray.700");
+  const bgValue = useColorModeValue("gray.100", "gray.700");
   const { t } = useTranslation();
   const navigate = useNavigate();
   const toast = useDynamicIsland("search");
@@ -241,7 +243,7 @@ export function GlobalSearch() {
     <Box id="global-search" position="relative" ref={containerRef}>
       <InputGroup
         size="sm"
-        w="200px"
+        w="clamp(9rem, 14vw, 12.5rem)"
         className="lunathbox-search"
         onMouseDown={(e) => {
           // 只有鼠标真实按下搜索框才展开下拉。
@@ -264,7 +266,7 @@ export function GlobalSearch() {
           borderColor={inputBorderColor}
           color={textColor}
           borderRadius="full"
-          h="34px"
+          h="2.125rem"
           _placeholder={{ color: placeholderColor }}
           _focus={{
             borderColor: activeBg,
@@ -276,15 +278,15 @@ export function GlobalSearch() {
             WebkitTransform: "translateZ(0)",
             willChange: "auto",
           }}
-          pr="60px"
+          pr="3.75rem"
         />
         {!isOpen && (
           <Box position="absolute" right={3} top="50%" transform="translateY(-50%)">
             <HStack spacing={1}>
-              <Kbd fontSize="10px" px={1} py={0.5} borderRadius="md" bg={useColorModeValue("gray.100", "gray.700")}>
+              <Kbd fontSize="0.625rem" px={1} py={0.5} borderRadius="md" bg={bgValue}>
                 Ctrl
               </Kbd>
-              <Kbd fontSize="10px" px={1} py={0.5} borderRadius="md" bg={useColorModeValue("gray.100", "gray.700")}>
+              <Kbd fontSize="0.625rem" px={1} py={0.5} borderRadius="md" bg={bgValue2}>
                 K
               </Kbd>
             </HStack>
@@ -298,10 +300,10 @@ export function GlobalSearch() {
           // 不挂这个 class 就是"啪"地整块出现（需求：所有切换都要有过渡）。
           className="lunathbox-pop"
           position="absolute"
-          top="calc(100% + 8px)"
+          top="calc(100% + 0.5rem)"
           left={0}
-          w="320px"
-          maxH="400px"
+          w="min(20rem, calc(100vw - 2rem))"
+          maxH="min(25rem, 60vh)"
           overflowY="auto"
           bg={inputBg}
           borderRadius="xl"
@@ -314,14 +316,14 @@ export function GlobalSearch() {
             WebkitTransform: "translateZ(0)",
             willChange: "auto",
             "&::-webkit-scrollbar": {
-              width: "4px",
+              width: "0.25rem",
             },
             "&::-webkit-scrollbar-track": {
               background: "transparent",
             },
             "&::-webkit-scrollbar-thumb": {
               background: activeBg,
-              borderRadius: "2px",
+              borderRadius: "0.125rem",
             },
           }}
           zIndex={1000}

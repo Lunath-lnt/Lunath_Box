@@ -15,7 +15,7 @@ export function DockShell({ children }: { children: ReactNode }) {
   return (
     <>
       <StyleWash kind="dock" />
-      <ContentFrame paddingTop="56px" paddingBottom="112px" paddingLeft="32px" paddingRight="32px" maxWidth="1400px" centerContent>
+      <ContentFrame paddingTop="3.5rem" paddingBottom="7rem" paddingLeft="2rem" paddingRight="2rem" maxWidth="min(87.5rem, 100%)" centerContent>
         {children}
       </ContentFrame>
 
@@ -65,7 +65,7 @@ export function DockShell({ children }: { children: ReactNode }) {
           left="50%"
           bottom="76px"
           transform="translateX(-50%)"
-          fontSize="12px"
+          fontSize="0.75rem"
           letterSpacing="0.08em"
           color={s.muted}
           zIndex={998}

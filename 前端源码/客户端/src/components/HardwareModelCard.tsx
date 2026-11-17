@@ -96,7 +96,7 @@ export default function HardwareModelCard() {
 
   if (loading) {
     return (
-      <LiquidGlassCard px={3} py={2} boxShadow="sm" minW="260px" maxW="360px">
+      <LiquidGlassCard px={3} py={2} boxShadow="sm" minW="min(16.25rem, 100%)" maxW="min(22.5rem, 100%)">
         <HStack spacing={3} align="center">
           <Spinner size="sm" />
           {/* key 路径原本写成 home.hardwareModel.*，但该路径在任何语言包里都不存在；
@@ -111,7 +111,7 @@ export default function HardwareModelCard() {
 
   if (error || !hardware) {
     return (
-      <LiquidGlassCard px={3} py={2} boxShadow="sm" minW="260px" maxW="360px">
+      <LiquidGlassCard px={3} py={2} boxShadow="sm" minW="min(16.25rem, 100%)" maxW="min(22.5rem, 100%)">
         <Text fontSize="sm">{t("tools.hardwareModel.unknown") || "未知型号"}</Text>
       </LiquidGlassCard>
     );
@@ -154,7 +154,7 @@ export default function HardwareModelCard() {
   }
 
   return (
-    <LiquidGlassCard px={3} py={2} boxShadow="sm" minW="260px" maxW="360px">
+    <LiquidGlassCard px={3} py={2} boxShadow="sm" minW="min(16.25rem, 100%)" maxW="min(22.5rem, 100%)">
       {/* #37：原来是"标签一行 + 值一行"，7 项就是 12 个文字行、整块 360×293，长值还会换行
           （"Generic- SD/MMC USB Device (0GB); INTEL SSDPEKNU512GZ (476GB)" 实测占两行）。
           改成和硬件页详情卡一样的单行"标签左 / 值右 + 省略号截断"，整块高度砍掉一半。 */}

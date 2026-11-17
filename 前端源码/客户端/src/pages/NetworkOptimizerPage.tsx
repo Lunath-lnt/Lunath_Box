@@ -937,7 +937,7 @@ export default function NetworkOptimizerPage() {
       <Box pt={8}>
         {liquidGlassEnabled ? (
           <LiquidGlassCard w="full" boxShadow="2xl" overflow="hidden" position="relative" p={6}>
-            <Flex w="full" minH="360px" align="center" justify="center" direction="column" gap={4}>
+            <Flex w="full" minH="22.5rem" align="center" justify="center" direction="column" gap={4}>
               <Spinner size="xl" color={activeColor} thickness="3px" />
               <Text color={subTextColor} fontSize="sm">
                 {t("networkOptimize.scanning")}
@@ -946,7 +946,7 @@ export default function NetworkOptimizerPage() {
           </LiquidGlassCard>
         ) : (
           <Box bg={cardBg} borderRadius="xl" borderWidth="1px" borderColor={cardBorder} w="full" boxShadow="2xl" overflow="hidden" position="relative" p={6}>
-            <Flex w="full" minH="360px" align="center" justify="center" direction="column" gap={4}>
+            <Flex w="full" minH="22.5rem" align="center" justify="center" direction="column" gap={4}>
               <Spinner size="xl" color={activeColor} thickness="3px" />
               <Text color={subTextColor} fontSize="sm">
                 {t("networkOptimize.scanning")}
@@ -1322,7 +1322,7 @@ export default function NetworkOptimizerPage() {
                   onChange={(e) => setCustomPrimary(e.target.value)}
                   size="sm"
                   flex={1}
-                  minW="140px"
+                  minW="min(8.75rem, 100%)"
                   focusBorderColor={activeColor}
                 />
                 <Input
@@ -1331,7 +1331,7 @@ export default function NetworkOptimizerPage() {
                   onChange={(e) => setCustomSecondary(e.target.value)}
                   size="sm"
                   flex={1}
-                  minW="140px"
+                  minW="min(8.75rem, 100%)"
                   focusBorderColor={activeColor}
                 />
                 <Button

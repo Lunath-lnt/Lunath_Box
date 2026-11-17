@@ -33,11 +33,11 @@ export function ArtistAlbumRow({ album, onOpen, itemHoverBg, textColor, subTextC
       <ChakraImage
         src={coverProxyUrl(album.cover, proxyPort)}
         alt=""
-        w="52px"
-        h="52px"
+        w="3.25rem"
+        h="3.25rem"
         borderRadius="md"
         objectFit="cover"
-        fallback={<Box w="52px" h="52px" borderRadius="md" bg="gray.700" display="flex" alignItems="center" justifyContent="center"><MusicIcon size={20} color={subTextColor} /></Box>}
+        fallback={<Box w="3.25rem" h="3.25rem" borderRadius="md" bg="gray.700" display="flex" alignItems="center" justifyContent="center"><MusicIcon size={20} color={subTextColor} /></Box>}
       />
       <VStack spacing={0} align="start" flex={1} minW={0}>
         <Text color={textColor} fontSize="sm" fontWeight="medium" noOfLines={1}>
@@ -69,14 +69,14 @@ export function ArtistMvRow({ mv, onPlay, itemHoverBg, textColor, subTextColor, 
       onClick={() => onPlay(mv)}
       transition="background 0.15s"
     >
-      <Box position="relative" w="80px" h="48px" borderRadius="md" overflow="hidden" flexShrink={0}>
+      <Box position="relative" w="5rem" h="3rem" borderRadius="md" overflow="hidden" flexShrink={0}>
         <ChakraImage
           src={coverProxyUrl(mv.cover, proxyPort)}
           alt=""
-          w="80px"
-          h="48px"
+          w="5rem"
+          h="3rem"
           objectFit="cover"
-          fallback={<Box w="80px" h="48px" bg="gray.700" display="flex" alignItems="center" justifyContent="center"><Film size={18} color={subTextColor} /></Box>}
+          fallback={<Box w="5rem" h="3rem" bg="gray.700" display="flex" alignItems="center" justifyContent="center"><Film size={18} color={subTextColor} /></Box>}
         />
         <Box position="absolute" inset={0} display="flex" alignItems="center" justifyContent="center" bg="rgba(0,0,0,0.3)">
           <Box color="white"><PlayBtn size={18} /></Box>

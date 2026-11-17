@@ -58,6 +58,7 @@ function getDriveLabel(path: string): string {
 const store = new LazyStore("auto-clean.json");
 
 export default function MemoryCleanupPage() {
+  const bgValue = useColorModeValue("orange.50", "rgba(255, 165, 0, 0.1)");
   const { t } = useTranslation();
   const { liquidGlassEnabled } = useBackground();
   const { config: themeConfig, getContrastTextColor } = useThemeColor();
@@ -662,7 +663,7 @@ export default function MemoryCleanupPage() {
                             </SliderTrack>
                             <SliderThumb boxSize={4} />
                           </Slider>
-                          <Text fontSize="sm" fontWeight="bold" color={textColor} minW="60px" textAlign="right">
+                          <Text fontSize="sm" fontWeight="bold" color={textColor} minW="3.75rem" textAlign="right">
                             {Math.round(autoThreshold / 1024)} GB
                           </Text>
                         </HStack>
@@ -783,7 +784,7 @@ export default function MemoryCleanupPage() {
                                           border={active ? "none" : "1px solid"}
                                           borderColor={cardBorder}
                                           fontSize="sm"
-                                          height="32px"
+                                          height="2rem"
                                           _hover={{ bg: active ? themeConfig.primaryColor : trackBg }}
                                           onClick={() => updateDrive(idx, { mode })}
                                         >
@@ -842,7 +843,7 @@ export default function MemoryCleanupPage() {
                                     borderRadius="xl"
                                     fontWeight="600"
                                     fontSize="sm"
-                                    height="36px"
+                                    height="2.25rem"
                                     _hover={{ bg: themeConfig.primaryColor, filter: "brightness(0.9)" }}
                                     _active={{ bg: themeConfig.primaryColor, filter: "brightness(0.8)" }}
                                   >
@@ -858,7 +859,7 @@ export default function MemoryCleanupPage() {
                                     loadingText={t("optimization.optimizing")}
                                     borderRadius="xl"
                                     fontSize="sm"
-                                    height="36px"
+                                    height="2.25rem"
                                   >
                                     {t("optimization.memoryCleanup.pagefile.setRecommended")}
                                   </Button>
@@ -871,7 +872,7 @@ export default function MemoryCleanupPage() {
                           <Alert
                             status={pagefile.recommendation.verdict === "low" ? "warning" : pagefile.recommendation.verdict === "high" ? "error" : "success"}
                             borderRadius="xl"
-                            bg={useColorModeValue("orange.50", "rgba(255, 165, 0, 0.1)")}
+                            bg={bgValue}
                             borderLeft="4px solid"
                             borderColor={pagefile.recommendation.verdict === "low" ? "orange.400" : pagefile.recommendation.verdict === "high" ? "red.400" : "green.400"}
                           >

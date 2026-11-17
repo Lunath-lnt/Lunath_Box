@@ -27,7 +27,7 @@ import {
   Music,
   Download,
   Bluetooth,
-  Image,
+  Image as ImageIcon,
   Search,
   FileText,
   LayoutGrid,
@@ -153,7 +153,7 @@ function shortenMessage(text?: string): string | undefined {
   if (!text) return text;
   const t0 = text.trim();
   if (!t0) return t0;
-  let t = t0;
+  const t = t0;
 
   // 0) 盘符前缀：如 "C: 优化(TRIM)完成" → 保留盘符，精简剩余部分 → "C 已优化"
   //    （避免盘符冒号被当成句号截断，导致只显示 "C"）
@@ -543,7 +543,7 @@ function SemanticIcon({ iconKey }: { iconKey: IconKey }) {
     case "music":     return <Music {...p} />;
     case "download":  return <Download {...p} />;
     case "bluetooth": return <Bluetooth {...p} />;
-    case "image":     return <Image {...p} />;
+    case "image":     return <ImageIcon {...p} />;
     case "search":    return <Search {...p} />;
     case "file":      return <FileText {...p} />;
     case "layout":    return <LayoutGrid {...p} />;
@@ -937,13 +937,13 @@ function MusicIslandContent({ expanded, expandedVisible, foldVisible }: { expand
         )}
         {/* 行3：控制按钮 —— 整宽居中、纯图标（音乐页同套）；右下角另加「打开播放器」跳转按钮 */}
         <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 26, position: "relative" }}>
-          <ControlButton label="上一曲" onClick={(e) => { e.stopPropagation(); isExternal ? actionsRef.current.externalControl("prev") : actionsRef.current.prevTrack(); }}>
+          <ControlButton label="上一曲" onClick={(e) => { e.stopPropagation(); if (isExternal) actionsRef.current.externalControl("prev"); else actionsRef.current.prevTrack(); }}>
             <MSkipBackIcon size={20} color={titleColor} />
           </ControlButton>
-          <ControlButton label={playing ? "暂停" : "播放"} onClick={(e) => { e.stopPropagation(); isExternal ? actionsRef.current.externalControl("play-pause") : actionsRef.current.togglePlay(); }}>
+          <ControlButton label={playing ? "暂停" : "播放"} onClick={(e) => { e.stopPropagation(); if (isExternal) actionsRef.current.externalControl("play-pause"); else actionsRef.current.togglePlay(); }}>
             {playing ? <MPauseIcon size={22} color={titleColor} /> : <MPlayIcon size={22} color={titleColor} />}
           </ControlButton>
-          <ControlButton label="下一曲" onClick={(e) => { e.stopPropagation(); isExternal ? actionsRef.current.externalControl("next") : actionsRef.current.nextTrack(); }}>
+          <ControlButton label="下一曲" onClick={(e) => { e.stopPropagation(); if (isExternal) actionsRef.current.externalControl("next"); else actionsRef.current.nextTrack(); }}>
             <MSkipForwardIcon size={20} color={titleColor} />
           </ControlButton>
           {!isExternal && (

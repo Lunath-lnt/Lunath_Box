@@ -154,13 +154,13 @@ fn frames_identical(a: &Frame, b: &Frame) -> bool {
 /// 每一行的"信息量"：签名对行内均值的平均偏离。空白行接近 0，文字行明显更高。
 fn row_energy(sig: &[f32], h: usize) -> Vec<f32> {
     let mut out = vec![0f32; h];
-    for y in 0..h {
+    for (y, o) in out.iter_mut().enumerate() {
         let r = sig_at(sig, y);
         if r.is_empty() {
             continue;
         }
         let mean = r.iter().sum::<f32>() / r.len() as f32;
-        out[y] = r.iter().map(|v| (v - mean).abs()).sum::<f32>() / r.len() as f32;
+        *o = r.iter().map(|v| (v - mean).abs()).sum::<f32>() / r.len() as f32;
     }
     out
 }
@@ -181,9 +181,9 @@ fn find_shift(prev: &Frame, cur: &Frame) -> (usize, f64) {
     let ep = row_energy(&prev.sig, h);
     let ec = row_energy(&cur.sig, h);
     let mut fixed = vec![false; h];
-    for y in 0..h {
+    for (y, fx) in fixed.iter_mut().enumerate() {
         if sig_distance(sig_at(&prev.sig, y), sig_at(&cur.sig, y)) < 1.0 {
-            fixed[y] = true;
+            *fx = true;
         }
     }
 

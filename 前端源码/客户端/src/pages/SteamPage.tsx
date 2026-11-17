@@ -333,7 +333,7 @@ function UserCard({
           />
         </Tooltip>
         {user.most_recent && (
-          <Box w="16px" h="16px" borderRadius="full" bg={activeColor} />
+          <Box w="1rem" h="1rem" borderRadius="full" bg={activeColor} />
         )}
       </HStack>
     </HStack>
@@ -407,7 +407,7 @@ const GameCover = memo(function GameCover({ appId, name }: { appId: number; name
   }, [appId, demo]);
 
   return (
-    <Box position="relative" h="90px" bg={placeholderBg} overflow="hidden" borderRadius="lg">
+    <Box position="relative" h="5.625rem" bg={placeholderBg} overflow="hidden" borderRadius="lg">
       {!demo && !imgError ? (
         <Image
           src={src}
@@ -556,7 +556,7 @@ const GameCard = memo(function GameCard({
             fontSize="2xs"
             color={subTextColor}
             noOfLines={1}
-            h="16px"
+            h="1rem"
             lineHeight="16px"
             overflow="hidden"
           >
@@ -675,7 +675,7 @@ const InventoryGameCard = memo(function InventoryGameCard({
             fontSize="2xs"
             color={subTextColor}
             noOfLines={1}
-            h="16px"
+            h="1rem"
             lineHeight="16px"
             overflow="hidden"
           >
@@ -788,7 +788,7 @@ function LibraryCard({ lib, gameCount, gameSize }: { lib: SteamLibrary; gameCoun
             h="100%"
             bg={activeColor}
             borderRadius="full"
-            minW="2px"
+            minW="0.125rem"
             w={`${Math.min(usedPercent, 100).toFixed(1)}%`}
           />
         </Box>
@@ -1180,7 +1180,7 @@ export default function SteamPage() {
       {/* 标题栏 */}
       <HStack justify="space-between" mb={6} flexShrink={0}>
         <HStack spacing={3}>
-          <Image src={steamIcon} alt="Steam" w="64px" h="64px" objectFit="contain" />
+          <Image src={steamIcon} alt="Steam" w="4rem" h="64px" objectFit="contain" />
           <Text fontSize="3xl" fontWeight="bold" color={adaptiveTitle.text} textShadow={adaptiveTitle.shadow}>
             Steam
           </Text>
@@ -1204,7 +1204,7 @@ export default function SteamPage() {
           )}
         </HStack>
         <HStack spacing={3}>
-          <InputGroup w="220px">
+          <InputGroup w="min(13.75rem, 100%)">
             <InputLeftElement pointerEvents="none" display="flex" alignItems="center" justifyContent="center" h="full">
               <LuSearch size={16} color={subTextColor} />
             </InputLeftElement>

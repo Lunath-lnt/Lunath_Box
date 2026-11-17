@@ -389,7 +389,7 @@ pub fn syscheck_gpu_link() -> Result<GpuLinkReport, String> {
         });
     }
     // 链路协商值形如 "8.0 GT/s" 与 "x16"，只要当前低于最大就是降速
-    let parse_gen = |s: &str| -> f64 { s.trim().split_whitespace().next().unwrap_or("0").parse::<f64>().unwrap_or(0.0) };
+    let parse_gen = |s: &str| -> f64 { s.split_whitespace().next().unwrap_or("0").parse::<f64>().unwrap_or(0.0) };
     let parse_width = |s: &str| -> u32 { s.trim().trim_start_matches('x').parse::<u32>().unwrap_or(0) };
     let degraded: Vec<&PciLink> = cards
         .iter()
@@ -570,7 +570,7 @@ pub fn syscheck_usb() -> Result<UsbReport, String> {
         )
     };
     Ok(UsbReport {
-        verdict: verdict(if disabled { "ok" } else { "info" }, &if disabled { "选择性挂起已禁止" } else { "选择性挂起生效中" }, &advice, true),
+        verdict: verdict(if disabled { "ok" } else { "info" }, if disabled { "选择性挂起已禁止" } else { "选择性挂起生效中" }, &advice, true),
         suspended_disabled: disabled,
         device_count: devices.len(),
         devices: shown,
@@ -661,11 +661,11 @@ pub fn syscheck_battery() -> Result<BatteryReport, String> {
         } else {
             "ok"
         };
+        let design_wh = format!("{:.0} Wh", out.design_wh);
+        let full_wh = format!("{:.0} Wh", out.full_wh);
         let mut advice = format!(
             "出厂容量 {}，现在充满只能用 {}，损耗 {}%。",
-            format!("{:.0} Wh", out.design_wh),
-            format!("{:.0} Wh", out.full_wh),
-            out.wear_pct
+            design_wh, full_wh, out.wear_pct
         );
         advice.push_str(if out.wear_pct >= 35 {
             "损耗已经影响拔电使用，玩游戏尽量插电源；长期插电的话把充电上限设到 80% 更耐久。"
@@ -1120,7 +1120,7 @@ fn apply_refresh(device: &str, hz: u32) -> Result<String, String> {
     cur.dmDisplayFrequency = hz;
     cur.dmFields |= 0x00000040; // DM_DISPLAYFREQUENCY
     let target = if device.is_empty() { std::ptr::null() } else { dev.as_ptr() };
-    let code = unsafe { ChangeDisplaySettingsExW(target, &mut cur, std::ptr::null_mut(), 0x00000001, std::ptr::null()) };
+    let code = unsafe { ChangeDisplaySettingsExW(target, &cur, std::ptr::null_mut(), 0x00000001, std::ptr::null()) };
     if code == DISP_CHANGE_SUCCESSFUL {
         Ok(format!("已切到 {} Hz。系统会在几秒内应用，若画面异常会自动回退。", hz))
     } else {
@@ -1221,7 +1221,7 @@ fn cmd_program(cmd: &str) -> Option<String> {
 /// 命令行里头一个带盘符的绝对路径：rundll32 拖的 dll、脚本参数都靠它兜底
 fn cmd_embedded_path(cmd: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    for raw in cmd.split(|c: char| c == ' ' || c == '"' || c == '\'' || c == ',').map(|s| s.trim()) {
+    for raw in cmd.split([' ', '"', '\'', ',']).map(|s| s.trim()) {
         let b = raw.as_bytes();
         if raw.len() > 3 && b[1] == b':' && raw.contains('\\') && !out.iter().any(|x| x == raw) {
             out.push(raw.to_string());

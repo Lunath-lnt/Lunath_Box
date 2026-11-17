@@ -37,7 +37,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { store } from "@/lib/store";
 import { useTranslation } from "react-i18next";
-import { Eye, EyeOff, ArrowLeft, RotateCcw, Monitor, ChevronDown, Check, Image, Plus, Minus, Save, Trash2 } from "lucide-react";
+import { Eye, EyeOff, ArrowLeft, RotateCcw, Monitor, ChevronDown, Check, Image as ImageIcon, Plus, Minus, Save, Trash2 } from "lucide-react";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
 import { useBackground } from "@/contexts/background-context";
 import { useAppStartup } from "@/contexts/app-startup-context";
@@ -205,7 +205,7 @@ export default function CrosshairPage() {
 
   useEffect(() => {
     (async () => {
-      let v = await store.get<boolean>("lunathbox_auto_crosshair");
+      const v = await store.get<boolean>("lunathbox_auto_crosshair");
       if (v !== null && v !== undefined) {
         setAutoApplyOnStartup(v);
       } else {
@@ -749,8 +749,8 @@ export default function CrosshairPage() {
                     onKeyDown={(e) => {
                       if (e.key === "Enter") (e.target as HTMLInputElement).blur();
                     }}
-                    w="72px"
-                    h="30px"
+                    w="4.5rem"
+                    h="1.875rem"
                     size="sm"
                     textAlign="center"
                     bg={inputBg}
@@ -869,7 +869,7 @@ export default function CrosshairPage() {
                     >
                       <Box
                         w="full"
-                        h="34px"
+                        h="2.125rem"
                         mb={1}
                         borderRadius="md"
                         overflow="hidden"
@@ -1015,7 +1015,7 @@ export default function CrosshairPage() {
                     >
                       <Box
                         w="full"
-                        h="36px"
+                        h="2.25rem"
                         mb={1}
                         borderRadius="md"
                         overflow="hidden"
@@ -1063,7 +1063,7 @@ export default function CrosshairPage() {
                 </LiquidGlassCard>
               </MenuButton>
               <Portal>
-                <MenuList bg={menuListBg} borderColor={cardBorder} maxH="300px" overflowY="auto" zIndex={9999}>
+                <MenuList bg={menuListBg} borderColor={cardBorder} maxH="min(18.75rem, 55vh)" overflowY="auto" zIndex={9999}>
                   <MenuItem
                     onClick={() => {
                       const newSettings = { ...settings, monitor_index: -1, monitor_device_name: null };
@@ -1152,7 +1152,7 @@ export default function CrosshairPage() {
                   ) : (
                     <Box>
                       <Button
-                        leftIcon={<Image size={16} />}
+                        leftIcon={<ImageIcon size={16} />}
                         w="full"
                         variant="outline"
                         colorScheme="gray"
@@ -1223,7 +1223,7 @@ export default function CrosshairPage() {
                             ref={editRef}
                             value={editValue}
                             size="xs"
-                            w="48px"
+                            w="3rem"
                             textAlign="center"
                             fontSize="xs"
                             bg={inputBg}
@@ -1245,7 +1245,7 @@ export default function CrosshairPage() {
                             onClick={() => startEdit('x')}
                             px={2.5}
                             py={1}
-                            minW="48px"
+                            minW="3rem"
                             textAlign="center"
                             bg={inputBg}
                             borderRadius="md"
@@ -1299,7 +1299,7 @@ export default function CrosshairPage() {
                             ref={editRef}
                             value={editValue}
                             size="xs"
-                            w="48px"
+                            w="3rem"
                             textAlign="center"
                             fontSize="xs"
                             bg={inputBg}
@@ -1321,7 +1321,7 @@ export default function CrosshairPage() {
                             onClick={() => startEdit('y')}
                             px={2.5}
                             py={1}
-                            minW="48px"
+                            minW="3rem"
                             textAlign="center"
                             bg={inputBg}
                             borderRadius="md"
@@ -1468,7 +1468,7 @@ export default function CrosshairPage() {
                             ref={editRef}
                             value={editValue}
                             size="xs"
-                            w="48px"
+                            w="3rem"
                             textAlign="center"
                             fontSize="xs"
                             bg={inputBg}
@@ -1490,7 +1490,7 @@ export default function CrosshairPage() {
                             onClick={() => startEdit('x')}
                             px={2.5}
                             py={1}
-                            minW="48px"
+                            minW="3rem"
                             textAlign="center"
                             bg={inputBg}
                             borderRadius="md"
@@ -1544,7 +1544,7 @@ export default function CrosshairPage() {
                             ref={editRef}
                             value={editValue}
                             size="xs"
-                            w="48px"
+                            w="3rem"
                             textAlign="center"
                             fontSize="xs"
                             bg={inputBg}
@@ -1566,7 +1566,7 @@ export default function CrosshairPage() {
                             onClick={() => startEdit('y')}
                             px={2.5}
                             py={1}
-                            minW="48px"
+                            minW="3rem"
                             textAlign="center"
                             bg={inputBg}
                             borderRadius="md"

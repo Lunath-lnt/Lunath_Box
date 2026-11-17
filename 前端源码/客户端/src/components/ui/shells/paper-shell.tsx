@@ -16,10 +16,10 @@ export function PaperShell({ children }: { children: ReactNode }) {
       <StyleWash kind="paper" />
       <Box
         position="fixed"
-        top="48px"
+        top="3rem"
         left="0"
         bottom="0"
-        w="168px"
+        w="clamp(9.5rem, 13vw, 10.5rem)"
         px={5}
         py={8}
         borderRight="1px solid"
@@ -33,14 +33,14 @@ export function PaperShell({ children }: { children: ReactNode }) {
             <Link key={item.path} to={item.path} aria-label={item.ariaLabel}>
               <Box as="span" display="block" mb={4}>
                 <Text
-                  fontSize="13px"
+                  fontSize="0.8125rem"
                   fontWeight={isActive ? 600 : 400}
                   letterSpacing="0.04em"
                   color={isActive ? s.accent : s.text}
                   opacity={isActive ? 1 : 0.78}
                   borderBottom={isActive ? "1px solid" : "1px solid transparent"}
                   borderColor={isActive ? s.accent : "transparent"}
-                  pb="2px"
+                  pb="0.125rem"
                   display="inline-block"
                   transition="color .15s ease-out, opacity .15s ease-out"
                   _hover={{ opacity: 1 }}
@@ -53,9 +53,9 @@ export function PaperShell({ children }: { children: ReactNode }) {
         })}
       </Box>
 
-      <ContentFrame paddingTop="92px" paddingBottom="64px" paddingLeft="212px" paddingRight="48px" maxWidth="920px">
+      <ContentFrame paddingTop="5.75rem" paddingBottom="4rem" paddingLeft="calc(clamp(9.5rem, 13vw, 10.5rem) + 2.75rem)" paddingRight="3rem" maxWidth="min(57.5rem, 100%)">
         <Box mb={6}>
-          <Text fontSize="26px" fontWeight={300} letterSpacing="0.01em" color={s.text} lineHeight="1.25">
+          <Text fontSize="1.625rem" fontWeight={300} letterSpacing="0.01em" color={s.text} lineHeight="1.25">
             {current?.shortLabel ?? "总览"}
           </Text>
           <Box h="1px" bg={s.border} mt={3} />

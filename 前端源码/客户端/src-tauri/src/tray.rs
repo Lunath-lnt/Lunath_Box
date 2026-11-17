@@ -278,6 +278,7 @@ pub fn init_tray(app: &AppHandle) -> Result<TrayIcon, Box<dyn std::error::Error>
 ///    前台判据，裸 SetForegroundWindow（Tauri `set_focus` 内部即此）静默返回 0 → 菜单
 ///    从未进入前台 → 永远不产生 Focused(false)，表现为「点哪儿都不关」；
 /// 2) 即使拿到前台，点任务栏 / 开始菜单 / 通知中心这类不移走前台窗口的点击也不触发失焦。
+///
 /// 所以先尽力把菜单变成真正的前台窗口（顺带让 Esc 可用），再在菜单可见期间挂一个
 /// 低级鼠标钩子兜底：菜单外的按下即关闭菜单，并按场景决定是否吞掉那一次点击。
 #[cfg(target_os = "windows")]
@@ -501,9 +502,9 @@ mod menu_guard {
             disarm();
             return;
         }
-        if CLOSE_REQUESTED.swap(false, Ordering::SeqCst) {
-            hide_menu();
-        } else if HOOK.load(Ordering::SeqCst) == 0 && poll_outside_click(hwnd) {
+        if CLOSE_REQUESTED.swap(false, Ordering::SeqCst)
+            || (HOOK.load(Ordering::SeqCst) == 0 && poll_outside_click(hwnd))
+        {
             hide_menu();
         }
     }
@@ -752,7 +753,7 @@ pub async fn minimize_to_tray<R: Runtime>(window: Window<R>) -> Result<(), Strin
         log::info!("[autostart] 前端已就绪，正常进入最小化启动");
     }
     window.hide().map_err(|e| e.to_string())?;
-    crate::emit_main_visibility(&window.app_handle(), false);
+    crate::emit_main_visibility(window.app_handle(), false);
     Ok(())
 }
 

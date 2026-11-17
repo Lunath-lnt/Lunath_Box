@@ -248,7 +248,7 @@ impl PhaseTimers {
             self.body_us / 1000,
             loop_total / 1000,
             chunk_count(),
-            if chunk_count() == 0 { 0 } else { (total_bytes() / chunk_count() / 1024) as u64 }
+            if chunk_count() == 0 { 0 } else { total_bytes() / chunk_count() / 1024 }
         )
     }
 }

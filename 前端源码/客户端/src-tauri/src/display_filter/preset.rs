@@ -64,8 +64,8 @@ pub(crate) fn preset_id_to_builtin_icc(preset_id: &str) -> Option<String> {
 /// 从恒等 ramp 出发，对每个滤镜 f：composed[i] = f[composed[i] / 257]（最近邻插值）。
 pub(crate) fn compose_ramps(ramps: &[[[u16; 256]; 3]]) -> [[u16; 256]; 3] {
     let mut composed = [[0u16; 256]; 3];
-    for c in 0..3 {
-        for i in 0..256 { composed[c][i] = (i * 257) as u16; }
+    for chan in composed.iter_mut() {
+        for (i, v) in chan.iter_mut().enumerate() { *v = (i * 257) as u16; }
     }
     for ramp in ramps {
         let mut next = [[0u16; 256]; 3];
@@ -78,9 +78,9 @@ pub(crate) fn compose_ramps(ramps: &[[[u16; 256]; 3]]) -> [[u16; 256]; 3] {
         composed = next;
     }
     // 单调约束 + 端点固定（与 build_gamma_ramp 一致）
-    for c in 0..3 {
+    for chan in composed.iter_mut() {
         for i in 1..256 {
-            if composed[c][i] < composed[c][i - 1] { composed[c][i] = composed[c][i - 1]; }
+            if chan[i] < chan[i - 1] { chan[i] = chan[i - 1]; }
         }
     }
     composed[0][0] = 0; composed[1][0] = 0; composed[2][0] = 0;

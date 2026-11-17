@@ -16,6 +16,7 @@ const SV_PANEL_H = 150;
 const PANEL_HEIGHT = 240;
 
 export function CustomColorPicker({ color, onChange, compact }: { color: string; onChange: (c: string) => void; compact?: boolean }) {
+  const colorValue = useColorModeValue("gray.700", "#e0e0e0");
   const [isOpen, setIsOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLDivElement>(null);
@@ -162,7 +163,7 @@ export function CustomColorPicker({ color, onChange, compact }: { color: string;
             onChange={(e) => handleHexInputChange(e.target.value)}
             placeholder="#3B82F6"
             size="sm"
-            width="120px"
+            width="min(7.5rem, 100%)"
             borderRadius="lg"
           />
         )}
@@ -207,7 +208,7 @@ export function CustomColorPicker({ color, onChange, compact }: { color: string;
                   position="absolute"
                   left={`${cursorX - 6}px`}
                   top={`${cursorY - 6}px`}
-                  w="12px" h="12px"
+                  w="0.75rem" h="12px"
                   borderRadius="full"
                   border="2px solid white"
                   boxShadow="0 0 3px rgba(0,0,0,0.5)"
@@ -219,7 +220,7 @@ export function CustomColorPicker({ color, onChange, compact }: { color: string;
               <Box
                 ref={hueRef}
                 w={`${SV_PANEL_W}px`}
-                h="14px"
+                h="0.875rem"
                 borderRadius="full"
                 position="relative"
                 cursor="pointer"
@@ -232,7 +233,7 @@ export function CustomColorPicker({ color, onChange, compact }: { color: string;
                   position="absolute"
                   left={`${huePos - 5}px`}
                   top="-3px"
-                  w="10px" h="20px"
+                  w="0.625rem" h="20px"
                   borderRadius="sm"
                   border="2px solid white"
                   boxShadow="0 0 3px rgba(0,0,0,0.5)"
@@ -242,8 +243,8 @@ export function CustomColorPicker({ color, onChange, compact }: { color: string;
 
               {/* Preview + hex */}
               <HStack spacing={2}>
-                <Box w="24px" h="24px" borderRadius="md" bg={color} flexShrink={0} />
-                <Text fontSize="xs" fontWeight="semibold" letterSpacing="0.03em" color={useColorModeValue("gray.700", "#e0e0e0")}>
+                <Box w="1.5rem" h="24px" borderRadius="md" bg={color} flexShrink={0} />
+                <Text fontSize="xs" fontWeight="semibold" letterSpacing="0.03em" color={colorValue}>
                   {colorToHex(color)}
                 </Text>
               </HStack>

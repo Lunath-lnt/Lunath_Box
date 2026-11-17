@@ -256,9 +256,8 @@ fn apply_reg_content(content: &str) -> Result<(), String> {
                     let name = name.replace("\\\"", "\"");
                     let value = &rest[eq_pos + 2..];
 
-                    if value.starts_with("dword:") {
+                    if let Some(hex_str) = value.strip_prefix("dword:") {
                         // DWORD 值
-                        let hex_str = &value[6..];
                         match u32::from_str_radix(hex_str, 16) {
                             Ok(val) => {
                                 if let Err(e) = key.set_value(&name, &val) {
@@ -520,7 +519,7 @@ fn batch_apply_reg_files(names: &[String], restore: bool) -> (usize, Vec<(String
         .map(|n| n.get())
         .unwrap_or(4)
         .clamp(1, 8);
-    let chunk_size = (names.len() + worker_count - 1) / worker_count;
+    let chunk_size = names.len().div_ceil(worker_count);
 
     std::thread::scope(|s| {
         for chunk in names.chunks(chunk_size.max(1)) {

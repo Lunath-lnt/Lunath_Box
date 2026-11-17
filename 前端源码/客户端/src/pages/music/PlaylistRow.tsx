@@ -61,11 +61,11 @@ export function PlaylistRow({
       <ChakraImage
         src={coverProxyUrl(pl.cover, proxyPort)}
         alt=""
-        w="44px"
-        h="44px"
+        w="2.75rem"
+        h="2.75rem"
         borderRadius="md"
         objectFit="cover"
-        fallback={<Box w="44px" h="44px" borderRadius="md" bg="gray.700" />}
+        fallback={<Box w="2.75rem" h="2.75rem" borderRadius="md" bg="gray.700" />}
       />
       <VStack spacing={0} align="start" flex={1} minW={0}>
         <HStack spacing={1.5} maxW="100%">

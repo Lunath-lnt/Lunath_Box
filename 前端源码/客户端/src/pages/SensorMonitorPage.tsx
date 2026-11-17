@@ -675,7 +675,7 @@ export default function SensorMonitorPage() {
 
         {/* 筛选栏 */}
         <VStack spacing={3}>
-          <InputGroup size="sm" maxW="480px" w="full">
+          <InputGroup size="sm" maxW="min(30rem, 100%)" w="full">
             <InputLeftElement pointerEvents="none">
               <Search size={16} color="gray.500" />
             </InputLeftElement>
@@ -715,14 +715,14 @@ export default function SensorMonitorPage() {
               onChange={setHardwareTypeFilter}
               allLabel="全部硬件"
               options={allHardwareTypes.map((ht) => ({ value: ht, label: getHardwareLabel(ht) }))}
-              minW="120px"
+              minW="min(7.5rem, 100%)"
             />
             <FilterDropdown
               value={sensorTypeFilter}
               onChange={setSensorTypeFilter}
               allLabel="全部类型"
               options={allSensorTypes.map((st) => ({ value: st, label: getSensorTypeLabel(st) }))}
-              minW="120px"
+              minW="min(7.5rem, 100%)"
             />
           </HStack>
         </VStack>
@@ -746,7 +746,7 @@ export default function SensorMonitorPage() {
               <Text color="#e74c3c" fontSize="sm" textAlign="center">
                 传感器数据加载失败
               </Text>
-              <Text color="gray.500" fontSize="xs" textAlign="center" maxW="400px">
+              <Text color="gray.500" fontSize="xs" textAlign="center" maxW="min(25rem, 100%)">
                 {error}
               </Text>
               <IconButton
@@ -774,7 +774,7 @@ export default function SensorMonitorPage() {
             </Text>
           </Center>
         ) : (
-          <VStack spacing={3.5} align="stretch" maxW="960px" mx="auto">
+          <VStack spacing={3.5} align="stretch" maxW="min(60rem, 100%)" mx="auto">
             {groups.map((group, i) => {
               const groupKey = `${group.hardwareType}-${group.hardware}-${i}`;
               return (

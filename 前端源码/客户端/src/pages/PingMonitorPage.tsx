@@ -114,7 +114,7 @@ function Stat({ label, value, color }: { label: string; value: string; color: st
       <Text fontSize="sm" fontWeight="bold" color={color} noOfLines={1} style={{ fontVariantNumeric: "tabular-nums" }}>
         {value}
       </Text>
-      <Text fontSize="10px" color={subColor} noOfLines={1}>
+      <Text fontSize="0.625rem" color={subColor} noOfLines={1}>
         {label}
       </Text>
     </Box>
@@ -332,7 +332,7 @@ export default function PingMonitorPage() {
                       >
                         {last === null ? "--" : last.toFixed(0)}
                       </Text>
-                      <Text fontSize="10px" color={subColor}>
+                      <Text fontSize="0.625rem" color={subColor}>
                         {t("pingMonitor.ms")}
                       </Text>
                     </VStack>

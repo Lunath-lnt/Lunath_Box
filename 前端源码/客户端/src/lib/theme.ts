@@ -72,7 +72,7 @@ const theme = extendTheme({
     },
   },
   styles: {
-    global: (props: any) => ({
+    global: (props: { colorMode: "light" | "dark" }) => ({
       body: {
         // 深色底与 main-layout 的兜底色保持同一值：原来一处 #000000 一处 #0a0a0a，
         // 无壁纸时两段深色接缝会看出色差（"一处黑一处不黑"）
@@ -178,13 +178,13 @@ const theme = extendTheme({
         borderColor: "var(--lunathbox-tooltip-border, rgba(0,0,0,0.10))",
         maxW: "xs",
         zIndex: "tooltip",
-      } as any,
+      },
       // 全局兜底：点一下提示框即关闭、关闭零延迟，避免部分情况下悬浮提示常驻不消失
       defaultProps: {
         closeOnMouseDown: true,
         closeDelay: 0,
         openDelay: 150,
-      } as any,
+      },
     },
   },
 });

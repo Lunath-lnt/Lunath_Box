@@ -173,7 +173,7 @@ export default function PeripheralOptimizePage() {
             position="absolute"
             top={1.5}
             right={1.5}
-            fontSize="10px"
+            fontSize="0.625rem"
             fontWeight="600"
             px={1.5}
             py={0.5}

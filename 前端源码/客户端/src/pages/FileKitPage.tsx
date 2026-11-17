@@ -403,16 +403,16 @@ export default function FileKitPage() {
                         ["SHA-512", hash.sha512],
                       ].map(([k, v]) => (
                         <HStack key={k} spacing={2} align="flex-start" wrap="wrap">
-                          <Badge colorScheme="purple" fontSize="10px">
+                          <Badge colorScheme="purple" fontSize="0.625rem">
                             {k}
                           </Badge>
-                          <Text fontSize="xs" color={label} wordBreak="break-all" flex={1} minW="220px">
+                          <Text fontSize="xs" color={label} wordBreak="break-all" flex={1} minW="min(13.75rem, 100%)">
                             {v}
                           </Text>
                           <IconButton aria-label={`copy ${k}`} icon={<Copy size={13} />} size="xs" variant="ghost" onClick={() => copy(v)} />
                         </HStack>
                       ))}
-                      <Text fontSize="10px" color={sub}>
+                      <Text fontSize="0.625rem" color={sub}>
                         {t("filekit.hashSeconds", { n: hash.seconds.toFixed(2) })}
                       </Text>
                     </VStack>
@@ -436,7 +436,7 @@ export default function FileKitPage() {
                           </Badge>
                         ))}
                       </HStack>
-                      <Text fontSize="10px" color={sub}>
+                      <Text fontSize="0.625rem" color={sub}>
                         {t("filekit.matchNote")}
                       </Text>
                     </VStack>
@@ -463,7 +463,7 @@ export default function FileKitPage() {
                   <Text fontSize="xs" color={label} wordBreak="break-all" flex={1}>
                     {dupRoot || t("filekit.noDir")}
                   </Text>
-                  <Select size="sm" w="130px" value={dupMin} onChange={(e) => setDupMin(Number(e.target.value))}>
+                  <Select size="sm" w="min(8.125rem, 100%)" value={dupMin} onChange={(e) => setDupMin(Number(e.target.value))}>
                     {[10, 50, 100, 500, 1024].map((n) => (
                       <option key={n} value={n}>
                         {t("filekit.minSize", { n })}
@@ -494,10 +494,10 @@ export default function FileKitPage() {
                     <Text fontSize="sm" color={main}>
                       {t("filekit.dupResult", { groups: dups.groups.length, waste: human(dups.total_waste) })}
                     </Text>
-                    <Text fontSize="10px" color={sub}>
+                    <Text fontSize="0.625rem" color={sub}>
                       {dups.note}
                     </Text>
-                    <Box maxH="420px" overflowY="auto">
+                    <Box maxH="min(26.25rem, 70vh)" overflowY="auto">
                       {dups.groups.map((g) => (
                         <LiquidGlassCard key={g.sha256} p={3} mb={2}>
                           <VStack align="stretch" spacing={1}>
@@ -505,13 +505,13 @@ export default function FileKitPage() {
                               <Text fontSize="xs" fontWeight="bold" color={main}>
                                 {human(g.size)} × {g.files.length}
                               </Text>
-                              <Text fontSize="10px" color={sub}>
+                              <Text fontSize="0.625rem" color={sub}>
                                 {t("filekit.waste", { n: human(g.waste) })}
                               </Text>
                             </HStack>
                             {g.files.map((f) => (
                               <HStack key={f} spacing={2}>
-                                <Text fontSize="10px" color={label} wordBreak="break-all" flex={1}>
+                                <Text fontSize="0.625rem" color={label} wordBreak="break-all" flex={1}>
                                   {f}
                                 </Text>
                                 <IconButton
@@ -555,40 +555,40 @@ export default function FileKitPage() {
                 <LiquidGlassCard p={4}>
                   <VStack align="stretch" spacing={3}>
                     <HStack spacing={2} wrap="wrap">
-                      <Box flex={1} minW="150px">
-                        <Text fontSize="10px" color={sub}>
+                      <Box flex={1} minW="min(9.375rem, 100%)">
+                        <Text fontSize="0.625rem" color={sub}>
                           {t("filekit.find")}
                         </Text>
                         <Input size="sm" value={rule.find} onChange={(e) => setRule({ ...rule, find: e.target.value })} />
                       </Box>
-                      <Box flex={1} minW="150px">
-                        <Text fontSize="10px" color={sub}>
+                      <Box flex={1} minW="min(9.375rem, 100%)">
+                        <Text fontSize="0.625rem" color={sub}>
                           {t("filekit.replace")}
                         </Text>
                         <Input size="sm" value={rule.replace} onChange={(e) => setRule({ ...rule, replace: e.target.value })} />
                       </Box>
-                      <Box flex={1} minW="150px">
-                        <Text fontSize="10px" color={sub}>
+                      <Box flex={1} minW="min(9.375rem, 100%)">
+                        <Text fontSize="0.625rem" color={sub}>
                           {t("filekit.onlyContains")}
                         </Text>
                         <Input size="sm" value={rule.only_contains} onChange={(e) => setRule({ ...rule, only_contains: e.target.value })} />
                       </Box>
                     </HStack>
                     <HStack spacing={2} wrap="wrap">
-                      <Box flex={1} minW="120px">
-                        <Text fontSize="10px" color={sub}>
+                      <Box flex={1} minW="min(7.5rem, 100%)">
+                        <Text fontSize="0.625rem" color={sub}>
                           {t("filekit.prefix")}
                         </Text>
                         <Input size="sm" value={rule.prefix} onChange={(e) => setRule({ ...rule, prefix: e.target.value })} />
                       </Box>
-                      <Box flex={1} minW="120px">
-                        <Text fontSize="10px" color={sub}>
+                      <Box flex={1} minW="min(7.5rem, 100%)">
+                        <Text fontSize="0.625rem" color={sub}>
                           {t("filekit.suffix")}
                         </Text>
                         <Input size="sm" value={rule.suffix} onChange={(e) => setRule({ ...rule, suffix: e.target.value })} />
                       </Box>
-                      <Box minW="130px">
-                        <Text fontSize="10px" color={sub}>
+                      <Box minW="min(8.125rem, 100%)">
+                        <Text fontSize="0.625rem" color={sub}>
                           {t("filekit.mode")}
                         </Text>
                         <Select size="sm" value={rule.mode} onChange={(e) => setRule({ ...rule, mode: e.target.value })}>
@@ -597,7 +597,7 @@ export default function FileKitPage() {
                         </Select>
                       </Box>
                       <HStack spacing={1}>
-                        <Text fontSize="10px" color={sub}>
+                        <Text fontSize="0.625rem" color={sub}>
                           {t("filekit.lowerExt")}
                         </Text>
                         <Switch size="sm" isChecked={rule.lower_ext} onChange={(e) => setRule({ ...rule, lower_ext: e.target.checked })} colorScheme="blue" />
@@ -605,14 +605,14 @@ export default function FileKitPage() {
                     </HStack>
                     {rule.mode === "number" && (
                       <HStack spacing={2}>
-                        <Text fontSize="10px" color={sub}>
+                        <Text fontSize="0.625rem" color={sub}>
                           {t("filekit.startAt")}
                         </Text>
-                        <Input size="sm" w="70px" type="number" value={rule.number_start} onChange={(e) => setRule({ ...rule, number_start: Number(e.target.value) || 0 })} />
-                        <Text fontSize="10px" color={sub}>
+                        <Input size="sm" w="4.375rem" type="number" value={rule.number_start} onChange={(e) => setRule({ ...rule, number_start: Number(e.target.value) || 0 })} />
+                        <Text fontSize="0.625rem" color={sub}>
                           {t("filekit.digits")}
                         </Text>
-                        <Input size="sm" w="70px" type="number" value={rule.number_pad} onChange={(e) => setRule({ ...rule, number_pad: Number(e.target.value) || 1 })} />
+                        <Input size="sm" w="4.375rem" type="number" value={rule.number_pad} onChange={(e) => setRule({ ...rule, number_pad: Number(e.target.value) || 1 })} />
                       </HStack>
                     )}
                     <HStack spacing={2} wrap="wrap">
@@ -639,7 +639,7 @@ export default function FileKitPage() {
                 </LiquidGlassCard>
 
                 {plan && (
-                  <Box maxH="320px" overflowY="auto" border="1px solid" borderColor={border} borderRadius="lg">
+                  <Box maxH="min(20rem, 60vh)" overflowY="auto" border="1px solid" borderColor={border} borderRadius="lg">
                     <Table size="sm" variant="striped">
                       <Thead>
                         <Tr>
@@ -661,7 +661,7 @@ export default function FileKitPage() {
                         ))}
                       </Tbody>
                     </Table>
-                    <Text fontSize="10px" color={sub} px={3} py={2}>
+                    <Text fontSize="0.625rem" color={sub} px={3} py={2}>
                       {t("filekit.planNote", { n: plan.ops.filter((o) => o.ok).length, skip: plan.skipped })}
                     </Text>
                   </Box>
@@ -706,7 +706,7 @@ export default function FileKitPage() {
                 )}
 
                 {tiles.length > 0 && (
-                  <Box position="relative" w="100%" h="340px" borderRadius="lg" overflow="hidden" border="1px solid" borderColor={border}>
+                  <Box position="relative" w="100%" h="min(21.25rem, 60vh)" borderRadius="lg" overflow="hidden" border="1px solid" borderColor={border}>
                     {tiles.map((tile) => (
                       <Box
                         key={tile.node.path || tile.node.name}
@@ -731,10 +731,10 @@ export default function FileKitPage() {
                       >
                         {tile.w > 10 && tile.h > 12 && (
                           <VStack align="start" spacing={0}>
-                            <Text fontSize="10px" color={main} noOfLines={1}>
+                            <Text fontSize="0.625rem" color={main} noOfLines={1}>
                               {tile.node.name}
                             </Text>
-                            <Text fontSize="10px" color={sub}>
+                            <Text fontSize="0.625rem" color={sub}>
                               {human(tile.node.bytes)}
                               {tile.node.hidden_children > 0 ? ` · +${tile.node.hidden_children}` : ""}
                             </Text>
@@ -744,7 +744,7 @@ export default function FileKitPage() {
                     ))}
                   </Box>
                 )}
-                <Text fontSize="10px" color={sub}>
+                <Text fontSize="0.625rem" color={sub}>
                   {t("filekit.mapNote")}
                 </Text>
               </VStack>
@@ -766,7 +766,7 @@ export default function FileKitPage() {
                         {t("filekit.flushDns")}
                       </Button>
                     </HStack>
-                    <Text fontSize="10px" color={sub}>
+                    <Text fontSize="0.625rem" color={sub}>
                       {hosts.note}
                     </Text>
                     {hosts.duplicates.length > 0 && (
@@ -774,16 +774,16 @@ export default function FileKitPage() {
                         {t("filekit.dupDomains", { n: hosts.duplicates.join("、") })}
                       </Badge>
                     )}
-                    <Box maxH="330px" overflowY="auto" border="1px solid" borderColor={border} borderRadius="lg">
+                    <Box maxH="min(20.625rem, 60vh)" overflowY="auto" border="1px solid" borderColor={border} borderRadius="lg">
                       {hosts.lines.map((l) => (
                         <HStack key={l.index} spacing={2} px={2} py={1} borderBottom="1px solid" borderColor={border}>
-                          <Badge fontSize="9px" colorScheme={l.kind === "entry" ? "blue" : l.kind === "bad" ? "red" : "gray"}>
+                          <Badge fontSize="0.5625rem" colorScheme={l.kind === "entry" ? "blue" : l.kind === "bad" ? "red" : "gray"}>
                             {l.kind === "entry" ? "生效" : l.kind === "bad" ? "格式不对" : l.kind === "comment" ? "注释" : "空"}
                           </Badge>
-                          <Text fontSize="10px" color={l.kind === "entry" ? main : sub} wordBreak="break-all" flex={1}>
+                          <Text fontSize="0.625rem" color={l.kind === "entry" ? main : sub} wordBreak="break-all" flex={1}>
                             {l.raw}
                           </Text>
-                          {hosts.duplicates.includes(l.domain.toLowerCase()) && <Badge fontSize="9px" colorScheme="orange">重复</Badge>}
+                          {hosts.duplicates.includes(l.domain.toLowerCase()) && <Badge fontSize="0.5625rem" colorScheme="orange">重复</Badge>}
                           {(l.kind === "entry" || l.raw.includes("LunathBox 停用")) && (
                             <Button size="xs" variant="outline" onClick={() => toggleHostsLine(l.index)}>
                               {l.kind === "entry" ? t("filekit.disableLine") : t("filekit.enableLine")}
@@ -799,7 +799,7 @@ export default function FileKitPage() {
                         </Text>
                         {hosts.backups.slice(-6).reverse().map((b) => (
                           <HStack key={b} spacing={2}>
-                            <Text fontSize="10px" color={label} flex={1}>
+                            <Text fontSize="0.625rem" color={label} flex={1}>
                               {b}
                             </Text>
                             <Button size="xs" variant="ghost" onClick={() => restoreHosts(`${b}`)}>

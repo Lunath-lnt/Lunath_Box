@@ -490,7 +490,7 @@ export default function SecurityCenterPage() {
               </Heading>
             </HStack>
           </HStack>
-          <Text fontSize="xs" color={sub} maxW="460px" textAlign="right">
+          <Text fontSize="xs" color={sub} maxW="min(28.75rem, 100%)" textAlign="right">
             {t("securityCenter.scopeNote")}
           </Text>
         </HStack>
@@ -518,7 +518,7 @@ export default function SecurityCenterPage() {
                   </HStack>
                   <Input
                     size="sm"
-                    maxW="220px"
+                    maxW="min(13.75rem, 100%)"
                     placeholder={t("securityCenter.searchPlaceholder")}
                     value={portFilter}
                     onChange={(e) => setPortFilter(e.target.value)}
@@ -562,7 +562,7 @@ export default function SecurityCenterPage() {
                             {p.remote || "--"}
                           </Td>
                           <Td fontSize="xs">{p.state}</Td>
-                          <Td maxW="200px" isTruncated title={p.exe}>
+                          <Td maxW="min(12.5rem, 100%)" isTruncated title={p.exe}>
                             {p.process}
                           </Td>
                           <Td isNumeric fontSize="xs">
@@ -649,7 +649,7 @@ export default function SecurityCenterPage() {
                     <Tbody>
                       {(tamper?.entries ?? []).map((e, i) => (
                         <Tr key={e.hive + e.key + e.name + i}>
-                          <Td maxW="220px" isTruncated title={e.hive + " / " + e.key + " / " + e.name}>
+                          <Td maxW="min(13.75rem, 100%)" isTruncated title={e.hive + " / " + e.key + " / " + e.name}>
                             {e.name}
                             <Text as="span" fontSize="2xs" color={sub} ml={1}>
                               {e.hive}
@@ -960,7 +960,7 @@ export default function SecurityCenterPage() {
                         <Text fontSize="sm">{t("securityCenter.jobAutoclean")}</Text>
                         <Input
                           size="xs"
-                          w="80px"
+                          w="5rem"
                           value={String(auto?.config.autocleanEveryMin ?? 360)}
                           onChange={(e) => patchCfg({ autocleanEveryMin: Number(e.target.value) || 0 })}
                         />
@@ -973,7 +973,7 @@ export default function SecurityCenterPage() {
                         <Text fontSize="sm">{t("securityCenter.jobServiceCheck")}</Text>
                         <Input
                           size="xs"
-                          w="80px"
+                          w="5rem"
                           value={String(auto?.config.serviceEverySec ?? 120)}
                           onChange={(e) => patchCfg({ serviceEverySec: Number(e.target.value) || 0 })}
                         />
@@ -985,7 +985,7 @@ export default function SecurityCenterPage() {
                         <Text fontSize="sm">{t("securityCenter.retry")}</Text>
                         <Input
                           size="xs"
-                          w="60px"
+                          w="3.75rem"
                           value={String(auto?.config.retryMax ?? 2)}
                           onChange={(e) => patchCfg({ retryMax: Number(e.target.value) || 0 })}
                         />
@@ -1005,7 +1005,7 @@ export default function SecurityCenterPage() {
                     <HStack spacing={2}>
                       <Input
                         size="sm"
-                        maxW="260px"
+                        maxW="min(16.25rem, 100%)"
                         placeholder={t("securityCenter.servicePlaceholder")}
                         value={svcDraft}
                         onChange={(e) => setSvcDraft(e.target.value)}
@@ -1032,7 +1032,7 @@ export default function SecurityCenterPage() {
                       return (
                         <HStack key={w.name} spacing={3} flexWrap="wrap">
                           <Badge colorScheme={st?.running ? "green" : "orange"}>{st?.running ? t("securityCenter.svcRunning") : t("securityCenter.svcStopped")}</Badge>
-                          <Text fontSize="sm" minW="180px">
+                          <Text fontSize="sm" minW="min(11.25rem, 100%)">
                             {w.name}
                           </Text>
                           <HStack spacing={2}>
@@ -1139,12 +1139,12 @@ export default function SecurityCenterPage() {
                       .map((tp) =>
                         tp.params.map((pa) => (
                           <HStack key={pa.key} spacing={2}>
-                            <Text fontSize="sm" minW="90px">
+                            <Text fontSize="sm" minW="min(5.625rem, 100%)">
                               {pa.label}
                             </Text>
                             <Input
                               size="sm"
-                              maxW="360px"
+                              maxW="min(22.5rem, 100%)"
                               placeholder={pa.placeholder}
                               value={tplParams[pa.key] ?? ""}
                               onChange={(e) => setTplParams((prev) => ({ ...prev, [pa.key]: e.target.value }))}
@@ -1158,7 +1158,7 @@ export default function SecurityCenterPage() {
                       </Button>
                       <Input
                         size="sm"
-                        maxW="360px"
+                        maxW="min(22.5rem, 100%)"
                         placeholder={t("securityCenter.scriptPathPlaceholder")}
                         value={savePath}
                         onChange={(e) => setSavePath(e.target.value)}

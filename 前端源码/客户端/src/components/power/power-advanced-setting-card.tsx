@@ -250,6 +250,7 @@ const PowerAdvancedSettingCard = memo(function PowerAdvancedSettingCard({
   onApply,
   onApplyPreset,
 }: SettingCardProps) {
+  const colorValue = useColorModeValue("orange.600", "orange.300");
   const { t } = useTranslation();
   const { getActiveColor, getContrastTextColor } = useThemeColor();
   const primaryColor = getActiveColor();
@@ -303,7 +304,7 @@ const PowerAdvancedSettingCard = memo(function PowerAdvancedSettingCard({
         </Text>
 
         {!info.supported ? (
-          <Text fontSize="xs" color={useColorModeValue("orange.600", "orange.300")}>
+          <Text fontSize="xs" color={colorValue}>
             {t("powerAdvanced.notSupported")}
           </Text>
         ) : (

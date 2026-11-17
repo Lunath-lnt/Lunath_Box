@@ -18,7 +18,7 @@ pub const MUSIC_WINDOW_LABEL: &str = "music-window";
 /// 与其它窗口保持完全一致的 WebView2 参数。
 /// 参数必须全窗口一致，否则 WebView2 环境冲突会导致新窗口创建失败；
 /// 同时禁用 Chromium 自动媒体会话，避免与 smtc.rs 注册的「Lunath Box」会话重复。
-const MUSIC_WINDOW_BROWSER_ARGS: &str = "--disable-features=MediaSessionService,HardwareMediaKeyHandling,msWebOOUI,msPdfOOUI,msSmartScreenProtection,msEdgeAutofill,msEdgeShopping,msEdgeWallet --autoplay-policy=no-user-gesture-required --disable-background-networking --disable-client-side-phishing-detection --disable-component-update --disable-default-apps --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-extensions --disable-sync";
+const MUSIC_WINDOW_BROWSER_ARGS: &str = crate::WEBVIEW_BROWSER_ARGS;
 
 /// 创建（或复用）独立音乐窗口：已存在直接返回，不存在才 build。
 pub fn ensure_music_window(app: &AppHandle) -> Option<WebviewWindow> {
@@ -89,3 +89,54 @@ pub async fn music_window_status(app: AppHandle) -> Result<bool, String> {
         .map(|w| w.is_visible().unwrap_or(false))
         .unwrap_or(false))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 窗口 label 是与前端 WebviewWindow.getByLabel、capabilities/default.json 的三方契约
+    #[test]
+    fn music_window_label_matches_frontend_contract() {
+        assert_eq!(MUSIC_WINDOW_LABEL, "music-window", "label 改动需同步前端与 capabilities");
+    }
+
+    /// 必须禁用 Chromium 自动媒体会话，否则与 smtc.rs 注册的「Lunath Box」会话重复
+    #[test]
+    fn browser_args_disable_chromium_media_session_to_avoid_smtc_conflict() {
+        assert!(
+            MUSIC_WINDOW_BROWSER_ARGS.contains("--disable-features="),
+            "应通过 --disable-features 关闭后台服务: {MUSIC_WINDOW_BROWSER_ARGS}"
+        );
+        assert!(
+            MUSIC_WINDOW_BROWSER_ARGS.contains("MediaSessionService"),
+            "必须禁用 MediaSessionService: {MUSIC_WINDOW_BROWSER_ARGS}"
+        );
+        assert!(
+            MUSIC_WINDOW_BROWSER_ARGS.contains("HardwareMediaKeyHandling"),
+            "必须禁用系统媒体键处理，媒体键统一由 smtc.rs 处理: {MUSIC_WINDOW_BROWSER_ARGS}"
+        );
+    }
+
+    /// 与其它窗口保持一致的自动播放 / 后台裁剪参数：
+    /// 参数不一致会导致 WebView2 环境冲突、新窗口创建失败（见文件头注释）
+    #[test]
+    fn browser_args_keep_autoplay_and_shared_window_flags() {
+        assert!(
+            MUSIC_WINDOW_BROWSER_ARGS.contains("--autoplay-policy=no-user-gesture-required"),
+            "音乐窗口需无手势自动播放: {MUSIC_WINDOW_BROWSER_ARGS}"
+        );
+        for flag in [
+            "--disable-background-networking",
+            "--disable-component-update",
+            "--disable-default-apps",
+            "--disable-extensions",
+            "--disable-sync",
+        ] {
+            assert!(
+                MUSIC_WINDOW_BROWSER_ARGS.contains(flag),
+                "缺少与其它窗口一致的参数 {flag}: {MUSIC_WINDOW_BROWSER_ARGS}"
+            );
+        }
+    }
+}
+
