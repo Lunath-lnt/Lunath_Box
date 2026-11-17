@@ -1,13 +1,13 @@
-# Lunath Box Download Accelerator · Store Listing Copy (English)
+# Lunath_Download_Expand · Store Listing Copy (English)
 
 ## Name (from manifest.name; changing it later requires re-uploading a ZIP)
-Lunath Box Download Accelerator
+Lunath_Download_Expand
 
 ## Short description (from manifest.description; changing it requires re-uploading a ZIP)
-Hand your browser downloads to the multi-thread acceleration engine of the Lunath Box desktop app.
+Hand your browser downloads to the multi-thread acceleration engine of Lunath Download Tool / the Lunath Box desktop app (Download Tool first).
 
 ## Full description (store Description field, 250–10,000 characters)
-Lunath Box Download Accelerator is the browser companion of the Lunath Box desktop app. Once installed, downloads started in the browser are handed over to the desktop multi-thread acceleration engine: segmented parallel transfers, resume support, and unified task management — finished files land directly in Lunath Box.
+Lunath_Download_Expand is the browser companion shared by Lunath Download Tool and the Lunath Box desktop app. Once installed, downloads started in the browser are handed over to the desktop multi-thread acceleration engine: segmented parallel transfers, resume support, and unified task management — finished files land directly in Lunath Box.
 
 Key features
 · Automatic download handoff: clicking a download link in the browser sends the task to the Lunath Box desktop app
@@ -32,7 +32,7 @@ download accelerator multi-thread downloader download manager Lunath Box
 Productivity; use the actual categories offered by Partner Center / Chrome Web Store developer console.
 
 ## Field mapping
-- Extension name: Lunath Box Download Accelerator
+- Extension name: Lunath_Download_Expand
 - Short description: see above (from manifest)
 - Description: see "Full description"
 - Extension logo: store-icon-300.png

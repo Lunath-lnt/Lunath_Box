@@ -1,13 +1,13 @@
-# Lunath Box 下载加速器 · 商店文案（简体中文）
+# Lunath_Download_Expand · 商店文案（简体中文）
 
 ## 名称（取自 manifest.name，上传后如需更改须重打 ZIP）
-Lunath Box 下载加速器
+Lunath_Download_Expand
 
 ## 短描述（取自 manifest.description，改动需重打 ZIP）
-把浏览器下载交给 Lunath Box 桌面端的多线程加速引擎处理。
+把浏览器下载交给 Lunath Download Tool / Lunath Box 桌面端的多线程加速引擎处理（优先下载器）。
 
 ## 完整描述（商店 Description 字段，250–10000 字符）
-Lunath Box 下载加速器是 Lunath Box 桌面端的浏览器伴侣扩展。安装后，浏览器里的下载任务会自动交给桌面端的多线程加速引擎接管：分段并发、断点续传、统一任务管理，下载完成直接进入 Lunath Box。
+Lunath_Download_Expand 是 Lunath Download Tool 与 Lunath Box 桌面端共用的浏览器伴侣扩展。安装后，浏览器里的下载任务会自动交给桌面端的多线程加速引擎接管：分段并发、断点续传、统一任务管理，下载完成直接进入 Lunath Box。
 
 主要功能
 · 自动接管下载：在浏览器中点击下载链接，任务自动转入 Lunath Box 桌面端执行
@@ -16,7 +16,7 @@ Lunath Box 下载加速器是 Lunath Box 桌面端的浏览器伴侣扩展。安
 · 状态清晰：弹窗实时显示桌面端连接状态、桥接端口与并发分段
 
 使用前提
-· 需要安装 Lunath Box 桌面端（13.0.1 或更高版本）
+· 需要安装 Lunath Download Tool 或 Lunath Box 桌面端（任一即可；两者同时安装时优先使用下载器）
 · 扩展与桌面端仅通过本机 127.0.0.1 通信，不经过任何外部服务器
 
 隐私
@@ -32,7 +32,7 @@ Lunath Box 下载加速器是 Lunath Box 桌面端的浏览器伴侣扩展。安
 Productivity（生产力）；以 Partner Center / Chrome 开发者后台实际可选分类为准。
 
 ## 页面填写对照
-- Extension name / 名称：Lunath Box 下载加速器
+- Extension name / 名称：Lunath_Download_Expand
 - Short description / 短描述：见上（来自 manifest）
 - Description / 描述：见"完整描述"
 - Extension logo / 图标：store-icon-300.png
