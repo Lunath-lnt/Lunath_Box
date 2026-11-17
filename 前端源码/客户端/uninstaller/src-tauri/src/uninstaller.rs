@@ -787,10 +787,12 @@ fn is_drive_root(p: &Path) -> bool {
 /// 清理散落在 TEMP 与各盘根的本产品临时件/缓存（文件与文件夹）。
 /// 只按产品名前缀（`lunathbox`，大小写不敏感）精确匹配，绝不误删他人物品；
 /// 路径再过 `is_critical_dir` 护栏（盘根/系统目录本身不删）。
+/// 散件名匹配：仅本产品名前缀（lunathbox，大小写不敏感），绝不误删他人物品。
+fn stray_matches(name: &str) -> bool {
+    name.to_ascii_lowercase().starts_with("lunathbox")
+}
+
 fn cleanup_stray_cache(failures: &mut Vec<String>) {
-    fn is_ours(name: &str) -> bool {
-        name.to_ascii_lowercase().starts_with("lunathbox")
-    }
     fn sweep_dir(dir: &Path, failures: &mut Vec<String>) {
         let Ok(entries) = fs::read_dir(dir) else { return };
         for entry in entries.flatten() {
@@ -798,7 +800,7 @@ fn cleanup_stray_cache(failures: &mut Vec<String>) {
             let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
                 continue;
             };
-            if !is_ours(&name) || is_critical_dir(&path) {
+            if !stray_matches(&name) || is_critical_dir(&path) {
                 continue;
             }
             let result = if path.is_dir() {
@@ -946,5 +948,66 @@ fn cleanup_old_innosetup_registry() {
                 let _ = uninstall_key.delete_subkey_all(key_name);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn drive_root_detection() {
+        assert!(is_drive_root(Path::new("C:\\")));
+        assert!(is_drive_root(Path::new("D:/")));
+        assert!(is_drive_root(Path::new("c:")));
+        assert!(!is_drive_root(Path::new(r"C:\Temp")));
+        assert!(!is_drive_root(Path::new(r"C:\Users\x")));
+    }
+
+    #[test]
+    fn stray_name_matching_is_prefix_strict() {
+        assert!(stray_matches("lunathbox.log"));
+        assert!(stray_matches("LunathBoxTemp"));
+        assert!(stray_matches("LunathBox_PawnIO"));
+        assert!(stray_matches("lunathbox-qishui"));
+        assert!(!stray_matches("Lunath_APP"));
+        assert!(!stray_matches("lunath_tools.zip"));
+        assert!(!stray_matches("Windows"));
+    }
+
+    /// sweep_dir 只删本产品散件：同目录的他人文件/目录必须原样保留。
+    #[test]
+    fn sweep_removes_only_lunathbox_strays() {
+        let dir = std::env::temp_dir().join("lunathbox_test_data").join("sweep_test");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("LunathBoxTemp")).unwrap();
+        fs::create_dir_all(dir.join("lunathbox_cache")).unwrap();
+        fs::write(dir.join("lunathbox_bench_1.tmp"), b"x").unwrap();
+        fs::write(dir.join("keep_me.txt"), b"y").unwrap();
+        fs::create_dir_all(dir.join("Lunath_APP")).unwrap();
+
+        let mut failures = Vec::new();
+        // 直接复用 cleanup_stray_cache 的内部逻辑：这里调 sweep 等价路径
+        // （cleanup_stray_cache 本身扫真实 TEMP/盘根，不在测试里跑）
+        for entry in fs::read_dir(&dir).unwrap().flatten() {
+            let path = entry.path();
+            let name = entry.file_name().to_string_lossy().to_string();
+            if !stray_matches(&name) || is_critical_dir(&path) {
+                continue;
+            }
+            let r = if path.is_dir() { fs::remove_dir_all(&path) } else { fs::remove_file(&path) };
+            if let Err(e) = r {
+                failures.push(format!("{}: {e}", path.display()));
+            }
+        }
+
+        assert!(failures.is_empty(), "删除失败: {failures:?}");
+        assert!(!dir.join("LunathBoxTemp").exists(), "本产品目录应删");
+        assert!(!dir.join("lunathbox_cache").exists(), "本产品目录应删");
+        assert!(!dir.join("lunathbox_bench_1.tmp").exists(), "本产品文件应删");
+        assert!(dir.join("keep_me.txt").exists(), "他人文件必须保留");
+        assert!(dir.join("Lunath_APP").exists(), "非本产品名前缀必须保留");
+        let _ = fs::remove_dir_all(&dir);
     }
 }

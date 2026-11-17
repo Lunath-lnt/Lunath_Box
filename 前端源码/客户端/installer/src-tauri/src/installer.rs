@@ -207,21 +207,7 @@ pub fn schedule_installer_cleanup() -> Result<(), String> {
     let exe_path = std::env::current_exe()
         .map_err(|e| format!("无法获取安装程序路径: {}", e))?;
 
-    // TEMP 未设置时 std::env::temp_dir() 会回落盘根，兜到用户数据目录防乱建散件
-    let raw_temp = std::env::temp_dir();
-    let trimmed = raw_temp.to_string_lossy();
-    let trimmed = trimmed.trim_end_matches(['\\', '/']).to_string();
-    let is_drive_root = {
-        let mut c = trimmed.chars();
-        matches!((c.next(), c.next(), c.next()), (Some(d), Some(':'), None) if d.is_ascii_alphabetic())
-    };
-    let temp_dir = if is_drive_root {
-        std::path::PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_else(|_| ".".into()))
-            .join("LunathBox")
-            .join("temp")
-    } else {
-        raw_temp
-    };
+    let temp_dir = safe_temp_dir();
     let _ = std::fs::create_dir_all(&temp_dir);
     let script_path = temp_dir.join("nxb_cleanup.ps1");
     let exe_str = exe_path.display().to_string();
@@ -894,5 +880,49 @@ fn fs2_available_space(path: &Path) -> Result<u64, std::io::Error> {
             std::io::ErrorKind::Other,
             format!("无法获取磁盘空间 (盘符 {}:): {}", drive_letter, e),
         )),
+    }
+}
+
+/// 路径是否是盘根（`C:\`、`D:/` 这类两字符盘根）。
+fn is_drive_root(p: &std::path::Path) -> bool {
+    let s = p.to_string_lossy();
+    let s = s.trim_end_matches(['\\', '/']);
+    let mut chars = s.chars();
+    matches!(
+        (chars.next(), chars.next(), chars.next()),
+        (Some(drive), Some(':'), None) if drive.is_ascii_alphabetic()
+    )
+}
+
+/// 安全临时目录：系统 TEMP 可用且非盘根就用它；否则兜到
+/// `%LOCALAPPDATA%\LunathBox	emp`（TEMP 未设置时 std::env::temp_dir() 会回落
+/// 盘根，不能把自删脚本这类散件建到盘根去）。
+fn safe_temp_dir() -> std::path::PathBuf {
+    let raw = std::env::temp_dir();
+    if is_drive_root(&raw) {
+        std::path::PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_else(|_| ".".into()))
+            .join("LunathBox")
+            .join("temp")
+    } else {
+        raw
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn drive_root_detection() {
+        assert!(is_drive_root(std::path::Path::new("C:\\")));
+        assert!(is_drive_root(std::path::Path::new("D:/")));
+        assert!(!is_drive_root(std::path::Path::new(r"C:\Temp")));
+        assert!(!is_drive_root(std::path::Path::new(r"C:\Users\x\Temp")));
+    }
+
+    #[test]
+    fn safe_temp_never_drive_root() {
+        let t = safe_temp_dir();
+        assert!(!is_drive_root(&t), "safe_temp_dir 不应返回盘根: {:?}", t);
     }
 }
