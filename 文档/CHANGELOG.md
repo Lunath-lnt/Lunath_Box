@@ -5,9 +5,11 @@
 
 ## v13.0.1 · 2026-11-17
 
-> 下载：备用 https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.0.1/Lunath_Box_13.0.1.exe ｜ 安装包 67,700,224 字节 ｜ 主链上传后回填
-> 构建记录：2026-11-18 02:23 CST ｜ 目录 D:\AI_Workspace\Lunath_Box_v13.0.1 ｜ git 3faf118（共享扩展 Lunath_Download_Expand 适配）｜ run-build.ps1 → build-release.ps1 ｜ payload 双端 SHA 一致（00001BAB…03A8）｜ verify-package 4/4 PASS（SHA256 A060038C…3CBEE7）
+> 下载：备用 https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.0.1/Lunath_Box_13.0.1.exe ｜ 安装包 69,215,744 字节 ｜ 主链上传后回填
+> 构建记录：2026-11-18 11:2x CST ｜ 目录 D:\AI_Workspace\Lunath_Box_v13.0.1 ｜ git a7428a4（傻瓜包内置＋棱镜蓝线修复）｜ run-build.ps1 → build-release.ps1 ｜ payload 372 条（含傻瓜安装包 20 件）双端 SHA 一致（B87F435B…3C9C）｜ verify-package 4/4 PASS（SHA256 9968CE6D…38FD88）
 
+- **修复** 棱镜晶体主题顶部「蓝线」：色散光带原本 2px＋blur(1px)＋0.9 透明度，渲染成贴在顶部的一条硬线；改为 8px 柔光带（blur(6px)＋两端羽化＋0.5 透明度），观感是光带不是边线（客户端与演示站同一套源码同修，线上演示站已同步部署）。
+- **新增** 傻瓜安装包内置（商店审核期手动添加方案）：安装包 payload 与交付 发布版\浏览器扩展\傻瓜安装包\ 内置完整套件——图文教程.html（配 3 张实拍演示图）＋解压好的 Lunath_Download_Expand 扩展＋一键打开扩展管理页/复制路径脚本；复刻自下载器侧同款套件，装完在安装目录可直接用。
 - **新增** 共享扩展 Lunath_Download_Expand 安装适配（与 Lunath Download Tool 同一个包、同一机器密钥、同一扩展 ID）：桌面端就位时自动完成「机器 RSA 密钥（双端共用 %APPDATA%\LunathDownloadTool\extension-key.bin）→ CRX3 打包签名 → 外部安装注册表具名值注册」，下载器侧已装则让位不重复注册；共享扩展就位后自动清理旧 1.2.1 扩展的注册残留（防双扩展双重接管）；上架商店后改指商店 ID。
 - **新增** 傻瓜安装包（商店审核期过渡方案）：`发布版\浏览器扩展\傻瓜安装包\` 内含解压好的扩展目录＋手把手教程（开发人员模式→加载已解压缩的扩展，逐屏配文）＋一键打开扩展页脚本。
 - **修复** 自重启后桥端口被孤儿句柄钉死（扩展失联）：桥监听句柄禁止子进程继承（SetHandleInformation）＋restart_app / webview-guard 自重启前显式停桥；实测杀主进程后 5212 立即可绑。
