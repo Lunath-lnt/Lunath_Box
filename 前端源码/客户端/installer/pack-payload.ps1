@@ -103,6 +103,17 @@ if ($crxSrc) {
     Write-Warning "  [WARN] 浏览器扩展目录里没有 CRX，安装包将不含扩展（应用内仍可云端下载）"
 }
 
+# 11. 傻瓜安装包（共享扩展 Lunath_Download_Expand 手动添加套件：图文教程＋演示图＋
+#     解压好的扩展＋一键脚本；商店审核期的过渡安装方案，装完在安装目录即可找到）
+$foolSrc = Join-Path (Split-Path $Root) "浏览器扩展\傻瓜安装包"
+if (Test-Path $foolSrc) {
+    New-Item -ItemType Directory -Path "$TempDir\傻瓜安装包" -Force | Out-Null
+    Copy-Item "$foolSrc\*" "$TempDir\傻瓜安装包\" -Recurse -Force
+    Write-Host "  [OK] 傻瓜安装包/*"
+} else {
+    Write-Warning "  [WARN] 未找到 傻瓜安装包（$foolSrc），安装包将不含手动添加套件"
+}
+
 # 7. Flat root files
 $rootFiles = @(
     "nvidiaProfileInspector.exe",

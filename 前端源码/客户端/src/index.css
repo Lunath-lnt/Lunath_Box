@@ -650,8 +650,12 @@ input.lyrics-vol-slider::-webkit-slider-thumb {
     rgba(243, 117, 181, 0.55),
     rgba(34, 211, 238, 0.55)
   );
-  filter: blur(1px);
-  opacity: 0.9;
+  /* 修复"蓝线"（2026-11-18）：原 2px+blur1px+0.9 会渲染成贴在顶部的一条硬线；
+     改为 8px 柔光带——大模糊＋羽化两端＋降透明度，观感是色散光带而非边线。 */
+  filter: blur(6px);
+  opacity: 0.5;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
 }
 
 :root[data-ui-style="prism"] .lunath-glass-pill {
