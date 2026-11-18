@@ -10,8 +10,8 @@
 
 | | 地址 |
 |---|---|
-| 主链 | 待上传：文件站分享位沿用 `lzyyx/lunathbox` 序列，上传 `Lunath_Box_13.0.1.exe` 后回填 |
-| 备用 | https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.0.1/Lunath_Box_13.0.1.exe （需先建 v13.0.1 Release 并上传） |
+| 主链 | https://dl.lunath.top:8445/lzyyx/lunathbox1301 |
+| 备用 | https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.0.1/Lunath_Box_13.0.1.exe |
 | 官网下载页 | https://lunath.top:8445/download.html （主链 10 秒不可达自动切备用） |
 
 安装包本地副本 `发布版/Lunath_Box_13.0.1.exe`（69,215,744 字节，sha256 见 `发布版/SHA256_13.0.1.txt`）。
