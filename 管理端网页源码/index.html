@@ -400,12 +400,26 @@ details.adv .advbody{padding:16px 0 6px}
 <div class="toast" id="toast"></div>
 
 <script>
+/* 管理密钥与登录状态统一保留 90 天：密钥连同过期时间一起存在本地，
+   过期后自动清掉并回到登录页，不让密钥无限期留在浏览器里。 */
+const KEY_TTL=90*24*60*60*1000;
+const KEY_EXP="box_admin_key_exp";
 const KEY=()=>localStorage.getItem("box_admin_key")||"";
+function saveKey(k){try{localStorage.setItem("box_admin_key",k);localStorage.setItem(KEY_EXP,String(Date.now()+KEY_TTL))}catch(e){}}
+function clearKey(){try{localStorage.removeItem("box_admin_key");localStorage.removeItem(KEY_EXP)}catch(e){}}
+function keyAlive(){
+  const k=KEY();
+  if(!k)return false;
+  const exp=Number(localStorage.getItem(KEY_EXP)||0);
+  if(!exp||Date.now()>exp){clearKey();return false}
+  return true;
+}
+function touchKey(){if(keyAlive()){try{localStorage.setItem(KEY_EXP,String(Date.now()+KEY_TTL))}catch(e){}}}
 function $(s){return document.querySelector(s)}
 function toast(m,err){const t=$("#toast");t.textContent=m;t.className="toast"+(err?" err":"");t.style.display="block";clearTimeout(t._t);t._t=setTimeout(()=>t.style.display="none",2600)}
 function hd(){return {"Content-Type":"application/json","x-admin-key":KEY()}}
-function doLogin(){const k=$("#key").value.trim();if(!k)return toast("请输入密钥",1);localStorage.setItem("box_admin_key",k);enter()}
-function logout(){localStorage.removeItem("box_admin_key");location.reload()}
+function doLogin(){const k=$("#key").value.trim();if(!k)return toast("请输入密钥",1);saveKey(k);enter()}
+function logout(){clearKey();location.reload()}
 function enter(){$("#login").style.display="none";$("#app").style.display="block";switchTab("changelog");loadAll()}
 
 /* ---- 通用工具: 密钥失效处理 / 复制 / 开关 ---- */
@@ -424,7 +438,7 @@ function rekeyPrompt(){
   if(k===null)return;
   const v=k.trim();
   if(!v)return toast("密钥不能为空",1);
-  localStorage.setItem("box_admin_key",v);
+  saveKey(v);
   // 就地验证: 用新密钥打一次读接口
   fetch("/api/config/notice",{headers:hd()}).then(r=>{
     if(r.status===401||r.status===403)return toast("密钥不对, 请再核对 .adminkey",1);
@@ -1540,7 +1554,7 @@ function switchTab(t){
 }
 document.querySelectorAll(".side a").forEach(a=>a.addEventListener("click",()=>switchTab(a.dataset.t)));
 upRenderCats();upPick(0);
-if(KEY())enter();
+if(keyAlive()){touchKey();enter();}else{clearKey();}
 </script>
 </body>
 </html>
