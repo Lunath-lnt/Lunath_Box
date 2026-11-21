@@ -124,7 +124,9 @@ fn get_entries() -> Vec<StartupOptimizeEntry> {
 async fn load_persisted(app: &tauri::AppHandle) -> Vec<StartupOptimizeEntry> {
     match app.store(STORE_FILE) {
         Ok(store) => match store.get("config") {
-            Some(value) => serde_json::from_value::<Vec<StartupOptimizeEntry>>(value).unwrap_or_default(),
+            Some(value) => {
+                serde_json::from_value::<Vec<StartupOptimizeEntry>>(value).unwrap_or_default()
+            }
             None => Vec::new(),
         },
         Err(e) => {
@@ -209,8 +211,14 @@ fn resolve_affinity_mask(mask: Option<u64>) -> u64 {
     match mask {
         Some(m) if m > 0 => m,
         _ => {
-            let num_cores = thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
-            let all: u64 = if num_cores >= 64 { u64::MAX } else { (1u64 << num_cores) - 1 };
+            let num_cores = thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(4);
+            let all: u64 = if num_cores >= 64 {
+                u64::MAX
+            } else {
+                (1u64 << num_cores) - 1
+            };
             let e_mask = crate::anticheat::get_e_core_mask();
             if e_mask != 0 {
                 all & !e_mask
@@ -264,8 +272,14 @@ fn apply_entry_to_pid(entry: &StartupOptimizeEntry, pid: u32) -> bool {
 fn restore_entry_on_pid(entry: &StartupOptimizeEntry, pid: u32) {
     let _ = optimization::set_process_priority_class(pid, priority_to_class(PriorityLevel::Normal));
     let full = {
-        let num_cores = thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
-        if num_cores >= 64 { u64::MAX } else { (1u64 << num_cores) - 1 }
+        let num_cores = thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(4);
+        if num_cores >= 64 {
+            u64::MAX
+        } else {
+            (1u64 << num_cores) - 1
+        }
     };
     let _ = optimization::set_process_affinity(pid, full);
     let _ = optimization::set_process_io_priority(pid, 2);
@@ -289,10 +303,9 @@ fn ifeo_exe_name(process_name: &str) -> Option<String> {
     if trimmed.is_empty() || trimmed.len() > 128 {
         return None;
     }
-    if trimmed
-        .chars()
-        .any(|c| matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || c.is_control())
-    {
+    if trimmed.chars().any(|c| {
+        matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || c.is_control()
+    }) {
         return None;
     }
     let lower = trimmed.to_ascii_lowercase();
@@ -312,7 +325,8 @@ fn ifeo_path(process_name: &str) -> Option<String> {
 }
 
 fn apply_ifeo(process_name: &str, level: PriorityLevel) -> Result<(), String> {
-    let path = ifeo_path(process_name).ok_or_else(|| format!("进程名不能写入注册表键: {}", process_name))?;
+    let path = ifeo_path(process_name)
+        .ok_or_else(|| format!("进程名不能写入注册表键: {}", process_name))?;
     let (key, _) = RegKey::predef(HKEY_LOCAL_MACHINE)
         .create_subkey(&path)
         .map_err(|e| format!("创建 IFEO 键失败 ({}): {}", process_name, e))?;
@@ -324,7 +338,9 @@ fn apply_ifeo(process_name: &str, level: PriorityLevel) -> Result<(), String> {
 }
 
 fn remove_ifeo(process_name: &str) {
-    let Some(path) = ifeo_path(process_name) else { return };
+    let Some(path) = ifeo_path(process_name) else {
+        return;
+    };
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
     let emptied = if let Ok(key) = hklm.open_subkey_with_flags(&path, KEY_ALL_ACCESS) {
         let _ = key.delete_value("CpuPriorityClass");
@@ -346,7 +362,9 @@ fn remove_ifeo(process_name: &str) {
 }
 
 fn ifeo_is_applied(process_name: &str) -> bool {
-    let Some(path) = ifeo_path(process_name) else { return false };
+    let Some(path) = ifeo_path(process_name) else {
+        return false;
+    };
     if let Ok(key) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(&path) {
         if let Ok(v) = key.get_value::<u32, _>("CpuPriorityClass") {
             return v > 0;
@@ -377,7 +395,10 @@ fn sync_ifeo(new: &[StartupOptimizeEntry], old: &[StartupOptimizeEntry]) {
                 }
                 None => {
                     if !e.process_name.trim().is_empty() {
-                        log::warn!("[启动进程优化] 进程名不适合写 IFEO，已跳过: {}", e.process_name);
+                        log::warn!(
+                            "[启动进程优化] 进程名不适合写 IFEO，已跳过: {}",
+                            e.process_name
+                        );
                     }
                 }
             }
@@ -459,8 +480,12 @@ fn gpu_ledger_file() -> Option<std::path::PathBuf> {
 }
 
 fn gpu_ledger_persist(map: &GpuPrefLedger) {
-    let Some(file) = gpu_ledger_file() else { return };
-    let Ok(json) = serde_json::to_string_pretty(map) else { return };
+    let Some(file) = gpu_ledger_file() else {
+        return;
+    };
+    let Ok(json) = serde_json::to_string_pretty(map) else {
+        return;
+    };
     if let Err(e) = std::fs::write(&file, json) {
         log::warn!("[启动进程优化] 图形设置备份表写入失败: {}", e);
     }
@@ -476,7 +501,10 @@ fn gpu_ledger_put(exe_path: &str, prev: Option<String>) {
         }
         map.insert(
             gpu_pref_id(exe_path),
-            GpuPrefRecord { path: exe_path.trim().to_string(), prev },
+            GpuPrefRecord {
+                path: exe_path.trim().to_string(),
+                prev,
+            },
         );
         map.clone()
     };
@@ -507,7 +535,9 @@ fn gpu_pref_id(exe_path: &str) -> String {
 }
 
 fn gpu_pref_read(exe_path: &str) -> Option<String> {
-    let key = RegKey::predef(HKEY_CURRENT_USER).open_subkey(GPU_PREF_KEY).ok()?;
+    let key = RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey(GPU_PREF_KEY)
+        .ok()?;
     key.get_value::<String, _>(exe_path).ok()
 }
 
@@ -574,7 +604,11 @@ fn gpu_pref_revert(exe_path: &str) {
         log::debug!("[启动进程优化] 图形设置不是我们登记的，保持原样: {}", path);
         return;
     };
-    let name = if record.path.is_empty() { path.to_string() } else { record.path.clone() };
+    let name = if record.path.is_empty() {
+        path.to_string()
+    } else {
+        record.path.clone()
+    };
     match record.prev {
         Some(prev) => {
             if let Err(e) = gpu_pref_write_value(&name, &prev) {
@@ -802,7 +836,10 @@ pub fn select_startup_executable() -> Option<StartupExeInfo> {
 // 前端 await 永远不返回，用户看到的就是"点选择按钮没反应"。
 #[tauri::command]
 pub fn select_startup_directory() -> Vec<StartupExeInfo> {
-    let Some(dir) = rfd::FileDialog::new().set_title("选择程序目录").pick_folder() else {
+    let Some(dir) = rfd::FileDialog::new()
+        .set_title("选择程序目录")
+        .pick_folder()
+    else {
         return Vec::new();
     };
     let mut out = Vec::new();
@@ -824,9 +861,16 @@ pub fn select_startup_directory() -> Vec<StartupExeInfo> {
 
 fn exe_info_from_path(path: &str) -> StartupExeInfo {
     let p = std::path::Path::new(path);
-    let file_name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    let file_name = p
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
     let process_name = strip_exe_suffix(&file_name).to_string();
-    let name = if process_name.is_empty() { file_name.clone() } else { process_name.clone() };
+    let name = if process_name.is_empty() {
+        file_name.clone()
+    } else {
+        process_name.clone()
+    };
     StartupExeInfo {
         path: path.to_string(),
         process_name,
@@ -882,7 +926,9 @@ pub async fn restore_startup_optimize_now(id: String) -> Result<bool, String> {
 #[tauri::command]
 pub fn get_startup_optimize_status() -> Vec<StartupStatus> {
     let lock = STATUS.lock().unwrap_or_else(|e| e.into_inner());
-    lock.as_ref().map(|m| m.values().cloned().collect()).unwrap_or_default()
+    lock.as_ref()
+        .map(|m| m.values().cloned().collect())
+        .unwrap_or_default()
 }
 
 #[tauri::command]
@@ -934,7 +980,11 @@ pub async fn launch_startup_entry(id: String) -> Result<(), String> {
     log::info!(
         "[启动进程优化] 用户手动启动并等待优化: {}{}",
         entry.exe_path,
-        if entry.gpu_pref { "（已登记高性能 GPU）" } else { "" }
+        if entry.gpu_pref {
+            "（已登记高性能 GPU）"
+        } else {
+            ""
+        }
     );
     Ok(())
 }

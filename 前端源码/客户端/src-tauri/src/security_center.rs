@@ -131,9 +131,23 @@ unsafe fn read_table(af: u32, tcp: bool) -> Vec<u8> {
     };
     let mut size: u32 = 0;
     if tcp {
-        GetExtendedTcpTable(std::ptr::null_mut(), &mut size, 0, af, TCP_TABLE_OWNER_PID_ALL, 0);
+        GetExtendedTcpTable(
+            std::ptr::null_mut(),
+            &mut size,
+            0,
+            af,
+            TCP_TABLE_OWNER_PID_ALL,
+            0,
+        );
     } else {
-        GetExtendedUdpTable(std::ptr::null_mut(), &mut size, 0, af, UDP_TABLE_OWNER_PID, 0);
+        GetExtendedUdpTable(
+            std::ptr::null_mut(),
+            &mut size,
+            0,
+            af,
+            UDP_TABLE_OWNER_PID,
+            0,
+        );
     }
     if size == 0 {
         return Vec::new();
@@ -241,7 +255,11 @@ unsafe fn parse_tcp6(buf: &[u8], out: &mut Vec<PortRow>) {
             proto: "TCP".into(),
             family: "IPv6".into(),
             local: format!("[{}]:{}", fmt_ipv6(&r.ucLocalAddr), fmt_port(r.dwLocalPort)),
-            remote: format!("[{}]:{}", fmt_ipv6(&r.ucRemoteAddr), fmt_port(r.dwRemotePort)),
+            remote: format!(
+                "[{}]:{}",
+                fmt_ipv6(&r.ucRemoteAddr),
+                fmt_port(r.dwRemotePort)
+            ),
             state: tcp_state_name(r.dwState).into(),
             pid: r.dwOwningPid,
             process: String::new(),
@@ -314,7 +332,11 @@ pub fn sec_scan_ports() -> Result<Vec<PortRow>, String> {
                 .unwrap_or_default();
         }
         if row.process.is_empty() {
-            row.process = if row.pid == 0 { "System Idle".into() } else { "未知".into() };
+            row.process = if row.pid == 0 {
+                "System Idle".into()
+            } else {
+                "未知".into()
+            };
         }
     }
     // 监听在前、对外可访问在前、端口升序
@@ -366,16 +388,32 @@ pub struct TamperState {
 
 const RUN_KEYS: [(&str, &str); 6] = [
     ("HKLM", "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run"),
-    ("HKLM", "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\RunOnce"),
-    ("HKLM", "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run"),
-    ("HKLM", "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\RunOnce"),
+    (
+        "HKLM",
+        "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\RunOnce",
+    ),
+    (
+        "HKLM",
+        "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run",
+    ),
+    (
+        "HKLM",
+        "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\RunOnce",
+    ),
     ("HKCU", "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run"),
-    ("HKCU", "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\RunOnce"),
+    (
+        "HKCU",
+        "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\RunOnce",
+    ),
 ];
 
 fn hosts_path() -> PathBuf {
     let root = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
-    PathBuf::from(root).join("System32").join("drivers").join("etc").join("hosts")
+    PathBuf::from(root)
+        .join("System32")
+        .join("drivers")
+        .join("etc")
+        .join("hosts")
 }
 
 fn read_hosts() -> (String, usize) {
@@ -428,14 +466,30 @@ fn read_run_entries() -> Vec<RunEntry> {
 fn judge_run_entry(entry: &RunEntry) -> (bool, String) {
     let v = entry.value.to_ascii_lowercase();
     let mut reasons: Vec<String> = Vec::new();
-    let script_hosts = ["wscript", "cscript", "mshta", "regsvr32", "rundll32", "powershell", "cmd.exe", "curl", "bitsadmin"];
+    let script_hosts = [
+        "wscript",
+        "cscript",
+        "mshta",
+        "regsvr32",
+        "rundll32",
+        "powershell",
+        "cmd.exe",
+        "curl",
+        "bitsadmin",
+    ];
     for h in script_hosts {
         if v.contains(h) {
             reasons.push(format!("借助脚本宿主或系统工具启动（{h}）"));
             break;
         }
     }
-    for dir in ["\\appdata\\local\\temp", "\\windows\\temp", "\\downloads", "\\public\\", "\\programdata\\"] {
+    for dir in [
+        "\\appdata\\local\\temp",
+        "\\windows\\temp",
+        "\\downloads",
+        "\\public\\",
+        "\\programdata\\",
+    ] {
         if v.contains(dir) {
             reasons.push("可执行文件位于用户可写的临时或公共目录".into());
             break;
@@ -476,9 +530,8 @@ fn tamper_state() -> TamperState {
                     let entry = entries
                         .iter()
                         .find(|e| format!("{}|{}|{}", e.hive, e.key, e.name) == *k);
-                    let (suspicious, reason) = entry
-                        .map(judge_run_entry)
-                        .unwrap_or((false, String::new()));
+                    let (suspicious, reason) =
+                        entry.map(judge_run_entry).unwrap_or((false, String::new()));
                     changes.push(TamperChange {
                         kind: "added".into(),
                         scope: "run".into(),
@@ -526,8 +579,16 @@ fn tamper_state() -> TamperState {
                 kind: "changed".into(),
                 scope: "hosts".into(),
                 target: hosts_path().to_string_lossy().to_string(),
-                before: format!("{} 行（{}）", b.hosts_lines, &b.hosts_sha256[..12.min(b.hosts_sha256.len())]),
-                after: format!("{} 行（{}）", hosts_lines, &hosts_sha256[..12.min(hosts_sha256.len())]),
+                before: format!(
+                    "{} 行（{}）",
+                    b.hosts_lines,
+                    &b.hosts_sha256[..12.min(b.hosts_sha256.len())]
+                ),
+                after: format!(
+                    "{} 行（{}）",
+                    hosts_lines,
+                    &hosts_sha256[..12.min(hosts_sha256.len())]
+                ),
                 suspicious: true,
                 reason: "hosts 内容与基线不一致，可能被劫持或改写".into(),
             });
@@ -617,12 +678,23 @@ fn sensitive_roots() -> Vec<PathBuf> {
         home.join(".config").join("gh"),
     ];
     if let Some(local) = dirs::data_local_dir() {
-        for brand in ["Google\\Chrome\\User Data", "Microsoft\\Edge\\User Data", "BraveSoftware\\Brave-Browser\\User Data"] {
+        for brand in [
+            "Google\\Chrome\\User Data",
+            "Microsoft\\Edge\\User Data",
+            "BraveSoftware\\Brave-Browser\\User Data",
+        ] {
             out.push(local.join(brand));
         }
     }
     if let Some(roaming) = dirs::config_dir() {
-        for wallet in ["Exodus", "Electrum", "Ethereum", "Bitcoin", "Monero", "Ledger Live"] {
+        for wallet in [
+            "Exodus",
+            "Electrum",
+            "Ethereum",
+            "Bitcoin",
+            "Monero",
+            "Ledger Live",
+        ] {
             out.push(roaming.join(wallet));
         }
     }
@@ -689,7 +761,9 @@ fn walk_sensitive(root: &Path, files: &mut Vec<SensitiveFile>, truncated: &mut b
             *truncated = true;
             return;
         }
-        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
         for e in entries.flatten() {
             let path = e.path();
             let Ok(meta) = e.metadata() else { continue };
@@ -869,21 +943,9 @@ pub fn spawn(app: tauri::AppHandle) {
                 }
                 *last = Some(now);
             }
-            let added = state
-                .changes
-                .iter()
-                .filter(|c| c.kind == "added")
-                .count();
-            let removed = state
-                .changes
-                .iter()
-                .filter(|c| c.kind == "removed")
-                .count();
-            let changed = state
-                .changes
-                .iter()
-                .filter(|c| c.kind == "changed")
-                .count();
+            let added = state.changes.iter().filter(|c| c.kind == "added").count();
+            let removed = state.changes.iter().filter(|c| c.kind == "removed").count();
+            let changed = state.changes.iter().filter(|c| c.kind == "changed").count();
             let evidence: Vec<String> = state
                 .changes
                 .iter()
@@ -893,7 +955,11 @@ pub fn spawn(app: tauri::AppHandle) {
                         "{} {} {}",
                         c.scope,
                         c.target,
-                        if c.after.is_empty() { "已删除" } else { "已变更" }
+                        if c.after.is_empty() {
+                            "已删除"
+                        } else {
+                            "已变更"
+                        }
                     )
                 })
                 .collect();

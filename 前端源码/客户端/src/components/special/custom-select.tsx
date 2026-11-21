@@ -1,6 +1,6 @@
 import { Box, HStack, Text, Badge, useColorModeValue } from "@chakra-ui/react";
 import { LuChevronDown, LuCheck } from "react-icons/lu";
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useId } from "react";
 import { createPortal } from "react-dom";
 import { LiquidGlassCard } from "./liquid-glass-card";
 import { useThemeColor } from "@/contexts/theme-color-context";
@@ -17,234 +17,265 @@ interface CustomSelectProps {
   options: SelectOption[];
   width?: string;
   placeholder?: string;
-  direction?: "up" | "down";
+  direction?: "up" | "down" | "auto";
+  disabled?: boolean;
+  "aria-label"?: string;
 }
 
-export function CustomSelect({ 
-  value, 
-  onChange, 
-  options, 
+interface DropdownPosition {
+  top: number;
+  left: number;
+  width: number;
+  maxHeight: number;
+  opensUp: boolean;
+}
+
+/** 桌面端统一选择器：浮层使用同一套主题，支持键盘、滚动跟随和双向展开。 */
+export function CustomSelect({
+  value,
+  onChange,
+  options,
   width = "8.75rem",
   placeholder,
-  direction = "down"
+  direction = "auto",
+  disabled = false,
+  "aria-label": ariaLabel,
 }: CustomSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [dropdownPos, setDropdownPos] = useState<{ top?: number; bottom?: number; left: number; width: number } | null>(null);
+  const [closing, setClosing] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const activeIndexRef = useRef(-1);
+  const [position, setPosition] = useState<DropdownPosition | null>(null);
   const selectRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const scrollTopRef = useRef(0);
-  
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const listboxId = useId();
+
   const textColor = useColorModeValue("gray.700", "#ffffff");
-  const iconColor = useColorModeValue("gray.500", "#999999");
-  const dropdownBg = useColorModeValue("white", "#111111");
-  const itemBg = useColorModeValue("white", "#111111");
-  // 主题色适配：选中项高亮使用主题色
-  const { getActiveColor, getHoverColor, getBorderColor } = useThemeColor();
-  const itemBgActive = getHoverColor();
-  const itemText = useColorModeValue("gray.600", "#cccccc");
-  const itemTextActive = useColorModeValue("gray.900", getActiveColor());
+  const iconColor = useColorModeValue("gray.500", "#a0a0a0");
+  const dropdownBg = useColorModeValue("white", "#17191f");
+  const itemBgActive = useColorModeValue("rgba(15,23,42,0.07)", "rgba(255,255,255,0.09)");
+  const itemText = useColorModeValue("gray.600", "#d4d4d8");
+  const { getActiveColor, getBorderColor } = useThemeColor();
+  const itemTextActive = useColorModeValue("gray.900", "#ffffff");
+  const selectedIndex = options.findIndex((option) => option.value === value);
+  const selectedOption = selectedIndex >= 0 ? options[selectedIndex] : undefined;
 
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      const target = event.target as Node;
-      const isClickInsideSelect = selectRef.current?.contains(target);
-      const isClickInsideDropdown = dropdownRef.current?.contains(target);
-      
-      if (!isClickInsideSelect && !isClickInsideDropdown) {
-        setIsOpen(false);
-      }
-    };
+  const updatePosition = useCallback(() => {
+    const trigger = selectRef.current;
+    if (!trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    const viewportPadding = 8;
+    const gap = 6;
+    const below = window.innerHeight - rect.bottom - viewportPadding - gap;
+    const above = rect.top - viewportPadding - gap;
+    const opensUp = direction === "up" || (direction === "auto" && below < 220 && above > below);
+    const available = opensUp ? above : below;
+    const top = opensUp ? Math.max(viewportPadding, rect.top - gap - Math.min(280, available)) : rect.bottom + gap;
+    setPosition({
+      top,
+      left: Math.max(viewportPadding, Math.min(rect.left, window.innerWidth - rect.width - viewportPadding)),
+      width: Math.min(rect.width, window.innerWidth - viewportPadding * 2),
+      maxHeight: Math.max(48, Math.min(280, available)),
+      opensUp,
+    });
+  }, [direction]);
 
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+  const close = useCallback((restoreFocus = false) => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    setClosing(false);
+    setClosing(true);
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "off";
+    closeTimer.current = setTimeout(() => {
+      setIsOpen(false);
+      setClosing(false);
+      setPosition(null);
+      if (restoreFocus) selectRef.current?.querySelector<HTMLElement>("[role=combobox]")?.focus();
+    }, reduced ? 0 : 140);
   }, []);
 
-  // Set initial position when opening
+  const open = useCallback(() => {
+    if (disabled || options.length === 0) return;
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    setClosing(false);
+    const nextActive = Math.max(0, selectedIndex);
+    activeIndexRef.current = nextActive;
+    setActiveIndex(nextActive);
+    setClosing(false);
+    setIsOpen(true);
+  }, [disabled, options.length, selectedIndex]);
+
   useEffect(() => {
-    if (isOpen && selectRef.current) {
-      const rect = selectRef.current.getBoundingClientRect();
-      if (direction === "up") {
-        setDropdownPos({
-          bottom: window.innerHeight - rect.top + 4,
-          left: rect.left,
-          width: rect.width,
-        });
-      } else {
-        setDropdownPos({
-          top: rect.bottom + 4,
-          left: rect.left,
-          width: rect.width,
-        });
-      }
-    } else {
-      setDropdownPos(null);
-    }
-  }, [isOpen, direction]);
-
-  // Follow scroll container via direct DOM manipulation (no re-render)
-  useEffect(() => {
-    if (!isOpen || !selectRef.current) return;
-
-    // Find nearest scrollable ancestor
-    let scrollContainer: HTMLElement | null = selectRef.current.parentElement;
-    while (scrollContainer) {
-      const style = window.getComputedStyle(scrollContainer);
-      if (style.overflowY === "auto" || style.overflowY === "scroll") {
-        break;
-      }
-      scrollContainer = scrollContainer.parentElement;
-    }
-    if (!scrollContainer) return;
-
-    scrollTopRef.current = scrollContainer.scrollTop;
-
-    const onScroll = () => {
-      const el = dropdownRef.current;
-      if (!el || !scrollContainer) return;
-      const offset = scrollTopRef.current - scrollContainer.scrollTop;
-      el.style.transform = `translateY(${offset}px)`;
-    };
-
-    const onResize = () => {
-      const el = dropdownRef.current;
-      if (!el || !selectRef.current || !scrollContainer) return;
-      const rect = selectRef.current.getBoundingClientRect();
-      el.style.transform = "";
-      scrollTopRef.current = scrollContainer.scrollTop;
-      if (direction === "up") {
-        el.style.bottom = `${window.innerHeight - rect.top + 4}px`;
-        el.style.top = "";
-      } else {
-        el.style.top = `${rect.bottom + 4}px`;
-        el.style.bottom = "";
-      }
-      el.style.left = `${rect.left}px`;
-      el.style.width = `${rect.width}px`;
-    };
-
-    scrollContainer.addEventListener("scroll", onScroll);
-    window.addEventListener("resize", onResize);
+    if (!isOpen) return;
+    updatePosition();
+    const frame = requestAnimationFrame(() => {
+      const item = dropdownRef.current?.querySelector<HTMLElement>('[aria-selected="true"]') ?? dropdownRef.current?.querySelector<HTMLElement>("[role=option]");
+      item?.focus();
+    });
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
     return () => {
-      scrollContainer?.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onResize);
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
     };
-  }, [isOpen, direction]);
+  }, [isOpen, updatePosition]);
 
-  const toggleSelect = useCallback(() => {
-    setIsOpen((prev) => !prev);
-  }, []);
+  useEffect(() => {
+    if (!isOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!selectRef.current?.contains(target) && !dropdownRef.current?.contains(target)) close();
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+  }, [isOpen, close]);
 
-  const selectedOption = options.find((opt) => opt.value === value);
-  const displayLabel = selectedOption?.label || placeholder || value;
+  useEffect(() => () => { if (closeTimer.current) clearTimeout(closeTimer.current); }, []);
+  useEffect(() => { if (disabled && isOpen) close(); }, [disabled, isOpen, close]);
+
+  const choose = (index: number) => {
+    const option = options[index];
+    if (!option) return;
+    onChange(option.value);
+    close(true);
+  };
+
+  const onTriggerKeyDown = (event: React.KeyboardEvent) => {
+    if (disabled) return;
+    if (!["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key)) return;
+    event.preventDefault();
+    if (!isOpen) {
+      open();
+      return;
+    }
+    if (event.key === "Enter" || event.key === " ") {
+      choose(activeIndexRef.current);
+      return;
+    }
+    const next = event.key === "ArrowDown"
+      ? (activeIndexRef.current + 1 + options.length) % options.length
+      : (activeIndexRef.current - 1 + options.length) % options.length;
+    activeIndexRef.current = next;
+    setActiveIndex(next);
+    dropdownRef.current?.querySelectorAll<HTMLElement>("[role=option]")[next]?.scrollIntoView({ block: "nearest" });
+  };
+
+  const onListKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      close(true);
+    } else if (event.key === "Tab") {
+      close();
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      const next = event.key === "Home" ? 0 : event.key === "End" ? options.length - 1 : (activeIndex + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
+      activeIndexRef.current = next;
+      setActiveIndex(next);
+      const item = dropdownRef.current?.querySelectorAll<HTMLElement>("[role=option]")[next];
+      item?.focus();
+      item?.scrollIntoView({ block: "nearest" });
+    } else if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      choose(activeIndexRef.current);
+    }
+  };
 
   return (
     <>
-      <Box ref={selectRef} w={width} className="lunathbox-select">
+      <Box ref={selectRef} w={width} maxW="100%" className="lunathbox-select">
         <LiquidGlassCard
+          as="button"
+          type="button"
+          role="combobox"
+          aria-label={ariaLabel ?? placeholder ?? "请选择"}
+          aria-haspopup="listbox"
+          aria-expanded={isOpen}
+          aria-controls={isOpen ? listboxId : undefined}
+          aria-disabled={disabled}
+          disabled={disabled}
+          w="100%"
+          minH="2.5rem"
           px={3}
-          py={1.5}
-          cursor="pointer"
-          onClick={toggleSelect}
+          py={2}
+          textAlign="left"
+          cursor={disabled ? "not-allowed" : "pointer"}
+          opacity={disabled ? 0.55 : 1}
+          onClick={() => isOpen ? close(true) : open()}
+          onKeyDown={onTriggerKeyDown}
+          className="lunathbox-select-trigger"
+          _focusVisible={{ outline: "2px solid", outlineColor: getActiveColor(), outlineOffset: "2px" }}
         >
-          <HStack justify="space-between">
-            <Text fontSize="sm" color={textColor} noOfLines={1} minW={0}>
-              {displayLabel}
-            </Text>
-            <LuChevronDown
-              size={14}
-              color={iconColor}
-              style={{
-                transform: isOpen ? "rotate(180deg)" : "rotate(0deg)",
-                transition: "transform 0.2s",
-                flexShrink: 0,
-              }}
-            />
+          <HStack justify="space-between" spacing={2}>
+            <Text fontSize="sm" color={textColor} noOfLines={1} minW={0}>{selectedOption?.label || placeholder || value}</Text>
+            <LuChevronDown size={16} color={iconColor} aria-hidden="true" style={{ transform: isOpen && !closing ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.18s ease-out", flexShrink: 0 }} />
           </HStack>
         </LiquidGlassCard>
       </Box>
-
-      {isOpen && dropdownPos && createPortal(
-          <Box
-            ref={dropdownRef}
-            // 全站浮层统一进入动效（index.css 的 lunathbox-pop-in，0.16s）。
-            // 这个下拉是自己 createPortal 出来的，不是 Chakra Menu/Popover，
-            // 所以以前它是"啪"地整块出现 —— 需求「所有切换都要有过渡」在这里是缺的。
-            className="lunathbox-pop"
-            position="fixed"
-            top={dropdownPos.top}
-            bottom={dropdownPos.bottom}
-            left={dropdownPos.left}
-            width={`${dropdownPos.width}px`}
-            bg={dropdownBg}
-            border="1px solid"
-            borderColor={getBorderColor()}
-            borderRadius="lg"
-            boxShadow="2xl"
-            zIndex={99999}
-            maxH="280px"
-            overflowY="auto"
-            sx={{
-              "&::-webkit-scrollbar": {
-                width: "0.375rem",
-              },
-              "&::-webkit-scrollbar-track": {
-                background: "transparent",
-              },
-              "&::-webkit-scrollbar-thumb": {
-                background: getActiveColor(),
-                borderRadius: "3px",
-              },
-              "&::-webkit-scrollbar-thumb:hover": {
-                background: getHoverColor(),
-              },
-            }}
-          >
-            {options.map((option) => (
-              <Box
-                key={option.value}
-                px={3}
-                py={2}
-                cursor="pointer"
-                bg={itemBg}
-                color={option.value === value ? itemTextActive : itemText}
-                _hover={{ bg: itemBgActive }}
-                onClick={() => {
-                  onChange(option.value);
-                  setIsOpen(false);
-                }}
-                transition="all 0.15s"
-              >
-                <HStack justify="space-between">
-                  <HStack spacing={2} align="start" minW={0}>
-                    <Text
-                      fontSize="sm"
-                      minW={0}
-                      whiteSpace="normal"
-                      wordBreak="break-word"
-                      lineHeight="1.4"
-                    >
-                      {option.label}
-                    </Text>
-                    {option.badge && (
-                      <Badge
-                        fontSize="0.55rem"
-                        colorScheme="purple"
-                        variant="subtle"
-                        px={1.5}
-                        py={0.5}
-                        borderRadius="full"
-                      >
-                        {option.badge}
-                      </Badge>
-                    )}
-                  </HStack>
-                  {option.value === value && <LuCheck size={14} color={getActiveColor()} />}
+      {isOpen && position && createPortal(
+        <Box
+          ref={dropdownRef}
+          id={listboxId}
+          role="listbox"
+          aria-label={ariaLabel ?? placeholder ?? "选项"}
+          aria-activedescendant={activeIndex >= 0 ? `${listboxId}-${activeIndex}` : undefined}
+          className={`lunathbox-pop lunathbox-select-menu${closing ? (position.opensUp ? " is-closing-up" : " is-closing") : ""}${position.opensUp ? " opens-up" : ""}`}
+          data-side={position.opensUp ? "up" : "down"}
+          position="fixed"
+          top={position.top}
+          left={position.left}
+          width={position.width}
+          maxH={position.maxHeight}
+          p={1}
+          bg={dropdownBg}
+          border="1px solid"
+          borderColor={getBorderColor()}
+          borderRadius="xl"
+          boxShadow="0 12px 36px rgba(0,0,0,0.2)"
+          zIndex={1400}
+          overflowY="auto"
+          overscrollBehavior="contain"
+          onKeyDown={onListKeyDown}
+          sx={{ WebkitOverflowScrolling: "touch", scrollbarWidth: "thin", scrollbarColor: `${getActiveColor()} transparent` }}
+        >
+          {options.map((option, index) => {
+            const selected = option.value === value;
+            return <Box
+              as="button"
+              type="button"
+              role="option"
+              id={`${listboxId}-${index}`}
+              aria-selected={selected}
+              tabIndex={-1}
+              key={option.value}
+              w="100%"
+              minH="2.25rem"
+              px={3}
+              py={2}
+              borderRadius="lg"
+              cursor="pointer"
+              bg={selected || activeIndex === index ? itemBgActive : "transparent"}
+              color={selected ? itemTextActive : itemText}
+              _hover={{ bg: itemBgActive }}
+              _focusVisible={{ outline: "2px solid", outlineColor: getActiveColor(), outlineOffset: "-2px" }}
+              onPointerEnter={() => {
+                activeIndexRef.current = index;
+                setActiveIndex(index);
+              }}
+              onClick={() => choose(index)}
+              transition="background-color 0.14s ease-out, color 0.14s ease-out"
+            >
+              <HStack justify="space-between" spacing={2}>
+                <HStack spacing={2} align="start" minW={0}>
+                  <Text fontSize="sm" minW={0} whiteSpace="normal" wordBreak="break-word" lineHeight="1.4">{option.label}</Text>
+                  {option.badge && <Badge fontSize="xs" colorScheme="purple" variant="subtle" px={1.5} borderRadius="full">{option.badge}</Badge>}
                 </HStack>
-              </Box>
-            ))}
-          </Box>,
-          document.body
-        )}
+                {selected && <LuCheck size={16} color={getActiveColor()} aria-hidden="true" />}
+              </HStack>
+            </Box>;
+          })}
+        </Box>, document.body
+      )}
     </>
   );
 }

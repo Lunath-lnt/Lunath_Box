@@ -33,8 +33,7 @@ pub struct AppIconInput {
 }
 
 const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall";
-const UNINSTALL_KEY_32: &str =
-    r"Software\Wow6432Node\Microsoft\Windows\CurrentVersion\Uninstall";
+const UNINSTALL_KEY_32: &str = r"Software\Wow6432Node\Microsoft\Windows\CurrentVersion\Uninstall";
 
 /// 文本自然度打分：正常字符加分，控制字符 / 替换符 / 未定义区减分。
 /// 用于在多种编码候选（UTF-16LE / UTF-8 / GBK）中选出最像真实文本的解码结果。
@@ -71,7 +70,7 @@ fn read_reg_str_raw_decode(bytes: &[u8]) -> Option<String> {
 
     // UTF-16LE（常规 REG_SZ 形态）
     let mut utf16 = String::new();
-    
+
     let utf16_err = if bytes.len() % 2 == 0 {
         let units: Vec<u16> = bytes
             .chunks_exact(2)
@@ -102,7 +101,11 @@ fn read_reg_str_raw_decode(bytes: &[u8]) -> Option<String> {
         text.truncate(nul);
     }
     let text = text.trim().to_string();
-    if text.is_empty() { None } else { Some(text) }
+    if text.is_empty() {
+        None
+    } else {
+        Some(text)
+    }
 }
 
 fn read_str(key: &RegKey, name: &str) -> Option<String> {
@@ -189,14 +192,15 @@ fn resolve_app_path(
 /// 去重键：优先按卸载命令（忽略大小写），否则按（名称,版本）
 fn dedupe_key(app: &InstalledApp) -> String {
     match &app.uninstall_string {
-        Some(s) => format!(
-            "u:{}",
-            s.trim().replace(' ', "").to_lowercase()
-        ),
+        Some(s) => format!("u:{}", s.trim().replace(' ', "").to_lowercase()),
         None => format!(
             "n:{}|v:{}",
             app.name.trim().to_lowercase(),
-            app.display_version.as_deref().unwrap_or("").trim().to_lowercase()
+            app.display_version
+                .as_deref()
+                .unwrap_or("")
+                .trim()
+                .to_lowercase()
         ),
     }
 }
@@ -454,11 +458,6 @@ pub async fn uninstall_app(app: InstalledApp, quiet: bool) -> Result<(), String>
         log::warn!("[AppManager] 卸载程序不存在: {}", prog);
         return Err(format!("未找到卸载程序：{prog}（应用可能已被卸载）"));
     }
-    log::info!(
-        "[AppManager] 开始卸载 {} -> {} {}",
-        app.name,
-        prog,
-        args
-    );
+    log::info!("[AppManager] 开始卸载 {} -> {} {}", app.name, prog, args);
     launch_elevated(&prog, &args)
 }

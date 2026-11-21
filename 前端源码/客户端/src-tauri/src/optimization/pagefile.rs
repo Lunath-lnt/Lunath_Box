@@ -24,9 +24,9 @@ pub struct PagefileStatus {
 /// 单个磁盘盘符的页面文件设置（用于状态展示与写入）
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct PagefileDrive {
-    pub path: String,    // 如 "C:\\pagefile.sys"
-    pub drive: String,   // 如 "C:"
-    pub mode: String,    // "none" | "system" | "custom"
+    pub path: String,  // 如 "C:\\pagefile.sys"
+    pub drive: String, // 如 "C:"
+    pub mode: String,  // "none" | "system" | "custom"
     pub initial_mb: u64,
     pub max_mb: u64,
 }
@@ -39,7 +39,8 @@ pub struct PagefileResult {
     pub requires_restart: bool,
 }
 
-const PAGE_MANAGEMENT_REG_KEY: &str = r"System\CurrentControlSet\Control\Session Manager\Memory Management";
+const PAGE_MANAGEMENT_REG_KEY: &str =
+    r"System\CurrentControlSet\Control\Session Manager\Memory Management";
 const PAGE_MANAGEMENT_VALUE: &str = "PagingFiles";
 const DRIVE_FIXED: u32 = 3;
 
@@ -49,7 +50,8 @@ fn read_pagefile_lines_from_registry() -> Vec<String> {
     let Ok(key) = hklm.open_subkey(PAGE_MANAGEMENT_REG_KEY) else {
         return Vec::new();
     };
-    key.get_value::<Vec<String>, _>(PAGE_MANAGEMENT_VALUE).unwrap_or_default()
+    key.get_value::<Vec<String>, _>(PAGE_MANAGEMENT_VALUE)
+        .unwrap_or_default()
 }
 
 /// 从一行注册表条目解析出（路径, 初始, 最大）
@@ -94,19 +96,20 @@ fn read_pagefile_drives() -> Vec<PagefileDrive> {
             // 在注册表条目中按盘符前缀匹配（如 C: -> c:\pagefile.sys）
             let drive_upper = drive.to_uppercase();
             let entry = lines.iter().find_map(|line| {
-                parse_pagefile_line(line).filter(|(path, _, _)| {
-                    path.to_uppercase().starts_with(&drive_upper)
-                })
+                parse_pagefile_line(line)
+                    .filter(|(path, _, _)| path.to_uppercase().starts_with(&drive_upper))
             });
 
             match entry {
-                Some((path, initial_mb, max_mb)) if initial_mb == 0 && max_mb == 0 => PagefileDrive {
-                    path,
-                    drive,
-                    mode: "system".to_string(),
-                    initial_mb: 0,
-                    max_mb: 0,
-                },
+                Some((path, initial_mb, max_mb)) if initial_mb == 0 && max_mb == 0 => {
+                    PagefileDrive {
+                        path,
+                        drive,
+                        mode: "system".to_string(),
+                        initial_mb: 0,
+                        max_mb: 0,
+                    }
+                }
                 Some((path, initial_mb, max_mb)) => PagefileDrive {
                     path,
                     drive,
@@ -132,9 +135,7 @@ fn run_reg_set_pagefiles_elevated(entries: &[String]) -> Result<(), String> {
     use windows::core::PCWSTR;
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject};
-    use windows::Win32::UI::Shell::{
-        ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
-    };
+    use windows::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW};
     use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
 
     // reg.exe 的 REG_MULTI_SZ 使用 \0 分隔多个条目；单个条目直接传入即可
@@ -225,15 +226,12 @@ fn recommend_pagefile(physical_mb: u64, current_pagefile_mb: u64) -> PagefileRec
     };
 
     let message = match verdict {
-        "low" => format!(
-            "当前页面文件偏少，建议初始 {} MB、最大 {} MB",
+        "low" => format!("当前页面文件偏少，建议初始 {} MB、最大 {} MB", init, max),
+        "high" => format!("当前页面文件偏多，建议初始 {} MB、最大 {} MB", init, max),
+        _ => format!(
+            "当前页面文件大小合理（建议区间 初始 {} MB ~ 最大 {} MB）",
             init, max
         ),
-        "high" => format!(
-            "当前页面文件偏多，建议初始 {} MB、最大 {} MB",
-            init, max
-        ),
-        _ => format!("当前页面文件大小合理（建议区间 初始 {} MB ~ 最大 {} MB）", init, max),
     };
 
     PagefileRecommendation {
@@ -281,9 +279,7 @@ pub async fn get_pagefile_status() -> Result<PagefileStatus, String> {
 /// 设置页面文件：按磁盘独立设置模式（none 无分页 / system 系统管理 / custom 自定义）。
 /// 只更新传入的盘符，其余盘的现有设置保持不变（合并写入）。
 #[tauri::command]
-pub async fn set_pagefile(
-    drives: Vec<PagefileDrive>,
-) -> Result<PagefileResult, String> {
+pub async fn set_pagefile(drives: Vec<PagefileDrive>) -> Result<PagefileResult, String> {
     if !cfg!(target_os = "windows") {
         return Err("此功能仅支持 Windows 系统".to_string());
     }
@@ -339,7 +335,10 @@ pub async fn set_pagefile(
             "system" => merged.push((drive_key, format!(r"{} 0 0", d.path))),
             // 自定义：写 "路径 初始 最大"
             "custom" => {
-                merged.push((drive_key, format!(r"{} {} {}", d.path, d.initial_mb, d.max_mb)));
+                merged.push((
+                    drive_key,
+                    format!(r"{} {} {}", d.path, d.initial_mb, d.max_mb),
+                ));
             }
             _ => {}
         }
@@ -377,10 +376,26 @@ mod tests {
 
     #[test]
     fn parse_pagefile_line_rejects_malformed_input() {
-        assert_eq!(parse_pagefile_line("C:\\pagefile.sys 4096"), None, "缺最大值");
-        assert_eq!(parse_pagefile_line("C:\\pagefile.sys 4096 8192 extra"), None, "多余字段");
-        assert_eq!(parse_pagefile_line("C:\\pagefile.sys abc 8192"), None, "非数字初始值");
-        assert_eq!(parse_pagefile_line("C:\\pagefile.sys -4096 8192"), None, "负数不是合法 u64");
+        assert_eq!(
+            parse_pagefile_line("C:\\pagefile.sys 4096"),
+            None,
+            "缺最大值"
+        );
+        assert_eq!(
+            parse_pagefile_line("C:\\pagefile.sys 4096 8192 extra"),
+            None,
+            "多余字段"
+        );
+        assert_eq!(
+            parse_pagefile_line("C:\\pagefile.sys abc 8192"),
+            None,
+            "非数字初始值"
+        );
+        assert_eq!(
+            parse_pagefile_line("C:\\pagefile.sys -4096 8192"),
+            None,
+            "负数不是合法 u64"
+        );
         assert_eq!(parse_pagefile_line(""), None);
     }
 
@@ -391,7 +406,11 @@ mod tests {
         assert_eq!(r.verdict, "low");
         assert_eq!(r.suggested_initial_mb, 6144);
         assert_eq!(r.suggested_max_mb, 12288);
-        assert!(r.message.contains("6144") && r.message.contains("12288"), "实际: {}", r.message);
+        assert!(
+            r.message.contains("6144") && r.message.contains("12288"),
+            "实际: {}",
+            r.message
+        );
     }
 
     #[test]
@@ -463,7 +482,8 @@ mod tests {
             max_mb: 8192,
         }])
         .await
-        .err().expect("应被输入校验拒绝");
+        .err()
+        .expect("应被输入校验拒绝");
         assert!(err.contains("初始大小必须大于 0"), "实际: {err}");
 
         // 最大小于初始
@@ -475,7 +495,8 @@ mod tests {
             max_mb: 4096,
         }])
         .await
-        .err().expect("应被输入校验拒绝");
+        .err()
+        .expect("应被输入校验拒绝");
         assert!(err.contains("不能小于初始大小"), "实际: {err}");
     }
 
@@ -489,8 +510,8 @@ mod tests {
             max_mb: u64::MAX,
         }])
         .await
-        .err().expect("应被输入校验拒绝");
+        .err()
+        .expect("应被输入校验拒绝");
         assert!(err.contains("过大"), "实际: {err}");
     }
 }
-

@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::Emitter;
@@ -82,14 +82,12 @@ pub struct CleanLog {
     pub note: String,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
-#[derive(Default)]
+#[derive(Debug, Serialize, Deserialize, Default)]
 pub struct AutocleanState {
     pub config: AutocleanConfig,
     pub logs: Vec<CleanLog>,
     pub last_run: i64,
 }
-
 
 static AUTOCLEAN: OnceLock<Mutex<AutocleanState>> = OnceLock::new();
 
@@ -234,7 +232,9 @@ pub fn spawn_autoclean(app: tauri::AppHandle) {
         if !cfg.enabled {
             return;
         }
-        std::thread::sleep(std::time::Duration::from_secs(cfg.startup_delay_secs as u64));
+        std::thread::sleep(std::time::Duration::from_secs(
+            cfg.startup_delay_secs as u64,
+        ));
         let last = {
             let st = autoclean().lock().unwrap_or_else(|p| p.into_inner());
             st.last_run
@@ -335,7 +335,9 @@ fn pick_temp(sensors: &crate::sensor::SensorsResponse, want_cpu: bool) -> Option
 /// 把某个进程降到"低于普通"优先级：只动优先级，不强杀，失败就跳过
 fn set_below_normal(pid: u32) -> bool {
     use windows_sys::Win32::Foundation::CloseHandle;
-    use windows_sys::Win32::System::Threading::{OpenProcess, SetPriorityClass, PROCESS_SET_INFORMATION};
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, SetPriorityClass, PROCESS_SET_INFORMATION,
+    };
     unsafe {
         let handle = OpenProcess(PROCESS_SET_INFORMATION, 0, pid);
         if handle.is_null() {
@@ -359,9 +361,16 @@ fn lower_background_priority() -> String {
             continue;
         }
         let name = p.name().to_lowercase();
-        let looks_background = ["update", "sync", "telemetry", "installer", "crashpad", "service"]
-            .iter()
-            .any(|k| name.contains(k));
+        let looks_background = [
+            "update",
+            "sync",
+            "telemetry",
+            "installer",
+            "crashpad",
+            "service",
+        ]
+        .iter()
+        .any(|k| name.contains(k));
         if !looks_background {
             continue;
         }
@@ -372,7 +381,11 @@ fn lower_background_priority() -> String {
     if hits.is_empty() {
         "没找到值得降优先级的后台进程".to_string()
     } else {
-        format!("已降低 {} 个后台进程优先级：{}", hits.len(), hits.join("、"))
+        format!(
+            "已降低 {} 个后台进程优先级：{}",
+            hits.len(),
+            hits.join("、")
+        )
     }
 }
 
@@ -478,17 +491,29 @@ pub struct TimerState {
 }
 
 static TIMER: OnceLock<Mutex<TimerState>> = OnceLock::new();
+static TIMER_GENERATION: AtomicU64 = AtomicU64::new(0);
 
 fn timer() -> &'static Mutex<TimerState> {
-    TIMER.get_or_init(|| Mutex::new(TimerState { running: false, ends_at: 0, action: String::new() }))
+    TIMER.get_or_init(|| {
+        Mutex::new(TimerState {
+            running: false,
+            ends_at: 0,
+            action: String::new(),
+        })
+    })
 }
 
 #[tauri::command]
-pub async fn gametimer_start(app: tauri::AppHandle, minutes: u32, action: String) -> Result<TimerState, String> {
+pub async fn gametimer_start(
+    app: tauri::AppHandle,
+    minutes: u32,
+    action: String,
+) -> Result<TimerState, String> {
     if !["shutdown", "restart", "sleep", "notify"].contains(&action.as_str()) {
         return Err("不认识的动作".to_string());
     }
     let mins = minutes.clamp(1, 720);
+    let generation = TIMER_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
     {
         let mut st = timer().lock().unwrap_or_else(|p| p.into_inner());
         st.running = true;
@@ -502,22 +527,29 @@ pub async fn gametimer_start(app: tauri::AppHandle, minutes: u32, action: String
             std::thread::sleep(std::time::Duration::from_secs(1));
             left -= 1;
             let st = timer().lock().unwrap_or_else(|p| p.into_inner());
-            if !st.running {
+            if !st.running || TIMER_GENERATION.load(Ordering::SeqCst) != generation {
                 return;
             }
         }
         let act = {
             let mut st = timer().lock().unwrap_or_else(|p| p.into_inner());
+            if !st.running || TIMER_GENERATION.load(Ordering::SeqCst) != generation {
+                return;
+            }
             st.running = false;
             st.ends_at = 0;
             st.action.clone()
         };
         match act.as_str() {
             "shutdown" => {
-                let _ = std::process::Command::new("shutdown").args(["/s", "/t", "5"]).spawn();
+                let _ = std::process::Command::new("shutdown")
+                    .args(["/s", "/t", "5"])
+                    .spawn();
             }
             "restart" => {
-                let _ = std::process::Command::new("shutdown").args(["/r", "/t", "5"]).spawn();
+                let _ = std::process::Command::new("shutdown")
+                    .args(["/r", "/t", "5"])
+                    .spawn();
             }
             "sleep" => {
                 use windows_sys::Win32::System::Power::SetSuspendState;
@@ -535,6 +567,7 @@ pub async fn gametimer_start(app: tauri::AppHandle, minutes: u32, action: String
 
 #[tauri::command]
 pub async fn gametimer_cancel() -> Result<TimerState, String> {
+    TIMER_GENERATION.fetch_add(1, Ordering::SeqCst);
     let mut st = timer().lock().unwrap_or_else(|p| p.into_inner());
     st.running = false;
     st.ends_at = 0;
@@ -565,7 +598,10 @@ pub struct EnvView {
 #[tauri::command]
 pub async fn env_view(app: tauri::AppHandle) -> Result<EnvView, String> {
     let rows = crate::game_env::tweak_summary(app).await?;
-    let items: Vec<EnvItem> = rows.into_iter().map(|(id, name, applied)| EnvItem { id, name, applied }).collect();
+    let items: Vec<EnvItem> = rows
+        .into_iter()
+        .map(|(id, name, applied)| EnvItem { id, name, applied })
+        .collect();
     let applied_count = items.iter().filter(|i| i.applied).count();
     Ok(EnvView {
         items,
@@ -631,7 +667,11 @@ fn is_sep(c: char) -> bool {
 /// 贴路径、写白名单、整理清单用的纯文本换算，全部本地完成
 #[tauri::command]
 pub async fn text_tool(op: String, text: String) -> Result<String, String> {
-    let lines: Vec<&str> = text.lines().map(|l| l.trim()).filter(|l| !l.is_empty()).collect();
+    let lines: Vec<&str> = text
+        .lines()
+        .map(|l| l.trim())
+        .filter(|l| !l.is_empty())
+        .collect();
     let out: String = match op.as_str() {
         "to_slash" => text.replace('\\', "/"),
         "to_backslash" => text.replace('/', "\\"),

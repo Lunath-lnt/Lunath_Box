@@ -1,12 +1,12 @@
+use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Command;
 use winreg::enums::*;
-use winreg::RegKey;
 use winreg::types::FromRegValue;
-use base64::Engine as _;
+use winreg::RegKey;
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 
@@ -109,9 +109,12 @@ pub fn resolve_shortcut_target(lnk_path: &str) -> Option<String> {
     if bytes.len() < offset + 4 {
         return None;
     }
-    let link_info_size =
-        u32::from_le_bytes([bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]])
-            as usize;
+    let link_info_size = u32::from_le_bytes([
+        bytes[offset],
+        bytes[offset + 1],
+        bytes[offset + 2],
+        bytes[offset + 3],
+    ]) as usize;
     if bytes.len() < offset + link_info_size {
         return None;
     }
@@ -283,8 +286,8 @@ fn draw_hicon_png(hicon: *mut std::ffi::c_void, size: i32) -> Option<Vec<u8>> {
     #[cfg(target_os = "windows")]
     {
         use windows_sys::Win32::Graphics::Gdi::{
-            BITMAPINFO, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject,
-            SelectObject, ReleaseDC, GetDC,
+            CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GetDC, ReleaseDC,
+            SelectObject, BITMAPINFO,
         };
         use windows_sys::Win32::UI::WindowsAndMessaging::DrawIconEx;
 
@@ -318,7 +321,15 @@ fn draw_hicon_png(hicon: *mut std::ffi::c_void, size: i32) -> Option<Vec<u8>> {
 
             let old = SelectObject(hdc, hbmp);
             DrawIconEx(
-                hdc, 0, 0, hicon, size, size, 0, std::ptr::null_mut(), 0x0003, // DI_NORMAL
+                hdc,
+                0,
+                0,
+                hicon,
+                size,
+                size,
+                0,
+                std::ptr::null_mut(),
+                0x0003, // DI_NORMAL
             );
 
             // 位图为 BGRA，转为 RGBA
@@ -328,7 +339,7 @@ fn draw_hicon_png(hicon: *mut std::ffi::c_void, size: i32) -> Option<Vec<u8>> {
             for i in 0..(size * size) as usize {
                 rgba.push(src[i * 4 + 2]); // R
                 rgba.push(src[i * 4 + 1]); // G
-                rgba.push(src[i * 4]);     // B
+                rgba.push(src[i * 4]); // B
                 rgba.push(src[i * 4 + 3]); // A
             }
 
@@ -428,8 +439,8 @@ unsafe fn icon_from_system_image_list(
     want_size: i32,
 ) -> Option<(*mut std::ffi::c_void, i32)> {
     use windows_sys::Win32::UI::Shell::{
-        SHGetFileInfoW, SHGetImageList, SHGFI_SYSICONINDEX, SHIL_EXTRALARGE, SHIL_JUMBO,
-        SHFILEINFOW,
+        SHGetFileInfoW, SHGetImageList, SHFILEINFOW, SHGFI_SYSICONINDEX, SHIL_EXTRALARGE,
+        SHIL_JUMBO,
     };
 
     // SHGFI_SYSICONINDEX 不取图标，只把文件在系统图像列表里的下标回填到 sfi.iIcon
@@ -489,10 +500,7 @@ fn extract_icon_data_uri_at_size(file_path: &str, size: i32, icon_index: i32) ->
         use windows_sys::Win32::UI::WindowsAndMessaging::DestroyIcon;
 
         unsafe {
-            let wide: Vec<u16> = file_path
-                .encode_utf16()
-                .chain(std::iter::once(0))
-                .collect();
+            let wide: Vec<u16> = file_path.encode_utf16().chain(std::iter::once(0)).collect();
 
             // 优先按指定尺寸提取高清图标（Windows 会从 EXE 资源中取最大可用尺寸），
             // 前端在 32px 框内缩小显示，在高 DPI 屏上也不会发糊。
@@ -624,38 +632,120 @@ pub async fn scan_startup_items() -> Result<Vec<StartupItem>, String> {
     let hkcu = || RegKey::predef(HKEY_CURRENT_USER);
 
     // 正常启动项
-    scan_registry_key(hklm(), r"Software\Microsoft\Windows\CurrentVersion\Run", "HKLM:Run", &mut items, false);
-    scan_registry_key(hklm(), r"Software\Microsoft\Windows\CurrentVersion\RunOnce", "HKLM:RunOnce", &mut items, false);
+    scan_registry_key(
+        hklm(),
+        r"Software\Microsoft\Windows\CurrentVersion\Run",
+        "HKLM:Run",
+        &mut items,
+        false,
+    );
+    scan_registry_key(
+        hklm(),
+        r"Software\Microsoft\Windows\CurrentVersion\RunOnce",
+        "HKLM:RunOnce",
+        &mut items,
+        false,
+    );
 
     #[cfg(target_pointer_width = "64")]
     {
-        scan_registry_key(hklm(), r"Software\Wow6432Node\Microsoft\Windows\CurrentVersion\Run", "HKLM:Run (WOW64)", &mut items, false);
-        scan_registry_key(hklm(), r"Software\Wow6432Node\Microsoft\Windows\CurrentVersion\RunOnce", "HKLM:RunOnce (WOW64)", &mut items, false);
+        scan_registry_key(
+            hklm(),
+            r"Software\Wow6432Node\Microsoft\Windows\CurrentVersion\Run",
+            "HKLM:Run (WOW64)",
+            &mut items,
+            false,
+        );
+        scan_registry_key(
+            hklm(),
+            r"Software\Wow6432Node\Microsoft\Windows\CurrentVersion\RunOnce",
+            "HKLM:RunOnce (WOW64)",
+            &mut items,
+            false,
+        );
     }
 
-    scan_registry_key(hkcu(), r"Software\Microsoft\Windows\CurrentVersion\Run", "HKCU:Run", &mut items, false);
-    scan_registry_key(hkcu(), r"Software\Microsoft\Windows\CurrentVersion\RunOnce", "HKCU:RunOnce", &mut items, false);
+    scan_registry_key(
+        hkcu(),
+        r"Software\Microsoft\Windows\CurrentVersion\Run",
+        "HKCU:Run",
+        &mut items,
+        false,
+    );
+    scan_registry_key(
+        hkcu(),
+        r"Software\Microsoft\Windows\CurrentVersion\RunOnce",
+        "HKCU:RunOnce",
+        &mut items,
+        false,
+    );
 
     // 已禁用的启动项（可恢复）
-    scan_registry_key(hklm(), r"Software\Microsoft\Windows\CurrentVersion\RunDisabled", "HKLM:RunDisabled", &mut items, true);
-    scan_registry_key(hklm(), r"Software\Microsoft\Windows\CurrentVersion\RunOnceDisabled", "HKLM:RunOnceDisabled", &mut items, true);
+    scan_registry_key(
+        hklm(),
+        r"Software\Microsoft\Windows\CurrentVersion\RunDisabled",
+        "HKLM:RunDisabled",
+        &mut items,
+        true,
+    );
+    scan_registry_key(
+        hklm(),
+        r"Software\Microsoft\Windows\CurrentVersion\RunOnceDisabled",
+        "HKLM:RunOnceDisabled",
+        &mut items,
+        true,
+    );
 
     #[cfg(target_pointer_width = "64")]
     {
-        scan_registry_key(hklm(), r"Software\Wow6432Node\Microsoft\Windows\CurrentVersion\RunDisabled", "HKLM:RunDisabled (WOW64)", &mut items, true);
-        scan_registry_key(hklm(), r"Software\Wow6432Node\Microsoft\Windows\CurrentVersion\RunOnceDisabled", "HKLM:RunOnceDisabled (WOW64)", &mut items, true);
+        scan_registry_key(
+            hklm(),
+            r"Software\Wow6432Node\Microsoft\Windows\CurrentVersion\RunDisabled",
+            "HKLM:RunDisabled (WOW64)",
+            &mut items,
+            true,
+        );
+        scan_registry_key(
+            hklm(),
+            r"Software\Wow6432Node\Microsoft\Windows\CurrentVersion\RunOnceDisabled",
+            "HKLM:RunOnceDisabled (WOW64)",
+            &mut items,
+            true,
+        );
     }
 
-    scan_registry_key(hkcu(), r"Software\Microsoft\Windows\CurrentVersion\RunDisabled", "HKCU:RunDisabled", &mut items, true);
-    scan_registry_key(hkcu(), r"Software\Microsoft\Windows\CurrentVersion\RunOnceDisabled", "HKCU:RunOnceDisabled", &mut items, true);
+    scan_registry_key(
+        hkcu(),
+        r"Software\Microsoft\Windows\CurrentVersion\RunDisabled",
+        "HKCU:RunDisabled",
+        &mut items,
+        true,
+    );
+    scan_registry_key(
+        hkcu(),
+        r"Software\Microsoft\Windows\CurrentVersion\RunOnceDisabled",
+        "HKCU:RunOnceDisabled",
+        &mut items,
+        true,
+    );
 
     if let Some(user_folder) = get_user_startup_folder() {
         scan_startup_folder(user_folder.clone(), "CUStartupFolder", &mut items, false);
-        scan_startup_folder(user_folder.join("Disabled"), "CUStartupFolderDisabled", &mut items, true);
+        scan_startup_folder(
+            user_folder.join("Disabled"),
+            "CUStartupFolderDisabled",
+            &mut items,
+            true,
+        );
     }
     if let Some(common_folder) = get_common_startup_folder() {
         scan_startup_folder(common_folder.clone(), "LMStartupFolder", &mut items, false);
-        scan_startup_folder(common_folder.join("Disabled"), "LMStartupFolderDisabled", &mut items, true);
+        scan_startup_folder(
+            common_folder.join("Disabled"),
+            "LMStartupFolderDisabled",
+            &mut items,
+            true,
+        );
     }
 
     Ok(items)
@@ -665,8 +755,14 @@ pub async fn scan_startup_items() -> Result<Vec<StartupItem>, String> {
 #[tauri::command]
 pub async fn disable_startup_item(item: StartupItem) -> Result<bool, String> {
     if item.item_type == "Registry" {
-        let value_name = item.reg_value_name.as_ref().ok_or("Missing registry value name")?;
-        let reg_key_path = item.reg_key_path.as_ref().ok_or("Missing registry key path")?;
+        let value_name = item
+            .reg_value_name
+            .as_ref()
+            .ok_or("Missing registry value name")?;
+        let reg_key_path = item
+            .reg_key_path
+            .as_ref()
+            .ok_or("Missing registry key path")?;
 
         let root = resolve_registry_root(&item.location_type);
         let disabled_path = registry_disabled_key_path(reg_key_path);
@@ -713,8 +809,14 @@ pub async fn disable_startup_item(item: StartupItem) -> Result<bool, String> {
 #[tauri::command]
 pub async fn enable_startup_item(item: StartupItem) -> Result<bool, String> {
     if item.item_type == "Registry" {
-        let value_name = item.reg_value_name.as_ref().ok_or("Missing registry value name")?;
-        let disabled_key_path = item.reg_key_path.as_ref().ok_or("Missing registry key path")?;
+        let value_name = item
+            .reg_value_name
+            .as_ref()
+            .ok_or("Missing registry value name")?;
+        let disabled_key_path = item
+            .reg_key_path
+            .as_ref()
+            .ok_or("Missing registry key path")?;
 
         let root = resolve_registry_root(&item.location_type);
         let enabled_key_path = registry_enabled_key_path(disabled_key_path);
@@ -760,7 +862,11 @@ pub async fn enable_startup_item(item: StartupItem) -> Result<bool, String> {
 }
 
 #[tauri::command]
-pub async fn locate_startup_file(file_location: String, item_type: String, raw_registry_value: Option<String>) -> Result<(), String> {
+pub async fn locate_startup_file(
+    file_location: String,
+    item_type: String,
+    raw_registry_value: Option<String>,
+) -> Result<(), String> {
     let path = if item_type == "Registry" {
         let raw = raw_registry_value.as_deref().unwrap_or(&file_location);
         sanitize_path(&expand_env_vars(raw))
@@ -797,7 +903,10 @@ pub async fn locate_startup_file(file_location: String, item_type: String, raw_r
 }
 
 #[tauri::command]
-pub async fn find_startup_key_in_registry(reg_key_path: String, location_type: String) -> Result<(), String> {
+pub async fn find_startup_key_in_registry(
+    reg_key_path: String,
+    location_type: String,
+) -> Result<(), String> {
     let hive_prefix = if location_type.starts_with("HKLM") {
         r"HKEY_LOCAL_MACHINE"
     } else {

@@ -71,6 +71,7 @@
   "finish_item_shortcuts": "Start menu shortcut created",
   "finish_item_uninstall": "Uninstall entry registered",
   "finish_no_desktop": "As requested, no desktop shortcut was created.",
+  "finish_extension_guide": "Browser extension guide (with screenshots)",
   "finish_done": "Finish",
   "launch_now": "Launch now",
   "theme_toggle": "Toggle light / dark",

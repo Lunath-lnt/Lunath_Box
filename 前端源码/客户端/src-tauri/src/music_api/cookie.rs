@@ -1,12 +1,13 @@
-use std::sync::Arc;
 use std::collections::HashMap;
+use std::sync::Arc;
 use tauri::AppHandle;
 use tauri_plugin_store::StoreExt;
 
 const STORE_FILE: &str = "music-cookies.json";
 
 fn get_store(app: &AppHandle) -> Result<Arc<tauri_plugin_store::Store<tauri::Wry>>, String> {
-    app.store(STORE_FILE).map_err(|e| format!("Failed to load cookie store: {e}"))
+    app.store(STORE_FILE)
+        .map_err(|e| format!("Failed to load cookie store: {e}"))
 }
 
 /// 保存平台 Cookie。
@@ -27,7 +28,9 @@ pub fn save_cookie(app: &AppHandle, provider: &str, cookie: &str) -> Result<(), 
 fn save_cookie_inner(app: &AppHandle, provider: &str, cookie: &str) -> Result<(), String> {
     let store = get_store(app)?;
     store.set(format!("cookie_{provider}"), cookie);
-    store.save().map_err(|e| format!("Failed to save cookie: {e}"))
+    store
+        .save()
+        .map_err(|e| format!("Failed to save cookie: {e}"))
 }
 
 pub fn load_cookie(app: &AppHandle, provider: &str) -> Result<String, String> {
@@ -42,7 +45,9 @@ pub fn clear_cookie(app: &AppHandle, provider: &str) -> Result<(), String> {
     let store = get_store(app)?;
     store.delete(format!("cookie_{provider}"));
     store.delete(format!("uid_{provider}"));
-    store.save().map_err(|e| format!("Failed to clear cookie: {e}"))
+    store
+        .save()
+        .map_err(|e| format!("Failed to clear cookie: {e}"))
 }
 
 /// 保存平台用户 id (咪咕 listen 接口需要 uid 请求头)
@@ -96,13 +101,21 @@ pub fn netease_cookie_has_login(cookie: &str) -> bool {
 /// 提取 QQ 音乐 uin (对照 Mineradio qqCookieUin)
 pub fn qq_extract_uin(cookie: &str) -> String {
     let obj = parse_cookie_string(cookie);
-    let login_type = obj.get("login_type").map(|v| v.trim().parse::<i32>().unwrap_or(0)).unwrap_or(0);
+    let login_type = obj
+        .get("login_type")
+        .map(|v| v.trim().parse::<i32>().unwrap_or(0))
+        .unwrap_or(0);
     let raw = if login_type == 2 {
         // 微信登录: 优先 wxuin
-        obj.get("wxuin").or_else(|| obj.get("uin")).or_else(|| obj.get("p_uin"))
+        obj.get("wxuin")
+            .or_else(|| obj.get("uin"))
+            .or_else(|| obj.get("p_uin"))
     } else {
         // QQ 登录
-        obj.get("uin").or_else(|| obj.get("qqmusic_uin")).or_else(|| obj.get("wxuin")).or_else(|| obj.get("p_uin"))
+        obj.get("uin")
+            .or_else(|| obj.get("qqmusic_uin"))
+            .or_else(|| obj.get("wxuin"))
+            .or_else(|| obj.get("p_uin"))
     };
     raw.map(|v| v.replace(|c: char| !c.is_ascii_digit(), ""))
         .unwrap_or_default()

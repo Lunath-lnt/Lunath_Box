@@ -1,14 +1,15 @@
 use mslnk::ShellLink;
 use serde::Serialize;
-use tauri::Emitter;
 use std::fs;
+use std::io::{BufWriter, Read, Write};
+#[cfg(target_os = "windows")]
+use std::os::windows::ffi::OsStrExt;
+#[cfg(target_os = "windows")]
+use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
-#[cfg(target_os = "windows")]
-use std::os::windows::process::CommandExt;
-#[cfg(target_os = "windows")]
-use std::os::windows::ffi::OsStrExt;
+use tauri::Emitter;
 use winreg::enums::*;
 use winreg::RegKey;
 
@@ -102,12 +103,24 @@ fn base64_encode(data: &[u8]) -> String {
     const CHARS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity((data.len() + 2) / 3 * 4);
     for chunk in data.chunks(3) {
-        let b = [chunk[0] as u32, *chunk.get(1).unwrap_or(&0) as u32, *chunk.get(2).unwrap_or(&0) as u32];
+        let b = [
+            chunk[0] as u32,
+            *chunk.get(1).unwrap_or(&0) as u32,
+            *chunk.get(2).unwrap_or(&0) as u32,
+        ];
         let n = (b[0] << 16) | (b[1] << 8) | b[2];
         out.push(CHARS[((n >> 18) & 0x3F) as usize] as char);
         out.push(CHARS[((n >> 12) & 0x3F) as usize] as char);
-        out.push(if chunk.len() > 1 { CHARS[((n >> 6) & 0x3F) as usize] } else { b'=' } as char);
-        out.push(if chunk.len() > 2 { CHARS[(n & 0x3F) as usize] } else { b'=' } as char);
+        out.push(if chunk.len() > 1 {
+            CHARS[((n >> 6) & 0x3F) as usize]
+        } else {
+            b'='
+        } as char);
+        out.push(if chunk.len() > 2 {
+            CHARS[(n & 0x3F) as usize]
+        } else {
+            b'='
+        } as char);
     }
     out
 }
@@ -187,8 +200,8 @@ pub fn get_default_install_path() -> String {
         return existing_path;
     }
     // 全新安装：默认 Program Files\LunathBox
-    let program_files = std::env::var("ProgramFiles")
-        .unwrap_or_else(|_| "C:\\Program Files".to_string());
+    let program_files =
+        std::env::var("ProgramFiles").unwrap_or_else(|_| "C:\\Program Files".to_string());
     Path::new(&program_files)
         .join("LunathBox")
         .display()
@@ -204,8 +217,7 @@ pub fn schedule_installer_cleanup() -> Result<(), String> {
         return Ok(());
     }
 
-    let exe_path = std::env::current_exe()
-        .map_err(|e| format!("无法获取安装程序路径: {}", e))?;
+    let exe_path = std::env::current_exe().map_err(|e| format!("无法获取安装程序路径: {}", e))?;
 
     let temp_dir = safe_temp_dir();
     let _ = std::fs::create_dir_all(&temp_dir);
@@ -227,16 +239,17 @@ pub fn schedule_installer_cleanup() -> Result<(), String> {
         exe_str.replace('\'', "''") // 转义 PowerShell 单引号
     );
 
-    fs::write(&script_path, ps_script)
-        .map_err(|e| format!("无法创建清理脚本: {}", e))?;
+    fs::write(&script_path, ps_script).map_err(|e| format!("无法创建清理脚本: {}", e))?;
 
     // 完全隐藏启动：PowerShell + WindowStyle Hidden + NoProfile + Bypass 执行策略
     Command::new("powershell.exe")
         .args([
             "-NoProfile",
             "-NonInteractive",
-            "-WindowStyle", "Hidden",
-            "-ExecutionPolicy", "Bypass",
+            "-WindowStyle",
+            "Hidden",
+            "-ExecutionPolicy",
+            "Bypass",
             "-File",
             script_path.to_str().unwrap(),
         ])
@@ -262,12 +275,13 @@ pub fn get_app_version() -> String {
 #[tauri::command]
 pub fn get_resource_files() -> Result<Vec<FileEntry>, String> {
     let cursor = std::io::Cursor::new(PAYLOAD_ZIP);
-    let mut archive =
-        zip::ZipArchive::new(cursor).map_err(|e| format!("无法读取安装包: {}", e))?;
+    let mut archive = zip::ZipArchive::new(cursor).map_err(|e| format!("无法读取安装包: {}", e))?;
 
     let mut files = Vec::new();
     for i in 0..archive.len() {
-        let file = archive.by_index(i).map_err(|e| format!("读取文件失败: {}", e))?;
+        let file = archive
+            .by_index(i)
+            .map_err(|e| format!("读取文件失败: {}", e))?;
         if !file.name().ends_with('/') {
             files.push(FileEntry {
                 relative_path: file.name().to_string(),
@@ -340,14 +354,12 @@ async fn install_core(
     cleanup_legacy_duplicate_installs(&target);
 
     // Create target directory
-    fs::create_dir_all(&target)
-        .map_err(|e| format!("无法创建目标目录: {}", e))?;
+    fs::create_dir_all(&target).map_err(|e| format!("无法创建目标目录: {}", e))?;
 
     // Extract payload ZIP to target directory
     extract_payload(app, &target)?;
 
     // 14：随包分发浏览器扩展并写入外部安装注册表（装完即可在浏览器直接启用）
-    register_browser_extension(&target);
 
     // Register uninstaller first (before shortcuts, so registry is always written)
     register_uninstall(&target_dir, env!("NEXBOX_APP_VERSION"))
@@ -376,10 +388,34 @@ async fn install_core(
 pub fn cancel_install(target_dir: String) -> Result<(), String> {
     let path = Path::new(&target_dir);
     if path.exists() {
-        fs::remove_dir_all(path)
-            .map_err(|e| format!("无法清理安装目录: {}", e))?;
+        fs::remove_dir_all(path).map_err(|e| format!("无法清理安装目录: {}", e))?;
     }
     Ok(())
+}
+
+/// 安装完成页的显眼教程入口：只打开随 payload 落地的本地图文页，
+/// 不启动浏览器内部页、不安装扩展、不读写浏览器注册表。
+#[tauri::command]
+pub fn open_extension_guide(target_dir: String) -> Result<(), String> {
+    let guide = Path::new(&target_dir)
+        .join("浏览器扩展安装教程")
+        .join("图文教程.html");
+    if !guide.is_file() {
+        return Err(format!("安装包缺少浏览器扩展教程: {}", guide.display()));
+    }
+    #[cfg(target_os = "windows")]
+    {
+        Command::new("explorer.exe")
+            .arg(&guide)
+            .spawn()
+            .map_err(|e| format!("无法打开浏览器扩展教程: {}", e))?;
+        Ok(())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = guide;
+        Err("仅支持 Windows".into())
+    }
 }
 
 #[tauri::command]
@@ -396,58 +432,11 @@ pub fn launch_installed_app(target_dir: String) -> Result<(), String> {
     Ok(())
 }
 
-// === 浏览器扩展注册（14：随包分发） ===
-
-/// 扩展固定 ID（与扩展 manifest key 一致）
-const EXTENSION_ID: &str = "edmkffcbijnhfjanpnnpifdgfkfgbini";
-/// 随包分发的扩展版本
-const EXTENSION_VERSION: &str = "1.2.1";
-
-/// 把载荷里的 CRX 注册进 Edge/Chrome/Brave/Vivaldi 的外部安装表。
-/// 全部写 HKCU（无需管理员额外提权，安装器本身已是 highest），
-/// 浏览器重启后即可看到扩展；CRX 不存在时静默跳过（非致命）。
-fn register_browser_extension(target_dir: &Path) {
-    let crx = target_dir.join("resources").join("extension").join("LunathBox-Extension.crx");
-    if !crx.exists() {
-        eprintln!("[extension] CRX 不在载荷内，跳过浏览器注册（非致命）");
-        return;
-    }
-    let path_str = crx.to_string_lossy().to_string();
-    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    let browsers = [
-        "Software\\Policies\\Microsoft\\Edge",
-        "Software\\Policies\\Google\\Chrome",
-        "Software\\Policies\\BraveSoftware\\Brave",
-        "Software\\Policies\\Vivaldi",
-    ];
-    let ext_keys = [
-        "Software\\Microsoft\\Edge\\Extensions",
-        "Software\\Google\\Chrome\\Extensions",
-        "Software\\BraveSoftware\\Brave\\Extensions",
-        "Software\\Vivaldi\\Extensions",
-    ];
-    for b in browsers {
-        let allow_path = format!("{}\\ExtensionInstallAllowlist", b);
-        if let Ok(key) = hkcu.create_subkey(&allow_path) {
-            let _ = key.0.set_value("1", &EXTENSION_ID);
-        }
-    }
-    for e in ext_keys {
-        let ext_path = format!("{}\\{}", e, EXTENSION_ID);
-        if let Ok(key) = hkcu.create_subkey(&ext_path) {
-            let _ = key.0.set_value("path", &path_str);
-            let _ = key.0.set_value("version", &EXTENSION_VERSION);
-        }
-    }
-    eprintln!("[extension] 已注册外部安装（Edge/Chrome/Brave/Vivaldi）");
-}
-
 // === Payload extraction ===
 
 fn extract_payload(app: Option<&tauri::AppHandle>, target_dir: &Path) -> Result<(), String> {
     let cursor = std::io::Cursor::new(PAYLOAD_ZIP);
-    let mut archive =
-        zip::ZipArchive::new(cursor).map_err(|e| format!("无法读取安装包: {}", e))?;
+    let mut archive = zip::ZipArchive::new(cursor).map_err(|e| format!("无法读取安装包: {}", e))?;
 
     let total = archive.len();
     for i in 0..total {
@@ -466,9 +455,23 @@ fn extract_payload(app: Option<&tauri::AppHandle>, target_dir: &Path) -> Result<
                 fs::create_dir_all(parent)
                     .map_err(|e| format!("无法创建目录 {}: {}", parent.display(), e))?;
             }
-            let mut outfile = fs::File::create(&outpath)
+            let outfile = fs::File::create(&outpath)
                 .map_err(|e| format!("无法创建文件 {}: {}", outpath.display(), e))?;
-            std::io::copy(&mut file, &mut outfile)
+            let mut writer = BufWriter::with_capacity(1024 * 1024, outfile);
+            let mut buffer = vec![0u8; 1024 * 1024];
+            loop {
+                let read = file
+                    .read(&mut buffer)
+                    .map_err(|e| format!("无法读取安装包条目 {}: {}", outpath.display(), e))?;
+                if read == 0 {
+                    break;
+                }
+                writer
+                    .write_all(&buffer[..read])
+                    .map_err(|e| format!("无法写入文件 {}: {}", outpath.display(), e))?;
+            }
+            writer
+                .flush()
                 .map_err(|e| format!("无法写入文件 {}: {}", outpath.display(), e))?;
         }
 
@@ -486,14 +489,13 @@ fn extract_payload(app: Option<&tauri::AppHandle>, target_dir: &Path) -> Result<
 // === Shortcut creation via native Windows IShellLink API ===
 
 fn create_lnk_shortcut(name: &str, target_exe: &Path, location: &str) -> Result<(), String> {
-    let folder = get_special_folder_path(location)
-        .ok_or_else(|| "无法获取系统目录路径".to_string())?;
+    let folder =
+        get_special_folder_path(location).ok_or_else(|| "无法获取系统目录路径".to_string())?;
 
     let shortcut_path = Path::new(&folder).join(format!("{}.lnk", name));
     let workdir = target_exe.parent().unwrap_or(Path::new(""));
 
-    let mut sl = ShellLink::new(target_exe)
-        .map_err(|e| format!("创建快捷方式失败: {}", e))?;
+    let mut sl = ShellLink::new(target_exe).map_err(|e| format!("创建快捷方式失败: {}", e))?;
     sl.set_working_dir(Some(workdir.to_string_lossy().to_string()));
     sl.create_lnk(&shortcut_path)
         .map_err(|e| format!("保存快捷方式失败: {}", e))?;
@@ -540,7 +542,11 @@ fn get_folder_path_csidl(csidl_code: i32) -> Option<String> {
         );
         if result == 0 {
             let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
-            return Some(std::ffi::OsString::from_wide(&buf[..len]).to_string_lossy().to_string());
+            return Some(
+                std::ffi::OsString::from_wide(&buf[..len])
+                    .to_string_lossy()
+                    .to_string(),
+            );
         }
     }
     None
@@ -552,9 +558,13 @@ fn get_folder_path_csidl(csidl_code: i32) -> Option<String> {
 fn cleanup_legacy_files(target: &Path) {
     let mut stale: Vec<PathBuf> = vec![target.join("NexBoxMonitor.exe")];
     stale.extend(
-        ["NexBoxMonitor.exe", "NexBoxMonitor.exe.config", "NexBoxMonitor.pdb"]
-            .iter()
-            .map(|n| target.join("monitor").join(n)),
+        [
+            "NexBoxMonitor.exe",
+            "NexBoxMonitor.exe.config",
+            "NexBoxMonitor.pdb",
+        ]
+        .iter()
+        .map(|n| target.join("monitor").join(n)),
     );
     for path in stale {
         if path.is_file() {
@@ -621,8 +631,11 @@ fn register_uninstall(install_dir: &str, version: &str) -> Result<(), String> {
         .map_err(|e| format!("写入注册表失败: {}", e))?;
     // 统计失败（返回 0）时退回原来的保守值，别让"设置 → 应用"里显示 0 KB。
     let size_kb = (dir_size_bytes(Path::new(install_dir)) / 1024) as u32;
-    key.set_value("EstimatedSize", &if size_kb > 0 { size_kb } else { 250_000u32 })
-        .map_err(|e| format!("写入注册表失败: {}", e))?;
+    key.set_value(
+        "EstimatedSize",
+        &if size_kb > 0 { size_kb } else { 250_000u32 },
+    )
+    .map_err(|e| format!("写入注册表失败: {}", e))?;
     // 官网入口统一走 lunath.top（加密连接）。
     // 这里与全仓其余 31 处保持一致，避免"应用和功能"里点链接 404。
     key.set_value("URLInfoAbout", &"https://lunath.top:8445/")
@@ -672,9 +685,7 @@ fn cleanup_old_innosetup_registry() {
                 .filter_map(|k| k.ok())
                 .filter(|k| k.ends_with("_is1"))
                 .filter(|key_name| {
-                    if let Ok(subkey) =
-                        uninstall_key.open_subkey_with_flags(key_name, KEY_READ)
-                    {
+                    if let Ok(subkey) = uninstall_key.open_subkey_with_flags(key_name, KEY_READ) {
                         if let Ok(name) = subkey.get_value::<String, _>("DisplayName") {
                             return name.contains("Lunath Box")
                                 || name.to_lowercase().contains("lunathbox");

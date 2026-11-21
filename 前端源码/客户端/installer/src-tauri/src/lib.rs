@@ -42,9 +42,48 @@ pub fn detect_silent_install() -> Option<i32> {
     }
 }
 
+fn prepare_webview_data_dir() -> Result<std::path::PathBuf, String> {
+    let dir_name = format!("LunathBox-Installer-WebView-{}", std::process::id());
+    let primary = std::env::temp_dir().join(&dir_name);
+    if std::fs::create_dir_all(&primary).is_ok() {
+        return Ok(primary);
+    }
+
+    let fallback = std::env::current_exe()
+        .map_err(|e| e.to_string())?
+        .parent()
+        .ok_or_else(|| "installer has no parent directory".to_string())?
+        .join(format!(".LunathBox-WebView-{}", std::process::id()));
+    std::fs::create_dir_all(&fallback).map_err(|e| e.to_string())?;
+    Ok(fallback)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let data_dir = prepare_webview_data_dir().expect("failed to prepare WebView2 data directory");
+    let setup_data_dir = data_dir.clone();
+    let app = tauri::Builder::default()
+        .setup(move |app| {
+            let window = tauri::WebviewWindowBuilder::new(
+                app,
+                "main",
+                tauri::WebviewUrl::App("index.html".into()),
+            )
+            .title("Lunath Box 安装程序")
+            .inner_size(720.0, 450.0)
+            .min_inner_size(720.0, 450.0)
+            .max_inner_size(720.0, 450.0)
+            .resizable(false)
+            .center()
+            .decorations(false)
+            .visible(true)
+            .data_directory(setup_data_dir.clone())
+            .build()
+            .map_err(|e| e.to_string())?;
+            window.show().map_err(|e| e.to_string())?;
+            window.set_focus().map_err(|e| e.to_string())?;
+            Ok(())
+        })
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
         .invoke_handler(tauri::generate_handler![
@@ -56,9 +95,12 @@ pub fn run() {
             install,
             cancel_install,
             launch_installed_app,
+            open_extension_guide,
             get_app_version,
             schedule_installer_cleanup,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+    app.run(|_app_handle, _event| {});
+    let _ = std::fs::remove_dir_all(data_dir);
 }

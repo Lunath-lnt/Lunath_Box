@@ -25,7 +25,10 @@ pub async fn optimize_ace_processes() -> Result<AceOptimizeResult, String> {
     for process in system.processes().values() {
         let name = process.name().to_string();
         let name_lower = name.to_lowercase();
-        if ACE_PROCESS_NAMES.iter().any(|n| n.to_lowercase() == name_lower) {
+        if ACE_PROCESS_NAMES
+            .iter()
+            .any(|n| n.to_lowercase() == name_lower)
+        {
             let pid = process.pid().as_u32();
             let priority_ok = set_process_low_priority(pid);
             let affinity_ok = set_process_affinity(pid, 1);
@@ -76,7 +79,10 @@ pub async fn set_ace_efficiency_mode() -> Result<AceEfficiencyResult, String> {
     for process in system.processes().values() {
         let name = process.name().to_string();
         let name_lower = name.to_lowercase();
-        if ACE_PROCESS_NAMES.iter().any(|n| n.to_lowercase() == name_lower) {
+        if ACE_PROCESS_NAMES
+            .iter()
+            .any(|n| n.to_lowercase() == name_lower)
+        {
             found += 1;
             if enable_process_efficiency_mode(process.pid().as_u32()) {
                 count += 1;
@@ -91,4 +97,3 @@ pub async fn set_ace_efficiency_mode() -> Result<AceEfficiencyResult, String> {
         found_count: found,
     })
 }
-

@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use thiserror::Error;
 use sysinfo::System;
+use thiserror::Error;
 
 use crate::wmi_query;
 
@@ -174,8 +174,6 @@ pub struct HardwareInfo {
     pub monitor: Vec<MonitorInfo>,
 }
 
-
-
 /// Check if a monitor name is a generic/placeholder (any language variant)
 fn is_generic_monitor_name(name: &str) -> bool {
     let lower = name.to_lowercase();
@@ -206,14 +204,21 @@ fn extract_pnpid(pnp_device_id: &str) -> Option<String> {
 /// PNP ID，用于在回退枚举路径中按设备 ID 匹配 EDID 型号。
 #[cfg(target_os = "windows")]
 fn get_pnpid_for_device(device_name: &str) -> Option<String> {
-    use windows_sys::Win32::Graphics::Gdi::{EnumDisplayDevicesW, DISPLAY_DEVICEW};
     use std::mem;
-    let device_name_wide: Vec<u16> = device_name.encode_utf16().chain(std::iter::once(0)).collect();
+    use windows_sys::Win32::Graphics::Gdi::{EnumDisplayDevicesW, DISPLAY_DEVICEW};
+    let device_name_wide: Vec<u16> = device_name
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
     let mut disp_device: DISPLAY_DEVICEW = unsafe { mem::zeroed() };
     disp_device.cb = std::mem::size_of::<DISPLAY_DEVICEW>() as u32;
     if unsafe { EnumDisplayDevicesW(device_name_wide.as_ptr(), 0, &mut disp_device, 0) } != 0 {
         let device_id = String::from_utf16_lossy(
-            &disp_device.DeviceID[..disp_device.DeviceID.iter().position(|&c| c == 0).unwrap_or(disp_device.DeviceID.len())],
+            &disp_device.DeviceID[..disp_device
+                .DeviceID
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(disp_device.DeviceID.len())],
         );
         return extract_pnpid(&device_id);
     }
@@ -223,7 +228,9 @@ fn get_pnpid_for_device(device_name: &str) -> Option<String> {
 /// 当 WMI 查询不到显示器时，使用 EnumDisplaySettingsW 枚举显示器作为回退。
 /// 注：Win32_DesktopMonitor 在现代 Windows 上已废弃，经常返回空。
 fn fallback_enumerate_monitors() -> Vec<MonitorInfo> {
-    use windows_sys::Win32::Graphics::Gdi::{EnumDisplaySettingsW, DEVMODEW, ENUM_CURRENT_SETTINGS};
+    use windows_sys::Win32::Graphics::Gdi::{
+        EnumDisplaySettingsW, DEVMODEW, ENUM_CURRENT_SETTINGS,
+    };
 
     // 按 PNP ID 匹配型号，避免按下标对齐时顺序颠倒导致型号错配。
     let edid_map = crate::display_cache::get_edid_monitor_names_by_pnpid();
@@ -269,10 +276,15 @@ fn fallback_enumerate_monitors() -> Vec<MonitorInfo> {
                 }
             }
         }
-        if !found { break; }
+        if !found {
+            break;
+        }
     }
 
-    log::info!("fallback_enumerate_monitors: 通过 EnumDisplaySettingsW 发现 {} 个显示器", monitors.len());
+    log::info!(
+        "fallback_enumerate_monitors: 通过 EnumDisplaySettingsW 发现 {} 个显示器",
+        monitors.len()
+    );
     monitors
 }
 
@@ -445,13 +457,21 @@ fn get_wmi_monitor_labels_by_pnpid() -> std::collections::HashMap<String, String
         }
     };
     for row in rows {
-        let instance = row.get("InstanceName").and_then(wmi_query::v_str).unwrap_or_default();
-        let Some(pnp_code) = extract_monitor_pnp_code(&instance) else { continue };
+        let instance = row
+            .get("InstanceName")
+            .and_then(wmi_query::v_str)
+            .unwrap_or_default();
+        let Some(pnp_code) = extract_monitor_pnp_code(&instance) else {
+            continue;
+        };
         if labels.contains_key(&pnp_code) {
             continue;
         }
 
-        let product = row.get("ProductName").map(decode_wmi_edid_text).unwrap_or_default();
+        let product = row
+            .get("ProductName")
+            .map(decode_wmi_edid_text)
+            .unwrap_or_default();
         if !product.is_empty() {
             labels.insert(pnp_code, product);
         }
@@ -468,7 +488,8 @@ fn build_edid_monitor_label(info: &crate::display_cache::EdidMonitorInfo) -> Str
 /// 从 EDID 物理尺寸（厘米）计算对角线英寸数
 fn edid_diagonal_inches(info: &crate::display_cache::EdidMonitorInfo) -> Option<f64> {
     if info.max_h_cm > 0 && info.max_v_cm > 0 {
-        let diagonal_cm = ((info.max_h_cm * info.max_h_cm + info.max_v_cm * info.max_v_cm) as f64).sqrt();
+        let diagonal_cm =
+            ((info.max_h_cm * info.max_h_cm + info.max_v_cm * info.max_v_cm) as f64).sqrt();
         Some(diagonal_cm / 2.54)
     } else {
         None
@@ -485,18 +506,32 @@ fn get_wmi_monitor_diagonal_by_pnpid() -> std::collections::HashMap<String, f64>
             Vec::new()
         }
         Err(e) => {
-            log::warn!("WmiMonitorBasicDisplayParams 查询失败: {}，将回退到注册表 EDID", e);
+            log::warn!(
+                "WmiMonitorBasicDisplayParams 查询失败: {}，将回退到注册表 EDID",
+                e
+            );
             Vec::new()
         }
     };
     for row in rows {
-        let instance = row.get("InstanceName").and_then(wmi_query::v_str).unwrap_or_default();
-        let Some(pnp_code) = extract_monitor_pnp_code(&instance) else { continue };
+        let instance = row
+            .get("InstanceName")
+            .and_then(wmi_query::v_str)
+            .unwrap_or_default();
+        let Some(pnp_code) = extract_monitor_pnp_code(&instance) else {
+            continue;
+        };
         if sizes.contains_key(&pnp_code) {
             continue;
         }
-        let w = row.get("MaxHorizontalImageSize").and_then(wmi_query::v_u32).unwrap_or(0);
-        let h = row.get("MaxVerticalImageSize").and_then(wmi_query::v_u32).unwrap_or(0);
+        let w = row
+            .get("MaxHorizontalImageSize")
+            .and_then(wmi_query::v_u32)
+            .unwrap_or(0);
+        let h = row
+            .get("MaxVerticalImageSize")
+            .and_then(wmi_query::v_u32)
+            .unwrap_or(0);
         if w > 0 && h > 0 {
             let diagonal_cm = ((w * w + h * h) as f64).sqrt();
             sizes.insert(pnp_code, diagonal_cm / 2.54);
@@ -564,7 +599,10 @@ fn get_active_display_infos() -> Vec<MonitorInfo> {
         }
 
         let adapter_name = utf16_buf_to_string(&adapter.DeviceName);
-        let name_wide: Vec<u16> = adapter_name.encode_utf16().chain(std::iter::once(0)).collect();
+        let name_wide: Vec<u16> = adapter_name
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
 
         // 当前分辨率 / 刷新率
         let mut dm: DEVMODEW = unsafe { mem::zeroed() };
@@ -693,14 +731,14 @@ pub(crate) struct GpuStaticInfo {
     video_memory_type: Option<String>,
 }
 
-
 /// 磁盘级静态硬件快照（v12.8.0 启动提速）。
 ///
 /// 冷启动时进程内缓存为空，全量 WMI 抓取约 1.2s 且被初始化锁串行化，
 /// 直接压在启动关键路径上。静态硬件信息在两次启动之间几乎不变，
 /// 落一份 JSON 快照，冷启动先加载快照（毫秒级）立即放行首屏，
 /// 后台再异步刷新真实 WMI 并回写。刷新失败不影响本次启动。
-static DISK_SNAPSHOT_LOADED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static DISK_SNAPSHOT_LOADED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 /// 后台刷新线程绕过快照直抓真实 WMI 的开关
 static SNAPSHOT_BYPASS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -748,7 +786,8 @@ pub fn spawn_background_hardware_refresh() {
                 Ok(info) => {
                     // get_static_hardware_info 内部已按 LHM 就绪策略写缓存并落盘；
                     // 若因 LHM 未就绪没写正式缓存，这里也强制落盘一份快照供下次冷启动。
-                    if crate::sensor::LHM_EVER_SUCCEEDED.load(std::sync::atomic::Ordering::Relaxed) {
+                    if crate::sensor::LHM_EVER_SUCCEEDED.load(std::sync::atomic::Ordering::Relaxed)
+                    {
                         // 已在正常路径落盘，无需重复
                     } else {
                         save_static_snapshot_to_disk(&info);
@@ -779,11 +818,16 @@ static CPU_SYSTEM: Mutex<Option<System>> = Mutex::new(None);
 
 fn detect_gpu_vendor(name: &str) -> GpuVendor {
     let name_lower = name.to_lowercase();
-    if name_lower.contains("nvidia") || name_lower.contains("geforce") || 
-       name_lower.contains("gtx") || name_lower.contains("rtx") {
+    if name_lower.contains("nvidia")
+        || name_lower.contains("geforce")
+        || name_lower.contains("gtx")
+        || name_lower.contains("rtx")
+    {
         GpuVendor::Nvidia
-    } else if name_lower.contains("amd") || name_lower.contains("radeon") || 
-              name_lower.contains("rx ") {
+    } else if name_lower.contains("amd")
+        || name_lower.contains("radeon")
+        || name_lower.contains("rx ")
+    {
         GpuVendor::Amd
     } else if name_lower.contains("intel") {
         GpuVendor::Intel
@@ -794,17 +838,25 @@ fn detect_gpu_vendor(name: &str) -> GpuVendor {
 
 /// 虚拟显卡厂商 PCI ID 黑名单（VMware / VirtualBox / Hyper-V / QEMU 等）
 const VIRTUAL_GPU_VENDORS: [&str; 6] = [
-    "VEN_15AD", "VEN_80EE", "VEN_1414",
-    "VEN_1234", "VEN_1AF4", "VEN_1B36",
+    "VEN_15AD", "VEN_80EE", "VEN_1414", "VEN_1234", "VEN_1AF4", "VEN_1B36",
 ];
 
 /// 已知虚拟显示 / 远程串流产品名（MuMu / GameViewer / Parsec / 向日葵等）。
 /// 作为结构化过滤（DeviceID 含 PCI\VEN_）之外的兜底。
 const VIRTUAL_GPU_NAME_KEYWORDS: [&str; 13] = [
-    "mu mu virtual display", "mumu virtual display", // MuMu 模拟器虚拟显示器
+    "mu mu virtual display",
+    "mumu virtual display",       // MuMu 模拟器虚拟显示器
     "gameviewer virtual display", // 云游戏 / 远程串流虚拟显示器
-    "parsec", "sunflower", "oray", "todesk", "rustdesk", // 远程串流 / 远控
-    "virtual display", "remote display", "iddcx", "usb mobile monitor", "虚拟机",
+    "parsec",
+    "sunflower",
+    "oray",
+    "todesk",
+    "rustdesk", // 远程串流 / 远控
+    "virtual display",
+    "remote display",
+    "iddcx",
+    "usb mobile monitor",
+    "虚拟机",
 ];
 
 /// 是否为物理 PCI 显卡：设备实例路径（DeviceID/PNPDeviceID）必须含 `PCI\VEN_`，
@@ -943,7 +995,9 @@ fn get_gpus_from_lhml() -> Vec<GpuInfo> {
     }
 
     // 判断各 GPU 是否为核显（LHML 无法区分 AMD 核显/独显，仅通过硬件名辅助判断）
-    let has_nvidia = gpu_groups.iter().any(|(_, t, _)| t.eq_ignore_ascii_case("GpuNvidia"));
+    let has_nvidia = gpu_groups
+        .iter()
+        .any(|(_, t, _)| t.eq_ignore_ascii_case("GpuNvidia"));
 
     let mut gpus = Vec::new();
     for (name, hw_type, sensors) in &gpu_groups {
@@ -992,7 +1046,11 @@ fn get_gpus_from_lhml() -> Vec<GpuInfo> {
 
         log::info!(
             "显卡(LHML): {}, 厂商: {:?}, 显存: {:?}GB, 温度: {:?}°C, 占用: {:?}%",
-            name, vendor, memory_gb, temperature, usage
+            name,
+            vendor,
+            memory_gb,
+            temperature,
+            usage
         );
 
         gpus.push(GpuInfo {
@@ -1024,11 +1082,7 @@ fn get_gpus_from_lhml() -> Vec<GpuInfo> {
 
 /// 格式化 WMI 驱动日期（"20240101000000.000000-000" → "2024-01-01"）
 fn format_driver_date(d: &str) -> String {
-    let digits: String = d
-        .chars()
-        .filter(|c| c.is_ascii_digit())
-        .take(8)
-        .collect();
+    let digits: String = d.chars().filter(|c| c.is_ascii_digit()).take(8).collect();
     if digits.len() == 8 {
         format!("{}-{}-{}", &digits[0..4], &digits[4..6], &digits[6..8])
     } else {
@@ -1070,7 +1124,11 @@ pub(crate) fn get_gpus_static_from_wmi() -> Vec<GpuStaticInfo> {
         // Win32_VideoController.DeviceID 只是 "VideoControllerN"，PCI 实例路径在 PNPDeviceID 里；
         // 拿 DeviceID 过 PCI\VEN_ 会把所有真实显卡筛掉，这里必须以 PNPDeviceID 为准。
         let pnp_device_id = row.get("PNPDeviceID").and_then(v_str).unwrap_or_default();
-        let instance_path = if pnp_device_id.is_empty() { &device_id } else { &pnp_device_id };
+        let instance_path = if pnp_device_id.is_empty() {
+            &device_id
+        } else {
+            &pnp_device_id
+        };
         if !is_physical_pci_gpu(instance_path) {
             log::debug!("跳过非物理 PCI 显卡(WMI): {} ({})", name, instance_path);
             continue;
@@ -1106,10 +1164,7 @@ pub(crate) fn get_gpus_static_from_wmi() -> Vec<GpuStaticInfo> {
             name: name.clone(),
             vendor,
             memory_gb,
-            driver_version: row
-                .get("DriverVersion")
-                .and_then(v_str)
-                .unwrap_or_default(),
+            driver_version: row.get("DriverVersion").and_then(v_str).unwrap_or_default(),
             video_processor: row
                 .get("VideoProcessor")
                 .and_then(v_str)
@@ -1307,7 +1362,9 @@ type GpuDynamicReading = (String, Option<f64>, Option<u32>, Option<f64>);
 
 /// 获取 GPU 动态数据：(温度, 占用, 显存)。
 /// 显存优先取 NVML（NVIDIA）/ LHML（AMD 等独显）的真实值，来源返回 None 则无显存。
-fn get_gpu_dynamic_info(gpu_static: &[GpuStaticInfo]) -> Vec<(Option<f64>, Option<u32>, Option<f64>)> {
+fn get_gpu_dynamic_info(
+    gpu_static: &[GpuStaticInfo],
+) -> Vec<(Option<f64>, Option<u32>, Option<f64>)> {
     // 收集各数据源的动态读数：(归一化名称, 温度, 占用, 显存)
     // NVIDIA → NVML；AMD / Intel → LHML
     let mut dynamic: Vec<GpuDynamicReading> = Vec::new();
@@ -1370,12 +1427,12 @@ fn get_gpu_dynamic_info(gpu_static: &[GpuStaticInfo]) -> Vec<(Option<f64>, Optio
 
 // 获取CPU的动态数据（占用）- 使用 sysinfo 库
 pub(crate) fn get_cpu_dynamic_info() -> Option<u16> {
-    use sysinfo::CpuRefreshKind;
     use std::thread;
     use std::time::Duration;
-    
+    use sysinfo::CpuRefreshKind;
+
     let mut cpu_system = CPU_SYSTEM.lock().unwrap();
-    
+
     if cpu_system.is_none() {
         let mut sys = System::new();
         // 第一次刷新：初始化
@@ -1390,16 +1447,16 @@ pub(crate) fn get_cpu_dynamic_info() -> Option<u16> {
         let sys = cpu_system.as_mut().unwrap();
         sys.refresh_cpu_specifics(CpuRefreshKind::everything());
     }
-    
+
     let sys = cpu_system.as_ref().unwrap();
     let cpus = sys.cpus();
     if cpus.is_empty() {
         return None;
     }
-    
+
     let total_usage: f32 = cpus.iter().map(|cpu| cpu.cpu_usage()).sum::<f32>() / cpus.len() as f32;
     let usage = total_usage.round() as u16;
-    
+
     log::debug!("CPU占用 (sysinfo): {}%", usage);
     Some(usage)
 }
@@ -1424,14 +1481,17 @@ pub(crate) fn get_cpu_clock_mhz_fallback() -> Option<u32> {
             return None;
         }
 
-        let mut buffer = vec![PROCESSOR_POWER_INFORMATION {
-            Number: 0,
-            MaxMhz: 0,
-            CurrentMhz: 0,
-            MhzLimit: 0,
-            MaxIdleState: 0,
-            CurrentIdleState: 0,
-        }; proc_count];
+        let mut buffer = vec![
+            PROCESSOR_POWER_INFORMATION {
+                Number: 0,
+                MaxMhz: 0,
+                CurrentMhz: 0,
+                MhzLimit: 0,
+                MaxIdleState: 0,
+                CurrentIdleState: 0,
+            };
+            proc_count
+        ];
 
         let status = CallNtPowerInformation(
             ProcessorInformation,
@@ -1620,10 +1680,10 @@ fn get_static_hardware_info() -> Result<StaticHardwareInfo, HardwareError> {
     // 先用上次启动落盘的静态快照立即返回（毫秒级），把全量 WMI 从启动关键路径上摘掉。
     // 后台刷新线程稍后用真实 WMI 更新缓存并回写快照。
     if !SNAPSHOT_BYPASS.load(std::sync::atomic::Ordering::SeqCst) {
-    if let Some(info) = load_static_snapshot_from_disk() {
-        log::info!("使用磁盘快照快速返回静态硬件信息（后台稍后刷新）");
-        return Ok(info);
-    }
+        if let Some(info) = load_static_snapshot_from_disk() {
+            log::info!("使用磁盘快照快速返回静态硬件信息（后台稍后刷新）");
+            return Ok(info);
+        }
     }
 
     // 序列化首次初始化，防止并发重复获取
@@ -1653,29 +1713,81 @@ fn get_static_hardware_info() -> Result<StaticHardwareInfo, HardwareError> {
             Ok(results) => {
                 log::info!("获取到{}个CPU信息", results.len());
                 results.into_iter().next().map(|row| {
-                    let name = wmi_query::v_str(row.get("Name").unwrap_or(&wmi::Variant::Null)).unwrap_or_else(|| "未知CPU".to_string());
+                    let name = wmi_query::v_str(row.get("Name").unwrap_or(&wmi::Variant::Null))
+                        .unwrap_or_else(|| "未知CPU".to_string());
                     log::info!("CPU型号: {}", name);
                     CpuInfo {
                         name,
-                        manufacturer: wmi_query::v_str(row.get("Manufacturer").unwrap_or(&wmi::Variant::Null)).unwrap_or_else(|| "未知".to_string()),
-                        cores: wmi_query::v_u32(row.get("NumberOfCores").unwrap_or(&wmi::Variant::Null)).unwrap_or(0),
-                        threads: wmi_query::v_u32(row.get("NumberOfLogicalProcessors").unwrap_or(&wmi::Variant::Null)).unwrap_or(0),
-                        max_clock_speed: wmi_query::v_u32(row.get("MaxClockSpeed").unwrap_or(&wmi::Variant::Null)).unwrap_or(0),
-                        l2_cache_size: wmi_query::v_u32(row.get("L2CacheSize").unwrap_or(&wmi::Variant::Null)).unwrap_or(0),
-                        l3_cache_size: wmi_query::v_u32(row.get("L3CacheSize").unwrap_or(&wmi::Variant::Null)).unwrap_or(0),
-                        load_percentage: wmi_query::v_u16(row.get("LoadPercentage").unwrap_or(&wmi::Variant::Null)),
-                        architecture: architecture_name(wmi_query::v_u16(row.get("Architecture").unwrap_or(&wmi::Variant::Null))),
-                        socket: wmi_query::v_str(row.get("SocketDesignation").unwrap_or(&wmi::Variant::Null)).unwrap_or_else(|| "未知".to_string()),
-                        l2_cache_speed: wmi_query::v_u32(row.get("L2CacheSpeed").unwrap_or(&wmi::Variant::Null)),
-                        l3_cache_speed: wmi_query::v_u32(row.get("L3CacheSpeed").unwrap_or(&wmi::Variant::Null)),
-                        current_clock_speed: wmi_query::v_u32(row.get("CurrentClockSpeed").unwrap_or(&wmi::Variant::Null)),
-                        ext_clock: wmi_query::v_u32(row.get("ExtClock").unwrap_or(&wmi::Variant::Null)),
-                        processor_id: wmi_query::v_str(row.get("ProcessorId").unwrap_or(&wmi::Variant::Null)).unwrap_or_else(|| "未知".to_string()),
-                        family: wmi_query::v_u32(row.get("Family").unwrap_or(&wmi::Variant::Null)).unwrap_or(0),
-                        stepping: wmi_query::v_str(row.get("Stepping").unwrap_or(&wmi::Variant::Null)).unwrap_or_else(|| "未知".to_string()),
-                        revision: wmi_query::v_u16(row.get("Revision").unwrap_or(&wmi::Variant::Null)).map(|r| r.to_string()).unwrap_or_else(|| "未知".to_string()),
-                        enabled_cores: wmi_query::v_u32(row.get("NumberOfEnabledCore").unwrap_or(&wmi::Variant::Null)),
-                        voltage_caps: wmi_query::v_u16(row.get("VoltageCaps").unwrap_or(&wmi::Variant::Null)).map(|v| format!("{} mV", v)),
+                        manufacturer: wmi_query::v_str(
+                            row.get("Manufacturer").unwrap_or(&wmi::Variant::Null),
+                        )
+                        .unwrap_or_else(|| "未知".to_string()),
+                        cores: wmi_query::v_u32(
+                            row.get("NumberOfCores").unwrap_or(&wmi::Variant::Null),
+                        )
+                        .unwrap_or(0),
+                        threads: wmi_query::v_u32(
+                            row.get("NumberOfLogicalProcessors")
+                                .unwrap_or(&wmi::Variant::Null),
+                        )
+                        .unwrap_or(0),
+                        max_clock_speed: wmi_query::v_u32(
+                            row.get("MaxClockSpeed").unwrap_or(&wmi::Variant::Null),
+                        )
+                        .unwrap_or(0),
+                        l2_cache_size: wmi_query::v_u32(
+                            row.get("L2CacheSize").unwrap_or(&wmi::Variant::Null),
+                        )
+                        .unwrap_or(0),
+                        l3_cache_size: wmi_query::v_u32(
+                            row.get("L3CacheSize").unwrap_or(&wmi::Variant::Null),
+                        )
+                        .unwrap_or(0),
+                        load_percentage: wmi_query::v_u16(
+                            row.get("LoadPercentage").unwrap_or(&wmi::Variant::Null),
+                        ),
+                        architecture: architecture_name(wmi_query::v_u16(
+                            row.get("Architecture").unwrap_or(&wmi::Variant::Null),
+                        )),
+                        socket: wmi_query::v_str(
+                            row.get("SocketDesignation").unwrap_or(&wmi::Variant::Null),
+                        )
+                        .unwrap_or_else(|| "未知".to_string()),
+                        l2_cache_speed: wmi_query::v_u32(
+                            row.get("L2CacheSpeed").unwrap_or(&wmi::Variant::Null),
+                        ),
+                        l3_cache_speed: wmi_query::v_u32(
+                            row.get("L3CacheSpeed").unwrap_or(&wmi::Variant::Null),
+                        ),
+                        current_clock_speed: wmi_query::v_u32(
+                            row.get("CurrentClockSpeed").unwrap_or(&wmi::Variant::Null),
+                        ),
+                        ext_clock: wmi_query::v_u32(
+                            row.get("ExtClock").unwrap_or(&wmi::Variant::Null),
+                        ),
+                        processor_id: wmi_query::v_str(
+                            row.get("ProcessorId").unwrap_or(&wmi::Variant::Null),
+                        )
+                        .unwrap_or_else(|| "未知".to_string()),
+                        family: wmi_query::v_u32(row.get("Family").unwrap_or(&wmi::Variant::Null))
+                            .unwrap_or(0),
+                        stepping: wmi_query::v_str(
+                            row.get("Stepping").unwrap_or(&wmi::Variant::Null),
+                        )
+                        .unwrap_or_else(|| "未知".to_string()),
+                        revision: wmi_query::v_u16(
+                            row.get("Revision").unwrap_or(&wmi::Variant::Null),
+                        )
+                        .map(|r| r.to_string())
+                        .unwrap_or_else(|| "未知".to_string()),
+                        enabled_cores: wmi_query::v_u32(
+                            row.get("NumberOfEnabledCore")
+                                .unwrap_or(&wmi::Variant::Null),
+                        ),
+                        voltage_caps: wmi_query::v_u16(
+                            row.get("VoltageCaps").unwrap_or(&wmi::Variant::Null),
+                        )
+                        .map(|v| format!("{} mV", v)),
                     }
                 })
             }
@@ -1708,12 +1820,21 @@ fn get_static_hardware_info() -> Result<StaticHardwareInfo, HardwareError> {
 
     let errors_mobo = errors.clone();
     let mobo_handle = thread::spawn(move || {
-
         // 4 个独立的 WMI COM 查询（无需 PowerShell）
-        let mobo_rows = wmi_query::wmi_query("SELECT Manufacturer, Product, SerialNumber, Version FROM Win32_BaseBoard").unwrap_or_default();
-        let sys_rows  = wmi_query::wmi_query("SELECT Manufacturer, Model, SystemType FROM Win32_ComputerSystem").unwrap_or_default();
-        let bios_rows = wmi_query::wmi_query("SELECT Manufacturer, SMBIOSBIOSVersion, ReleaseDate FROM Win32_BIOS").unwrap_or_default();
-        let chassis_rows = wmi_query::wmi_query("SELECT ChassisTypes FROM Win32_SystemEnclosure").unwrap_or_default();
+        let mobo_rows = wmi_query::wmi_query(
+            "SELECT Manufacturer, Product, SerialNumber, Version FROM Win32_BaseBoard",
+        )
+        .unwrap_or_default();
+        let sys_rows = wmi_query::wmi_query(
+            "SELECT Manufacturer, Model, SystemType FROM Win32_ComputerSystem",
+        )
+        .unwrap_or_default();
+        let bios_rows = wmi_query::wmi_query(
+            "SELECT Manufacturer, SMBIOSBIOSVersion, ReleaseDate FROM Win32_BIOS",
+        )
+        .unwrap_or_default();
+        let chassis_rows = wmi_query::wmi_query("SELECT ChassisTypes FROM Win32_SystemEnclosure")
+            .unwrap_or_default();
 
         let mobo_row = mobo_rows.first();
         let sys_row = sys_rows.first();
@@ -1722,23 +1843,45 @@ fn get_static_hardware_info() -> Result<StaticHardwareInfo, HardwareError> {
 
         // 日志
         if let Some(m) = mobo_row {
-            let manu = m.get("Manufacturer").and_then(wmi_query::v_str).unwrap_or_default();
-            let prod = m.get("Product").and_then(wmi_query::v_str).unwrap_or_default();
+            let manu = m
+                .get("Manufacturer")
+                .and_then(wmi_query::v_str)
+                .unwrap_or_default();
+            let prod = m
+                .get("Product")
+                .and_then(wmi_query::v_str)
+                .unwrap_or_default();
             log::info!("主板: {} {}", manu, prod);
         } else if let Some(s) = sys_row {
-            let manu = s.get("Manufacturer").and_then(wmi_query::v_str).unwrap_or_default();
-            let model = s.get("Model").and_then(wmi_query::v_str).unwrap_or_default();
-            log::info!("主板(Win32_BaseBoard 为空，回退 Win32_ComputerSystem): {} {}", manu, model);
+            let manu = s
+                .get("Manufacturer")
+                .and_then(wmi_query::v_str)
+                .unwrap_or_default();
+            let model = s
+                .get("Model")
+                .and_then(wmi_query::v_str)
+                .unwrap_or_default();
+            log::info!(
+                "主板(Win32_BaseBoard 为空，回退 Win32_ComputerSystem): {} {}",
+                manu,
+                model
+            );
         }
         if let Some(b) = bios_row {
-            let ver = b.get("SMBIOSBIOSVersion").and_then(wmi_query::v_str).unwrap_or_default();
+            let ver = b
+                .get("SMBIOSBIOSVersion")
+                .and_then(wmi_query::v_str)
+                .unwrap_or_default();
             log::info!("BIOS: {}", ver);
         }
 
         // 主板信息为空时上报 warning
         if mobo_row.is_none() {
             if let Ok(mut errs) = errors_mobo.lock() {
-                errs.push("主板: WMI查询失败 (Win32_BaseBoard 返回空，已用 Win32_ComputerSystem 回退)".to_string());
+                errs.push(
+                    "主板: WMI查询失败 (Win32_BaseBoard 返回空，已用 Win32_ComputerSystem 回退)"
+                        .to_string(),
+                );
             }
         }
 
@@ -1760,14 +1903,30 @@ fn get_static_hardware_info() -> Result<StaticHardwareInfo, HardwareError> {
         Some(MotherboardInfo {
             product,
             manufacturer,
-            serial_number: mobo_row.and_then(|m| m.get("SerialNumber").and_then(wmi_query::v_str)).unwrap_or_else(|| "未知".to_string()),
-            version: mobo_row.and_then(|m| m.get("Version").and_then(wmi_query::v_str)).unwrap_or_else(|| "未知".to_string()),
-            bios_vendor: bios_row.and_then(|b| b.get("Manufacturer").and_then(wmi_query::v_str)).unwrap_or_else(|| "未知".to_string()),
-            bios_version: bios_row.and_then(|b| b.get("SMBIOSBIOSVersion").and_then(wmi_query::v_str)).unwrap_or_else(|| "未知".to_string()),
-            bios_release_date: bios_row.and_then(|b| b.get("ReleaseDate").and_then(wmi_query::v_str)).unwrap_or_else(|| "未知".to_string()),
-            system_manufacturer: sys_row.and_then(|s| s.get("Manufacturer").and_then(wmi_query::v_str)).unwrap_or_else(|| "未知".to_string()),
-            system_model: sys_row.and_then(|s| s.get("Model").and_then(wmi_query::v_str)).unwrap_or_else(|| "未知".to_string()),
-            system_type: sys_row.and_then(|s| s.get("SystemType").and_then(wmi_query::v_str)).unwrap_or_else(|| "未知".to_string()),
+            serial_number: mobo_row
+                .and_then(|m| m.get("SerialNumber").and_then(wmi_query::v_str))
+                .unwrap_or_else(|| "未知".to_string()),
+            version: mobo_row
+                .and_then(|m| m.get("Version").and_then(wmi_query::v_str))
+                .unwrap_or_else(|| "未知".to_string()),
+            bios_vendor: bios_row
+                .and_then(|b| b.get("Manufacturer").and_then(wmi_query::v_str))
+                .unwrap_or_else(|| "未知".to_string()),
+            bios_version: bios_row
+                .and_then(|b| b.get("SMBIOSBIOSVersion").and_then(wmi_query::v_str))
+                .unwrap_or_else(|| "未知".to_string()),
+            bios_release_date: bios_row
+                .and_then(|b| b.get("ReleaseDate").and_then(wmi_query::v_str))
+                .unwrap_or_else(|| "未知".to_string()),
+            system_manufacturer: sys_row
+                .and_then(|s| s.get("Manufacturer").and_then(wmi_query::v_str))
+                .unwrap_or_else(|| "未知".to_string()),
+            system_model: sys_row
+                .and_then(|s| s.get("Model").and_then(wmi_query::v_str))
+                .unwrap_or_else(|| "未知".to_string()),
+            system_type: sys_row
+                .and_then(|s| s.get("SystemType").and_then(wmi_query::v_str))
+                .unwrap_or_else(|| "未知".to_string()),
             chassis_type: chassis_type_name(&chassis_types),
         })
     });
@@ -1876,38 +2035,85 @@ fn get_static_hardware_info() -> Result<StaticHardwareInfo, HardwareError> {
 
     let errors_sound = errors.clone();
     let sound_handle = thread::spawn(move || {
-        match wmi_query::wmi_query("SELECT Name, Manufacturer, Status, DeviceID, PNPDeviceID FROM Win32_SoundDevice") {
+        match wmi_query::wmi_query(
+            "SELECT Name, Manufacturer, Status, DeviceID, PNPDeviceID FROM Win32_SoundDevice",
+        ) {
             Ok(results) => {
                 let sound_filter_keywords = [
-                    "Virtual", "VB-Audio", "Voicemeeter", "CABLE", "Sonic Studio",
-                    "NVIDIA Virtual", "Steam Streaming", "Oculus", "Wave Link",
-                    "Elgato Sound Capture", "Nahimic", "DTS", "Dolby",
-                    "Bluetooth", "Hands-Free", "S/PDIF",
+                    "Virtual",
+                    "VB-Audio",
+                    "Voicemeeter",
+                    "CABLE",
+                    "Sonic Studio",
+                    "NVIDIA Virtual",
+                    "Steam Streaming",
+                    "Oculus",
+                    "Wave Link",
+                    "Elgato Sound Capture",
+                    "Nahimic",
+                    "DTS",
+                    "Dolby",
+                    "Bluetooth",
+                    "Hands-Free",
+                    "S/PDIF",
                 ];
-                let filtered: Vec<_> = results.into_iter()
+                let filtered: Vec<_> = results
+                    .into_iter()
                     .filter(|row| {
-                        let status = row.get("Status").and_then(wmi_query::v_str).unwrap_or_default();
-                        let pnp = row.get("PNPDeviceID").and_then(wmi_query::v_str).unwrap_or_default();
-                        let name = row.get("Name").and_then(wmi_query::v_str).unwrap_or_default();
-                        if status != "OK" { return false; }
+                        let status = row
+                            .get("Status")
+                            .and_then(wmi_query::v_str)
+                            .unwrap_or_default();
+                        let pnp = row
+                            .get("PNPDeviceID")
+                            .and_then(wmi_query::v_str)
+                            .unwrap_or_default();
+                        let name = row
+                            .get("Name")
+                            .and_then(wmi_query::v_str)
+                            .unwrap_or_default();
+                        if status != "OK" {
+                            return false;
+                        }
                         let pnp_lower = pnp.to_lowercase();
-                        if pnp_lower.starts_with("usb\\") || pnp_lower.starts_with("hid\\") || pnp_lower.starts_with("swd\\") {
+                        if pnp_lower.starts_with("usb\\")
+                            || pnp_lower.starts_with("hid\\")
+                            || pnp_lower.starts_with("swd\\")
+                        {
                             return false;
                         }
                         let name_lower = name.to_lowercase();
-                        !sound_filter_keywords.iter().any(|kw| name_lower.contains(&kw.to_lowercase()))
+                        !sound_filter_keywords
+                            .iter()
+                            .any(|kw| name_lower.contains(&kw.to_lowercase()))
                     })
                     .collect();
                 log::info!("获取到{}个声卡信息", filtered.len());
-                filtered.into_iter().map(|row| {
-                    SoundCardInfo {
-                        name: row.get("Name").and_then(wmi_query::v_str).unwrap_or_else(|| "未知".to_string()),
-                        manufacturer: row.get("Manufacturer").and_then(wmi_query::v_str).unwrap_or_else(|| "未知".to_string()),
-                        status: row.get("Status").and_then(wmi_query::v_str).unwrap_or_else(|| "未知".to_string()),
-                        device_id: row.get("DeviceID").and_then(wmi_query::v_str).unwrap_or_else(|| "未知".to_string()),
-                        pnp_device_id: row.get("PNPDeviceID").and_then(wmi_query::v_str).unwrap_or_else(|| "未知".to_string()),
-                    }
-                }).collect::<Vec<SoundCardInfo>>()
+                filtered
+                    .into_iter()
+                    .map(|row| SoundCardInfo {
+                        name: row
+                            .get("Name")
+                            .and_then(wmi_query::v_str)
+                            .unwrap_or_else(|| "未知".to_string()),
+                        manufacturer: row
+                            .get("Manufacturer")
+                            .and_then(wmi_query::v_str)
+                            .unwrap_or_else(|| "未知".to_string()),
+                        status: row
+                            .get("Status")
+                            .and_then(wmi_query::v_str)
+                            .unwrap_or_else(|| "未知".to_string()),
+                        device_id: row
+                            .get("DeviceID")
+                            .and_then(wmi_query::v_str)
+                            .unwrap_or_else(|| "未知".to_string()),
+                        pnp_device_id: row
+                            .get("PNPDeviceID")
+                            .and_then(wmi_query::v_str)
+                            .unwrap_or_else(|| "未知".to_string()),
+                    })
+                    .collect::<Vec<SoundCardInfo>>()
             }
             Err(e) => {
                 if let Ok(mut errs) = errors_sound.lock() {
@@ -1979,50 +2185,61 @@ fn get_static_hardware_info() -> Result<StaticHardwareInfo, HardwareError> {
         // 兜底：EnumDisplaySettingsW 枚举 + 注册表 EDID。
         let monitors = get_active_display_infos();
         if !monitors.is_empty() {
-            log::info!("通过 EnumDisplayDevices+WMI 获取到{}个显示器信息", monitors.len());
+            log::info!(
+                "通过 EnumDisplayDevices+WMI 获取到{}个显示器信息",
+                monitors.len()
+            );
             return monitors;
         }
-        log::debug!("EnumDisplayDevices+WMI 未获取到显示器，回退到 EnumDisplaySettingsW 枚举显示器");
+        log::debug!(
+            "EnumDisplayDevices+WMI 未获取到显示器，回退到 EnumDisplaySettingsW 枚举显示器"
+        );
         fallback_enumerate_monitors()
     });
 
-    let cpu = cpu_handle.join().unwrap_or(None).unwrap_or_else(|| CpuInfo {
-        name: "未知CPU".to_string(),
-        manufacturer: "未知".to_string(),
-        cores: 0,
-        threads: 0,
-        max_clock_speed: 0,
-        l2_cache_size: 0,
-        l3_cache_size: 0,
-        load_percentage: None,
-        architecture: "未知".to_string(),
-        socket: "未知".to_string(),
-        l2_cache_speed: None,
-        l3_cache_speed: None,
-        current_clock_speed: None,
-        ext_clock: None,
-        processor_id: "未知".to_string(),
-        family: 0,
-        stepping: "未知".to_string(),
-        revision: "未知".to_string(),
-        enabled_cores: None,
-        voltage_caps: None,
-    });
+    let cpu = cpu_handle
+        .join()
+        .unwrap_or(None)
+        .unwrap_or_else(|| CpuInfo {
+            name: "未知CPU".to_string(),
+            manufacturer: "未知".to_string(),
+            cores: 0,
+            threads: 0,
+            max_clock_speed: 0,
+            l2_cache_size: 0,
+            l3_cache_size: 0,
+            load_percentage: None,
+            architecture: "未知".to_string(),
+            socket: "未知".to_string(),
+            l2_cache_speed: None,
+            l3_cache_speed: None,
+            current_clock_speed: None,
+            ext_clock: None,
+            processor_id: "未知".to_string(),
+            family: 0,
+            stepping: "未知".to_string(),
+            revision: "未知".to_string(),
+            enabled_cores: None,
+            voltage_caps: None,
+        });
 
     let gpu_static = gpu_handle.join().unwrap_or_else(|_| Vec::new());
-    let motherboard = mobo_handle.join().unwrap_or(None).unwrap_or_else(|| MotherboardInfo {
-        product: "未知".to_string(),
-        manufacturer: "未知".to_string(),
-        serial_number: "未知".to_string(),
-        version: "未知".to_string(),
-        bios_vendor: "未知".to_string(),
-        bios_version: "未知".to_string(),
-        bios_release_date: "未知".to_string(),
-        system_manufacturer: "未知".to_string(),
-        system_model: "未知".to_string(),
-        system_type: "未知".to_string(),
-        chassis_type: "未知".to_string(),
-    });
+    let motherboard = mobo_handle
+        .join()
+        .unwrap_or(None)
+        .unwrap_or_else(|| MotherboardInfo {
+            product: "未知".to_string(),
+            manufacturer: "未知".to_string(),
+            serial_number: "未知".to_string(),
+            version: "未知".to_string(),
+            bios_vendor: "未知".to_string(),
+            bios_version: "未知".to_string(),
+            bios_release_date: "未知".to_string(),
+            system_manufacturer: "未知".to_string(),
+            system_model: "未知".to_string(),
+            system_type: "未知".to_string(),
+            chassis_type: "未知".to_string(),
+        });
     let memory = mem_handle.join().unwrap_or_else(|_| Vec::new());
     let disk = disk_handle.join().unwrap_or_else(|_| Vec::new());
     let sound_card = sound_handle.join().unwrap_or_else(|_| Vec::new());
@@ -2032,9 +2249,15 @@ fn get_static_hardware_info() -> Result<StaticHardwareInfo, HardwareError> {
     if !gpu_static.is_empty() && !monitor.is_empty() {
         let gpu = &gpu_static[0];
         for m in monitor.iter_mut() {
-            if m.screen_width.is_none() { m.screen_width = gpu.resolution_width; }
-            if m.screen_height.is_none() { m.screen_height = gpu.resolution_height; }
-            if m.refresh_rate.is_none() { m.refresh_rate = gpu.refresh_rate; }
+            if m.screen_width.is_none() {
+                m.screen_width = gpu.resolution_width;
+            }
+            if m.screen_height.is_none() {
+                m.screen_height = gpu.resolution_height;
+            }
+            if m.refresh_rate.is_none() {
+                m.refresh_rate = gpu.refresh_rate;
+            }
         }
     }
 
@@ -2096,10 +2319,7 @@ pub fn get_hardware_info() -> Result<HardwareInfo, HardwareError> {
         .iter()
         .enumerate()
         .map(|(i, gs)| {
-            let (temp, usage, dyn_mem) = gpu_dynamic
-                .get(i)
-                .copied()
-                .unwrap_or((None, None, None));
+            let (temp, usage, dyn_mem) = gpu_dynamic.get(i).copied().unwrap_or((None, None, None));
             // 显存：优先动态来源（NVML 的 NVIDIA、LHML 的 AMD 独显等真实值）；
             // 核显 LHML 拿不到显存，不再回退 WMI AdapterRAM，直接为 None（前端不显示显存项）
             let memory_gb = if is_integrated_gpu_name(&gs.name) {
@@ -2198,8 +2418,7 @@ pub async fn get_gpu_status(index: usize) -> Result<GpuStatus, String> {
             // 仅 NVIDIA 独显存在时过滤 Intel 核显，AMD 核显保留显示
             let has_nvidia = gpu_names.iter().any(|name| {
                 response.sensors.iter().any(|s| {
-                    s.hardware == *name
-                        && s.hardware_type.eq_ignore_ascii_case("GpuNvidia")
+                    s.hardware == *name && s.hardware_type.eq_ignore_ascii_case("GpuNvidia")
                 })
             });
             let visible: Vec<&String> = gpu_names
@@ -2209,8 +2428,7 @@ pub async fn get_gpu_status(index: usize) -> Result<GpuStatus, String> {
                         return true;
                     }
                     !response.sensors.iter().any(|s| {
-                        s.hardware == **name
-                            && s.hardware_type.eq_ignore_ascii_case("GpuIntel")
+                        s.hardware == **name && s.hardware_type.eq_ignore_ascii_case("GpuIntel")
                     })
                 })
                 .collect();
@@ -2222,7 +2440,9 @@ pub async fn get_gpu_status(index: usize) -> Result<GpuStatus, String> {
                     .filter(|s| {
                         s.hardware == **gpu_name
                             && s.sensor_type == "Temperature"
-                            && (s.name == "GPU Core" || s.name == "GPU" || s.name == "Core"
+                            && (s.name == "GPU Core"
+                                || s.name == "GPU"
+                                || s.name == "Core"
                                 || s.name == "GPU Temperature")
                     })
                     .map(|s| s.value)
@@ -2234,12 +2454,18 @@ pub async fn get_gpu_status(index: usize) -> Result<GpuStatus, String> {
                     .filter(|s| {
                         s.hardware == **gpu_name
                             && s.sensor_type == "Load"
-                            && (s.name == "GPU Core" || s.name == "D3D 3D" || s.name == "GPU"
-                                || s.name == "D3D Usage" || s.name == "Core")
+                            && (s.name == "GPU Core"
+                                || s.name == "D3D 3D"
+                                || s.name == "GPU"
+                                || s.name == "D3D Usage"
+                                || s.name == "Core")
                     })
                     .map(|s| s.value as u32)
                     .next();
-                return GpuStatus { temperature: temp, usage };
+                return GpuStatus {
+                    temperature: temp,
+                    usage,
+                };
             }
         }
 
@@ -2333,7 +2559,8 @@ pub async fn get_disk_status() -> Result<DiskInfo, String> {
             used_gb,
             usage_percent,
         }
-    }).await;
+    })
+    .await;
 
     match result {
         Ok(info) => Ok(info),
@@ -2589,7 +2816,8 @@ fn enumerate_volumes_by_disk() -> std::collections::HashMap<u32, Vec<PartitionIn
         extents: [DiskExtent; 1],
     }
 
-    let mut map: std::collections::HashMap<u32, Vec<PartitionInfo>> = std::collections::HashMap::new();
+    let mut map: std::collections::HashMap<u32, Vec<PartitionInfo>> =
+        std::collections::HashMap::new();
     let mask = unsafe { GetLogicalDrives() };
     for i in 0..26 {
         if mask & (1 << i) == 0 {
@@ -2654,7 +2882,9 @@ fn enumerate_volumes_by_disk() -> std::collections::HashMap<u32, Vec<PartitionIn
                 )
             };
             if r == 0 {
-                log::warn!("GetDiskFreeSpaceExW({}) 失败，错误码 {}", root, unsafe { GetLastError() });
+                log::warn!("GetDiskFreeSpaceExW({}) 失败，错误码 {}", root, unsafe {
+                    GetLastError()
+                });
                 (0u64, 0u64)
             } else {
                 (total_bytes, total_free)
@@ -2742,11 +2972,11 @@ fn get_disk_health_info_inner() -> Result<DiskHealthResponse, String> {
     }
 
     // 2. 分区表信息（Win32_DiskPartition，用于 GPT/MBR 与引导盘判定）
-    let partition_rows = wmi_query::wmi_query(
-        "SELECT DiskIndex, Type, BootPartition FROM Win32_DiskPartition",
-    )
-    .unwrap_or_default();
-    let mut part_meta: std::collections::HashMap<u32, (bool, bool)> = std::collections::HashMap::new();
+    let partition_rows =
+        wmi_query::wmi_query("SELECT DiskIndex, Type, BootPartition FROM Win32_DiskPartition")
+            .unwrap_or_default();
+    let mut part_meta: std::collections::HashMap<u32, (bool, bool)> =
+        std::collections::HashMap::new();
     for r in &partition_rows {
         if let Some(idx) = r.get("DiskIndex").and_then(v_u32) {
             let ty = r.get("Type").and_then(v_str).unwrap_or_default();
@@ -2777,12 +3007,21 @@ fn get_disk_health_info_inner() -> Result<DiskHealthResponse, String> {
 
     for (i, row) in rows.iter().enumerate() {
         let index = row.get("Index").and_then(v_u32).unwrap_or(i as u32);
-        let model = row.get("Model").and_then(v_str).unwrap_or_else(|| "未知".to_string());
+        let model = row
+            .get("Model")
+            .and_then(v_str)
+            .unwrap_or_else(|| "未知".to_string());
         let media_type = row.get("MediaType").and_then(v_str).unwrap_or_default();
         let wmi_size_gb = row.get("Size").and_then(v_u64).unwrap_or(0) as f64 / 1_073_741_824.0;
-        let interface_type = row.get("InterfaceType").and_then(v_str).unwrap_or_else(|| "未知".to_string());
+        let interface_type = row
+            .get("InterfaceType")
+            .and_then(v_str)
+            .unwrap_or_else(|| "未知".to_string());
         let serial = row.get("SerialNumber").and_then(v_str).unwrap_or_default();
-        let status = row.get("Status").and_then(v_str).unwrap_or_else(|| "未知".to_string());
+        let status = row
+            .get("Status")
+            .and_then(v_str)
+            .unwrap_or_else(|| "未知".to_string());
         let pnp = row.get("PNPDeviceID").and_then(v_str).unwrap_or_default();
 
         // 判定 NVMe / SSD（与前端 isSsdMedia 逻辑保持一致）
@@ -2856,7 +3095,11 @@ fn get_disk_health_info_inner() -> Result<DiskHealthResponse, String> {
         disk_infos.push(DiskHealthInfo {
             index,
             model,
-            media_type: if media_type.is_empty() { "Unknown".to_string() } else { media_type },
+            media_type: if media_type.is_empty() {
+                "Unknown".to_string()
+            } else {
+                media_type
+            },
             size_gb,
             interface_type,
             health_status,
@@ -2908,6 +3151,6 @@ pub fn cleanup_hardware_cache() {
 
     let mut cpu_system = CPU_SYSTEM.lock().unwrap();
     *cpu_system = None;
-    
+
     log::info!("硬件信息缓存已清理");
 }

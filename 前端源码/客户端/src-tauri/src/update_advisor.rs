@@ -345,9 +345,7 @@ async fn collect_service_advice() -> (Vec<ServiceAdvice>, Vec<String>) {
 
     let mut out: Vec<ServiceAdvice> = Vec::with_capacity(SERVICE_WATCH.len());
     for w in SERVICE_WATCH {
-        let hit = scanned
-            .iter()
-            .find(|s| s.name.eq_ignore_ascii_case(w.name));
+        let hit = scanned.iter().find(|s| s.name.eq_ignore_ascii_case(w.name));
 
         let (state, start_type, deviates, extra) = match hit {
             Some(item) => {
@@ -525,7 +523,9 @@ pub async fn update_advisor_scan(app: AppHandle) -> Result<UpdateAdvice, String>
                 }
             }
             (None, Some(_)) => {
-                notes.push("不是 N 卡或未取到驱动版本，仅展示清单中的最新驱动，不做判定。".to_string());
+                notes.push(
+                    "不是 N 卡或未取到驱动版本，仅展示清单中的最新驱动，不做判定。".to_string(),
+                );
             }
             _ => {}
         }

@@ -156,8 +156,8 @@ fn with_inner<R>(f: impl FnOnce(&mut Inner) -> R) -> R {
 // ====================== 服务 ======================
 
 fn scan_services_blocking() -> Vec<ServiceStatus> {
-    let list = tauri::async_runtime::block_on(crate::service_manager::scan_services())
-        .unwrap_or_default();
+    let list =
+        tauri::async_runtime::block_on(crate::service_manager::scan_services()).unwrap_or_default();
     with_inner(|inner| {
         let watch: Vec<ServiceWatch> = inner.cfg.service_watch.clone();
         list.into_iter()
@@ -186,8 +186,8 @@ fn start_service_blocking(name: &str) -> Result<String, String> {
         .creation_flags(0x0800_0000)
         .output()
         .map_err(|e| format!("调用 sc 失败: {e}"))?;
-    let text = String::from_utf8_lossy(&out.stdout).to_string()
-        + &String::from_utf8_lossy(&out.stderr);
+    let text =
+        String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
     let lower = text.to_ascii_lowercase();
     if out.status.success() || lower.contains("running") || lower.contains("start_pending") {
         return Ok(format!("{name} 已启动"));
@@ -202,7 +202,10 @@ fn start_service_blocking(name: &str) -> Result<String, String> {
 // ====================== 任务执行与重试 ======================
 
 /// 带重试地跑一次任务；返回（是否成功，尝试次数，说明）。
-fn run_with_retry(job: &str, mut action: impl FnMut() -> Result<String, String>) -> (bool, u32, String) {
+fn run_with_retry(
+    job: &str,
+    mut action: impl FnMut() -> Result<String, String>,
+) -> (bool, u32, String) {
     let (retry_max, interval) = with_inner(|inner| {
         (
             inner.cfg.retry_max.min(5),
@@ -266,7 +269,12 @@ fn run_autoclean(app: &tauri::AppHandle, manual: bool) -> Result<String, String>
             .map(|log| format!("清理完成，回收 {} 字节", log.freed_bytes))
             .map_err(|e| e.to_string())
     });
-    push_log(if manual { "manual" } else { "autoclean" }, ok, attempts, detail.clone());
+    push_log(
+        if manual { "manual" } else { "autoclean" },
+        ok,
+        attempts,
+        detail.clone(),
+    );
     if !ok {
         alert(
             app,
@@ -285,11 +293,21 @@ fn run_service_check(app: &tauri::AppHandle, manual: bool) -> Result<String, Str
     let (watched, auto_list) = with_inner(|inner| {
         (
             inner.cfg.service_watch.clone(),
-            inner.cfg.service_watch.iter().filter(|w| w.auto_start).count(),
+            inner
+                .cfg
+                .service_watch
+                .iter()
+                .filter(|w| w.auto_start)
+                .count(),
         )
     });
     if watched.is_empty() {
-        push_log(if manual { "manual" } else { "service_check" }, true, 1, "名单为空，跳过".into());
+        push_log(
+            if manual { "manual" } else { "service_check" },
+            true,
+            1,
+            "名单为空，跳过".into(),
+        );
         return Ok("服务名单为空".into());
     }
     let services = scan_services_blocking();
@@ -297,7 +315,10 @@ fn run_service_check(app: &tauri::AppHandle, manual: bool) -> Result<String, Str
     let mut started: Vec<String> = Vec::new();
     let mut failed: Vec<String> = Vec::new();
     for w in &watched {
-        let Some(s) = services.iter().find(|s| s.name.eq_ignore_ascii_case(&w.name)) else {
+        let Some(s) = services
+            .iter()
+            .find(|s| s.name.eq_ignore_ascii_case(&w.name))
+        else {
             continue;
         };
         if s.running {
@@ -307,8 +328,14 @@ fn run_service_check(app: &tauri::AppHandle, manual: bool) -> Result<String, Str
         if !w.auto_start {
             continue;
         }
-        let (ok, attempts, detail) = run_with_retry("service_check", || start_service_blocking(&w.name));
-        push_log("service_check", ok, attempts, format!("{}：{}", w.name, detail));
+        let (ok, attempts, detail) =
+            run_with_retry("service_check", || start_service_blocking(&w.name));
+        push_log(
+            "service_check",
+            ok,
+            attempts,
+            format!("{}：{}", w.name, detail),
+        );
         if ok {
             started.push(s.name.clone());
         } else {
@@ -340,7 +367,12 @@ fn run_service_check(app: &tauri::AppHandle, manual: bool) -> Result<String, Str
         started.len(),
         failed.len()
     );
-    push_log(if manual { "manual" } else { "service_check" }, failed.is_empty(), 1, summary.clone());
+    push_log(
+        if manual { "manual" } else { "service_check" },
+        failed.is_empty(),
+        1,
+        summary.clone(),
+    );
     Ok(summary)
 }
 
@@ -359,10 +391,12 @@ pub fn spawn(app: tauri::AppHandle) {
             let now = now_ms();
             let ac = inner.cfg.enabled
                 && inner.cfg.watch_autoclean
-                && now - inner.last_autoclean >= (inner.cfg.autoclean_every_min.max(5) as i64) * 60_000;
+                && now - inner.last_autoclean
+                    >= (inner.cfg.autoclean_every_min.max(5) as i64) * 60_000;
             let sv = inner.cfg.enabled
                 && inner.cfg.watch_services
-                && now - inner.last_service_check >= (inner.cfg.service_every_sec.max(30) as i64) * 1000;
+                && now - inner.last_service_check
+                    >= (inner.cfg.service_every_sec.max(30) as i64) * 1000;
             (inner.cfg.enabled, ac, sv)
         });
         if !enabled {
@@ -388,7 +422,13 @@ pub fn auto_get_state() -> AutoState {
     let (cfg, logs, ac, sv) = with_inner(|inner| {
         (
             inner.cfg.clone(),
-            inner.logs.iter().rev().take(50).cloned().collect::<Vec<_>>(),
+            inner
+                .logs
+                .iter()
+                .rev()
+                .take(50)
+                .cloned()
+                .collect::<Vec<_>>(),
             inner.last_autoclean,
             inner.last_service_check,
         )
@@ -439,16 +479,18 @@ pub async fn auto_run_job(app: tauri::AppHandle, job: String) -> Result<String, 
 
 #[tauri::command]
 pub async fn auto_start_service(name: String) -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(move || run_with_retry("manual", || start_service_blocking(&name)))
-        .await
-        .map_err(|e| e.to_string())
-        .and_then(|(ok, attempts, detail)| {
-            if ok {
-                Ok(format!("{detail}（尝试 {attempts} 次）"))
-            } else {
-                Err(detail)
-            }
-        })
+    tauri::async_runtime::spawn_blocking(move || {
+        run_with_retry("manual", || start_service_blocking(&name))
+    })
+    .await
+    .map_err(|e| e.to_string())
+    .and_then(|(ok, attempts, detail)| {
+        if ok {
+            Ok(format!("{detail}（尝试 {attempts} 次）"))
+        } else {
+            Err(detail)
+        }
+    })
 }
 
 use std::os::windows::process::CommandExt;

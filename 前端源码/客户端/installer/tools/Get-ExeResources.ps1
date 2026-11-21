@@ -4,7 +4,7 @@
   清单里真的是 requireAdministrator。纯 Win32 API，不依赖 mt.exe 或任何外部工具。
 
 .EXAMPLE
-  powershell -NoProfile -ExecutionPolicy Bypass -File Get-ExeResources.ps1 -Path ..\..\发布版\Lunath_Box_12.8.0.exe -ShowManifest
+  powershell -NoProfile -ExecutionPolicy Bypass -File Get-ExeResources.ps1 -Path ..\..\发行版\Lunath_Box_12.8.0.exe -ShowManifest
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Path,

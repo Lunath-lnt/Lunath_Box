@@ -314,7 +314,10 @@ mod tests {
     /// 归一化：大小写/前导零不同的等价 dword 不应被判成冲突
     #[test]
     fn normalize_reg_value_treats_equivalent_dwords_as_equal() {
-        assert_eq!(normalize_reg_value("dword:0000002a"), normalize_reg_value("dword:2A"));
+        assert_eq!(
+            normalize_reg_value("dword:0000002a"),
+            normalize_reg_value("dword:2A")
+        );
         assert_eq!(normalize_reg_value("dword:00000000"), "dword:0");
         // 删值("-")与任何写入值都不同，必须被保留为独立取值
         assert_eq!(normalize_reg_value("-"), "-");
@@ -327,8 +330,12 @@ mod tests {
     #[test]
     fn reg_key_signature_is_case_and_slash_insensitive() {
         assert_eq!(
-            reg_key_signature(r"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\PriorityControl"),
-            reg_key_signature(r"hkey_local_machine\System\CurrentControlSet\Control\PriorityControl\")
+            reg_key_signature(
+                r"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\PriorityControl"
+            ),
+            reg_key_signature(
+                r"hkey_local_machine\System\CurrentControlSet\Control\PriorityControl\"
+            )
         );
     }
 
@@ -376,7 +383,10 @@ mod tests {
             vec!["-".to_string(), "dword:0".to_string()],
             "应记录全部不同的目标值"
         );
-        assert!(!is_single_choice_conflict(&conflicts[0]), "该组未登记为单选组");
+        assert!(
+            !is_single_choice_conflict(&conflicts[0]),
+            "该组未登记为单选组"
+        );
     }
 
     /// 端到端：扫描命令只返回「真实冲突」，已登记的单选组必须被剔除
@@ -426,10 +436,26 @@ mod edge_case_tests {
     /// dword 边角输入：空前缀、大小写前缀、非法十六进制都按"原样保留"处理
     #[test]
     fn normalize_reg_value_handles_unusual_dwords() {
-        assert_eq!(normalize_reg_value("dword:"), "dword:", "空十六进制按原样保留");
-        assert_eq!(normalize_reg_value("DWORD:10"), "dword:16", "前缀大小写不敏感，十六进制 0x10 归一为十进制 16");
-        assert_eq!(normalize_reg_value(" dword:16 "), "dword:22", "前后空白先裁剪，十六进制按值归一");
-        assert_eq!(normalize_reg_value("dword:zz"), "dword:zz", "非法十六进制按原样保留");
+        assert_eq!(
+            normalize_reg_value("dword:"),
+            "dword:",
+            "空十六进制按原样保留"
+        );
+        assert_eq!(
+            normalize_reg_value("DWORD:10"),
+            "dword:16",
+            "前缀大小写不敏感，十六进制 0x10 归一为十进制 16"
+        );
+        assert_eq!(
+            normalize_reg_value(" dword:16 "),
+            "dword:22",
+            "前后空白先裁剪，十六进制按值归一"
+        );
+        assert_eq!(
+            normalize_reg_value("dword:zz"),
+            "dword:zz",
+            "非法十六进制按原样保留"
+        );
     }
 
     /// 字符串值里的 .reg 转义引号要还原，其余内容（大小写）原样保留
@@ -454,7 +480,12 @@ mod edge_case_tests {
                        @=\"root\"\n\
                        \"V1\"=dword:00000002\n";
         let writes = collect_value_writes(content);
-        assert_eq!(writes.len(), 5, "续行并入上一条、不产生新记录: {:#?}", writes);
+        assert_eq!(
+            writes.len(),
+            5,
+            "续行并入上一条、不产生新记录: {:#?}",
+            writes
+        );
         assert_eq!(writes[0].key, "hkey_local_machine\\software\\alpha");
         assert_eq!(writes[0].name, "v1");
         assert_eq!(writes[0].value, "dword:1");
@@ -467,7 +498,10 @@ mod edge_case_tests {
         );
         assert_eq!(writes[2].name, "v2");
         assert_eq!(writes[2].value, "\"x\"");
-        assert_eq!(writes[3].key, "hkey_current_user\\software\\beta", "切换键段后归属新键");
+        assert_eq!(
+            writes[3].key, "hkey_current_user\\software\\beta",
+            "切换键段后归属新键"
+        );
         assert_eq!(writes[3].name, "", "默认值名字为空串");
         assert_eq!(writes[3].value, "\"root\"");
         assert_eq!(writes[4].name, "v1");
@@ -482,17 +516,23 @@ mod edge_case_tests {
                 "a".to_string(),
                 "[HKEY_LOCAL_MACHINE\\SOFTWARE\\T]
 \"V\"=dword:00000001
-".to_string(),
+"
+                .to_string(),
             ),
             (
                 "b".to_string(),
                 "[HKEY_LOCAL_MACHINE\\SOFTWARE\\T]
 \"V\"=dword:1
-".to_string(),
+"
+                .to_string(),
             ),
         ];
         let conflicts = find_value_conflicts(&files);
-        assert!(conflicts.is_empty(), "等价 dword 的同值写入不应报冲突: {:#?}", conflicts);
+        assert!(
+            conflicts.is_empty(),
+            "等价 dword 的同值写入不应报冲突: {:#?}",
+            conflicts
+        );
     }
 
     /// 默认值（@=）冲突时目标展示为 |(默认值)，与具名值区分
@@ -503,20 +543,21 @@ mod edge_case_tests {
                 "a".to_string(),
                 "[HKEY_LOCAL_MACHINE\\SOFTWARE\\T]
 @=dword:0
-".to_string(),
+"
+                .to_string(),
             ),
             (
                 "b".to_string(),
                 "[HKEY_LOCAL_MACHINE\\SOFTWARE\\T]
 @=dword:1
-".to_string(),
+"
+                .to_string(),
             ),
         ];
         let conflicts = find_value_conflicts(&files);
         assert_eq!(conflicts.len(), 1);
         assert_eq!(
-            conflicts[0].target,
-            "hkey_local_machine\\software\\t|(默认值)",
+            conflicts[0].target, "hkey_local_machine\\software\\t|(默认值)",
             "默认值冲突应有专门展示: {:#?}",
             conflicts[0]
         );
@@ -536,25 +577,29 @@ mod edge_case_tests {
                 "b".to_string(),
                 "[HKEY_LOCAL_MACHINE\\SOFTWARE\\Z]
 \"W\"=dword:1
-".to_string(),
+"
+                .to_string(),
             ),
             (
                 "c".to_string(),
                 "[HKEY_LOCAL_MACHINE\\SOFTWARE\\Z]
 \"W\"=dword:2
-".to_string(),
+"
+                .to_string(),
             ),
             (
                 "d".to_string(),
                 "[HKEY_LOCAL_MACHINE\\SOFTWARE\\A]
 \"V\"=dword:1
-".to_string(),
+"
+                .to_string(),
             ),
             (
                 "e".to_string(),
                 "[HKEY_LOCAL_MACHINE\\SOFTWARE\\A]
 \"V\"=dword:2
-".to_string(),
+"
+                .to_string(),
             ),
         ];
         let conflicts = find_value_conflicts(&files);
@@ -566,7 +611,11 @@ mod edge_case_tests {
             conflicts
         );
         assert_eq!(conflicts[1].target, "hkey_local_machine\\software\\z|w");
-        assert_eq!(conflicts[0].names, vec!["d".to_string(), "e".to_string()], "文件名应排序去重");
+        assert_eq!(
+            conflicts[0].names,
+            vec!["d".to_string(), "e".to_string()],
+            "文件名应排序去重"
+        );
         assert_eq!(
             conflicts[0].values,
             vec!["dword:1".to_string(), "dword:2".to_string()],
@@ -584,15 +633,24 @@ mod edge_case_tests {
             values: vec!["dword:0".to_string()],
         };
         let full: Vec<&str> = SINGLE_CHOICE_GROUPS[0].to_vec();
-        assert!(is_single_choice_conflict(&mk(&full)), "完全一致应识别为单选组");
+        assert!(
+            is_single_choice_conflict(&mk(&full)),
+            "完全一致应识别为单选组"
+        );
 
         let mut subset = full.clone();
         subset.pop();
-        assert!(!is_single_choice_conflict(&mk(&subset)), "缺员不应被当作单选组");
+        assert!(
+            !is_single_choice_conflict(&mk(&subset)),
+            "缺员不应被当作单选组"
+        );
 
         let mut superset = full.clone();
         superset.push("extra_reg");
-        assert!(!is_single_choice_conflict(&mk(&superset)), "多员不应被当作单选组");
+        assert!(
+            !is_single_choice_conflict(&mk(&superset)),
+            "多员不应被当作单选组"
+        );
     }
 
     /// 扫描过滤只剔除「成员集合完全一致」的已登记单选组；
@@ -627,7 +685,9 @@ mod edge_case_tests {
         let kept = exclude_single_choice_groups(vec![single, real.clone(), subset.clone()]);
         assert_eq!(kept.len(), 2, "只应剔除完整的已登记单选组: {:#?}", kept);
         assert_eq!(kept[0].target, real.target, "真实冲突必须保留");
-        assert_eq!(kept[1].target, subset.target, "单选组子集属真实冲突，必须保留");
+        assert_eq!(
+            kept[1].target, subset.target,
+            "单选组子集属真实冲突，必须保留"
+        );
     }
 }
-

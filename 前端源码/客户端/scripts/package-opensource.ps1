@@ -10,7 +10,7 @@ if (-not $OutDir) { $OutDir = Join-Path $env:TEMP ("Lunath_Box_opensource_" + (G
 
 # 服务器连接板块：一律排除（后端握手实现、部署脚本、nginx 配置、systemd 单元、
 # 管理后台页面、发布安装包）。按开源协议要求不上传这些实现细节。
-$ExcludeDirs = @("管理端源码","管理端网页源码","发布版","文档")
+$ExcludeDirs = @("管理平台源码/管理端源码","管理平台源码/管理端网页源码","发行版","文档")
 
 Write-Host "源: $Src"
 Write-Host "目标: $OutDir"
@@ -24,7 +24,7 @@ $copyCode = $LASTEXITCODE
 if ($copyCode -ge 8) { throw ("robocopy 失败, exit=" + $copyCode) }
 
 # 客户端源码里的构建产物/依赖再清一遍（保留锁文件）
-$client = Join-Path $OutDir "前端源码/客户端"
+$client = Join-Path $OutDir "发行源码"
 foreach ($p in @("node_modules","src-tauri/target","src-tauri/gen","dist","dist-demo","monitor/bin","monitor/obj","installer/node_modules","installer/src-tauri/target","installer/src-tauri/gen","uninstaller/node_modules","uninstaller/src-tauri/target","uninstaller/src-tauri/gen")) {
     $full = Join-Path $client $p
     if (Test-Path $full) { Remove-Item -LiteralPath $full -Recurse -Force }
@@ -49,7 +49,7 @@ if ($leak) {
 # (运行期换 token 要用), 但这两个值属于用户私有凭据, 不得进开源包。
 # 这里只把两个字面量替换成占位符(文件保留, 删了会编译不过), 使用者自行去 GitCode 控制台
 # 注册 OAuth 应用后填回; 主工程源码不受影响, 运行期语义不变。
-$oauthFile = Join-Path $OutDir "前端源码/客户端/src-tauri/src/community_tools.rs"
+$oauthFile = Join-Path $OutDir "发行源码/src-tauri/src/community_tools.rs"
 if (Test-Path -LiteralPath $oauthFile) {
     $text = [System.IO.File]::ReadAllText($oauthFile)
     $before = $text
@@ -57,7 +57,7 @@ if (Test-Path -LiteralPath $oauthFile) {
     $text = [regex]::Replace($text, 'const\s+CLIENT_SECRET\s*:\s*&str\s*=\s*"[^"]*"\s*;', 'const CLIENT_SECRET: &str = "YOUR_GITCODE_CLIENT_SECRET";')
     if ($text -ne $before) {
         [System.IO.File]::WriteAllText($oauthFile, $text, (New-Object System.Text.UTF8Encoding($false)))
-        Write-Host "已替换开源包内 GitCode OAuth 凭据为占位符: 前端源码/客户端/src-tauri/src/community_tools.rs"
+        Write-Host "已替换开源包内 GitCode OAuth 凭据为占位符: 发行源码/src-tauri/src/community_tools.rs"
     } else {
         Write-Warning "community_tools.rs 里没找到 CLIENT_ID/CLIENT_SECRET 常量, 请确认是否已改名"
     }

@@ -24,7 +24,7 @@ $rules = [ordered]@{
 
 # 免扫描的已知噪声: 锁文件里的 integrity 哈希、sourcemap、压缩产物目录
 $skipFileNames = @('package-lock.json', 'Cargo.lock', 'pnpm-lock.yaml', 'yarn.lock', 'npm-shrinkwrap.json')
-$skipDirNames = @('node_modules', 'target', 'dist', 'dist-demo', 'build', 'gen', '__pycache__', '.cache', '.venv', 'venv', '.gradle', '.idea', '.vs', 'bin', 'obj', '.git', '管理端源码', '管理端网页源码', '发布版')
+$skipDirNames = @('node_modules', 'target', 'dist', 'dist-demo', 'build', 'gen', '__pycache__', '.cache', '.venv', 'venv', '.gradle', '.idea', '.vs', 'bin', 'obj', '.git', '管理平台源码/管理端源码', '管理平台源码/管理端网页源码', '发行版')
 $exts = @('.rs', '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.json', '.ps1', '.psm1', '.toml', '.yml', '.yaml', '.env', '.md', '.txt', '.config', '.ini', '.sh', '.bat', '.cmd', '.html', '.css', '.py', '.java', '.cs', '.go', '.sql', '.xml', '.properties', '.conf')
 $bareNames = @('.env', '.npmrc', '.gitignore', '.gitattributes', 'Dockerfile', 'Makefile')
 

@@ -78,7 +78,10 @@ pub fn get_edid_monitor_names() -> Vec<String> {
     // 缓存过期或不存在，重新查询
     log::info!("display_cache: EDID 缓存未命中，从注册表读取 EDID…");
     let entries = query_edid_via_registry();
-    log::info!("display_cache: 注册表 EDID 查询完成，获取到 {} 个名称", entries.len());
+    log::info!(
+        "display_cache: 注册表 EDID 查询完成，获取到 {} 个名称",
+        entries.len()
+    );
 
     let mut lock = EDID_CACHE.lock().unwrap();
     lock.fetched_at = Some(Instant::now());
@@ -197,10 +200,8 @@ fn query_edid_via_registry() -> Vec<(String, EdidMonitorInfo)> {
     use winreg::RegKey;
 
     let enum_key = match RegKey::predef(HKEY_LOCAL_MACHINE)
-        .open_subkey_with_flags(
-            r"SYSTEM\CurrentControlSet\Enum\DISPLAY",
-            KEY_READ,
-        ) {
+        .open_subkey_with_flags(r"SYSTEM\CurrentControlSet\Enum\DISPLAY", KEY_READ)
+    {
         Ok(k) => k,
         Err(e) => {
             log::warn!("display_cache: 无法打开 DISPLAY 注册表项: {}", e);
@@ -247,7 +248,10 @@ fn query_edid_via_registry() -> Vec<(String, EdidMonitorInfo)> {
         }
     }
 
-    log::info!("display_cache: 注册表 EDID 扫描完成，找到 {} 个显示器", entries.len());
+    log::info!(
+        "display_cache: 注册表 EDID 扫描完成，找到 {} 个显示器",
+        entries.len()
+    );
     entries
 }
 
@@ -269,8 +273,14 @@ fn parse_edid_monitor_info(edid: &[u8]) -> Option<EdidMonitorInfo> {
     }
 
     // 检查 EDID 头标识
-    if edid[0] != 0x00 || edid[1] != 0xFF || edid[2] != 0xFF || edid[3] != 0xFF
-        || edid[4] != 0xFF || edid[5] != 0xFF || edid[6] != 0xFF || edid[7] != 0x00
+    if edid[0] != 0x00
+        || edid[1] != 0xFF
+        || edid[2] != 0xFF
+        || edid[3] != 0xFF
+        || edid[4] != 0xFF
+        || edid[5] != 0xFF
+        || edid[6] != 0xFF
+        || edid[7] != 0x00
     {
         log::warn!("display_cache: EDID 头校验失败，跳过");
         return None;
@@ -316,7 +326,8 @@ fn parse_edid_monitor_info(edid: &[u8]) -> Option<EdidMonitorInfo> {
                 if !text.is_empty() {
                     log::info!(
                         "display_cache: EDID 解析到 Monitor Name: '{}' (block={})",
-                        text, block_idx
+                        text,
+                        block_idx
                     );
                 }
                 info.name = text;

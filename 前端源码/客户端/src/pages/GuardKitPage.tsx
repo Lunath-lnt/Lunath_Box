@@ -4,13 +4,14 @@
  * 清理走的是「存储清理」里已有的那套，只是按你定的节奏自动跑；温度守卫只提醒、最多把后台进程
  * 优先级降一档；倒计时到点的动作都能在最后几秒用系统自己的撤销逻辑改不了，所以做成"确认再启动"。
  */
-import { Box, Text, Heading, VStack, HStack, IconButton, Button, Badge, Input, Select, Switch, Slider, Textarea, SliderTrack, SliderFilledTrack, SliderThumb, Table, Tbody, Td, Th, Thead, Tr, Tabs, Tab, TabList, TabPanel, TabPanels, useColorModeValue, useToast } from "@chakra-ui/react";
+import { Box, Text, Heading, VStack, HStack, IconButton, Button, Badge, Input, Switch, Slider, Textarea, SliderTrack, SliderFilledTrack, SliderThumb, Table, Tbody, Td, Th, Thead, Tr, Tabs, Tab, TabList, TabPanel, TabPanels, useColorModeValue, useToast, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, ModalOverlay } from "@chakra-ui/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Clock, Copy, Download, Eraser, Flame, HardDrive, Sliders, Thermometer, Type } from "lucide-react";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
+import { CustomSelect } from "@/components/special/custom-select";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import { useNavigate } from "react-router-dom";
 import { useAdaptiveTextColor } from "@/hooks/use-adaptive-text-color";
@@ -135,6 +136,7 @@ export default function GuardKitPage() {
 
   // 倒计时
   const [timer, setTimer] = useState<TimerState | null>(null);
+  const [confirmTimer, setConfirmTimer] = useState(false);
   const [minutes, setMinutes] = useState(45);
   const [action, setAction] = useState("notify");
   const [remain, setRemain] = useState(0);
@@ -293,6 +295,14 @@ export default function GuardKitPage() {
     });
   }, [wrap, minutes, action, toast, t]);
 
+  const requestTimer = useCallback(() => {
+    if (action === "shutdown" || action === "restart") {
+      setConfirmTimer(true);
+      return;
+    }
+    startTimer();
+  }, [action, startTimer]);
+
   const runText = useCallback(
     (op: string) => {
       void wrap(async () => setTextOut(await invoke<string>("text_tool", { op, text: textIn })));
@@ -350,25 +360,23 @@ export default function GuardKitPage() {
                         <Text fontSize="0.625rem" color={sub}>
                           {t("guard.cleanEvery")}
                         </Text>
-                        <Select size="sm" value={everyDays} onChange={(e) => setEveryDays(Number(e.target.value))}>
-                          {[1, 2, 3, 7, 14].map((d) => (
-                            <option key={d} value={d}>
-                              {t("guard.days", { n: d })}
-                            </option>
-                          ))}
-                        </Select>
+                        <CustomSelect
+                          value={String(everyDays)}
+                          onChange={(value) => setEveryDays(Number(value))}
+                          options={[1, 2, 3, 7, 14].map((d) => ({ value: String(d), label: t("guard.days", { n: d }) }))}
+                          aria-label={t("guard.cleanEvery")}
+                        />
                       </Box>
                       <Box minW="min(9.375rem, 100%)">
                         <Text fontSize="0.625rem" color={sub}>
                           {t("guard.cleanMin")}
                         </Text>
-                        <Select size="sm" value={minMb} onChange={(e) => setMinMb(Number(e.target.value))}>
-                          {[0, 100, 500, 1024, 5120].map((m) => (
-                            <option key={m} value={m}>
-                              {m === 0 ? t("guard.cleanMinOff") : `${m} MB`}
-                            </option>
-                          ))}
-                        </Select>
+                        <CustomSelect
+                          value={String(minMb)}
+                          onChange={(value) => setMinMb(Number(value))}
+                          options={[0, 100, 500, 1024, 5120].map((m) => ({ value: String(m), label: m === 0 ? t("guard.cleanMinOff") : `${m} MB` }))}
+                          aria-label={t("guard.cleanMin")}
+                        />
                       </Box>
                       <HStack spacing={2}>
                         <Text fontSize="0.625rem" color={sub}>
@@ -512,13 +520,13 @@ export default function GuardKitPage() {
                         <Text fontSize="xs" color={label}>
                           {t("guard.tempCooldown")}
                         </Text>
-                        <Select size="xs" w="min(8.125rem, 100%)" value={cooldown} onChange={(e) => { setCooldown(Number(e.target.value)); }}>
-                          {[60, 180, 600, 1800].map((s) => (
-                            <option key={s} value={s}>
-                              {s < 600 ? `${s / 60} 分钟` : `${s / 60} 分钟`}
-                            </option>
-                          ))}
-                        </Select>
+                        <CustomSelect
+                          width="min(8.125rem, 100%)"
+                          value={String(cooldown)}
+                          onChange={(value) => { setCooldown(Number(value)); }}
+                          options={[60, 180, 600, 1800].map((s) => ({ value: String(s), label: s < 600 ? `${s / 60} 分钟` : `${s / 60} 分钟` }))}
+                          aria-label={t("guard.tempCooldown")}
+                        />
                       </HStack>
                       <HStack justify="space-between">
                         <VStack align="start" spacing={0}>
@@ -600,12 +608,17 @@ export default function GuardKitPage() {
                         <Text fontSize="0.625rem" color={sub}>
                           {t("guard.timerAction")}
                         </Text>
-                        <Select size="sm" value={action} onChange={(e) => setAction(e.target.value)}>
-                          <option value="notify">{t("guard.actNotify")}</option>
-                          <option value="sleep">{t("guard.actSleep")}</option>
-                          <option value="shutdown">{t("guard.actShutdown")}</option>
-                          <option value="restart">{t("guard.actRestart")}</option>
-                        </Select>
+                        <CustomSelect
+                          value={action}
+                          onChange={setAction}
+                          options={[
+                            { value: "notify", label: t("guard.actNotify") },
+                            { value: "sleep", label: t("guard.actSleep") },
+                            { value: "shutdown", label: t("guard.actShutdown") },
+                            { value: "restart", label: t("guard.actRestart") },
+                          ]}
+                          aria-label={t("guard.timerAction")}
+                        />
                       </Box>
                       {(action === "shutdown" || action === "restart") && (
                         <Text fontSize="0.625rem" color="#E53E3E" maxW="220px">
@@ -614,7 +627,7 @@ export default function GuardKitPage() {
                       )}
                     </HStack>
                     <HStack spacing={2} wrap="wrap">
-                      <Button size="sm" colorScheme="blue" isLoading={busy} onClick={startTimer}>
+                      <Button size="sm" colorScheme="blue" isLoading={busy} onClick={requestTimer}>
                         {t("guard.timerStart")}
                       </Button>
                       {timer?.running && (
@@ -796,6 +809,21 @@ export default function GuardKitPage() {
           </HStack>
         </LiquidGlassCard>
       </VStack>
+
+      <Modal isOpen={confirmTimer} onClose={() => setConfirmTimer(false)} isCentered size="md">
+        <ModalOverlay />
+        <ModalContent>
+          <ModalHeader>{t("guard.timerStart")}</ModalHeader>
+          <ModalBody>
+            <Text fontSize="sm">{minutes} 分钟后将执行「{action === "shutdown" ? t("guard.actShutdown") : t("guard.actRestart")}」。</Text>
+            <Text fontSize="sm" color="#E53E3E" mt={3}>{t("guard.timerDanger")}</Text>
+          </ModalBody>
+          <ModalFooter>
+            <Button size="sm" variant="ghost" mr={3} onClick={() => setConfirmTimer(false)}>{t("guard.timerCancel")}</Button>
+            <Button size="sm" colorScheme="red" onClick={() => { setConfirmTimer(false); startTimer(); }}>{t("guard.timerStart")}</Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
     </Box>
   );
 }

@@ -7,7 +7,7 @@
 )
 
 # 交付安装器验收: 图标 / requireAdministrator / 自解压结构 / payload 内主程序版本
-# 用法: powershell -NoProfile -ExecutionPolicy Bypass -File tools\verify-package.ps1 -InstallerExe ..\..\发布版\Lunath_Box_12.8.0.exe -ExpectedVersion 12.8.0
+# 用法: powershell -NoProfile -ExecutionPolicy Bypass -File tools\verify-package.ps1 -InstallerExe ..\..\发行版\Lunath_Box_12.8.0.exe -ExpectedVersion 12.8.0
 $ErrorActionPreference = 'Stop'
 if (-not (Test-Path -LiteralPath $InstallerExe)) { throw "文件不存在: $InstallerExe" }
 $InstallerExe = (Resolve-Path -LiteralPath $InstallerExe).Path

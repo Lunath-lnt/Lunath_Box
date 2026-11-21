@@ -3,7 +3,7 @@
 import { createContext, useContext, useState, ReactNode, useEffect, useRef } from "react";
 import { IS_DEMO_BUILD } from "@/lib/build-flags";
 import { fetchBox } from "@/lib/site";
-import { isDemoMode } from "@/lib/demo-mock";
+import { withTimeout } from "@/lib/async-timeout";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { store } from "@/lib/store";
@@ -1083,7 +1083,9 @@ const saveOverlaySettings = async (settings: OverlaySettings) => {
 
       setStartupProgress(5);
 
+      let startupSettled = false;
       const updateProgress = () => {
+        if (startupSettled) return;
         const baseProgress = 5;
         const maxProgress = 95;
         const progress = baseProgress + (completedWeight / totalWeight) * (maxProgress - baseProgress);
@@ -1093,7 +1095,9 @@ const saveOverlaySettings = async (settings: OverlaySettings) => {
       const runAll = Promise.all(
         tasks.map(async (task) => {
           try {
-            await task.fn();
+            // 正式版与演示版都必须有上限：任一 IPC/WMI/网络任务挂起时，
+            // 跳过该项并继续启动，不能把主界面永久锁在启动页。
+            await withTimeout((async () => { await task.fn(); })(), 3500, task.name);
           } catch (error) {
             console.error(`Failed to load ${task.name}:`, error);
           } finally {
@@ -1102,16 +1106,18 @@ const saveOverlaySettings = async (settings: OverlaySettings) => {
           }
         })
       );
-      // 演示模式：任一 mock/网络任务挂起也不能卡死启动屏，4s 强制放行
-      const guarded = isDemoMode()
-        ? Promise.race([runAll, new Promise((r) => setTimeout(r, 4000))])
-        : runAll;
-      await guarded;
-
-      setStartupProgress(100);
-      setTimeout(() => {
-        setIsStartupComplete(true);
-      }, 100);
+      try {
+        // 总门闩再兜一层：即使未来新增任务漏用单项超时，5 秒后仍放行主界面。
+        await withTimeout(runAll, 5000, "app-startup");
+      } catch (error) {
+        console.error("Startup initialization timed out; entering main UI with available data:", error);
+      } finally {
+        startupSettled = true;
+        setStartupProgress(100);
+        setTimeout(() => {
+          setIsStartupComplete(true);
+        }, 100);
+      }
     };
 
     runStartup();

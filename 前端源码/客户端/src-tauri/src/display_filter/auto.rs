@@ -53,7 +53,10 @@ pub(crate) type AutoOwnershipSlot = Mutex<Option<AutoOwnership>>;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum AutoRestoreDecision {
     /// 已原子提交关闭意图：按返回的目标显示器与版本执行版本化恢复。
-    Proceed { display_idx: usize, restore_generation: u64 },
+    Proceed {
+        display_idx: usize,
+        restore_generation: u64,
+    },
     /// 版本已被用户操作接管：丢弃归属，不写屏。
     Superseded,
     /// 目标显示器拓扑已变化（数量/设备名不符）：明确退出，不写**任何**显示器。
@@ -153,7 +156,12 @@ where
         if rec.session != session || rec.state != AutoSessionState::Applied {
             return AutoRestoreDecision::NotOwned;
         }
-        (rec.display_idx, rec.operation_generation, rec.device_name.clone(), rec.display_count)
+        (
+            rec.display_idx,
+            rec.operation_generation,
+            rec.device_name.clone(),
+            rec.display_count,
+        )
     };
     // 2. 拓扑失效检测：设备名或数量变化 → 明确退出，不写任何显示器。
     match topology(idx) {
@@ -169,7 +177,10 @@ where
             let rec = guard.as_mut().expect("归属记录存在性已在步骤 1 核对");
             rec.state = AutoSessionState::Restoring;
             rec.restore_generation = Some(restore_generation);
-            AutoRestoreDecision::Proceed { display_idx: idx, restore_generation }
+            AutoRestoreDecision::Proceed {
+                display_idx: idx,
+                restore_generation,
+            }
         }
         // 用户已接管（版本被推进）：丢弃旧归属，不覆盖用户选择。
         None => {
@@ -191,7 +202,9 @@ pub(crate) fn auto_rollback_failed_apply(
     ops: &DisplayOps,
 ) -> RollbackOutcome {
     let mut guard = slot.lock().unwrap();
-    let Some(rec) = guard.as_ref() else { return RollbackOutcome::Superseded };
+    let Some(rec) = guard.as_ref() else {
+        return RollbackOutcome::Superseded;
+    };
     if rec.session != session || rec.state != AutoSessionState::Applying {
         return RollbackOutcome::Superseded;
     }
@@ -206,8 +219,12 @@ pub(crate) fn auto_rollback_failed_apply(
             // 同一版本化、串行写屏流程恢复；失败保留 Restoring + restore_pending。
             match restore_display_default_if_current_with(ops, idx, restore_generation) {
                 Ok(RunResult::Executed(RestoreOutcome::Restored)) => RollbackOutcome::Restored,
-                Ok(RunResult::Executed(RestoreOutcome::DegradedCleared)) => RollbackOutcome::DegradedCleared,
-                Ok(RunResult::Executed(RestoreOutcome::NothingToDo)) => RollbackOutcome::NoRestoreNeeded,
+                Ok(RunResult::Executed(RestoreOutcome::DegradedCleared)) => {
+                    RollbackOutcome::DegradedCleared
+                }
+                Ok(RunResult::Executed(RestoreOutcome::NothingToDo)) => {
+                    RollbackOutcome::NoRestoreNeeded
+                }
                 Ok(RunResult::SkippedStale) => RollbackOutcome::Superseded,
                 Err(e) => RollbackOutcome::RestoreFailed(e),
             }
@@ -226,8 +243,12 @@ pub(crate) fn rollback_failed_apply(idx: usize, failed_generation: u64) -> Rollb
         Some(restore_generation) => {
             match restore_display_default_if_current_with(&ops, idx, restore_generation) {
                 Ok(RunResult::Executed(RestoreOutcome::Restored)) => RollbackOutcome::Restored,
-                Ok(RunResult::Executed(RestoreOutcome::DegradedCleared)) => RollbackOutcome::DegradedCleared,
-                Ok(RunResult::Executed(RestoreOutcome::NothingToDo)) => RollbackOutcome::NoRestoreNeeded,
+                Ok(RunResult::Executed(RestoreOutcome::DegradedCleared)) => {
+                    RollbackOutcome::DegradedCleared
+                }
+                Ok(RunResult::Executed(RestoreOutcome::NothingToDo)) => {
+                    RollbackOutcome::NoRestoreNeeded
+                }
                 Ok(RunResult::SkippedStale) => RollbackOutcome::Superseded,
                 Err(e) => RollbackOutcome::RestoreFailed(e),
             }
@@ -245,11 +266,13 @@ pub(crate) fn auto_rollback_failed_apply_global(
 }
 
 /// 生产便捷封装：使用全局协调层实例 + 全局设备拓扑。
-pub(crate) fn auto_restore_decision_global(slot: &AutoOwnershipSlot, session: u64) -> AutoRestoreDecision {
+pub(crate) fn auto_restore_decision_global(
+    slot: &AutoOwnershipSlot,
+    session: u64,
+) -> AutoRestoreDecision {
     auto_restore_decision(slot, session, &global_ops(), display_topology)
 }
 
 pub(crate) fn resolve_display_index(display_index: Option<usize>) -> usize {
     display_index.unwrap_or_else(get_active_index)
 }
-

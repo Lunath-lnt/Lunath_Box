@@ -32,21 +32,50 @@ const UPDATE_ISLAND_ID = "update-download";
  * 主链失败时的备用地址：读云端 downloads.json（与官网「备用下载」同一份配置）。
  * 只有文件名能对上的镜像才优先，否则退回配置里的第一个可用地址。
  */
-async function fetchMirrorUrl(assetName: string): Promise<string | null> {
+export async function fetchMirrorUrl(assetName: string): Promise<string | null> {
   try {
     const res = await fetchBox("update-mirror", "/config/downloads.json");
     if (!res) return null;
-    const data = (await res.json()) as {
-      mirrors?: Array<{ url?: string }>;
-      exe_url?: string;
-      zip_url?: string;
+    const data: unknown = await res.json();
+    if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+    const config = data as {
+      mirrors?: unknown;
+      exe_url?: unknown;
+      zip_url?: unknown;
+      asset_name?: unknown;
     };
-    const urls = [
-      ...(data.mirrors ?? []).map((m) => m.url),
-      data.exe_url,
-      data.zip_url,
-    ].filter((u): u is string => typeof u === "string" && u.length > 0);
-    return urls.find((u) => u.endsWith("/" + assetName)) ?? urls[0] ?? null;
+    const mirrors = Array.isArray(config.mirrors)
+      ? config.mirrors.map((m: unknown) =>
+          m && typeof m === "object" ? (m as { url?: unknown }).url : undefined,
+        )
+      : [];
+    const urls = [...mirrors, config.exe_url, config.zip_url].filter(
+      (u): u is string => typeof u === "string" && u.length > 0,
+    );
+    const safeHttps = (value: string): URL | null => {
+      try {
+        const url = new URL(value);
+        return url.protocol === "https:" && !url.username && !url.password ? url : null;
+      } catch {
+        return null;
+      }
+    };
+    if (config.asset_name === assetName && typeof config.exe_url === "string") {
+      const primary = safeHttps(config.exe_url);
+      if (primary) return primary.toString();
+    }
+    const named = urls.find((value) => {
+      const url = safeHttps(value);
+      if (!url) return false;
+      const name = url.pathname.split("/").pop() ?? "";
+      try {
+        return decodeURIComponent(name) === assetName;
+      } catch {
+        return false;
+      }
+    });
+    if (named) return named;
+    return null;
   } catch {
     return null;
   }
@@ -355,6 +384,8 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
               url: downloadUrl,
               fileName: asset.name,
               silent: !manual,
+              expectedSize: asset.size,
+              expectedSha256: asset.sha256,
             });
           } catch (primaryError) {
             // 主链整段失败（源站拒绝 / 5xx / 停滞超时）时换云端 downloads.json 的镜像
@@ -366,6 +397,8 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
               url: mirror,
               fileName: asset.name,
               silent: !manual,
+              expectedSize: asset.size,
+              expectedSha256: asset.sha256,
             });
           }
           // 若下载期间用户关闭了静默更新：删除文件并静默重置，绝不进入完成态

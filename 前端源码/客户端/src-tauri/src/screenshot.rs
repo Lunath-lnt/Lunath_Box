@@ -54,8 +54,11 @@ fn last_cell() -> &'static Mutex<Option<SavedShot>> {
 
 /// 默认落地目录：%USERPROFILE%\Pictures\LunathBox截图（无 Pictures 时退回 Downloads）
 pub fn default_dir() -> String {
-    let profile = std::env::var("USERPROFILE")
-        .unwrap_or_else(|_| crate::app_paths::safe_temp_dir().to_string_lossy().to_string());
+    let profile = std::env::var("USERPROFILE").unwrap_or_else(|_| {
+        crate::app_paths::safe_temp_dir()
+            .to_string_lossy()
+            .to_string()
+    });
     let root = PathBuf::from(profile);
     let pictures = root.join("Pictures");
     let base = if pictures.is_dir() {
@@ -69,7 +72,10 @@ pub fn default_dir() -> String {
 }
 
 fn current_format() -> String {
-    format_cell().lock().map(|g| g.clone()).unwrap_or_else(|_| PNG.to_string())
+    format_cell()
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or_else(|_| PNG.to_string())
 }
 
 pub(crate) fn current_dir() -> String {
@@ -90,15 +96,21 @@ fn saved_dir_raw() -> String {
 pub fn init_from_store(app: &tauri::AppHandle) {
     use std::sync::atomic::Ordering::SeqCst;
 
-    if let Some(serde_json::Value::String(f)) = crate::hotkey::read_settings_value(app, "screenshot-format") {
+    if let Some(serde_json::Value::String(f)) =
+        crate::hotkey::read_settings_value(app, "screenshot-format")
+    {
         if f == JPEG || f == PNG {
             *format_cell().lock().unwrap() = f;
         }
     }
-    if let Some(serde_json::Value::Number(q)) = crate::hotkey::read_settings_value(app, "screenshot-jpeg-quality") {
+    if let Some(serde_json::Value::Number(q)) =
+        crate::hotkey::read_settings_value(app, "screenshot-jpeg-quality")
+    {
         JPEG_QUALITY.store(q.as_u64().unwrap_or(90).clamp(60, 100) as u32, SeqCst);
     }
-    if let Some(serde_json::Value::String(d)) = crate::hotkey::read_settings_value(app, "screenshot-save-dir") {
+    if let Some(serde_json::Value::String(d)) =
+        crate::hotkey::read_settings_value(app, "screenshot-save-dir")
+    {
         let d = d.trim().to_string();
         if !d.is_empty() {
             *dir_cell().lock().unwrap() = d;
@@ -191,7 +203,10 @@ fn save_shot() -> Result<SavedShot, String> {
         std::fs::create_dir_all(dir_path).map_err(|e| format!("创建截图目录失败: {e}"))?;
 
         let stamp = local_stamp();
-        let stem = format!("LunathBox_截图_{}", stamp.replace(' ', "_").replace(':', "-"));
+        let stem = format!(
+            "LunathBox_截图_{}",
+            stamp.replace(' ', "_").replace(':', "-")
+        );
         let ext = if format == PNG { "png" } else { "jpg" };
         let path = unique_path(dir_path, &stem, ext);
 

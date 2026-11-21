@@ -50,8 +50,12 @@ fn redact(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for line in text.lines() {
         let low = line.to_ascii_lowercase();
-        if low.contains("api_key") || low.contains("apikey") || low.contains("authorization")
-            || low.contains("bearer ") || low.contains("password") || low.contains("secret")
+        if low.contains("api_key")
+            || low.contains("apikey")
+            || low.contains("authorization")
+            || low.contains("bearer ")
+            || low.contains("password")
+            || low.contains("secret")
             || low.contains("token")
         {
             out.push_str("[已隐去疑似密钥的一行]");
@@ -131,7 +135,12 @@ fn save_config(cfg: &AiConfig) -> Result<(), String> {
 }
 
 /// 调一次 OpenAI 兼容端点。返回 None 表示没配好或调用失败，调用方回退离线。
-async fn ask_ai(cfg: &AiConfig, system: &str, user: &str, notes: &mut Vec<String>) -> Option<String> {
+async fn ask_ai(
+    cfg: &AiConfig,
+    system: &str,
+    user: &str,
+    notes: &mut Vec<String>,
+) -> Option<String> {
     if !cfg.enabled {
         notes.push("未启用 AI 端点，已用离线规则。".into());
         return None;
@@ -206,7 +215,10 @@ async fn ask_ai(cfg: &AiConfig, system: &str, user: &str, notes: &mut Vec<String
             }
         }
         Err(e) => {
-            notes.push(format!("调用 AI 失败（{}），已回退离线规则。", e.without_url()));
+            notes.push(format!(
+                "调用 AI 失败（{}），已回退离线规则。",
+                e.without_url()
+            ));
             None
         }
     }
@@ -308,7 +320,11 @@ pub async fn ai_explain_logs(app: AppHandle) -> Result<AiResult, String> {
     Ok(AiResult {
         source,
         title: "崩溃日志解读".into(),
-        summary: format!("命中 {} 条特征，共 {} 条结论。", findings.len(), findings.len()),
+        summary: format!(
+            "命中 {} 条特征，共 {} 条结论。",
+            findings.len(),
+            findings.len()
+        ),
         findings,
         notes,
     })
@@ -343,7 +359,9 @@ pub async fn ai_perf_diagnose() -> Result<AiResult, String> {
     match crate::perf_report::perf_list(Some(20)).await {
         Ok(list) => {
             if list.is_empty() {
-                notes.push("还没有性能会话记录，建议先录一段「加速前」再录「加速中」做对比。".into());
+                notes.push(
+                    "还没有性能会话记录，建议先录一段「加速前」再录「加速中」做对比。".into(),
+                );
             } else {
                 let mut with_fps = 0;
                 let mut low = 0;
@@ -357,7 +375,12 @@ pub async fn ai_perf_diagnose() -> Result<AiResult, String> {
                         }
                     }
                 }
-                pack.push(format!("性能会话 {} 条，其中 {} 条有帧率数据，{} 条 1% 低帧不足平均帧的 60%", list.len(), with_fps, low));
+                pack.push(format!(
+                    "性能会话 {} 条，其中 {} 条有帧率数据，{} 条 1% 低帧不足平均帧的 60%",
+                    list.len(),
+                    with_fps,
+                    low
+                ));
                 if low > 0 {
                     findings.push(AiFinding {
                         level: "warn".into(),
@@ -393,7 +416,11 @@ pub async fn ai_perf_diagnose() -> Result<AiResult, String> {
     Ok(AiResult {
         source,
         title: "性能诊断建议".into(),
-        summary: format!("采集 {} 项现场数据，给出 {} 条结论。", pack.len(), findings.len()),
+        summary: format!(
+            "采集 {} 项现场数据，给出 {} 条结论。",
+            pack.len(),
+            findings.len()
+        ),
         findings,
         notes,
     })
@@ -419,9 +446,15 @@ fn scan_code_one(path: &std::path::Path, findings: &mut Vec<AiFinding>, notes: &
         let trim = line.trim();
         let low = trim.to_ascii_lowercase();
 
-        if low.starts_with("password") || low.contains("password =") || low.contains("password=")
-            || low.contains("api_key") || low.contains("apikey") || low.contains("secret =")
-            || low.contains("secret=") || low.contains("token =") || low.contains("token=")
+        if low.starts_with("password")
+            || low.contains("password =")
+            || low.contains("password=")
+            || low.contains("api_key")
+            || low.contains("apikey")
+            || low.contains("secret =")
+            || low.contains("secret=")
+            || low.contains("token =")
+            || low.contains("token=")
         {
             let looks_real = trim.contains('"') || trim.contains('\'');
             if looks_real {
@@ -433,7 +466,9 @@ fn scan_code_one(path: &std::path::Path, findings: &mut Vec<AiFinding>, notes: &
                 });
             }
         }
-        if low.contains(".join(") && (low.contains("..") || low.contains("user input") || low.contains("req.")) {
+        if low.contains(".join(")
+            && (low.contains("..") || low.contains("user input") || low.contains("req."))
+        {
             findings.push(AiFinding {
                 level: "warn".into(),
                 title: "可疑路径拼接".into(),
@@ -441,7 +476,11 @@ fn scan_code_one(path: &std::path::Path, findings: &mut Vec<AiFinding>, notes: &
                 evidence: format!("{rel}:{n}"),
             });
         }
-        if low.contains("eval(") || low.contains("exec(") || low.contains("child_process") || low.contains("system(") {
+        if low.contains("eval(")
+            || low.contains("exec(")
+            || low.contains("child_process")
+            || low.contains("system(")
+        {
             findings.push(AiFinding {
                 level: "warn".into(),
                 title: "动态执行".into(),
@@ -457,7 +496,9 @@ fn scan_code_one(path: &std::path::Path, findings: &mut Vec<AiFinding>, notes: &
         findings.push(AiFinding {
             level: "info".into(),
             title: "unsafe 块".into(),
-            detail: "含 unsafe 代码，需要人工确认每个块的不变量说明；自动审查只能计数，不能判断正确性。".into(),
+            detail:
+                "含 unsafe 代码，需要人工确认每个块的不变量说明；自动审查只能计数，不能判断正确性。"
+                    .into(),
             evidence: format!("{rel} 共 {in_unsafe} 处"),
         });
     }
@@ -485,21 +526,36 @@ pub async fn ai_code_review(path: String) -> Result<AiResult, String> {
             }
             let p = entry.path();
             if p.is_dir() {
-                let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-                if name == "node_modules" || name == "target" || name == "dist" || name.starts_with('.') {
+                let name = p
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_default();
+                if name == "node_modules"
+                    || name == "target"
+                    || name == "dist"
+                    || name.starts_with('.')
+                {
                     continue;
                 }
                 stack.push(p);
             } else {
-                let ext = p.extension().map(|e| e.to_string_lossy().to_string()).unwrap_or_default();
-                if matches!(ext.as_str(), "rs" | "ts" | "tsx" | "js" | "jsx" | "cjs" | "mjs" | "py" | "ps1" | "sh") {
+                let ext = p
+                    .extension()
+                    .map(|e| e.to_string_lossy().to_string())
+                    .unwrap_or_default();
+                if matches!(
+                    ext.as_str(),
+                    "rs" | "ts" | "tsx" | "js" | "jsx" | "cjs" | "mjs" | "py" | "ps1" | "sh"
+                ) {
                     files.push(p);
                 }
             }
         }
     }
     if files.len() >= REVIEW_MAX_FILES {
-        notes.push(format!("文件数达到上限 {REVIEW_MAX_FILES}，只审了前一批，剩余目录待下一轮。"));
+        notes.push(format!(
+            "文件数达到上限 {REVIEW_MAX_FILES}，只审了前一批，剩余目录待下一轮。"
+        ));
     }
     for f in &files {
         scan_code_one(f, &mut findings, &mut notes);
@@ -560,7 +616,9 @@ pub async fn ai_score_processes() -> Result<Vec<ProcessScore>, String> {
             score += 30;
             reasons.push("可执行文件位于临时或下载目录（+30）".into());
         }
-        if !path.is_empty() && (low.starts_with("c:\\windows\\") || low.contains("\\windows\\system32\\")) {
+        if !path.is_empty()
+            && (low.starts_with("c:\\windows\\") || low.contains("\\windows\\system32\\"))
+        {
             score -= 20;
             reasons.push("位于系统目录，降权（-20）".into());
         }

@@ -332,9 +332,23 @@ unsafe fn read_raw(af: u32, tcp: bool) -> Vec<u8> {
     };
     let mut size: u32 = 0;
     if tcp {
-        GetExtendedTcpTable(std::ptr::null_mut(), &mut size, 0, af, TCP_TABLE_OWNER_PID_ALL, 0);
+        GetExtendedTcpTable(
+            std::ptr::null_mut(),
+            &mut size,
+            0,
+            af,
+            TCP_TABLE_OWNER_PID_ALL,
+            0,
+        );
     } else {
-        GetExtendedUdpTable(std::ptr::null_mut(), &mut size, 0, af, UDP_TABLE_OWNER_PID, 0);
+        GetExtendedUdpTable(
+            std::ptr::null_mut(),
+            &mut size,
+            0,
+            af,
+            UDP_TABLE_OWNER_PID,
+            0,
+        );
     }
     if size == 0 {
         return Vec::new();
@@ -606,7 +620,11 @@ fn net_rate() -> (f64, f64, String) {
     inner.rx = rx;
     inner.tx = tx;
     if secs < 0.2 {
-        return (0.0, 0.0, "两次网络采样间隔过短，本次速率按 0 计".to_string());
+        return (
+            0.0,
+            0.0,
+            "两次网络采样间隔过短，本次速率按 0 计".to_string(),
+        );
     }
     let down = d_rx as f64 / secs / 1024.0;
     let up = d_tx as f64 / secs / 1024.0;
@@ -727,19 +745,7 @@ fn cert_table_cached(path: &str) -> Option<bool> {
 fn is_common_port(port: u16) -> bool {
     matches!(
         port,
-        80 | 443
-            | 8080
-            | 8443
-            | 53
-            | 123
-            | 3074
-            | 3478
-            | 3480
-            | 4433
-            | 5223
-            | 5228
-            | 19302
-            | 27015
+        80 | 443 | 8080 | 8443 | 53 | 123 | 3074 | 3478 | 3480 | 4433 | 5223 | 5228 | 19302 | 27015
     ) || (27000..=27100).contains(&port)
 }
 
@@ -815,7 +821,9 @@ fn judge(
     // 2) 没有可见窗口却在联网
     if conn_count >= 3 && !ctx.visible_pids.contains(&pid) {
         score += 15;
-        items.push(format!("有 {conn_count} 条对外连接但没有任何可见窗口（+15）"));
+        items.push(format!(
+            "有 {conn_count} 条对外连接但没有任何可见窗口（+15）"
+        ));
     }
     // 3) 临时目录
     if !path_lower.is_empty() && in_temp_dir(&path_lower, &ctx.temp_dirs) {
@@ -830,7 +838,9 @@ fn judge(
     // 5) CPU 与网络同时高
     if cpu >= 25.0 && conn_count >= 5 {
         score += 15;
-        items.push(format!("CPU {cpu:.0}% 且连接 {conn_count} 条，CPU 与网络同时高（+15）"));
+        items.push(format!(
+            "CPU {cpu:.0}% 且连接 {conn_count} 条，CPU 与网络同时高（+15）"
+        ));
     } else if cpu >= 50.0 && conn_count >= 1 {
         score += 8;
         items.push(format!("CPU {cpu:.0}%（+8）"));
@@ -850,7 +860,10 @@ fn judge(
     }
     // 7) 远端端口是否非典型
     if conn_count >= 5 && !remotes.is_empty() {
-        let odd = remotes.iter().filter(|r| !is_common_port(port_of(r))).count();
+        let odd = remotes
+            .iter()
+            .filter(|r| !is_common_port(port_of(r)))
+            .count();
         if odd * 2 > remotes.len() {
             score += 10;
             items.push(format!(
@@ -922,15 +935,21 @@ fn collect() -> NetGuardSnapshot {
         let mut out: Vec<ProcessNet> = Vec::with_capacity(groups.len());
         for (pid, agg) in &groups {
             let proc = sys.process(Pid::from_u32(*pid));
-            let name = proc
-                .map(|p| p.name().to_string())
-                .unwrap_or_else(|| if *pid == 0 { "System Idle".to_string() } else { "未知进程".to_string() });
+            let name = proc.map(|p| p.name().to_string()).unwrap_or_else(|| {
+                if *pid == 0 {
+                    "System Idle".to_string()
+                } else {
+                    "未知进程".to_string()
+                }
+            });
             let path = proc
                 .and_then(|p| p.exe())
                 .map(|e| e.to_string_lossy().to_string())
                 .unwrap_or_default();
             let cpu = proc.map(|p| p.cpu_usage()).unwrap_or(0.0);
-            let mem_mb = proc.map(|p| p.memory() as f32 / 1024.0 / 1024.0).unwrap_or(0.0);
+            let mem_mb = proc
+                .map(|p| p.memory() as f32 / 1024.0 / 1024.0)
+                .unwrap_or(0.0);
             let parent = proc
                 .and_then(|p| p.parent())
                 .and_then(|pp| sys.process(pp))
@@ -945,8 +964,16 @@ fn collect() -> NetGuardSnapshot {
                 .map(|(k, _)| (*k).clone())
                 .collect();
 
-            let (score, suspicious, reason) =
-                judge(&ctx, *pid, &name, &path, agg.conn, &remote_top, cpu, &parent);
+            let (score, suspicious, reason) = judge(
+                &ctx,
+                *pid,
+                &name,
+                &path,
+                agg.conn,
+                &remote_top,
+                cpu,
+                &parent,
+            );
             out.push(ProcessNet {
                 pid: *pid,
                 name,
@@ -969,7 +996,11 @@ fn collect() -> NetGuardSnapshot {
             .cmp(&a.suspicious)
             .then_with(|| b.score.cmp(&a.score))
             .then_with(|| b.conn_count.cmp(&a.conn_count))
-            .then_with(|| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()))
+            .then_with(|| {
+                a.name
+                    .to_ascii_lowercase()
+                    .cmp(&b.name.to_ascii_lowercase())
+            })
     });
     rows.truncate(TOP_PROC);
 
@@ -1056,7 +1087,11 @@ fn describe(pid: u32) -> Option<(String, String, String)> {
         .map(|a| {
             let mut sorted: Vec<(&String, &usize)> = a.remotes.iter().collect();
             sorted.sort_by(|x, y| y.1.cmp(x.1).then_with(|| x.0.cmp(y.0)));
-            sorted.iter().take(TOP_REMOTE).map(|(k, _)| (*k).clone()).collect()
+            sorted
+                .iter()
+                .take(TOP_REMOTE)
+                .map(|(k, _)| (*k).clone())
+                .collect()
         })
         .unwrap_or_default();
     with_sys(|sys| {
@@ -1111,7 +1146,11 @@ fn terminate_blocking(pid: u32) -> Result<String, String> {
     };
     Ok(format!(
         "{tail}：{name}（PID {pid}）；路径 {}；结束前评分依据：{reason}",
-        if path.is_empty() { "读不到".to_string() } else { path }
+        if path.is_empty() {
+            "读不到".to_string()
+        } else {
+            path
+        }
     ))
 }
 
@@ -1152,7 +1191,12 @@ fn maybe_alert(app: &AppHandle, snap: &NetGuardSnapshot, total: f64, threshold: 
     LAST_ALERT_MS.store(now, Ordering::SeqCst);
     STREAK.store(0, Ordering::SeqCst);
 
-    let mut picks: Vec<&ProcessNet> = snap.processes.iter().filter(|p| p.suspicious).take(8).collect();
+    let mut picks: Vec<&ProcessNet> = snap
+        .processes
+        .iter()
+        .filter(|p| p.suspicious)
+        .take(8)
+        .collect();
     let has_suspicious = !picks.is_empty();
     if !has_suspicious {
         picks = snap.processes.iter().take(5).collect();
@@ -1295,11 +1339,29 @@ mod tests {
     #[test]
     fn self_and_system_never_flagged() {
         let c0 = ctx();
-        let (score, sus, _) = judge(&c0, 4242, "lunathbox.exe", "d:\\any\\where.exe", 900, &[], 99.0, "");
+        let (score, sus, _) = judge(
+            &c0,
+            4242,
+            "lunathbox.exe",
+            "d:\\any\\where.exe",
+            900,
+            &[],
+            99.0,
+            "",
+        );
         assert_eq!(score, 0, "自身进程必须零分，实际 {score}");
         assert!(!sus, "自身进程不能被判可疑");
 
-        let (score, sus, _) = judge(&c0, 100, "svchost.exe", "c:\\windows\\system32\\svchost.exe", 60, &[], 5.0, "");
+        let (score, sus, _) = judge(
+            &c0,
+            100,
+            "svchost.exe",
+            "c:\\windows\\system32\\svchost.exe",
+            60,
+            &[],
+            5.0,
+            "",
+        );
         assert_eq!(score, 0, "系统进程必须归零，实际 {score}");
         assert!(!sus, "系统进程不能被判可疑");
     }
@@ -1328,7 +1390,16 @@ mod tests {
     #[test]
     fn normal_process_not_flagged() {
         let c0 = ctx();
-        let (score, sus, why) = judge(&c0, 2000, "firefox.exe", "c:\\program files\\mozilla\\firefox.exe", 2, &[], 3.0, "explorer.exe");
+        let (score, sus, why) = judge(
+            &c0,
+            2000,
+            "firefox.exe",
+            "c:\\program files\\mozilla\\firefox.exe",
+            2,
+            &[],
+            3.0,
+            "explorer.exe",
+        );
         assert!(!sus, "普通有窗口的程序不能被判可疑，实际 {score}");
         assert!(!why.is_empty(), "无论是否可疑都要有一句说明");
     }

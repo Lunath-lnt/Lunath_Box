@@ -3,19 +3,19 @@
 //! Replaces wujieq.exe with in-process:
 //!   WASAPI Loopback capture (FxSound virtual device) -> Biquad EQ -> WASAPI render (physical device)
 
+use log::{error, info, warn};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock, RwLock};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
-use log::{info, warn, error};
 
+use windows::core::{GUID, PCWSTR};
 use windows::Win32::Media::Audio as wa;
 use windows::Win32::System::Com::{
-    CoInitializeEx, CoCreateInstance, CoUninitialize, CoTaskMemFree,
-    COINIT_MULTITHREADED, CLSCTX_ALL,
+    CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_ALL,
+    COINIT_MULTITHREADED,
 };
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, PROPERTYKEY};
-use windows::core::{GUID, PCWSTR};
 
 // ── Constants ──────────────────────────────────────────────────────────
 
@@ -27,18 +27,24 @@ const WAVE_FORMAT_EXTENSIBLE: u16 = 0xFFFE;
 /// {00000001-0000-0010-8000-00aa00389b71} = KSDATAFORMAT_SUBTYPE_PCM
 #[allow(dead_code)]
 const KSDATAFORMAT_SUBTYPE_PCM: GUID = GUID::from_values(
-    0x00000001, 0x0000, 0x0010,
+    0x00000001,
+    0x0000,
+    0x0010,
     [0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71],
 );
 
 /// {00000003-0000-0010-8000-00aa00389b71} = KSDATAFORMAT_SUBTYPE_IEEE_FLOAT
 const KSDATAFORMAT_SUBTYPE_IEEE_FLOAT: GUID = GUID::from_values(
-    0x00000003, 0x0000, 0x0010,
+    0x00000003,
+    0x0000,
+    0x0010,
     [0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71],
 );
 
 /// 10-band EQ standard frequencies
-const EQ_FREQS: [f64; 10] = [31.0, 62.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0];
+const EQ_FREQS: [f64; 10] = [
+    31.0, 62.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0,
+];
 
 // ── Public Types ──────────────────────────────────────────────────────
 
@@ -60,24 +66,34 @@ pub struct BandParam {
 /// 音效参数：保真/环境/环绕/动态/低音
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct SoundEffectParams {
-    pub clarity: f64,   // 保真 0.0-1.0
-    pub ambience: f64,  // 环境 0.0-1.0
-    pub width: f64,     // 环绕 0.0-1.0
-    pub dynamics: f64,  // 动态 0.0-1.0
-    pub bass: f64,      // 低音 0.0-1.0
+    pub clarity: f64,  // 保真 0.0-1.0
+    pub ambience: f64, // 环境 0.0-1.0
+    pub width: f64,    // 环绕 0.0-1.0
+    pub dynamics: f64, // 动态 0.0-1.0
+    pub bass: f64,     // 低音 0.0-1.0
     pub version: u64,
 }
 
 impl Default for SoundEffectParams {
     fn default() -> Self {
-        Self { clarity: 0.0, ambience: 0.0, width: 0.0, dynamics: 0.0, bass: 0.0, version: 0 }
+        Self {
+            clarity: 0.0,
+            ambience: 0.0,
+            width: 0.0,
+            dynamics: 0.0,
+            bass: 0.0,
+            version: 0,
+        }
     }
 }
 
 impl Default for EqParams {
     fn default() -> Self {
         Self {
-            bands: EQ_FREQS.iter().map(|&f| BandParam { freq: f, gain: 0.0 }).collect(),
+            bands: EQ_FREQS
+                .iter()
+                .map(|&f| BandParam { freq: f, gain: 0.0 })
+                .collect(),
             enabled: true,
             version: 0,
             preamp: 0.0,
@@ -89,8 +105,11 @@ impl Default for EqParams {
 
 #[derive(Debug, Clone, Copy)]
 struct BiquadCoeffs {
-    b0: f64, b1: f64, b2: f64,
-    a1: f64, a2: f64,
+    b0: f64,
+    b1: f64,
+    b2: f64,
+    a1: f64,
+    a2: f64,
 }
 
 struct BiquadFilter {
@@ -102,8 +121,15 @@ struct BiquadFilter {
 impl BiquadFilter {
     fn new() -> Self {
         Self {
-            coeffs: BiquadCoeffs { b0: 1.0, b1: 0.0, b2: 0.0, a1: 0.0, a2: 0.0 },
-            z1: 0.0, z2: 0.0,
+            coeffs: BiquadCoeffs {
+                b0: 1.0,
+                b1: 0.0,
+                b2: 0.0,
+                a1: 0.0,
+                a2: 0.0,
+            },
+            z1: 0.0,
+            z2: 0.0,
         }
     }
 
@@ -119,7 +145,13 @@ impl BiquadFilter {
         let a0 = 1.0 + alpha / a;
         let a1 = -2.0 * cos_w0;
         let a2 = 1.0 - alpha / a;
-        self.coeffs = BiquadCoeffs { b0: b0/a0, b1: b1/a0, b2: b2/a0, a1: a1/a0, a2: a2/a0 };
+        self.coeffs = BiquadCoeffs {
+            b0: b0 / a0,
+            b1: b1 / a0,
+            b2: b2 / a0,
+            a1: a1 / a0,
+            a2: a2 / a0,
+        };
     }
 
     fn set_low_shelf(&mut self, sample_rate: f64, freq: f64, gain_db: f64, q: f64) {
@@ -135,7 +167,13 @@ impl BiquadFilter {
         let a0 = (a + 1.0) + (a - 1.0) * cos_w0 + 2.0 * alpha * sq_a;
         let a1 = -2.0 * ((a - 1.0) + (a + 1.0) * cos_w0);
         let a2 = (a + 1.0) + (a - 1.0) * cos_w0 - 2.0 * alpha * sq_a;
-        self.coeffs = BiquadCoeffs { b0: b0/a0, b1: b1/a0, b2: b2/a0, a1: a1/a0, a2: a2/a0 };
+        self.coeffs = BiquadCoeffs {
+            b0: b0 / a0,
+            b1: b1 / a0,
+            b2: b2 / a0,
+            a1: a1 / a0,
+            a2: a2 / a0,
+        };
     }
 
     fn set_high_shelf(&mut self, sample_rate: f64, freq: f64, gain_db: f64, q: f64) {
@@ -151,7 +189,13 @@ impl BiquadFilter {
         let a0 = (a + 1.0) - (a - 1.0) * cos_w0 + 2.0 * alpha * sq_a;
         let a1 = 2.0 * ((a - 1.0) - (a + 1.0) * cos_w0);
         let a2 = (a + 1.0) - (a - 1.0) * cos_w0 - 2.0 * alpha * sq_a;
-        self.coeffs = BiquadCoeffs { b0: b0/a0, b1: b1/a0, b2: b2/a0, a1: a1/a0, a2: a2/a0 };
+        self.coeffs = BiquadCoeffs {
+            b0: b0 / a0,
+            b1: b1 / a0,
+            b2: b2 / a0,
+            a1: a1 / a0,
+            a2: a2 / a0,
+        };
     }
 
     fn set_highpass(&mut self, sample_rate: f64, freq: f64, q: f64) {
@@ -165,7 +209,13 @@ impl BiquadFilter {
         let a0 = 1.0 + alpha;
         let a1 = -2.0 * cos_w0;
         let a2 = 1.0 - alpha;
-        self.coeffs = BiquadCoeffs { b0: b0/a0, b1: b1/a0, b2: b2/a0, a1: a1/a0, a2: a2/a0 };
+        self.coeffs = BiquadCoeffs {
+            b0: b0 / a0,
+            b1: b1 / a0,
+            b2: b2 / a0,
+            a1: a1 / a0,
+            a2: a2 / a0,
+        };
     }
 
     #[allow(dead_code)]
@@ -180,9 +230,14 @@ impl BiquadFilter {
         let a0 = 1.0 + alpha;
         let a1 = -2.0 * cos_w0;
         let a2 = 1.0 - alpha;
-        self.coeffs = BiquadCoeffs { b0: b0/a0, b1: b1/a0, b2: b2/a0, a1: a1/a0, a2: a2/a0 };
+        self.coeffs = BiquadCoeffs {
+            b0: b0 / a0,
+            b1: b1 / a0,
+            b2: b2 / a0,
+            a1: a1 / a0,
+            a2: a2 / a0,
+        };
     }
-
 
     #[inline(always)]
     fn process(&mut self, x: f64) -> f64 {
@@ -193,7 +248,10 @@ impl BiquadFilter {
         y
     }
 
-    fn reset(&mut self) { self.z1 = 0.0; self.z2 = 0.0; }
+    fn reset(&mut self) {
+        self.z1 = 0.0;
+        self.z2 = 0.0;
+    }
 }
 
 // ── EQ Filter Chain ───────────────────────────────────────────────────
@@ -206,13 +264,20 @@ struct EqChain {
 impl EqChain {
     fn new(sample_rate: f64, num_channels: usize) -> Self {
         // 初始分配 10 段 * 通道数，后续在 update 中动态调整
-        let filters = (0..(10 * num_channels)).map(|_| BiquadFilter::new()).collect();
-        Self { filters, sample_rate }
+        let filters = (0..(10 * num_channels))
+            .map(|_| BiquadFilter::new())
+            .collect();
+        Self {
+            filters,
+            sample_rate,
+        }
     }
 
     fn update(&mut self, bands: &[BandParam], num_channels: usize) {
         let num_bands = bands.len();
-        if num_bands == 0 { return; }
+        if num_bands == 0 {
+            return;
+        }
         // 确保滤波器数量足够
         let needed = num_bands * num_channels;
         if self.filters.len() < needed {
@@ -222,7 +287,9 @@ impl EqChain {
         for ch in 0..num_channels {
             for (i, band) in bands.iter().enumerate().take(num_bands) {
                 let idx = ch * num_bands + i;
-                if idx >= self.filters.len() { break; }
+                if idx >= self.filters.len() {
+                    break;
+                }
                 let freq = band.freq;
                 let gain = band.gain;
                 if i == 0 {
@@ -238,7 +305,9 @@ impl EqChain {
 
     fn process_interleaved(&mut self, samples: &mut [f64], num_channels: usize) {
         let num_bands = self.filters.len().checked_div(num_channels).unwrap_or(0);
-        if num_bands == 0 { return; }
+        if num_bands == 0 {
+            return;
+        }
         let num_frames = samples.len() / num_channels;
         for frame in 0..num_frames {
             for ch in 0..num_channels {
@@ -246,20 +315,31 @@ impl EqChain {
                 let mut s = samples[idx];
                 for band in 0..num_bands {
                     let fidx = ch * num_bands + band;
-                    if fidx < self.filters.len() { s = self.filters[fidx].process(s); }
+                    if fidx < self.filters.len() {
+                        s = self.filters[fidx].process(s);
+                    }
                 }
                 samples[idx] = s;
             }
         }
     }
 
-    fn reset(&mut self) { for f in &mut self.filters { f.reset(); } }
+    fn reset(&mut self) {
+        for f in &mut self.filters {
+            f.reset();
+        }
+    }
 }
 
 // ── Audio Format Handling ─────────────────────────────────────────────
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum AudioSampleFormat { Pcm16, Pcm24, Pcm32, Float32 }
+enum AudioSampleFormat {
+    Pcm16,
+    Pcm24,
+    Pcm32,
+    Float32,
+}
 
 struct FormatInfo {
     sample_format: AudioSampleFormat,
@@ -318,10 +398,12 @@ fn bytes_to_f64(data: &[u8], format: AudioSampleFormat, num_samples: usize) -> V
         AudioSampleFormat::Pcm24 => {
             for i in 0..num_samples {
                 let off = i * 3;
-                if off + 2 >= data.len() { break; }
+                if off + 2 >= data.len() {
+                    break;
+                }
                 let b0 = data[off] as i32;
-                let b1 = data[off+1] as i32;
-                let b2 = (data[off+2] as i8) as i32;
+                let b1 = data[off + 1] as i32;
+                let b2 = (data[off + 2] as i8) as i32;
                 result.push(((b2 << 16) | (b1 << 8) | b0) as f64 / 8388608.0);
             }
         }
@@ -340,13 +422,17 @@ fn f64_to_bytes(samples: &[f64], format: AudioSampleFormat, output: &mut [u8]) {
         AudioSampleFormat::Float32 => {
             let ptr = output.as_mut_ptr() as *mut f32;
             for (i, &s) in samples.iter().enumerate() {
-                unsafe { *ptr.add(i) = s as f32; }
+                unsafe {
+                    *ptr.add(i) = s as f32;
+                }
             }
         }
         AudioSampleFormat::Pcm16 => {
             let ptr = output.as_mut_ptr() as *mut i16;
             for (i, &s) in samples.iter().enumerate() {
-                unsafe { *ptr.add(i) = (s.clamp(-1.0, 1.0) * 32767.0) as i16; }
+                unsafe {
+                    *ptr.add(i) = (s.clamp(-1.0, 1.0) * 32767.0) as i16;
+                }
             }
         }
         AudioSampleFormat::Pcm24 => {
@@ -355,15 +441,17 @@ fn f64_to_bytes(samples: &[f64], format: AudioSampleFormat, output: &mut [u8]) {
                 let off = i * 3;
                 if off + 2 < output.len() {
                     output[off] = (val & 0xFF) as u8;
-                    output[off+1] = ((val >> 8) & 0xFF) as u8;
-                    output[off+2] = ((val >> 16) & 0xFF) as u8;
+                    output[off + 1] = ((val >> 8) & 0xFF) as u8;
+                    output[off + 2] = ((val >> 16) & 0xFF) as u8;
                 }
             }
         }
         AudioSampleFormat::Pcm32 => {
             let ptr = output.as_mut_ptr() as *mut i32;
             for (i, &s) in samples.iter().enumerate() {
-                unsafe { *ptr.add(i) = (s.clamp(-1.0, 1.0) * 2147483647.0) as i32; }
+                unsafe {
+                    *ptr.add(i) = (s.clamp(-1.0, 1.0) * 2147483647.0) as i32;
+                }
             }
         }
     }
@@ -374,7 +462,9 @@ fn f64_to_bytes(samples: &[f64], format: AudioSampleFormat, output: &mut [u8]) {
 /// PKEY_Device_FriendlyName = {A45C254E-DF1C-4EFD-8020-67D146A850E0}, pid=14
 const PKEY_DEVICE_FRIENDLY_NAME: PROPERTYKEY = PROPERTYKEY {
     fmtid: GUID::from_values(
-        0xA45C254E, 0xDF1C, 0x4EFD,
+        0xA45C254E,
+        0xDF1C,
+        0x4EFD,
         [0x80, 0x20, 0x67, 0xD1, 0x46, 0xA8, 0x50, 0xE0],
     ),
     pid: 14,
@@ -383,7 +473,8 @@ const PKEY_DEVICE_FRIENDLY_NAME: PROPERTYKEY = PROPERTYKEY {
 /// Get device ID string
 pub(crate) fn get_device_id(device: &wa::IMMDevice) -> Result<String, String> {
     let pwstr = unsafe { device.GetId() }.map_err(|e| format!("GetId failed: {}", e))?;
-    let id = unsafe { PCWSTR(pwstr.as_ptr()).to_string() }.map_err(|e| format!("to_string failed: {}", e))?;
+    let id = unsafe { PCWSTR(pwstr.as_ptr()).to_string() }
+        .map_err(|e| format!("to_string failed: {}", e))?;
     unsafe { CoTaskMemFree(Some(pwstr.as_ptr() as *const _)) };
     Ok(id)
 }
@@ -391,10 +482,11 @@ pub(crate) fn get_device_id(device: &wa::IMMDevice) -> Result<String, String> {
 /// Get device friendly name via IPropertyStore
 pub(crate) fn get_device_name(device: &wa::IMMDevice) -> String {
     unsafe {
-        let store: IPropertyStore = match device.OpenPropertyStore(windows::Win32::System::Com::STGM(0)) {
-            Ok(s) => s,
-            Err(_) => return "<unknown>".to_string(),
-        };
+        let store: IPropertyStore =
+            match device.OpenPropertyStore(windows::Win32::System::Com::STGM(0)) {
+                Ok(s) => s,
+                Err(_) => return "<unknown>".to_string(),
+            };
         let prop = match store.GetValue(&PKEY_DEVICE_FRIENDLY_NAME) {
             Ok(p) => p,
             Err(_) => return "<no-name>".to_string(),
@@ -405,10 +497,14 @@ pub(crate) fn get_device_name(device: &wa::IMMDevice) -> String {
 
 /// List all active render endpoints with names (for diagnostics)
 fn list_all_devices(enumerator: &wa::IMMDeviceEnumerator) {
-    let collection = match unsafe { enumerator.EnumAudioEndpoints(wa::eRender, wa::DEVICE_STATE_ACTIVE) } {
-        Ok(c) => c,
-        Err(e) => { warn!("[audio_engine] EnumAudioEndpoints failed: {}", e); return; }
-    };
+    let collection =
+        match unsafe { enumerator.EnumAudioEndpoints(wa::eRender, wa::DEVICE_STATE_ACTIVE) } {
+            Ok(c) => c,
+            Err(e) => {
+                warn!("[audio_engine] EnumAudioEndpoints failed: {}", e);
+                return;
+            }
+        };
     let count = match unsafe { collection.GetCount() } {
         Ok(c) => c,
         Err(_) => return,
@@ -416,13 +512,19 @@ fn list_all_devices(enumerator: &wa::IMMDeviceEnumerator) {
     let default_id = unsafe { enumerator.GetDefaultAudioEndpoint(wa::eRender, wa::eConsole) }
         .map(|d| get_device_id(&d).unwrap_or_default())
         .unwrap_or_default();
-    info!("[audio_engine] === All active render devices ({}) ===", count);
+    info!(
+        "[audio_engine] === All active render devices ({}) ===",
+        count
+    );
     for i in 0..count {
         if let Ok(device) = unsafe { collection.Item(i) } {
             let id = get_device_id(&device).unwrap_or_default();
             let name = get_device_name(&device);
             let is_default = id == default_id;
-            info!("[audio_engine]   [{}] name='{}' default={}", i, name, is_default);
+            info!(
+                "[audio_engine]   [{}] name='{}' default={}",
+                i, name, is_default
+            );
         }
     }
 }
@@ -434,12 +536,10 @@ fn find_devices(
 ) -> Result<(wa::IMMDevice, wa::IMMDevice), String> {
     list_all_devices(enumerator);
 
-    let collection = unsafe {
-        enumerator.EnumAudioEndpoints(wa::eRender, wa::DEVICE_STATE_ACTIVE)
-    }.map_err(|e| format!("EnumAudioEndpoints failed: {}", e))?;
+    let collection = unsafe { enumerator.EnumAudioEndpoints(wa::eRender, wa::DEVICE_STATE_ACTIVE) }
+        .map_err(|e| format!("EnumAudioEndpoints failed: {}", e))?;
 
-    let count = unsafe { collection.GetCount() }
-        .map_err(|e| format!("GetCount failed: {}", e))?;
+    let count = unsafe { collection.GetCount() }.map_err(|e| format!("GetCount failed: {}", e))?;
 
     // Get current default device ID (for fallback strategies)
     let default_id = unsafe { enumerator.GetDefaultAudioEndpoint(wa::eRender, wa::eConsole) }
@@ -481,11 +581,17 @@ fn find_devices(
     // Strategy 1: Match by physical_device_name
     if !physical_device_name.is_empty() {
         let search = physical_device_name.to_lowercase();
-        info!("[audio_engine] Searching physical device by name: '{}'", physical_device_name);
+        info!(
+            "[audio_engine] Searching physical device by name: '{}'",
+            physical_device_name
+        );
         for i in 0..count {
-            let device = unsafe { collection.Item(i) }.map_err(|e| format!("Item failed: {}", e))?;
+            let device =
+                unsafe { collection.Item(i) }.map_err(|e| format!("Item failed: {}", e))?;
             let id = get_device_id(&device).unwrap_or_default();
-            if id == fxsound_id { continue; }
+            if id == fxsound_id {
+                continue;
+            }
             let name = get_device_name(&device);
             let nl = name.to_lowercase();
             if nl.contains(&search) || search.contains(&nl) {
@@ -505,17 +611,25 @@ fn find_devices(
             for part in &ascii_parts {
                 info!("[audio_engine] Trying ASCII fallback match: '{}'", part);
                 for i in 0..count {
-                    let device = unsafe { collection.Item(i) }.map_err(|e| format!("Item failed: {}", e))?;
+                    let device =
+                        unsafe { collection.Item(i) }.map_err(|e| format!("Item failed: {}", e))?;
                     let id = get_device_id(&device).unwrap_or_default();
-                    if id == fxsound_id { continue; }
+                    if id == fxsound_id {
+                        continue;
+                    }
                     let name = get_device_name(&device);
                     if name.to_lowercase().contains(part) {
                         physical_device = Some(device);
-                        info!("[audio_engine] Matched physical device (ASCII fallback): '{}'", name);
+                        info!(
+                            "[audio_engine] Matched physical device (ASCII fallback): '{}'",
+                            name
+                        );
                         break;
                     }
                 }
-                if physical_device.is_some() { break; }
+                if physical_device.is_some() {
+                    break;
+                }
             }
         }
     }
@@ -525,12 +639,16 @@ fn find_devices(
     //  still the physical speaker, which is exactly what we want)
     if physical_device.is_none() && !default_id.is_empty() && default_id != fxsound_id {
         for i in 0..count {
-            let device = unsafe { collection.Item(i) }.map_err(|e| format!("Item failed: {}", e))?;
+            let device =
+                unsafe { collection.Item(i) }.map_err(|e| format!("Item failed: {}", e))?;
             let id = get_device_id(&device).unwrap_or_default();
             if id == default_id {
                 let name = get_device_name(&device);
                 physical_device = Some(device);
-                info!("[audio_engine] Using current default as physical device: '{}'", name);
+                info!(
+                    "[audio_engine] Using current default as physical device: '{}'",
+                    name
+                );
                 break;
             }
         }
@@ -541,22 +659,33 @@ fn find_devices(
         info!("[audio_engine] No name match, selecting fallback non-FxSound device");
         // First pass: skip HDMI/DisplayPort audio devices (NVIDIA, AMD, Intel)
         for i in 0..count {
-            let device = unsafe { collection.Item(i) }.map_err(|e| format!("Item failed: {}", e))?;
+            let device =
+                unsafe { collection.Item(i) }.map_err(|e| format!("Item failed: {}", e))?;
             let id = get_device_id(&device).unwrap_or_default();
-            if id == fxsound_id { continue; }
+            if id == fxsound_id {
+                continue;
+            }
             let name = get_device_name(&device);
             let nl = name.to_lowercase();
-            if !nl.contains("nvidia") && !nl.contains("amd") && !nl.contains("intel display")
-                && !nl.contains("hdmi") && !nl.contains("displayport") {
+            if !nl.contains("nvidia")
+                && !nl.contains("amd")
+                && !nl.contains("intel display")
+                && !nl.contains("hdmi")
+                && !nl.contains("displayport")
+            {
                 physical_device = Some(device);
-                info!("[audio_engine] Fallback physical device (non-HDMI): '{}'", name);
+                info!(
+                    "[audio_engine] Fallback physical device (non-HDMI): '{}'",
+                    name
+                );
                 break;
             }
         }
         // Second pass: accept any non-FxSound device
         if physical_device.is_none() {
             for i in 0..count {
-                let device = unsafe { collection.Item(i) }.map_err(|e| format!("Item failed: {}", e))?;
+                let device =
+                    unsafe { collection.Item(i) }.map_err(|e| format!("Item failed: {}", e))?;
                 let id = get_device_id(&device).unwrap_or_default();
                 if id != fxsound_id {
                     let name = get_device_name(&device);
@@ -578,9 +707,8 @@ fn find_devices(
 fn init_capture(
     device: &wa::IMMDevice,
 ) -> Result<(wa::IAudioClient, wa::IAudioCaptureClient, FormatInfo), String> {
-    let audio_client: wa::IAudioClient = unsafe {
-        device.Activate(CLSCTX_ALL, None)
-    }.map_err(|e| format!("Activate capture failed: {}", e))?;
+    let audio_client: wa::IAudioClient = unsafe { device.Activate(CLSCTX_ALL, None) }
+        .map_err(|e| format!("Activate capture failed: {}", e))?;
 
     let mix_format_ptr = unsafe { audio_client.GetMixFormat() }
         .map_err(|e| format!("GetMixFormat failed: {}", e))?;
@@ -591,19 +719,23 @@ fn init_capture(
         audio_client.Initialize(
             wa::AUDCLNT_SHAREMODE_SHARED,
             wa::AUDCLNT_STREAMFLAGS_LOOPBACK,
-            0, 0,
+            0,
+            0,
             mix_format_ptr,
             None,
         )
-    }.map_err(|e| format!("Capture Initialize failed: {}", e))?;
+    }
+    .map_err(|e| format!("Capture Initialize failed: {}", e))?;
 
     let capture_client: wa::IAudioCaptureClient = unsafe { audio_client.GetService() }
         .map_err(|e| format!("GetService capture failed: {}", e))?;
 
     unsafe { CoTaskMemFree(Some(mix_format_ptr as *const _)) };
 
-    info!("[audio_engine] Capture: {:?} {}Hz {}ch",
-        format_info.sample_format, format_info.sample_rate, format_info.channels);
+    info!(
+        "[audio_engine] Capture: {:?} {}Hz {}ch",
+        format_info.sample_format, format_info.sample_rate, format_info.channels
+    );
 
     Ok((audio_client, capture_client, format_info))
 }
@@ -612,23 +744,16 @@ fn init_capture(
 fn init_render(
     device: &wa::IMMDevice,
 ) -> Result<(wa::IAudioClient, wa::IAudioRenderClient, FormatInfo, u32), String> {
-    let audio_client: wa::IAudioClient = unsafe {
-        device.Activate(CLSCTX_ALL, None)
-    }.map_err(|e| format!("Activate render failed: {}", e))?;
+    let audio_client: wa::IAudioClient = unsafe { device.Activate(CLSCTX_ALL, None) }
+        .map_err(|e| format!("Activate render failed: {}", e))?;
 
     let mix_format_ptr = unsafe { audio_client.GetMixFormat() }
         .map_err(|e| format!("GetMixFormat render failed: {}", e))?;
 
     let format_info = parse_format(unsafe { &*mix_format_ptr });
 
-    unsafe {
-        audio_client.Initialize(
-            wa::AUDCLNT_SHAREMODE_SHARED,
-            0, 0, 0,
-            mix_format_ptr,
-            None,
-        )
-    }.map_err(|e| format!("Render Initialize failed: {}", e))?;
+    unsafe { audio_client.Initialize(wa::AUDCLNT_SHAREMODE_SHARED, 0, 0, 0, mix_format_ptr, None) }
+        .map_err(|e| format!("Render Initialize failed: {}", e))?;
 
     let render_client: wa::IAudioRenderClient = unsafe { audio_client.GetService() }
         .map_err(|e| format!("GetService render failed: {}", e))?;
@@ -653,8 +778,10 @@ fn init_render(
 
     unsafe { CoTaskMemFree(Some(mix_format_ptr as *const _)) };
 
-    info!("[audio_engine] Render: {:?} {}Hz {}ch, buf={}",
-        format_info.sample_format, format_info.sample_rate, format_info.channels, buffer_size);
+    info!(
+        "[audio_engine] Render: {:?} {}Hz {}ch, buf={}",
+        format_info.sample_format, format_info.sample_rate, format_info.channels, buffer_size
+    );
 
     Ok((audio_client, render_client, format_info, buffer_size))
 }
@@ -675,22 +802,25 @@ fn audio_thread(
         return;
     }
 
-    let enumerator: wa::IMMDeviceEnumerator = match unsafe {
-        CoCreateInstance(&wa::MMDeviceEnumerator, None, CLSCTX_ALL)
-    } {
-        Ok(e) => e,
-        Err(e) => {
-            error!("[audio_engine] CoCreateInstance failed: {}", e);
-            unsafe { CoUninitialize(); }
-            return;
-        }
-    };
+    let enumerator: wa::IMMDeviceEnumerator =
+        match unsafe { CoCreateInstance(&wa::MMDeviceEnumerator, None, CLSCTX_ALL) } {
+            Ok(e) => e,
+            Err(e) => {
+                error!("[audio_engine] CoCreateInstance failed: {}", e);
+                unsafe {
+                    CoUninitialize();
+                }
+                return;
+            }
+        };
 
     let (fxsound_dev, physical_dev) = match find_devices(&enumerator, &physical_device_name) {
         Ok(d) => d,
         Err(e) => {
             error!("[audio_engine] {}", e);
-            unsafe { CoUninitialize(); }
+            unsafe {
+                CoUninitialize();
+            }
             return;
         }
     };
@@ -699,9 +829,8 @@ fn audio_thread(
     // FxSound，系统音量滑块/音量键控制的正是该端点音量；而 WASAPI loopback
     // 捕获的是端点音量施加前的混音信号，因此必须在渲染时手动应用该音量，
     // 否则系统音量调节对实际输出不生效。
-    let system_volume: Option<wa::Endpoints::IAudioEndpointVolume> = unsafe {
-        fxsound_dev.Activate(CLSCTX_ALL, None)
-    }.ok();
+    let system_volume: Option<wa::Endpoints::IAudioEndpointVolume> =
+        unsafe { fxsound_dev.Activate(CLSCTX_ALL, None) }.ok();
     if system_volume.is_none() {
         warn!("[audio_engine] Failed to activate endpoint volume on FxSound device; system volume control may not work");
     }
@@ -710,29 +839,38 @@ fn audio_thread(
         Ok(c) => c,
         Err(e) => {
             error!("[audio_engine] {}", e);
-            unsafe { CoUninitialize(); }
+            unsafe {
+                CoUninitialize();
+            }
             return;
         }
     };
 
-    let (render_client_obj, render_client, render_fmt, render_buf_size) = match init_render(&physical_dev) {
-        Ok(r) => r,
-        Err(e) => {
-            error!("[audio_engine] {}", e);
-            unsafe { CoUninitialize(); }
-            return;
-        }
-    };
+    let (render_client_obj, render_client, render_fmt, render_buf_size) =
+        match init_render(&physical_dev) {
+            Ok(r) => r,
+            Err(e) => {
+                error!("[audio_engine] {}", e);
+                unsafe {
+                    CoUninitialize();
+                }
+                return;
+            }
+        };
 
     if capture_fmt.sample_rate != render_fmt.sample_rate {
-        warn!("[audio_engine] Sample rate mismatch: {} vs {}Hz",
-            capture_fmt.sample_rate, render_fmt.sample_rate);
+        warn!(
+            "[audio_engine] Sample rate mismatch: {} vs {}Hz",
+            capture_fmt.sample_rate, render_fmt.sample_rate
+        );
     }
 
     let channels = capture_fmt.channels.min(render_fmt.channels) as usize;
     if capture_fmt.channels != render_fmt.channels {
-        warn!("[audio_engine] Channel mismatch: {} vs {}ch, using {}",
-            capture_fmt.channels, render_fmt.channels, channels);
+        warn!(
+            "[audio_engine] Channel mismatch: {} vs {}ch, using {}",
+            capture_fmt.channels, render_fmt.channels, channels
+        );
     }
 
     let mut eq_chain = EqChain::new(capture_fmt.sample_rate as f64, channels);
@@ -749,20 +887,29 @@ fn audio_thread(
     let pre_fill_frames = render_buf_size;
     let pre_fill_bytes = pre_fill_frames as usize * render_bpf;
     if let Ok(render_ptr) = unsafe { render_client.GetBuffer(pre_fill_frames) } {
-        unsafe { std::ptr::write_bytes(render_ptr, 0, pre_fill_bytes); }
+        unsafe {
+            std::ptr::write_bytes(render_ptr, 0, pre_fill_bytes);
+        }
         let _ = unsafe { render_client.ReleaseBuffer(pre_fill_frames, 0) };
-        info!("[audio_engine] Pre-filled render buffer with {} frames of silence", pre_fill_frames);
+        info!(
+            "[audio_engine] Pre-filled render buffer with {} frames of silence",
+            pre_fill_frames
+        );
     }
 
     // Start capture first, then render
     if let Err(e) = unsafe { capture_client_obj.Start() } {
         error!("[audio_engine] Capture Start failed: {}", e);
-        unsafe { CoUninitialize(); }
+        unsafe {
+            CoUninitialize();
+        }
         return;
     }
     if let Err(e) = unsafe { render_client_obj.Start() } {
         error!("[audio_engine] Render Start failed: {}", e);
-        unsafe { CoUninitialize(); }
+        unsafe {
+            CoUninitialize();
+        }
         return;
     }
 
@@ -811,16 +958,13 @@ fn audio_thread(
             let mut flags: u32 = 0;
 
             match unsafe {
-                capture_client.GetBuffer(
-                    &mut data_ptr,
-                    &mut num_frames,
-                    &mut flags,
-                    None,
-                    None,
-                )
+                capture_client.GetBuffer(&mut data_ptr, &mut num_frames, &mut flags, None, None)
             } {
                 Ok(_) => {}
-                Err(e) => { warn!("[audio_engine] GetBuffer: {}", e); break; }
+                Err(e) => {
+                    warn!("[audio_engine] GetBuffer: {}", e);
+                    break;
+                }
             }
 
             let is_silent = flags & (wa::AUDCLNT_BUFFERFLAGS_SILENT.0 as u32) != 0;
@@ -834,12 +978,16 @@ fn audio_thread(
                 audio_packets += 1;
                 if !first_audio_logged {
                     first_audio_logged = true;
-                    info!("[audio_engine] *** First non-silent audio captured: {} frames ***", num_frames);
+                    info!(
+                        "[audio_engine] *** First non-silent audio captured: {} frames ***",
+                        num_frames
+                    );
                 }
                 let cap_ch = capture_fmt.channels as usize;
                 let byte_count = num_frames as usize * capture_fmt.block_align as usize;
                 let raw = unsafe { std::slice::from_raw_parts(data_ptr, byte_count) };
-                let samples = bytes_to_f64(raw, capture_fmt.sample_format, num_frames as usize * cap_ch);
+                let samples =
+                    bytes_to_f64(raw, capture_fmt.sample_format, num_frames as usize * cap_ch);
 
                 if cap_ch == channels {
                     sample_buffer.extend_from_slice(&samples);
@@ -847,7 +995,9 @@ fn audio_thread(
                     for frame in 0..num_frames as usize {
                         for ch in 0..channels {
                             let src = frame * cap_ch + ch;
-                            if src < samples.len() { sample_buffer.push(samples[src]); }
+                            if src < samples.len() {
+                                sample_buffer.push(samples[src]);
+                            }
                         }
                     }
                 }
@@ -871,7 +1021,10 @@ fn audio_thread(
         // Write to render buffer - write PARTIAL data (key fix!)
         let padding = match unsafe { render_client_obj.GetCurrentPadding() } {
             Ok(p) => p,
-            Err(_) => { thread::sleep(Duration::from_millis(1)); continue; }
+            Err(_) => {
+                thread::sleep(Duration::from_millis(1));
+                continue;
+            }
         };
 
         let available = render_buf_size.saturating_sub(padding);
@@ -903,14 +1056,21 @@ fn audio_thread(
                 // 总增益 (-12..+12 dB)
                 if p.preamp.abs() > 0.01 {
                     let gain = 10.0_f64.powf(p.preamp / 20.0);
-                    for s in &mut process_buf { *s *= gain; }
+                    for s in &mut process_buf {
+                        *s *= gain;
+                    }
                 }
             }
         }
 
         // Apply Sound Effects
         let fx = crate::audio_eq::fx_params().lock().unwrap().clone();
-        if fx.clarity > 0.001 || fx.ambience > 0.001 || fx.width > 0.001 || fx.dynamics > 0.001 || fx.bass > 0.001 {
+        if fx.clarity > 0.001
+            || fx.ambience > 0.001
+            || fx.width > 0.001
+            || fx.dynamics > 0.001
+            || fx.bass > 0.001
+        {
             let mut fx_guard = effects.lock().unwrap();
             let fx_proc = fx_guard.as_mut().unwrap();
             if channels >= 2 {
@@ -937,13 +1097,19 @@ fn audio_thread(
         if let Some(ev) = &system_volume {
             let level = unsafe { ev.GetMasterVolumeLevelScalar().unwrap_or(1.0) };
             let muted = unsafe { ev.GetMute().unwrap_or(windows::Win32::Foundation::BOOL(0)) };
-            let target = if muted.0 != 0 { 0.0 } else { level.clamp(0.0, 1.0) as f64 };
+            let target = if muted.0 != 0 {
+                0.0
+            } else {
+                level.clamp(0.0, 1.0) as f64
+            };
             if (target - volume_gain).abs() > 0.0005 {
                 volume_gain = target;
                 info!("[audio_engine] System volume -> {:.3}", volume_gain);
             }
             if volume_gain < 0.9995 {
-                for s in &mut process_buf { *s *= volume_gain; }
+                for s in &mut process_buf {
+                    *s *= volume_gain;
+                }
             }
         }
 
@@ -956,7 +1122,9 @@ fn audio_thread(
                 right_peak = right_peak.max(process_buf[f * channels + 1].abs() as f32);
             }
         } else {
-            right_peak = process_buf.iter().fold(0.0f32, |m, &s| m.max(s.abs() as f32));
+            right_peak = process_buf
+                .iter()
+                .fold(0.0f32, |m, &s| m.max(s.abs() as f32));
             left_peak = right_peak;
         }
         let lv = output_levels();
@@ -990,7 +1158,9 @@ fn audio_thread(
             Ok(render_ptr) => {
                 unsafe {
                     std::ptr::copy_nonoverlapping(
-                        render_data.as_ptr(), render_ptr, render_byte_count,
+                        render_data.as_ptr(),
+                        render_ptr,
+                        render_byte_count,
                     );
                 }
                 let _ = unsafe { render_client.ReleaseBuffer(frames_to_write as u32, 0) };
@@ -1020,7 +1190,9 @@ fn audio_thread(
     let _ = unsafe { render_client_obj.Stop() };
     eq_chain.reset();
     info!("[audio_engine] Thread stopped");
-    unsafe { CoUninitialize(); }
+    unsafe {
+        CoUninitialize();
+    }
 }
 
 // ── 音效 DSP 处理器（完全适配 FxSound）──────────────────────────────
@@ -1031,7 +1203,7 @@ struct MonoFxChain {
     // ── FxSound Aural Activator（清晰度：Butterworth HP → drive → sin 谐波）──
     clarity_hp: BiquadFilter,
     last_clarity: f64,
-    clarity_drive: f64,  // 0..3.393
+    clarity_drive: f64, // 0..3.393
 
     // ── FxSound Bass Boost（低音：90Hz peaking EQ, Q=2.5, max 15dB）─────
     bass_peq: BiquadFilter,
@@ -1040,11 +1212,11 @@ struct MonoFxChain {
     // ── FxSound Maximizer（动态：look-ahead 峰值限制器）────────────────────
     maxi_buf: Vec<f64>,
     maxi_pos: usize,
-    maxi_len: usize,    // look-ahead 延迟样本数
+    maxi_len: usize, // look-ahead 延迟样本数
     last_dynamics: f64,
-    maxi_gain: f64,     // boost 线性增益（1.0 ~ 10^{21/20} ≈ 11.2）
-    maxi_env: f64,      // 峰值包络
-    maxi_ramp: usize,   // ramp 计数
+    maxi_gain: f64,   // boost 线性增益（1.0 ~ 10^{21/20} ≈ 11.2）
+    maxi_env: f64,    // 峰值包络
+    maxi_ramp: usize, // ramp 计数
     maxi_release_beta: f64,
 }
 
@@ -1081,7 +1253,9 @@ impl MonoFxChain {
     // ═══════════════ 清晰度：FxSound Aural Activator ══════════════════════
     /// Butterworth HP → drive → sin() 奇次谐波 → 干湿混合
     fn process_clarity(&mut self, sample: f64, amount: f64) -> f64 {
-        if amount < 0.001 { return sample; }
+        if amount < 0.001 {
+            return sample;
+        }
         if amount != self.last_clarity {
             // FxSound: MIDI 0..127 → drive 0..3.393（线性）
             self.clarity_drive = amount * 3.393;
@@ -1090,7 +1264,7 @@ impl MonoFxChain {
         let high = self.clarity_hp.process(sample);
         let driven = high * self.clarity_drive;
         let odd = driven.sin(); // FxSound: sin() 产生奇次谐波
-        // FxSound: wet_gain=0.378, dry_gain=0.622（max），随 amount 线性缩放
+                                // FxSound: wet_gain=0.378, dry_gain=0.622（max），随 amount 线性缩放
         let wet = amount * 0.378;
         let dry = 1.0 - wet;
         sample * dry + odd * 1.5 * wet
@@ -1099,7 +1273,9 @@ impl MonoFxChain {
     // ═══════════════ 低音：FxSound 90Hz peaking EQ ════════════════════════
     /// 90Hz, Q=2.5, 0..15dB boost（线性映射）
     fn process_bass(&mut self, sample: f64, amount: f64, sample_rate: f64) -> f64 {
-        if amount < 0.001 { return sample; }
+        if amount < 0.001 {
+            return sample;
+        }
         if amount != self.last_bass {
             let boost_db = amount * 15.0; // FxSound: 0..15dB
             self.bass_peq.set_peaking(sample_rate, 90.0, boost_db, 2.5);
@@ -1111,7 +1287,9 @@ impl MonoFxChain {
     // ═══════════════ 动态：FxSound Maximizer（look-ahead 限制器）══════════
     /// 增益 boost 0..21dB（FxSound: QNT_RESPONSE_MAXI_BOOST_DSP × 0.7）
     fn process_compressor(&mut self, sample: f64, amount: f64) -> f64 {
-        if amount < 0.001 { return sample; }
+        if amount < 0.001 {
+            return sample;
+        }
         if amount != self.last_dynamics {
             // FxSound: 0..30dB → 0.7 缩放 = 0..21dB
             let boost_db = amount * 21.0;
@@ -1200,7 +1378,9 @@ impl SoundEffects {
     /// M = (L+R)/2, S = (L-R)/2; S *= (1+3I), M *= (1-0.3I)
     /// FxSound 最大 intensity = 0.7
     fn process_width(&self, l: f64, r: f64, amount: f64) -> (f64, f64) {
-        if amount < 0.001 { return (l, r); }
+        if amount < 0.001 {
+            return (l, r);
+        }
         let intensity = amount * 0.7; // FxSound max slider
         let side_gain = 1.0 + 3.0 * intensity;
         let mid_comp = 1.0 - 0.3 * intensity;
@@ -1213,7 +1393,9 @@ impl SoundEffects {
     // ═══════════════ 处理入口 ═════════════════════════════════════════════
     /// 单声道处理全部效果（使用左声道链）
     pub fn process(&mut self, sample: f64, params: &SoundEffectParams) -> f64 {
-        let mut s = self.chain_l.process_bass(sample, params.bass, self.sample_rate);
+        let mut s = self
+            .chain_l
+            .process_bass(sample, params.bass, self.sample_rate);
         s = self.chain_l.process_clarity(s, params.clarity);
         s = self.chain_l.process_compressor(s, params.dynamics);
         if params.ambience > 0.001 {
@@ -1246,7 +1428,8 @@ impl SoundEffects {
         sr = self.chain_r.process_compressor(sr, params.dynamics);
         // 喂入频谱分析器
         self.spectrum_tick = self.spectrum_tick.wrapping_add(1);
-        if self.spectrum_tick % 4 == 0 { // 降采样，每 4 帧处理一次（48kHz→12kHz 内部速率，匹配 FxSound）
+        if self.spectrum_tick % 4 == 0 {
+            // 降采样，每 4 帧处理一次（48kHz→12kHz 内部速率，匹配 FxSound）
             let bands = self.spectrum.process(sl, sr);
             if let Ok(mut lv) = spectrum_bands().write() {
                 *lv = bands;
@@ -1257,7 +1440,6 @@ impl SoundEffects {
 }
 
 // ── AudioEngine (public API) ──────────────────────────────────────────
-
 
 pub struct AudioEngine {
     stop_flag: Arc<AtomicBool>,
@@ -1277,11 +1459,17 @@ impl AudioEngine {
 
         let thread = thread::Builder::new()
             .name("eq-audio-engine".to_string())
-            .spawn(move || { audio_thread(dev_name, p_clone, sf_clone, fx_clone); })
+            .spawn(move || {
+                audio_thread(dev_name, p_clone, sf_clone, fx_clone);
+            })
             .map_err(|e| format!("Failed to spawn audio thread: {}", e))?;
 
         thread::sleep(Duration::from_millis(100));
-        Ok(Self { stop_flag, thread: Some(thread), params })
+        Ok(Self {
+            stop_flag,
+            thread: Some(thread),
+            params,
+        })
     }
 
     pub fn stop(&mut self) {
@@ -1293,7 +1481,9 @@ impl AudioEngine {
     }
 
     pub fn is_running(&self) -> bool {
-        if self.stop_flag.load(Ordering::SeqCst) { return false; }
+        if self.stop_flag.load(Ordering::SeqCst) {
+            return false;
+        }
         match &self.thread {
             Some(t) => !t.is_finished(),
             None => false,
@@ -1324,7 +1514,9 @@ impl AudioEngine {
 }
 
 impl Drop for AudioEngine {
-    fn drop(&mut self) { self.stop(); }
+    fn drop(&mut self) {
+        self.stop();
+    }
 }
 
 // ── Audio Output Level Tracker ──────────────────────────────────────────
@@ -1332,7 +1524,8 @@ impl Drop for AudioEngine {
 static OUTPUT_LEVELS: OnceLock<Arc<AtomicU64>> = OnceLock::new();
 
 pub fn output_levels() -> Arc<AtomicU64> {
-    OUTPUT_LEVELS.get_or_init(|| Arc::new(AtomicU64::new(0)))
+    OUTPUT_LEVELS
+        .get_or_init(|| Arc::new(AtomicU64::new(0)))
         .clone()
 }
 

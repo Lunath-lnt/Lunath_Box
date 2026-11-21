@@ -56,8 +56,32 @@ export function saveWallpaperSettings(settings: WallpaperSettings): Promise<void
   return invoke("wallpaper_save_settings", { settings });
 }
 
-export function pickWallpaperVideo(): Promise<string> {
-  return invoke<string>("wallpaper_pick_video");
+export interface PreparedWallpaperVideo {
+  /** 原视频或受控缓存中兼容 MP4 的绝对路径。 */
+  videoPath: string;
+  converted: boolean;
+  cached: boolean;
+}
+
+/** 探测真实编码；不兼容时调用本机 FFmpeg 转为缓存 MP4。 */
+export function prepareWallpaperVideo(path: string, force = false): Promise<PreparedWallpaperVideo> {
+  return invoke("wallpaper_prepare_video", force ? { path, force } : { path });
+}
+
+/** 取消当前准备任务；不会删除源视频或已完成的缓存。 */
+export function cancelWallpaperVideoPreparation(): Promise<void> {
+  return invoke("wallpaper_cancel_video_preparation");
+}
+
+/** 取消导出并清理半截输出文件。 */
+export function abortWallpaperExport(): Promise<void> {
+  return invoke("wallpaper_export_abort");
+}
+
+/** 保持现有页面的字符串返回接口，但在保存/预览前完成兼容处理。 */
+export async function pickWallpaperVideo(): Promise<string> {
+  const path = await invoke<string>("wallpaper_pick_video");
+  return (await prepareWallpaperVideo(path)).videoPath;
 }
 
 export function openWallpaperEngine(): Promise<void> {

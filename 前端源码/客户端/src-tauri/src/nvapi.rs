@@ -3,9 +3,9 @@
 //! Links against the official NVAPI SDK library and provides Tauri commands
 //! to read/write global 3D settings (VSync, texture quality, AA, FPS limit, etc.).
 
+use libloading::Library;
 use serde::Serialize;
 use std::sync::Mutex;
-use libloading::Library;
 
 // ---------------------------------------------------------------------------
 // NVAPI C type aliases
@@ -115,11 +115,11 @@ const _: () = assert!(std::mem::size_of::<NvPosition>() == 8);
 #[allow(non_snake_case)]
 #[repr(C)]
 struct NvDisplayConfigSourceModeInfo {
-    resolution: NvResolution,       // NV_RESOLUTION
-    colorFormat: NvU32,             // NV_FORMAT (ignored, must be NV_FORMAT_UNKNOWN=0)
-    position: NvPosition,           // NV_POSITION
-    spanningOrientation: NvU32,     // NV_DISPLAYCONFIG_SPANNING_ORIENTATION (0=none)
-    flags: NvU32,                   // bGDIPrimary:1, bSLIFocus:1, reserved:30
+    resolution: NvResolution,   // NV_RESOLUTION
+    colorFormat: NvU32,         // NV_FORMAT (ignored, must be NV_FORMAT_UNKNOWN=0)
+    position: NvPosition,       // NV_POSITION
+    spanningOrientation: NvU32, // NV_DISPLAYCONFIG_SPANNING_ORIENTATION (0=none)
+    flags: NvU32,               // bGDIPrimary:1, bSLIFocus:1, reserved:30
 }
 
 // sizeof(NV_DISPLAYCONFIG_SOURCE_MODE_INFO_V1) = 12 + 4 + 8 + 4 + 4 = 32
@@ -139,13 +139,13 @@ const _: () = assert!(std::mem::size_of::<NvDisplayConfigPathTargetInfo>() == 24
 #[allow(non_snake_case)]
 #[repr(C)]
 struct NvDisplayConfigPathInfo {
-    version: NvU32,                         // MAKE_NVAPI_VERSION(NV_DISPLAYCONFIG_PATH_INFO_V2, 2)
-    sourceId: NvU32,                        // union { sourceId, reserved_sourceId }
-    targetInfoCount: NvU32,                 // number of elements in targetInfo array
+    version: NvU32,         // MAKE_NVAPI_VERSION(NV_DISPLAYCONFIG_PATH_INFO_V2, 2)
+    sourceId: NvU32,        // union { sourceId, reserved_sourceId }
+    targetInfoCount: NvU32, // number of elements in targetInfo array
     targetInfo: *mut NvDisplayConfigPathTargetInfo,
     sourceModeInfo: *mut NvDisplayConfigSourceModeInfo, // may be NULL
-    flags: NvU32,                           // IsNonNVIDIAAdapter:1, reserved:31
-    pOSAdapterID: *mut std::ffi::c_void,    // LUID pointer for non-NVIDIA adapter
+    flags: NvU32,                                       // IsNonNVIDIAAdapter:1, reserved:31
+    pOSAdapterID: *mut std::ffi::c_void,                // LUID pointer for non-NVIDIA adapter
 }
 
 // sizeof(NV_DISPLAYCONFIG_PATH_INFO_V2) = 4+4+4+pad4+8+8+4+pad4+8 = 48 (x64 pack 8)
@@ -155,17 +155,15 @@ const _: () = assert!(std::mem::size_of::<NvDisplayConfigPathInfo>() == 48);
 const NV_DISPLAYCONFIG_PATH_INFO_VER: NvU32 =
     (std::mem::size_of::<NvDisplayConfigPathInfo>() as NvU32) | (2u32 << 16);
 
-
-
 /// Flags for NvAPI_DISP_SetDisplayConfig
 #[allow(dead_code)]
-const NV_DISPLAYCONFIG_VALIDATE_ONLY: NvU32          = 0x00000001;
-const NV_DISPLAYCONFIG_SAVE_TO_PERSISTENCE: NvU32    = 0x00000002;
+const NV_DISPLAYCONFIG_VALIDATE_ONLY: NvU32 = 0x00000001;
+const NV_DISPLAYCONFIG_SAVE_TO_PERSISTENCE: NvU32 = 0x00000002;
 #[allow(dead_code)]
-const NV_DISPLAYCONFIG_DRIVER_RELOAD_ALLOWED: NvU32  = 0x00000004;
+const NV_DISPLAYCONFIG_DRIVER_RELOAD_ALLOWED: NvU32 = 0x00000004;
 #[allow(dead_code)]
 const NV_DISPLAYCONFIG_FORCE_MODE_ENUMERATION: NvU32 = 0x00000008;
-const NV_FORCE_COMMIT_VIDPN: NvU32                   = 0x00000010;
+const NV_FORCE_COMMIT_VIDPN: NvU32 = 0x00000010;
 
 #[cfg(target_os = "windows")]
 #[link(name = "nvapi64", kind = "static")]
@@ -387,7 +385,12 @@ fn find_nvapi64_candidates() -> Vec<(String, u64)> {
     // Common NVIDIA program dirs
     let prog_files = std::env::var("ProgramFiles").unwrap_or_else(|_| "C:\\Program Files".into());
     let nv_dir = format!("{prog_files}\\NVIDIA Corporation");
-    let common_subdirs = ["NvStreamSrv", "Nvapi64", "Display.NvContainer", "FrameViewSDK"];
+    let common_subdirs = [
+        "NvStreamSrv",
+        "Nvapi64",
+        "Display.NvContainer",
+        "FrameViewSDK",
+    ];
     for sub in &common_subdirs {
         add_file(&format!("{nv_dir}\\{sub}\\nvapi64.dll"));
     }
@@ -412,7 +415,10 @@ fn find_nvapi64_candidates() -> Vec<(String, u64)> {
             let name = entry.file_name();
             let name_str = name.to_string_lossy();
             // NVIDIA driver packages: nv_disp*, nv_dispi*, etc.
-            if name_str.starts_with("nv_") || name_str.starts_with("nvd") || name_str.starts_with("nvdisps") {
+            if name_str.starts_with("nv_")
+                || name_str.starts_with("nvd")
+                || name_str.starts_with("nvdisps")
+            {
                 let candidate = entry.path().join("nvapi64.dll");
                 if let Some(s) = candidate.to_str() {
                     add_file(s);
@@ -466,7 +472,9 @@ fn try_init_nvapi() -> Result<(), String> {
 
     let candidates = find_nvapi64_candidates();
     if let Some((path, size)) = candidates.first() {
-        log::info!("NVAPI initialized via SDK library; detected runtime candidate: {path} ({size} bytes)");
+        log::info!(
+            "NVAPI initialized via SDK library; detected runtime candidate: {path} ({size} bytes)"
+        );
     } else {
         log::info!("NVAPI initialized via SDK library");
     }
@@ -648,82 +656,202 @@ fn settings_options() -> &'static [OptsEntry] {
                 SETTING_VSYNCMODE,
                 "垂直同步",
                 vec![
-                    SettingOption { value: 0x60925292, label: "使用 3D 应用程序设置".into() },
-                    SettingOption { value: 0x08416747, label: "关".into() },
-                    SettingOption { value: 0x47814940, label: "开".into() },
-                    SettingOption { value: 0x32610244, label: "半刷新率".into() },
-                    SettingOption { value: 0x71271021, label: "1/3 刷新率".into() },
-                    SettingOption { value: 0x13245256, label: "1/4 刷新率".into() },
+                    SettingOption {
+                        value: 0x60925292,
+                        label: "使用 3D 应用程序设置".into(),
+                    },
+                    SettingOption {
+                        value: 0x08416747,
+                        label: "关".into(),
+                    },
+                    SettingOption {
+                        value: 0x47814940,
+                        label: "开".into(),
+                    },
+                    SettingOption {
+                        value: 0x32610244,
+                        label: "半刷新率".into(),
+                    },
+                    SettingOption {
+                        value: 0x71271021,
+                        label: "1/3 刷新率".into(),
+                    },
+                    SettingOption {
+                        value: 0x13245256,
+                        label: "1/4 刷新率".into(),
+                    },
                 ],
             ),
             (
                 SETTING_QUALITY_ENHANCEMENTS,
                 "纹理过滤 - 质量",
                 vec![
-                    SettingOption { value: 0xFFFFFFF6, label: "高质量".into() },
-                    SettingOption { value: 0x00000000, label: "质量".into() },
-                    SettingOption { value: 0x0000000A, label: "性能".into() },
-                    SettingOption { value: 0x00000014, label: "高性能".into() },
+                    SettingOption {
+                        value: 0xFFFFFFF6,
+                        label: "高质量".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000000,
+                        label: "质量".into(),
+                    },
+                    SettingOption {
+                        value: 0x0000000A,
+                        label: "性能".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000014,
+                        label: "高性能".into(),
+                    },
                 ],
             ),
             (
                 SETTING_ANISO_MODE_LEVEL,
                 "各向异性过滤",
                 vec![
-                    SettingOption { value: 0x00000000, label: "关闭".into() },
-                    SettingOption { value: 0x00000001, label: "应用程序控制".into() },
-                    SettingOption { value: 0x00000002, label: "2x".into() },
-                    SettingOption { value: 0x00000004, label: "4x".into() },
-                    SettingOption { value: 0x00000008, label: "8x".into() },
-                    SettingOption { value: 0x00000010, label: "16x".into() },
+                    SettingOption {
+                        value: 0x00000000,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000001,
+                        label: "应用程序控制".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000002,
+                        label: "2x".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000004,
+                        label: "4x".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000008,
+                        label: "8x".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000010,
+                        label: "16x".into(),
+                    },
                 ],
             ),
             (
                 SETTING_AA_MODE_METHOD,
                 "抗锯齿 - 模式",
                 vec![
-                    SettingOption { value: 0x00000000, label: "关闭".into() },
-                    SettingOption { value: 0x00000001, label: "2x (超级采样)".into() },
-                    SettingOption { value: 0x0000000E, label: "2x (多重采样)".into() },
-                    SettingOption { value: 0x00000010, label: "4x (多重采样)".into() },
-                    SettingOption { value: 0x00000012, label: "4x (多重采样 高斯)".into() },
-                    SettingOption { value: 0x0000001B, label: "4x (多重采样 Gamma)".into() },
-                    SettingOption { value: 0x00000025, label: "8x (多重采样)".into() },
-                    SettingOption { value: 0x00000020, label: "2x (SSGSSAA)".into() },
-                    SettingOption { value: 0x00000022, label: "4x (SSGSSAA)".into() },
+                    SettingOption {
+                        value: 0x00000000,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000001,
+                        label: "2x (超级采样)".into(),
+                    },
+                    SettingOption {
+                        value: 0x0000000E,
+                        label: "2x (多重采样)".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000010,
+                        label: "4x (多重采样)".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000012,
+                        label: "4x (多重采样 高斯)".into(),
+                    },
+                    SettingOption {
+                        value: 0x0000001B,
+                        label: "4x (多重采样 Gamma)".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000025,
+                        label: "8x (多重采样)".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000020,
+                        label: "2x (SSGSSAA)".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000022,
+                        label: "4x (SSGSSAA)".into(),
+                    },
                 ],
             ),
             (
                 SETTING_FRL_FPS,
                 "最大帧速率",
                 vec![
-                    SettingOption { value: 0, label: "关闭".into() },
-                    SettingOption { value: 30, label: "30 FPS".into() },
-                    SettingOption { value: 60, label: "60 FPS".into() },
-                    SettingOption { value: 120, label: "120 FPS".into() },
-                    SettingOption { value: 144, label: "144 FPS".into() },
-                    SettingOption { value: 165, label: "165 FPS".into() },
-                    SettingOption { value: 240, label: "240 FPS".into() },
+                    SettingOption {
+                        value: 0,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 30,
+                        label: "30 FPS".into(),
+                    },
+                    SettingOption {
+                        value: 60,
+                        label: "60 FPS".into(),
+                    },
+                    SettingOption {
+                        value: 120,
+                        label: "120 FPS".into(),
+                    },
+                    SettingOption {
+                        value: 144,
+                        label: "144 FPS".into(),
+                    },
+                    SettingOption {
+                        value: 165,
+                        label: "165 FPS".into(),
+                    },
+                    SettingOption {
+                        value: 240,
+                        label: "240 FPS".into(),
+                    },
                 ],
             ),
             (
                 SETTING_PREFERRED_PSTATE,
                 "电源管理模式",
                 vec![
-                    SettingOption { value: 0x00000000, label: "自适应".into() },
-                    SettingOption { value: 0x00000001, label: "最高性能优先".into() },
-                    SettingOption { value: 0x00000002, label: "由驱动程序控制".into() },
-                    SettingOption { value: 0x00000003, label: "一致性能".into() },
-                    SettingOption { value: 0x00000004, label: "最低功耗".into() },
-                    SettingOption { value: 0x00000005, label: "最佳功率".into() },
+                    SettingOption {
+                        value: 0x00000000,
+                        label: "自适应".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000001,
+                        label: "最高性能优先".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000002,
+                        label: "由驱动程序控制".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000003,
+                        label: "一致性能".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000004,
+                        label: "最低功耗".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000005,
+                        label: "最佳功率".into(),
+                    },
                 ],
             ),
             (
                 SETTING_FXAA_ENABLE,
                 "FXAA 快速近似抗锯齿",
                 vec![
-                    SettingOption { value: 0, label: "关闭".into() },
-                    SettingOption { value: 1, label: "开启".into() },
+                    SettingOption {
+                        value: 0,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 1,
+                        label: "开启".into(),
+                    },
                 ],
             ),
             // ---- 同步与显示 ----
@@ -731,44 +859,86 @@ fn settings_options() -> &'static [OptsEntry] {
                 SETTING_VRR_APP_OVERRIDE,
                 "G-Sync",
                 vec![
-                    SettingOption { value: 0, label: "允许".into() },
-                    SettingOption { value: 1, label: "强制关闭".into() },
-                    SettingOption { value: 2, label: "禁止".into() },
-                    SettingOption { value: 3, label: "ULMB".into() },
-                    SettingOption { value: 4, label: "固定刷新".into() },
+                    SettingOption {
+                        value: 0,
+                        label: "允许".into(),
+                    },
+                    SettingOption {
+                        value: 1,
+                        label: "强制关闭".into(),
+                    },
+                    SettingOption {
+                        value: 2,
+                        label: "禁止".into(),
+                    },
+                    SettingOption {
+                        value: 3,
+                        label: "ULMB".into(),
+                    },
+                    SettingOption {
+                        value: 4,
+                        label: "固定刷新".into(),
+                    },
                 ],
             ),
             (
                 SETTING_VRR_MODE,
                 "G-Sync 全局启用",
                 vec![
-                    SettingOption { value: 0, label: "关闭".into() },
-                    SettingOption { value: 1, label: "仅全屏".into() },
-                    SettingOption { value: 2, label: "全屏和窗口".into() },
+                    SettingOption {
+                        value: 0,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 1,
+                        label: "仅全屏".into(),
+                    },
+                    SettingOption {
+                        value: 2,
+                        label: "全屏和窗口".into(),
+                    },
                 ],
             ),
             (
                 SETTING_REFRESH_RATE_OVERRIDE,
                 "首选刷新率",
                 vec![
-                    SettingOption { value: 0, label: "应用程序控制".into() },
-                    SettingOption { value: 1, label: "最高可用".into() },
+                    SettingOption {
+                        value: 0,
+                        label: "应用程序控制".into(),
+                    },
+                    SettingOption {
+                        value: 1,
+                        label: "最高可用".into(),
+                    },
                 ],
             ),
             (
                 SETTING_VSYNCTEARCONTROL,
                 "垂直同步撕裂控制",
                 vec![
-                    SettingOption { value: 0x96861077, label: "禁用".into() },
-                    SettingOption { value: 0x99941284, label: "启用".into() },
+                    SettingOption {
+                        value: 0x96861077,
+                        label: "禁用".into(),
+                    },
+                    SettingOption {
+                        value: 0x99941284,
+                        label: "启用".into(),
+                    },
                 ],
             ),
             (
                 SETTING_OGL_TRIPLE_BUFFER,
                 "OpenGL 三重缓冲",
                 vec![
-                    SettingOption { value: 0, label: "关闭".into() },
-                    SettingOption { value: 1, label: "开启".into() },
+                    SettingOption {
+                        value: 0,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 1,
+                        label: "开启".into(),
+                    },
                 ],
             ),
             // ---- 画质与纹理 ----
@@ -776,83 +946,152 @@ fn settings_options() -> &'static [OptsEntry] {
                 SETTING_AO_MODE,
                 "环境光遮蔽",
                 vec![
-                    SettingOption { value: 0, label: "关闭".into() },
-                    SettingOption { value: 1, label: "低".into() },
-                    SettingOption { value: 2, label: "中".into() },
-                    SettingOption { value: 3, label: "高".into() },
+                    SettingOption {
+                        value: 0,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 1,
+                        label: "低".into(),
+                    },
+                    SettingOption {
+                        value: 2,
+                        label: "中".into(),
+                    },
+                    SettingOption {
+                        value: 3,
+                        label: "高".into(),
+                    },
                 ],
             ),
             (
                 SETTING_MAXWELL_B_SAMPLE_INTERLEAVE,
                 "MFAA 多帧采样",
                 vec![
-                    SettingOption { value: 0, label: "关闭".into() },
-                    SettingOption { value: 1, label: "开启".into() },
+                    SettingOption {
+                        value: 0,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 1,
+                        label: "开启".into(),
+                    },
                 ],
             ),
             (
                 SETTING_PS_SHADERDISKCACHE,
                 "着色器缓存",
                 vec![
-                    SettingOption { value: 0, label: "关闭".into() },
-                    SettingOption { value: 1, label: "开启".into() },
+                    SettingOption {
+                        value: 0,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 1,
+                        label: "开启".into(),
+                    },
                 ],
             ),
             (
                 SETTING_AA_MODE_SELECTOR,
                 "抗锯齿 - 模式选择",
                 vec![
-                    SettingOption { value: 0, label: "应用程序控制".into() },
-                    SettingOption { value: 1, label: "覆盖应用设置".into() },
-                    SettingOption { value: 2, label: "增强应用设置".into() },
+                    SettingOption {
+                        value: 0,
+                        label: "应用程序控制".into(),
+                    },
+                    SettingOption {
+                        value: 1,
+                        label: "覆盖应用设置".into(),
+                    },
+                    SettingOption {
+                        value: 2,
+                        label: "增强应用设置".into(),
+                    },
                 ],
             ),
             (
                 SETTING_AA_MODE_ALPHATOCOVERAGE,
                 "抗锯齿 - 透明度多重采样",
                 vec![
-                    SettingOption { value: 0, label: "关闭".into() },
-                    SettingOption { value: 4, label: "开启".into() },
+                    SettingOption {
+                        value: 0,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 4,
+                        label: "开启".into(),
+                    },
                 ],
             ),
             (
                 SETTING_PS_TEXFILTER_ANISO_OPTS2,
                 "纹理过滤 - 各向异性采样优化",
                 vec![
-                    SettingOption { value: 0, label: "关闭".into() },
-                    SettingOption { value: 1, label: "开启".into() },
+                    SettingOption {
+                        value: 0,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 1,
+                        label: "开启".into(),
+                    },
                 ],
             ),
             (
                 SETTING_PS_TEXFILTER_NO_NEG_LODBIAS,
                 "纹理过滤 - 负 LOD 偏移",
                 vec![
-                    SettingOption { value: 0, label: "允许".into() },
-                    SettingOption { value: 1, label: "拒绝".into() },
+                    SettingOption {
+                        value: 0,
+                        label: "允许".into(),
+                    },
+                    SettingOption {
+                        value: 1,
+                        label: "拒绝".into(),
+                    },
                 ],
             ),
             (
                 SETTING_AUTO_LODBIASADJUST,
                 "纹理过滤 - 驱动控制 LOD 偏移",
                 vec![
-                    SettingOption { value: 0, label: "关闭".into() },
-                    SettingOption { value: 1, label: "开启".into() },
+                    SettingOption {
+                        value: 0,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 1,
+                        label: "开启".into(),
+                    },
                 ],
             ),
             (
                 SETTING_PS_TEXFILTER_BILINEAR_IN_ANISO,
                 "纹理过滤 - 各向异性过滤优化",
                 vec![
-                    SettingOption { value: 0, label: "关闭".into() },
-                    SettingOption { value: 1, label: "开启".into() },
+                    SettingOption {
+                        value: 0,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 1,
+                        label: "开启".into(),
+                    },
                 ],
             ),
             (
                 SETTING_PS_TEXFILTER_DISABLE_TRILIN_SLOPE,
                 "纹理过滤 - 三线性优化",
                 vec![
-                    SettingOption { value: 0, label: "关闭".into() },
-                    SettingOption { value: 1, label: "开启".into() },
+                    SettingOption {
+                        value: 0,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 1,
+                        label: "开启".into(),
+                    },
                 ],
             ),
             // ---- 电源与性能 ----
@@ -860,37 +1099,76 @@ fn settings_options() -> &'static [OptsEntry] {
                 SETTING_PRERENDERLIMIT,
                 "最大预渲染帧数",
                 vec![
-                    SettingOption { value: 0, label: "应用程序控制".into() },
-                    SettingOption { value: 1, label: "1".into() },
-                    SettingOption { value: 2, label: "2".into() },
-                    SettingOption { value: 3, label: "3".into() },
-                    SettingOption { value: 4, label: "4".into() },
+                    SettingOption {
+                        value: 0,
+                        label: "应用程序控制".into(),
+                    },
+                    SettingOption {
+                        value: 1,
+                        label: "1".into(),
+                    },
+                    SettingOption {
+                        value: 2,
+                        label: "2".into(),
+                    },
+                    SettingOption {
+                        value: 3,
+                        label: "3".into(),
+                    },
+                    SettingOption {
+                        value: 4,
+                        label: "4".into(),
+                    },
                 ],
             ),
             (
                 SETTING_OGL_THREAD_CONTROL,
                 "OpenGL 线程优化",
                 vec![
-                    SettingOption { value: 0, label: "自动".into() },
-                    SettingOption { value: 1, label: "启用".into() },
-                    SettingOption { value: 2, label: "禁用".into() },
+                    SettingOption {
+                        value: 0,
+                        label: "自动".into(),
+                    },
+                    SettingOption {
+                        value: 1,
+                        label: "启用".into(),
+                    },
+                    SettingOption {
+                        value: 2,
+                        label: "禁用".into(),
+                    },
                 ],
             ),
             (
                 SETTING_VRPRERENDERLIMIT,
                 "VR 预渲染帧数",
                 vec![
-                    SettingOption { value: 0, label: "应用程序控制".into() },
-                    SettingOption { value: 1, label: "1".into() },
+                    SettingOption {
+                        value: 0,
+                        label: "应用程序控制".into(),
+                    },
+                    SettingOption {
+                        value: 1,
+                        label: "1".into(),
+                    },
                 ],
             ),
             (
                 SETTING_BATTERY_BOOST_APP_FPS,
                 "电池加速帧率限制",
                 vec![
-                    SettingOption { value: 0, label: "关闭".into() },
-                    SettingOption { value: 30, label: "30 FPS".into() },
-                    SettingOption { value: 60, label: "60 FPS".into() },
+                    SettingOption {
+                        value: 0,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 30,
+                        label: "30 FPS".into(),
+                    },
+                    SettingOption {
+                        value: 60,
+                        label: "60 FPS".into(),
+                    },
                 ],
             ),
             // ---- 同步与显示 (追加) ----
@@ -898,17 +1176,32 @@ fn settings_options() -> &'static [OptsEntry] {
                 SETTING_VSYNC_BEHAVIOR_FLAGS,
                 "垂直同步 - 行为标志",
                 vec![
-                    SettingOption { value: 0x00000000, label: "默认".into() },
-                    SettingOption { value: 0x00000001, label: "忽略交换间隔倍数".into() },
+                    SettingOption {
+                        value: 0x00000000,
+                        label: "默认".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000001,
+                        label: "忽略交换间隔倍数".into(),
+                    },
                 ],
             ),
             (
                 SETTING_VSYNCVRRCONTROL,
                 "可变刷新率 (VRR)",
                 vec![
-                    SettingOption { value: 0x00000000, label: "关闭".into() },
-                    SettingOption { value: 0x00000001, label: "开启".into() },
-                    SettingOption { value: 0x9f95128e, label: "不支持".into() },
+                    SettingOption {
+                        value: 0x00000000,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000001,
+                        label: "开启".into(),
+                    },
+                    SettingOption {
+                        value: 0x9f95128e,
+                        label: "不支持".into(),
+                    },
                 ],
             ),
             // ---- 画质与纹理 (追加) ----
@@ -916,99 +1209,191 @@ fn settings_options() -> &'static [OptsEntry] {
                 SETTING_AA_BEHAVIOR_FLAGS,
                 "抗锯齿 - 行为标志",
                 vec![
-                    SettingOption { value: 0x00000000, label: "无".into() },
-                    SettingOption { value: 0x00000001, label: "覆盖视为应用控制".into() },
-                    SettingOption { value: 0x00000002, label: "覆盖视为增强".into() },
-                    SettingOption { value: 0x00000003, label: "禁用覆盖".into() },
-                    SettingOption { value: 0x00000004, label: "增强视为应用控制".into() },
-                    SettingOption { value: 0x00000008, label: "增强视为覆盖".into() },
-                    SettingOption { value: 0x0000000c, label: "禁用增强".into() },
+                    SettingOption {
+                        value: 0x00000000,
+                        label: "无".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000001,
+                        label: "覆盖视为应用控制".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000002,
+                        label: "覆盖视为增强".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000003,
+                        label: "禁用覆盖".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000004,
+                        label: "增强视为应用控制".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000008,
+                        label: "增强视为覆盖".into(),
+                    },
+                    SettingOption {
+                        value: 0x0000000c,
+                        label: "禁用增强".into(),
+                    },
                 ],
             ),
             (
                 SETTING_AA_MODE_REPLAY,
                 "抗锯齿 - 透明度超级采样",
                 vec![
-                    SettingOption { value: 0x00000000, label: "关闭".into() },
-                    SettingOption { value: 0x00000010, label: "2x 采样".into() },
-                    SettingOption { value: 0x00000020, label: "4x 采样".into() },
-                    SettingOption { value: 0x00000030, label: "8x 采样".into() },
+                    SettingOption {
+                        value: 0x00000000,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000010,
+                        label: "2x 采样".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000020,
+                        label: "4x 采样".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000030,
+                        label: "8x 采样".into(),
+                    },
                 ],
             ),
             (
                 SETTING_ANISO_MODE_SELECTOR,
                 "各向异性过滤模式",
                 vec![
-                    SettingOption { value: 0x00000000, label: "应用程序控制".into() },
-                    SettingOption { value: 0x00000001, label: "用户自定义".into() },
-                    SettingOption { value: 0x00000002, label: "条件".into() },
+                    SettingOption {
+                        value: 0x00000000,
+                        label: "应用程序控制".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000001,
+                        label: "用户自定义".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000002,
+                        label: "条件".into(),
+                    },
                 ],
             ),
             (
                 SETTING_PREVENT_UI_AF_OVERRIDE,
                 "禁止覆盖各向异性过滤",
                 vec![
-                    SettingOption { value: 0, label: "关闭".into() },
-                    SettingOption { value: 1, label: "开启".into() },
+                    SettingOption {
+                        value: 0,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 1,
+                        label: "开启".into(),
+                    },
                 ],
             ),
-
             // ---- 指示器与覆盖 ----
             (
                 SETTING_VRRFEATUREINDICATOR,
                 "G-Sync 功能指示器",
                 vec![
-                    SettingOption { value: 0x0, label: "关闭".into() },
-                    SettingOption { value: 0x1, label: "开启".into() },
+                    SettingOption {
+                        value: 0x0,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 0x1,
+                        label: "开启".into(),
+                    },
                 ],
             ),
             (
                 SETTING_VRROVERLAYINDICATOR,
                 "G-Sync 叠加指示器",
                 vec![
-                    SettingOption { value: 0x0, label: "关闭".into() },
-                    SettingOption { value: 0x1, label: "开启".into() },
+                    SettingOption {
+                        value: 0x0,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 0x1,
+                        label: "开启".into(),
+                    },
                 ],
             ),
             (
                 SETTING_VRRREQUESTSTATE,
                 "G-Sync 请求状态",
                 vec![
-                    SettingOption { value: 0x0, label: "关闭".into() },
-                    SettingOption { value: 0x1, label: "仅全屏".into() },
-                    SettingOption { value: 0x2, label: "全屏和窗口".into() },
+                    SettingOption {
+                        value: 0x0,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 0x1,
+                        label: "仅全屏".into(),
+                    },
+                    SettingOption {
+                        value: 0x2,
+                        label: "全屏和窗口".into(),
+                    },
                 ],
             ),
             (
                 SETTING_FXAA_INDICATOR_ENABLE,
                 "FXAA 指示器",
                 vec![
-                    SettingOption { value: 0, label: "关闭".into() },
-                    SettingOption { value: 1, label: "开启".into() },
+                    SettingOption {
+                        value: 0,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 1,
+                        label: "开启".into(),
+                    },
                 ],
             ),
             (
                 SETTING_PHYSXINDICATOR,
                 "PhysX 指示器",
                 vec![
-                    SettingOption { value: 0x34534064, label: "关闭".into() },
-                    SettingOption { value: 0x24545582, label: "开启".into() },
+                    SettingOption {
+                        value: 0x34534064,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 0x24545582,
+                        label: "开启".into(),
+                    },
                 ],
             ),
             (
                 SETTING_EXPORT_PERF_COUNTERS,
                 "性能计数器导出",
                 vec![
-                    SettingOption { value: 0x00000000, label: "关闭".into() },
-                    SettingOption { value: 0x00000001, label: "开启".into() },
+                    SettingOption {
+                        value: 0x00000000,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000001,
+                        label: "开启".into(),
+                    },
                 ],
             ),
             (
                 SETTING_EXTERNAL_QUIET_MODE,
                 "外部静音模式 (XQM)",
                 vec![
-                    SettingOption { value: 0x00000000, label: "关闭".into() },
-                    SettingOption { value: 0x00000001, label: "开启".into() },
+                    SettingOption {
+                        value: 0x00000000,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000001,
+                        label: "开启".into(),
+                    },
                 ],
             ),
             // ---- 新增常用设置 ----
@@ -1016,51 +1401,96 @@ fn settings_options() -> &'static [OptsEntry] {
                 SETTING_FXAA_ALLOW,
                 "FXAA 允许",
                 vec![
-                    SettingOption { value: 0, label: "不允许".into() },
-                    SettingOption { value: 1, label: "允许".into() },
+                    SettingOption {
+                        value: 0,
+                        label: "不允许".into(),
+                    },
+                    SettingOption {
+                        value: 1,
+                        label: "允许".into(),
+                    },
                 ],
             ),
             (
                 SETTING_QUALITY_ENHANCEMENT_SUBSTITUTION,
                 "纹理过滤 - 质量替换",
                 vec![
-                    SettingOption { value: 0x00000000, label: "无替换".into() },
-                    SettingOption { value: 0x00000001, label: "高质量→质量".into() },
+                    SettingOption {
+                        value: 0x00000000,
+                        label: "无替换".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000001,
+                        label: "高质量→质量".into(),
+                    },
                 ],
             ),
             (
                 SETTING_AO_MODE_ACTIVE,
                 "环境光遮蔽激活",
                 vec![
-                    SettingOption { value: 0, label: "关闭".into() },
-                    SettingOption { value: 1, label: "开启".into() },
+                    SettingOption {
+                        value: 0,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 1,
+                        label: "开启".into(),
+                    },
                 ],
             ),
             (
                 SETTING_VSYNCSMOOTHAFR,
                 "平滑 AFR 行为",
                 vec![
-                    SettingOption { value: 0x00000000, label: "关闭".into() },
-                    SettingOption { value: 0x00000001, label: "开启".into() },
+                    SettingOption {
+                        value: 0x00000000,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 0x00000001,
+                        label: "开启".into(),
+                    },
                 ],
             ),
             (
                 SETTING_LATENCY_INDICATOR_AUTOALIGN,
                 "Reflex 指示器自动对齐",
                 vec![
-                    SettingOption { value: 0x0, label: "关闭".into() },
-                    SettingOption { value: 0x1, label: "开启".into() },
+                    SettingOption {
+                        value: 0x0,
+                        label: "关闭".into(),
+                    },
+                    SettingOption {
+                        value: 0x1,
+                        label: "开启".into(),
+                    },
                 ],
             ),
             (
                 SETTING_PS_SHADERDISKCACHE_MAX_SIZE,
                 "着色器缓存最大尺寸",
                 vec![
-                    SettingOption { value: 0x0, label: "无限制".into() },
-                    SettingOption { value: 0x1000, label: "4 GB (默认)".into() },
-                    SettingOption { value: 0x2000, label: "8 GB".into() },
-                    SettingOption { value: 0x4000, label: "16 GB".into() },
-                    SettingOption { value: 0x8000, label: "32 GB".into() },
+                    SettingOption {
+                        value: 0x0,
+                        label: "无限制".into(),
+                    },
+                    SettingOption {
+                        value: 0x1000,
+                        label: "4 GB (默认)".into(),
+                    },
+                    SettingOption {
+                        value: 0x2000,
+                        label: "8 GB".into(),
+                    },
+                    SettingOption {
+                        value: 0x4000,
+                        label: "16 GB".into(),
+                    },
+                    SettingOption {
+                        value: 0x8000,
+                        label: "32 GB".into(),
+                    },
                 ],
             ),
         ]
@@ -1159,7 +1589,10 @@ pub fn diagnose_nvapi() -> NvapiDiagnostic {
     let mut diag = NvapiDiagnostic {
         nvapi64_exists: !all_candidates.is_empty(),
         nvapi64_size: all_candidates.first().map(|(_, s)| *s).unwrap_or(0),
-        nvapi64_path: all_candidates.first().map(|(p, _)| p.clone()).unwrap_or_default(),
+        nvapi64_path: all_candidates
+            .first()
+            .map(|(p, _)| p.clone())
+            .unwrap_or_default(),
         tried_paths: Vec::new(),
         dll_loaded: false,
         dll_load_error: None,
@@ -1248,7 +1681,8 @@ pub fn diagnose_nvapi() -> NvapiDiagnostic {
         if diag.nvapi64_size < 1_000_000 {
             diag.suggestion = "所有 nvapi64.dll 均小于 1 MB，不是 NVIDIA 官方版本！请从 nvidia.com 下载最新驱动，安装时选择「自定义安装 → 清洁安装」。".into();
         } else {
-            diag.suggestion = "文件存在但无 NVAPI 导出。尝试 DDU 完全卸载后重装 NVIDIA 驱动。".into();
+            diag.suggestion =
+                "文件存在但无 NVAPI 导出。尝试 DDU 完全卸载后重装 NVIDIA 驱动。".into();
         }
     }
 
@@ -1297,19 +1731,33 @@ pub fn get_nvidia_driver_version() -> Result<NvidiaDriverInfo, String> {
     let mut display: NvDisplayHandle = std::ptr::null_mut();
     let status = unsafe { NvAPI_EnumNvidiaDisplayHandle(0, &mut display) };
     if status != NVAPI_OK {
-        return Ok(NvidiaDriverInfo { version: 0, branch: "Unknown".into(), gpu_name: "NVIDIA GPU".into() });
+        return Ok(NvidiaDriverInfo {
+            version: 0,
+            branch: "Unknown".into(),
+            gpu_name: "NVIDIA GPU".into(),
+        });
     }
 
     let mut ver_info: NvDisplayDriverVersion = unsafe { std::mem::zeroed() };
     ver_info.version = (std::mem::size_of::<NvDisplayDriverVersion>() as NvU32) | (1u32 << 16);
     let status = unsafe { NvAPI_GetDisplayDriverVersion(display, &mut ver_info) };
     if status != NVAPI_OK {
-        return Ok(NvidiaDriverInfo { version: 0, branch: "Unknown".into(), gpu_name: "NVIDIA GPU".into() });
+        return Ok(NvidiaDriverInfo {
+            version: 0,
+            branch: "Unknown".into(),
+            gpu_name: "NVIDIA GPU".into(),
+        });
     }
 
     let branch = cstr_to_string(&ver_info.sz_build_branch_string);
-    let gpu_name = cstr_to_string(&ver_info.sz_adapter_string).trim().to_string();
-    Ok(NvidiaDriverInfo { version: ver_info.drv_version, branch, gpu_name })
+    let gpu_name = cstr_to_string(&ver_info.sz_adapter_string)
+        .trim()
+        .to_string();
+    Ok(NvidiaDriverInfo {
+        version: ver_info.drv_version,
+        branch,
+        gpu_name,
+    })
 }
 
 #[tauri::command]
@@ -1428,8 +1876,7 @@ pub fn set_nvidia_setting(setting_id: NvU32, value: NvU32) -> Result<(), String>
         setting.setting_id = setting_id;
         setting.set_current_u32(value);
 
-        let status =
-            unsafe { NvAPI_DRS_SetSetting(state.session, profile, &mut setting) };
+        let status = unsafe { NvAPI_DRS_SetSetting(state.session, profile, &mut setting) };
         if status != NVAPI_OK {
             return Err(format!(
                 "设置 0x{setting_id:08X} 失败: {}",
@@ -1439,10 +1886,7 @@ pub fn set_nvidia_setting(setting_id: NvU32, value: NvU32) -> Result<(), String>
 
         let status = unsafe { NvAPI_DRS_SaveSettings(state.session) };
         if status != NVAPI_OK {
-            return Err(format!(
-                "保存设置失败: {}",
-                nvapi_error_string(status)
-            ));
+            return Err(format!("保存设置失败: {}", nvapi_error_string(status)));
         }
 
         log::info!("NVIDIA 设置 0x{setting_id:08X} 已更新为 {value}");
@@ -1459,10 +1903,7 @@ pub fn reset_nvidia_settings() -> Result<(), String> {
         let status = unsafe { NvAPI_DRS_RestoreProfileDefault(state.session, profile) };
         // -151 = NVAPI_PROFILE_REMOVED (success case)
         if status != NVAPI_OK && status != -151 {
-            return Err(format!(
-                "恢复默认设置失败: {}",
-                nvapi_error_string(status)
-            ));
+            return Err(format!("恢复默认设置失败: {}", nvapi_error_string(status)));
         }
 
         // Profile might be invalidated; get a fresh handle and save
@@ -1516,7 +1957,9 @@ pub struct SetResolutionResult {
 
 fn injected_resolutions_path() -> std::path::PathBuf {
     let config_dir = dirs::config_dir().unwrap_or_else(|| std::path::PathBuf::from("."));
-    config_dir.join("LunathBox").join("injected_resolutions.json")
+    config_dir
+        .join("LunathBox")
+        .join("injected_resolutions.json")
 }
 
 fn load_injected_resolutions() -> Vec<InjectedResolution> {
@@ -1575,14 +2018,21 @@ pub async fn list_nvidia_displays() -> Result<Vec<NvidiaDisplay>, String> {
 
         // 重试机制：如果所有显示器分辨率都是 0，等待后重试一次
         if let Ok(ref displays) = result {
-            if !displays.is_empty() && displays.iter().all(|d| d.current_width <= 0 || d.current_height <= 0) {
+            if !displays.is_empty()
+                && displays
+                    .iter()
+                    .all(|d| d.current_width <= 0 || d.current_height <= 0)
+            {
                 log::warn!("list_nvidia_displays: 所有显示器分辨率无效，500ms 后重试…");
                 tokio::time::sleep(std::time::Duration::from_millis(500)).await;
                 let retry = tauri::async_runtime::spawn_blocking(list_nvidia_displays_inner)
                     .await
                     .map_err(|e| format!("枚举显示器重试失败: {}", e))?;
                 if let Ok(ref retry_displays) = retry {
-                    if retry_displays.iter().any(|d| d.current_width > 0 && d.current_height > 0) {
+                    if retry_displays
+                        .iter()
+                        .any(|d| d.current_width > 0 && d.current_height > 0)
+                    {
                         log::info!("list_nvidia_displays: 重试后成功获取到分辨率");
                         return retry;
                     }
@@ -1599,159 +2049,168 @@ pub async fn list_nvidia_displays() -> Result<Vec<NvidiaDisplay>, String> {
 fn list_nvidia_displays_inner() -> Result<Vec<NvidiaDisplay>, String> {
     use std::mem;
     use windows_sys::Win32::Graphics::Gdi::{
-        EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFOEXW,
-        EnumDisplayDevicesW, DISPLAY_DEVICEW,
+        EnumDisplayDevicesW, EnumDisplayMonitors, GetMonitorInfoW, DISPLAY_DEVICEW, HDC, HMONITOR,
+        MONITORINFOEXW,
     };
 
     try_init_nvapi()?;
 
-        // ── Step 1: Collect GDI monitor info ──
-        struct GdiMonitor {
-            device_name: String,
-            monitor_name: String,
-            is_primary: bool,
-            width: i32,
-            height: i32,
-        }
+    // ── Step 1: Collect GDI monitor info ──
+    struct GdiMonitor {
+        device_name: String,
+        monitor_name: String,
+        is_primary: bool,
+        width: i32,
+        height: i32,
+    }
 
-        struct MonitorData {
-            monitors: Vec<GdiMonitor>,
-        }
+    struct MonitorData {
+        monitors: Vec<GdiMonitor>,
+    }
 
-        unsafe extern "system" fn monitor_enum_proc(
-            hmonitor: HMONITOR,
-            _hdc: HDC,
-            _rect: *mut windows_sys::Win32::Foundation::RECT,
-            lparam: isize,
-        ) -> i32 {
-            let data = &mut *(lparam as *mut MonitorData);
-            let mut info: MONITORINFOEXW = mem::zeroed();
-            info.monitorInfo.cbSize = mem::size_of::<MONITORINFOEXW>() as u32;
+    unsafe extern "system" fn monitor_enum_proc(
+        hmonitor: HMONITOR,
+        _hdc: HDC,
+        _rect: *mut windows_sys::Win32::Foundation::RECT,
+        lparam: isize,
+    ) -> i32 {
+        let data = &mut *(lparam as *mut MonitorData);
+        let mut info: MONITORINFOEXW = mem::zeroed();
+        info.monitorInfo.cbSize = mem::size_of::<MONITORINFOEXW>() as u32;
 
-            if GetMonitorInfoW(hmonitor, &mut info as *mut _ as *mut _) != 0 {
-                let device_name = String::from_utf16_lossy(
-                    &info.szDevice[..info
-                        .szDevice
-                        .iter()
-                        .position(|&c| c == 0)
-                        .unwrap_or(info.szDevice.len())],
-                );
-                let is_primary = (info.monitorInfo.dwFlags & 1) != 0;
-                let mut width = info.monitorInfo.rcMonitor.right
-                    - info.monitorInfo.rcMonitor.left;
-                let mut height = info.monitorInfo.rcMonitor.bottom
-                    - info.monitorInfo.rcMonitor.top;
+        if GetMonitorInfoW(hmonitor, &mut info as *mut _ as *mut _) != 0 {
+            let device_name = String::from_utf16_lossy(
+                &info.szDevice[..info
+                    .szDevice
+                    .iter()
+                    .position(|&c| c == 0)
+                    .unwrap_or(info.szDevice.len())],
+            );
+            let is_primary = (info.monitorInfo.dwFlags & 1) != 0;
+            let mut width = info.monitorInfo.rcMonitor.right - info.monitorInfo.rcMonitor.left;
+            let mut height = info.monitorInfo.rcMonitor.bottom - info.monitorInfo.rcMonitor.top;
 
-                // 分辨率无效时回退到 EnumDisplaySettingsW
-                if width <= 0 || height <= 0 {
-                    log::warn!(
+            // 分辨率无效时回退到 EnumDisplaySettingsW
+            if width <= 0 || height <= 0 {
+                log::warn!(
                         "nvapi::list_nvidia_displays: monitor[{}] GetMonitorInfoW 分辨率无效 ({}x{}), 尝试 EnumDisplaySettingsW 回退",
                         data.monitors.len(), width, height
                     );
-                    use windows_sys::Win32::Graphics::Gdi::{EnumDisplaySettingsW, DEVMODEW, ENUM_CURRENT_SETTINGS};
-                    // 尝试原设备名和去掉 \\?\ 前缀的格式
-                    let name_attempts = [
-                        device_name.clone(),
-                        device_name.trim_start_matches("\\\\.\\").to_string(),
-                    ];
-                    for attempt in &name_attempts {
-                        if attempt.is_empty() { continue; }
-                        let wide: Vec<u16> = attempt.encode_utf16().chain(std::iter::once(0)).collect();
-                        let mut dm: DEVMODEW = std::mem::zeroed();
-                        dm.dmSize = std::mem::size_of::<DEVMODEW>() as u16;
-                        if EnumDisplaySettingsW(wide.as_ptr(), ENUM_CURRENT_SETTINGS, &mut dm) != 0 {
-                            let fw = dm.dmPelsWidth as i32;
-                            let fh = dm.dmPelsHeight as i32;
-                            if fw > 0 && fh > 0 {
-                                width = fw;
-                                height = fh;
-                                log::info!("nvapi::list_nvidia_displays: EnumDisplaySettingsW 回退成功 device={} ({}x{})", attempt, fw, fh);
-                                break;
-                            }
+                use windows_sys::Win32::Graphics::Gdi::{
+                    EnumDisplaySettingsW, DEVMODEW, ENUM_CURRENT_SETTINGS,
+                };
+                // 尝试原设备名和去掉 \\?\ 前缀的格式
+                let name_attempts = [
+                    device_name.clone(),
+                    device_name.trim_start_matches("\\\\.\\").to_string(),
+                ];
+                for attempt in &name_attempts {
+                    if attempt.is_empty() {
+                        continue;
+                    }
+                    let wide: Vec<u16> = attempt.encode_utf16().chain(std::iter::once(0)).collect();
+                    let mut dm: DEVMODEW = std::mem::zeroed();
+                    dm.dmSize = std::mem::size_of::<DEVMODEW>() as u16;
+                    if EnumDisplaySettingsW(wide.as_ptr(), ENUM_CURRENT_SETTINGS, &mut dm) != 0 {
+                        let fw = dm.dmPelsWidth as i32;
+                        let fh = dm.dmPelsHeight as i32;
+                        if fw > 0 && fh > 0 {
+                            width = fw;
+                            height = fh;
+                            log::info!("nvapi::list_nvidia_displays: EnumDisplaySettingsW 回退成功 device={} ({}x{})", attempt, fw, fh);
+                            break;
                         }
                     }
                 }
+            }
 
-                let monitor_name = {
-                    let wide: Vec<u16> =
-                        device_name.encode_utf16().chain(std::iter::once(0)).collect();
-                    let mut dd: DISPLAY_DEVICEW = mem::zeroed();
-                    dd.cb = mem::size_of::<DISPLAY_DEVICEW>() as u32;
-                    if EnumDisplayDevicesW(wide.as_ptr(), 0, &mut dd, 0) != 0 {
-                        let len = dd.DeviceString
-                            .iter()
-                            .position(|&c| c == 0)
-                            .unwrap_or(dd.DeviceString.len());
-                        if len > 0 {
-                            let model = String::from_utf16_lossy(&dd.DeviceString[..len]);
-                            let t = model.trim();
-                            if !t.is_empty() && !is_generic_monitor_name(t) {
-                                t.to_string()
-                            } else {
-                                device_name.trim_start_matches("\\\\.\\").to_string()
-                            }
+            let monitor_name = {
+                let wide: Vec<u16> = device_name
+                    .encode_utf16()
+                    .chain(std::iter::once(0))
+                    .collect();
+                let mut dd: DISPLAY_DEVICEW = mem::zeroed();
+                dd.cb = mem::size_of::<DISPLAY_DEVICEW>() as u32;
+                if EnumDisplayDevicesW(wide.as_ptr(), 0, &mut dd, 0) != 0 {
+                    let len = dd
+                        .DeviceString
+                        .iter()
+                        .position(|&c| c == 0)
+                        .unwrap_or(dd.DeviceString.len());
+                    if len > 0 {
+                        let model = String::from_utf16_lossy(&dd.DeviceString[..len]);
+                        let t = model.trim();
+                        if !t.is_empty() && !is_generic_monitor_name(t) {
+                            t.to_string()
                         } else {
                             device_name.trim_start_matches("\\\\.\\").to_string()
                         }
                     } else {
                         device_name.trim_start_matches("\\\\.\\").to_string()
                     }
-                };
+                } else {
+                    device_name.trim_start_matches("\\\\.\\").to_string()
+                }
+            };
 
-                data.monitors.push(GdiMonitor {
-                    device_name,
-                    monitor_name,
-                    is_primary,
-                    width,
-                    height,
-                });
-            }
-            1
+            data.monitors.push(GdiMonitor {
+                device_name,
+                monitor_name,
+                is_primary,
+                width,
+                height,
+            });
         }
+        1
+    }
 
-        let mut data = MonitorData {
-            monitors: Vec::new(),
-        };
-        unsafe {
-            EnumDisplayMonitors(
-                std::ptr::null_mut(),
-                std::ptr::null(),
-                Some(monitor_enum_proc),
-                &mut data as *mut _ as isize,
-            );
-        }
+    let mut data = MonitorData {
+        monitors: Vec::new(),
+    };
+    unsafe {
+        EnumDisplayMonitors(
+            std::ptr::null_mut(),
+            std::ptr::null(),
+            Some(monitor_enum_proc),
+            &mut data as *mut _ as isize,
+        );
+    }
 
-        if data.monitors.is_empty() {
-            return Err("未检测到任何显示器".to_string());
-        }
+    if data.monitors.is_empty() {
+        return Err("未检测到任何显示器".to_string());
+    }
 
-        // ── Step 2: Get real NVAPI displayIds ──
-        // 优先通过 NvAPI_DISP_GetDisplayIdByDisplayName 按设备名精确匹配，
-        // 避免 GDI 与 NVAPI 枚举顺序不一致导致 displayId 错配（A 的 ID 配到 B，
-        // 应用分辨率时会把 A 的宽高设置到 B 上）。
-        let name_resolved_ids: Vec<NvU32> = {
-            let mut ok = true;
-            let mut ids: Vec<NvU32> = Vec::new();
-            for m in &data.monitors {
-                let ansi: Vec<u8> = m.device_name.bytes().chain(std::iter::once(0)).collect();
-                let mut id: NvU32 = 0;
-                let s = unsafe { NvAPI_DISP_GetDisplayIdByDisplayName(ansi.as_ptr(), &mut id) };
-                if s != NVAPI_OK || id == 0 {
-                    log::warn!(
+    // ── Step 2: Get real NVAPI displayIds ──
+    // 优先通过 NvAPI_DISP_GetDisplayIdByDisplayName 按设备名精确匹配，
+    // 避免 GDI 与 NVAPI 枚举顺序不一致导致 displayId 错配（A 的 ID 配到 B，
+    // 应用分辨率时会把 A 的宽高设置到 B 上）。
+    let name_resolved_ids: Vec<NvU32> = {
+        let mut ok = true;
+        let mut ids: Vec<NvU32> = Vec::new();
+        for m in &data.monitors {
+            let ansi: Vec<u8> = m.device_name.bytes().chain(std::iter::once(0)).collect();
+            let mut id: NvU32 = 0;
+            let s = unsafe { NvAPI_DISP_GetDisplayIdByDisplayName(ansi.as_ptr(), &mut id) };
+            if s != NVAPI_OK || id == 0 {
+                log::warn!(
                         "GetDisplayIdByDisplayName({}) 失败: status={}, 回退到 GetDisplayConfig 顺序匹配",
                         m.device_name, s
                     );
-                    ok = false;
-                    break;
-                }
-                ids.push(id);
+                ok = false;
+                break;
             }
-            if ok { ids } else { Vec::new() }
-        };
+            ids.push(id);
+        }
+        if ok {
+            ids
+        } else {
+            Vec::new()
+        }
+    };
 
-        let nvapi_display_ids: Vec<NvU32> = if name_resolved_ids.is_empty() {
-            // 回退：通过 GetDisplayConfig 按顺序获取 displayId
-            unsafe {
+    let nvapi_display_ids: Vec<NvU32> = if name_resolved_ids.is_empty() {
+        // 回退：通过 GetDisplayConfig 按顺序获取 displayId
+        unsafe {
             let mut path_info_count: NvU32 = 0;
             let mut status =
                 NvAPI_DISP_GetDisplayConfig(&mut path_info_count, std::ptr::null_mut());
@@ -1773,14 +2232,14 @@ fn list_nvidia_displays_inner() -> Result<Vec<NvidiaDisplay>, String> {
             }
 
             // Pass 2: allocate sourceModeInfo
-            let mut source_mode_infos: Vec<NvDisplayConfigSourceModeInfo> =
-                (0..path_info_count as usize)
-                    .map(|_| {
-                        let mut sm: NvDisplayConfigSourceModeInfo = mem::zeroed();
-                        sm.colorFormat = 0;
-                        sm
-                    })
-                    .collect();
+            let mut source_mode_infos: Vec<NvDisplayConfigSourceModeInfo> = (0..path_info_count
+                as usize)
+                .map(|_| {
+                    let mut sm: NvDisplayConfigSourceModeInfo = mem::zeroed();
+                    sm.colorFormat = 0;
+                    sm
+                })
+                .collect();
 
             let mut path_infos: Vec<NvDisplayConfigPathInfo> = (0..path_info_count as usize)
                 .map(|i| {
@@ -1852,70 +2311,70 @@ fn list_nvidia_displays_inner() -> Result<Vec<NvidiaDisplay>, String> {
                     }
                 })
                 .collect()
-            }
-        } else {
-            log::info!(
-                "list_nvidia_displays: 按设备名精确匹配 displayId 成功: {:?}",
-                name_resolved_ids
-            );
-            name_resolved_ids
-        };
-
+        }
+    } else {
         log::info!(
-            "list_nvidia_displays: {} GDI monitors, display_ids={:?}",
-            data.monitors.len(),
-            nvapi_display_ids
+            "list_nvidia_displays: 按设备名精确匹配 displayId 成功: {:?}",
+            name_resolved_ids
         );
+        name_resolved_ids
+    };
 
-        // ── Step 3: Combine GDI info with real NVAPI displayIds ──
-        // displayId 已优先按设备名精确匹配；仅当按名解析失败时才按顺序
-        // (GDI monitor N → NVAPI path N) 对齐。
-        let mut displays: Vec<NvidiaDisplay> = data
-            .monitors
-            .into_iter()
-            .enumerate()
-            .map(|(i, m)| {
-                let display_id = nvapi_display_ids.get(i).copied().unwrap_or(i as NvU32);
-                NvidiaDisplay {
-                    display_id,
-                    device_name: m.device_name,
-                    monitor_name: m.monitor_name,
-                    is_primary: m.is_primary,
-                    current_width: m.width,
-                    current_height: m.height,
-                }
-            })
-            .collect();
+    log::info!(
+        "list_nvidia_displays: {} GDI monitors, display_ids={:?}",
+        data.monitors.len(),
+        nvapi_display_ids
+    );
 
-        // EDID 回退：如果 EnumDisplayDevicesW 返回通用名称，
-        // monitor_name 会退化为 GDI 设备名（如 DISPLAY1）。
-        // 按 PNP ID 精确匹配 EDID 型号，避免注册表 EDID 枚举顺序与 GDI
-        // 枚举顺序不一致时把 A 显示器的型号错配到 B 显示器（型号颠倒）。
-        let has_fallback = displays.iter().any(|d| {
-            let stripped = d.device_name.trim_start_matches("\\\\.\\");
-            d.monitor_name == stripped
-        });
-        if has_fallback {
-            let edid_by_pnp = crate::display_cache::get_edid_monitor_names_by_pnpid();
-            if !edid_by_pnp.is_empty() {
-                for d in displays.iter_mut() {
-                    let stripped = d.device_name.trim_start_matches("\\\\.\\");
-                    if d.monitor_name == stripped {
-                        if let Some(pnp_id) =
-                            crate::display_cache::get_pnp_id_for_device(&d.device_name)
-                        {
-                            if let Some(name) = edid_by_pnp.get(&pnp_id) {
-                                if !name.is_empty() {
-                                    d.monitor_name = name.clone();
-                                }
+    // ── Step 3: Combine GDI info with real NVAPI displayIds ──
+    // displayId 已优先按设备名精确匹配；仅当按名解析失败时才按顺序
+    // (GDI monitor N → NVAPI path N) 对齐。
+    let mut displays: Vec<NvidiaDisplay> = data
+        .monitors
+        .into_iter()
+        .enumerate()
+        .map(|(i, m)| {
+            let display_id = nvapi_display_ids.get(i).copied().unwrap_or(i as NvU32);
+            NvidiaDisplay {
+                display_id,
+                device_name: m.device_name,
+                monitor_name: m.monitor_name,
+                is_primary: m.is_primary,
+                current_width: m.width,
+                current_height: m.height,
+            }
+        })
+        .collect();
+
+    // EDID 回退：如果 EnumDisplayDevicesW 返回通用名称，
+    // monitor_name 会退化为 GDI 设备名（如 DISPLAY1）。
+    // 按 PNP ID 精确匹配 EDID 型号，避免注册表 EDID 枚举顺序与 GDI
+    // 枚举顺序不一致时把 A 显示器的型号错配到 B 显示器（型号颠倒）。
+    let has_fallback = displays.iter().any(|d| {
+        let stripped = d.device_name.trim_start_matches("\\\\.\\");
+        d.monitor_name == stripped
+    });
+    if has_fallback {
+        let edid_by_pnp = crate::display_cache::get_edid_monitor_names_by_pnpid();
+        if !edid_by_pnp.is_empty() {
+            for d in displays.iter_mut() {
+                let stripped = d.device_name.trim_start_matches("\\\\.\\");
+                if d.monitor_name == stripped {
+                    if let Some(pnp_id) =
+                        crate::display_cache::get_pnp_id_for_device(&d.device_name)
+                    {
+                        if let Some(name) = edid_by_pnp.get(&pnp_id) {
+                            if !name.is_empty() {
+                                d.monitor_name = name.clone();
                             }
                         }
                     }
                 }
             }
         }
+    }
 
-        Ok(displays)
+    Ok(displays)
 }
 
 /// 通过 NVAPI 驱动层枚举指定显示器支持的所有模式（分辨率 + 刷新率）。
@@ -1940,8 +2399,8 @@ fn enum_nvapi_display_modes(display_id: NvU32) -> Result<Vec<DisplayMode>, Strin
 
     // SAFETY: NvAPI_DISP_EnumDisplayModes 是 NVAPI 公开导出函数，
     // 存在于运行时的完整版 nvapi64.dll 中。
-    let lib = unsafe { Library::new(&path) }
-        .map_err(|e| format!("加载 nvapi64.dll 失败: {}", e))?;
+    let lib =
+        unsafe { Library::new(&path) }.map_err(|e| format!("加载 nvapi64.dll 失败: {}", e))?;
     let func: libloading::Symbol<
         unsafe extern "C" fn(NvU32, NvU32, *mut NvModeTiming, *mut NvU32) -> NvAPI_Status,
     > = unsafe { lib.get(b"NvAPI_DISP_EnumDisplayModes") }
@@ -2150,13 +2609,11 @@ pub fn get_nvidia_display_modes(device_name: String) -> Result<Vec<DisplayMode>,
         modes.sort_by(|a, b| {
             let area_a = a.width * a.height;
             let area_b = b.width * b.height;
-            area_b
-                .cmp(&area_a)
-                .then(
-                    b.refresh_rate
-                        .partial_cmp(&a.refresh_rate)
-                        .unwrap_or(std::cmp::Ordering::Equal),
-                )
+            area_b.cmp(&area_a).then(
+                b.refresh_rate
+                    .partial_cmp(&a.refresh_rate)
+                    .unwrap_or(std::cmp::Ordering::Equal),
+            )
         });
 
         // Dedup: same (width, height, approx refresh rate)
@@ -2190,7 +2647,12 @@ pub fn get_nvidia_display_modes(device_name: String) -> Result<Vec<DisplayMode>,
 /// under HKLM\SYSTEM\CurrentControlSet\Control\Video\.
 ///
 /// Format: "{width}x{height}x{bpp}-{RRx1000}"
-fn inject_nv_modes_registry(device_name: &str, width: u32, height: u32, refresh_rate: Option<f64>) -> Result<Vec<String>, String> {
+fn inject_nv_modes_registry(
+    device_name: &str,
+    width: u32,
+    height: u32,
+    refresh_rate: Option<f64>,
+) -> Result<Vec<String>, String> {
     use std::mem;
     use winreg::enums::*;
     use winreg::RegKey;
@@ -2202,17 +2664,26 @@ fn inject_nv_modes_registry(device_name: &str, width: u32, height: u32, refresh_
     } else {
         // Auto-detect current refresh rate via GDI
         unsafe {
-            let wide: Vec<u16> = device_name.encode_utf16().chain(std::iter::once(0)).collect();
+            let wide: Vec<u16> = device_name
+                .encode_utf16()
+                .chain(std::iter::once(0))
+                .collect();
             let mut dm: windows_sys::Win32::Graphics::Gdi::DEVMODEW = mem::zeroed();
             dm.dmSize = mem::size_of_val(&dm) as u16;
             if windows_sys::Win32::Graphics::Gdi::EnumDisplaySettingsW(
-                wide.as_ptr(), 0xFFFFFFFF, &mut dm,
+                wide.as_ptr(),
+                0xFFFFFFFF,
+                &mut dm,
             ) != 0
             {
                 // 真实高刷(144/240/360Hz)返回整数 Hz，只有非整数刷新率(如 5995=59.95Hz)
                 // 才编码为 x100。> 1000 才是编码值，统一换算成 rrx1k(Hz*1000)。
                 let freq_raw = dm.dmDisplayFrequency as f64;
-                let hz = if freq_raw > 1000.0 { freq_raw / 100.0 } else { freq_raw };
+                let hz = if freq_raw > 1000.0 {
+                    freq_raw / 100.0
+                } else {
+                    freq_raw
+                };
                 (hz * 1000.0).round() as u32
             } else {
                 144000
@@ -2224,24 +2695,22 @@ fn inject_nv_modes_registry(device_name: &str, width: u32, height: u32, refresh_
     let video_path = r"SYSTEM\CurrentControlSet\Control\Video";
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
 
-    let video_key = hklm.open_subkey_with_flags(video_path, KEY_READ)
+    let video_key = hklm
+        .open_subkey_with_flags(video_path, KEY_READ)
         .map_err(|e| format!("无法打开注册表路径 {}: {}", video_path, e))?;
 
     let mut injected: Vec<String> = Vec::new();
 
     for adapter in video_key.enum_keys().filter_map(|r| r.ok()) {
-        let adapter_key = match hklm.open_subkey_with_flags(
-            format!(r"{}\{}", video_path, adapter), KEY_READ,
-        ) {
-            Ok(k) => k,
-            Err(_) => continue,
-        };
+        let adapter_key =
+            match hklm.open_subkey_with_flags(format!(r"{}\{}", video_path, adapter), KEY_READ) {
+                Ok(k) => k,
+                Err(_) => continue,
+            };
 
         for target in adapter_key.enum_keys().filter_map(|r| r.ok()) {
             let target_path = format!(r"{}\{}\{}", video_path, adapter, target);
-            let target_key = match hklm.open_subkey_with_flags(
-                &target_path, KEY_READ | KEY_WRITE,
-            ) {
+            let target_key = match hklm.open_subkey_with_flags(&target_path, KEY_READ | KEY_WRITE) {
                 Ok(k) => k,
                 Err(_) => continue,
             };
@@ -2267,7 +2736,8 @@ fn inject_nv_modes_registry(device_name: &str, width: u32, height: u32, refresh_
                 modes.push(entry.clone());
             }
 
-            target_key.set_value("NV_Modes", &modes)
+            target_key
+                .set_value("NV_Modes", &modes)
                 .map_err(|e| format!("写入 NV_Modes 到 {} 失败: {}", target_path, e))?;
 
             log::info!("已注入分辨率到 NV_Modes: {}  (target={})", entry, target);
@@ -2278,9 +2748,9 @@ fn inject_nv_modes_registry(device_name: &str, width: u32, height: u32, refresh_
     if injected.is_empty() {
         // NV_Modes doesn't exist yet — create it under the first suitable NVIDIA target
         for adapter in video_key.enum_keys().filter_map(|r| r.ok()) {
-            let adapter_key = match hklm.open_subkey_with_flags(
-                format!(r"{}\{}", video_path, adapter), KEY_READ,
-            ) {
+            let adapter_key = match hklm
+                .open_subkey_with_flags(format!(r"{}\{}", video_path, adapter), KEY_READ)
+            {
                 Ok(k) => k,
                 Err(_) => continue,
             };
@@ -2296,7 +2766,8 @@ fn inject_nv_modes_registry(device_name: &str, width: u32, height: u32, refresh_
                     Err(_) => continue,
                 };
                 let modes: Vec<String> = vec![entry.clone()];
-                target_key.set_value("NV_Modes", &modes)
+                target_key
+                    .set_value("NV_Modes", &modes)
                     .map_err(|e| format!("创建 NV_Modes 到 {} 失败: {}", target_path, e))?;
                 log::info!("已创建并注入 NV_Modes: {}  (target={})", entry, target);
                 injected.push(target_path);
@@ -2373,7 +2844,8 @@ unsafe fn retry_set_display_config(
     // Find path for our display_id
     let target_idx = match path_infos.iter().position(|path| {
         if path.targetInfoCount > 0 && !path.targetInfo.is_null() {
-            let targets = std::slice::from_raw_parts(path.targetInfo, path.targetInfoCount as usize);
+            let targets =
+                std::slice::from_raw_parts(path.targetInfo, path.targetInfoCount as usize);
             targets.iter().any(|t| t.displayId == display_id)
         } else {
             false
@@ -2397,7 +2869,11 @@ unsafe fn retry_set_display_config(
         log::info!("retry: SetDisplayConfig 成功设置 {}x{}", width, height);
         Ok(())
     } else {
-        Err(format!("retry: SetDisplayConfig 失败: {} (code {})", nvapi_error_string(s), s))
+        Err(format!(
+            "retry: SetDisplayConfig 失败: {} (code {})",
+            nvapi_error_string(s),
+            s
+        ))
     }
 }
 
@@ -2452,7 +2928,10 @@ pub fn set_nvidia_display_resolution(
         }
         log::info!(
             "设置分辨率 {}x{} @ {}Hz (displayId={})",
-            width, height, rr, display_id
+            width,
+            height,
+            rr,
+            display_id
         );
     }
 
@@ -2474,8 +2953,7 @@ pub fn set_nvidia_display_resolution(
             let status;
             unsafe {
                 // ── Pass 1: Get pathInfoCount ──
-                status =
-                    NvAPI_DISP_GetDisplayConfig(&mut path_info_count, std::ptr::null_mut());
+                status = NvAPI_DISP_GetDisplayConfig(&mut path_info_count, std::ptr::null_mut());
             }
             if status != NVAPI_OK {
                 break 's1 format!(
@@ -2493,7 +2971,9 @@ pub fn set_nvidia_display_resolution(
                 as usize)
                 .map(|_| {
                     let mut sm: NvDisplayConfigSourceModeInfo;
-                    unsafe { sm = mem::zeroed(); }
+                    unsafe {
+                        sm = mem::zeroed();
+                    }
                     sm.colorFormat = 0; // NV_FORMAT_UNKNOWN
                     sm
                 })
@@ -2502,7 +2982,9 @@ pub fn set_nvidia_display_resolution(
             let mut path_infos: Vec<NvDisplayConfigPathInfo> = (0..path_info_count as usize)
                 .map(|i| {
                     let mut p: NvDisplayConfigPathInfo;
-                    unsafe { p = mem::zeroed(); }
+                    unsafe {
+                        p = mem::zeroed();
+                    }
                     p.version = NV_DISPLAYCONFIG_PATH_INFO_VER;
                     p.sourceModeInfo = &mut source_mode_infos[i];
                     p
@@ -2510,10 +2992,7 @@ pub fn set_nvidia_display_resolution(
                 .collect();
 
             unsafe {
-                let s = NvAPI_DISP_GetDisplayConfig(
-                    &mut path_info_count,
-                    path_infos.as_mut_ptr(),
-                );
+                let s = NvAPI_DISP_GetDisplayConfig(&mut path_info_count, path_infos.as_mut_ptr());
                 if s != NVAPI_OK {
                     break 's1 format!(
                         "获取显示配置失败(Pass 2): {} (code {})",
@@ -2528,9 +3007,8 @@ pub fn set_nvidia_display_resolution(
             for path in &mut path_infos {
                 let count = path.targetInfoCount as usize;
                 if count > 0 {
-                    let targets: Vec<NvDisplayConfigPathTargetInfo> = (0..count)
-                        .map(|_| unsafe { mem::zeroed() })
-                        .collect();
+                    let targets: Vec<NvDisplayConfigPathTargetInfo> =
+                        (0..count).map(|_| unsafe { mem::zeroed() }).collect();
                     path.targetInfo = targets.as_ptr() as *mut NvDisplayConfigPathTargetInfo;
                     target_allocations.push(targets);
                 } else {
@@ -2539,10 +3017,7 @@ pub fn set_nvidia_display_resolution(
             }
 
             unsafe {
-                let s = NvAPI_DISP_GetDisplayConfig(
-                    &mut path_info_count,
-                    path_infos.as_mut_ptr(),
-                );
+                let s = NvAPI_DISP_GetDisplayConfig(&mut path_info_count, path_infos.as_mut_ptr());
                 if s != NVAPI_OK {
                     break 's1 format!(
                         "获取显示配置失败(Pass 3): {} (code {})",
@@ -2610,18 +3085,16 @@ pub fn set_nvidia_display_resolution(
 
             // ── Apply via NVAPI ──
             let flags = NV_DISPLAYCONFIG_SAVE_TO_PERSISTENCE | NV_FORCE_COMMIT_VIDPN;
-            let s = unsafe {
-                NvAPI_DISP_SetDisplayConfig(
-                    path_info_count,
-                    path_infos.as_ptr(),
-                    flags,
-                )
-            };
+            let s =
+                unsafe { NvAPI_DISP_SetDisplayConfig(path_info_count, path_infos.as_ptr(), flags) };
             if s == NVAPI_OK {
                 if refresh_rate.is_none() {
                     // No refresh rate to set — done
                     log::info!("NVIDIA 分辨率已成功设为 {}x{} (NVAPI)", width, height);
-                    return Ok(SetResolutionResult { applied: true, injected: false });
+                    return Ok(SetResolutionResult {
+                        applied: true,
+                        injected: false,
+                    });
                 }
                 // NVAPI can't set refresh rate (NvDisplayConfigSourceModeInfo has no frequency field).
                 // Fall through to ChangeDisplaySettingsExW to apply the refresh rate.
@@ -2633,11 +3106,7 @@ pub fn set_nvidia_display_resolution(
             }
 
             // NVAPI SetDisplayConfig failed — save error for fallback
-            format!(
-                "{} (code {})",
-                nvapi_error_string(s),
-                s
-            )
+            format!("{} (code {})", nvapi_error_string(s), s)
         };
 
         // ── Strategy 2: ChangeDisplaySettingsExW (with optional NV_Modes injection) ──
@@ -2667,15 +3136,16 @@ pub fn set_nvidia_display_resolution(
         };
 
         unsafe {
-            let wide_name: Vec<u16> =
-                device_name.encode_utf16().chain(std::iter::once(0)).collect();
+            let wide_name: Vec<u16> = device_name
+                .encode_utf16()
+                .chain(std::iter::once(0))
+                .collect();
 
             // Get current display mode for dm struct
             const ENUM_CURRENT_SETTINGS: u32 = 0xFFFFFFFF;
             let mut dm: DEVMODEW = mem::zeroed();
             dm.dmSize = mem::size_of::<DEVMODEW>() as u16;
-            let _enum_ok =
-                EnumDisplaySettingsW(wide_name.as_ptr(), ENUM_CURRENT_SETTINGS, &mut dm);
+            let _enum_ok = EnumDisplaySettingsW(wide_name.as_ptr(), ENUM_CURRENT_SETTINGS, &mut dm);
 
             // Set target resolution and optionally refresh rate
             const DM_PELSWIDTH: u32 = 0x00080000;
@@ -2758,9 +3228,16 @@ pub fn set_nvidia_display_resolution(
                             flags, width, height
                         );
                     }
-                    return Ok(SetResolutionResult { applied: true, injected: false });
+                    return Ok(SetResolutionResult {
+                        applied: true,
+                        injected: false,
+                    });
                 }
-                log::warn!("ChangeDisplaySettingsExW(flags={}) 返回 DISP_CHANGE={}", flags, cds_result);
+                log::warn!(
+                    "ChangeDisplaySettingsExW(flags={}) 返回 DISP_CHANGE={}",
+                    flags,
+                    cds_result
+                );
             }
 
             // ── If NVAPI already succeeded (just needed refresh rate), no further retry ──
@@ -2782,7 +3259,10 @@ pub fn set_nvidia_display_resolution(
             // Re-read display config and try SetDisplayConfig again
             let retry_result = retry_set_display_config(display_id, width, height);
             if let Ok(()) = retry_result {
-                return Ok(SetResolutionResult { applied: true, injected: false });
+                return Ok(SetResolutionResult {
+                    applied: true,
+                    injected: false,
+                });
             }
 
             // NV_Modes injection succeeded but mode can't be applied without restart
@@ -2791,10 +3271,14 @@ pub fn set_nvidia_display_resolution(
                 if let Err(e) = save_injected_resolution(width, height) {
                     log::warn!("保存注入记录失败: {}", e);
                 }
-                return Ok(SetResolutionResult { applied: false, injected: true });
+                return Ok(SetResolutionResult {
+                    applied: false,
+                    injected: true,
+                });
             }
 
-            let reg_err_msg = reg_inject_err.unwrap_or_else(|| "注入成功但模式切换失败".to_string());
+            let reg_err_msg =
+                reg_inject_err.unwrap_or_else(|| "注入成功但模式切换失败".to_string());
             Err(format!(
                 "所有方案均失败 — NVAPI SetDisplayConfig: {}; NV_Modes注入: {}; ChangeDisplaySettingsExW: DISP_CHANGE={}",
                 nvapi_err, reg_err_msg, cds_result

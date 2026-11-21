@@ -51,10 +51,7 @@ fn update_auto_detect_stats(optimized: Vec<String>) {
     }
     if let Some(ref mut s) = *stats {
         s.is_running = true;
-        s.last_check = Some(
-            chrono::Local::now()
-                .to_rfc3339()
-        );
+        s.last_check = Some(chrono::Local::now().to_rfc3339());
         s.total_optimized = s.total_optimized.saturating_add(optimized.len() as u32);
         s.currently_optimized = optimized;
     }
@@ -78,7 +75,10 @@ fn detect_and_optimize_ace_processes() -> Vec<String> {
         let name = process.name().to_string();
         let name_lower = name.to_lowercase();
 
-        if ACE_PROCESS_NAMES.iter().any(|n| n.to_lowercase() == name_lower) {
+        if ACE_PROCESS_NAMES
+            .iter()
+            .any(|n| n.to_lowercase() == name_lower)
+        {
             let pid = process.pid().as_u32();
             let mut this_optimized = false;
 
@@ -113,22 +113,22 @@ fn detect_and_optimize_ace_processes() -> Vec<String> {
 fn ace_auto_detect_loop(config: AceAutoDetectConfig, generation: u64) {
     // 启动时立即标记为运行中
     set_auto_detect_running(true);
-    
+
     loop {
         if AUTO_DETECT_GENERATION.load(Ordering::Relaxed) != generation {
             break;
         }
-        
+
         thread::sleep(Duration::from_secs(ACE_DETECT_INTERVAL_SECS));
-        
+
         if AUTO_DETECT_GENERATION.load(Ordering::Relaxed) != generation {
             break;
         }
-        
+
         if !config.enabled {
             continue;
         }
-        
+
         let optimized = detect_and_optimize_ace_processes();
         update_auto_detect_stats(optimized);
     }
@@ -172,22 +172,22 @@ pub async fn set_ace_auto_detect(app: tauri::AppHandle, enabled: bool) -> Result
     if current == enabled {
         return Ok(()); // 状态未变，无需处理
     }
-    
+
     let gen = AUTO_DETECT_GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
-    
+
     let config = AceAutoDetectConfig { enabled };
-    
+
     {
         let mut cfg = AUTO_DETECT_CONFIG.lock().map_err(|e| e.to_string())?;
         *cfg = Some(config.clone());
     }
-    
+
     // 更新内存状态（立即生效，供 status 读取）
     AUTO_DETECT_ENABLED.store(enabled, Ordering::Relaxed);
-    
+
     // 持久化保存（异步，不阻塞）
     save_persisted_config(&app, &config).await;
-    
+
     if enabled {
         thread::spawn(move || {
             // 捕获 panic，防止线程意外退出
@@ -199,18 +199,20 @@ pub async fn set_ace_auto_detect(app: tauri::AppHandle, enabled: bool) -> Result
     } else {
         set_auto_detect_running(false);
     }
-    
+
     Ok(())
 }
 
 #[tauri::command]
-pub async fn get_ace_auto_detect_status(_app: tauri::AppHandle) -> Result<AceAutoDetectStatus, String> {
+pub async fn get_ace_auto_detect_status(
+    _app: tauri::AppHandle,
+) -> Result<AceAutoDetectStatus, String> {
     // 直接读取内存状态，避免 store 读取竞争
     let enabled = AUTO_DETECT_ENABLED.load(Ordering::Relaxed);
-    
+
     let stats = AUTO_DETECT_STATS.lock().map_err(|e| e.to_string())?;
     let stats = stats.clone().unwrap_or_default();
-    
+
     Ok(AceAutoDetectStatus {
         enabled,
         is_running: stats.is_running && enabled,
@@ -223,18 +225,18 @@ pub async fn get_ace_auto_detect_status(_app: tauri::AppHandle) -> Result<AceAut
 #[tauri::command]
 pub async fn init_ace_auto_detect(app: tauri::AppHandle) -> Result<(), String> {
     let config = load_persisted_config(&app).await;
-    
+
     // 初始化内存状态
     AUTO_DETECT_ENABLED.store(config.enabled, Ordering::Relaxed);
-    
+
     if config.enabled {
         let gen = AUTO_DETECT_GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
-        
+
         {
             let mut cfg = AUTO_DETECT_CONFIG.lock().map_err(|e| e.to_string())?;
             *cfg = Some(config.clone());
         }
-        
+
         thread::spawn(move || {
             let _ = panic::catch_unwind(|| {
                 ace_auto_detect_loop(config, gen);
@@ -242,7 +244,7 @@ pub async fn init_ace_auto_detect(app: tauri::AppHandle) -> Result<(), String> {
             set_auto_detect_running(false);
         });
     }
-    
+
     Ok(())
 }
 
@@ -267,9 +269,10 @@ pub async fn boost_delta_force_priority() -> Result<ProcessOptimizeResult, Strin
     let mut boosted = false;
     for process in system.processes().values() {
         if process.name().eq_ignore_ascii_case(target)
-            && set_process_realtime_priority(process.pid().as_u32()) {
-                boosted = true;
-            }
+            && set_process_realtime_priority(process.pid().as_u32())
+        {
+            boosted = true;
+        }
     }
 
     if boosted {
@@ -317,7 +320,11 @@ pub async fn boost_delta_force_affinity() -> Result<PriorityResult, String> {
     let num_cores = std::thread::available_parallelism()
         .map(|n| n.get())
         .unwrap_or(4);
-    let all_cores_mask: u64 = if num_cores >= 64 { u64::MAX } else { (1u64 << num_cores) - 1 };
+    let all_cores_mask: u64 = if num_cores >= 64 {
+        u64::MAX
+    } else {
+        (1u64 << num_cores) - 1
+    };
     let mask = all_cores_mask ^ 1;
 
     let mut system = System::new();
@@ -395,7 +402,10 @@ pub async fn limit_ace_priority() -> Result<AcePartialResult, String> {
     for process in system.processes().values() {
         let name = process.name().to_string();
         let name_lower = name.to_lowercase();
-        if ACE_PROCESS_NAMES.iter().any(|n| n.to_lowercase() == name_lower) {
+        if ACE_PROCESS_NAMES
+            .iter()
+            .any(|n| n.to_lowercase() == name_lower)
+        {
             found += 1;
             if set_process_low_priority(process.pid().as_u32()) {
                 count += 1;
@@ -445,7 +455,10 @@ fn restrict_ace_affinity_impl(mask: u64, ok_template: &str) -> Result<AcePartial
     for process in system.processes().values() {
         let name = process.name().to_string();
         let name_lower = name.to_lowercase();
-        if ACE_PROCESS_NAMES.iter().any(|n| n.to_lowercase() == name_lower) {
+        if ACE_PROCESS_NAMES
+            .iter()
+            .any(|n| n.to_lowercase() == name_lower)
+        {
             found += 1;
             if set_process_affinity(process.pid().as_u32(), mask) {
                 count += 1;
@@ -512,7 +525,8 @@ pub async fn apply_ace_registry_limits() -> Result<PerfTweakResult, String> {
 
     Ok(PerfTweakResult {
         success: true,
-        message: "注册表强制限制已应用（进程启动时自动生效，需重启游戏/相关进程后生效）".to_string(),
+        message: "注册表强制限制已应用（进程启动时自动生效，需重启游戏/相关进程后生效）"
+            .to_string(),
     })
 }
 
@@ -529,7 +543,9 @@ pub async fn restore_ace_registry_limits() -> Result<PerfTweakResult, String> {
     for &(proc_name, values) in ACE_IFEO_PERF {
         let path = ifeo_perf_options_path(proc_name);
         // 只读句柄 delete_value 一定失败，这里换成 KEY_SET_VALUE；键不存在就当已经恢复。
-        let Ok(key) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(&path, KEY_SET_VALUE) else {
+        let Ok(key) =
+            RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(&path, KEY_SET_VALUE)
+        else {
             continue;
         };
         for &(value_name, _) in values {
@@ -606,9 +622,10 @@ pub async fn optimize_all_game_processes() -> Result<AllGameOptimizeResult, Stri
     let mut delta_boosted = false;
     for process in system.processes().values() {
         if process.name().eq_ignore_ascii_case(delta_target)
-            && set_process_realtime_priority(process.pid().as_u32()) {
-                delta_boosted = true;
-            }
+            && set_process_realtime_priority(process.pid().as_u32())
+        {
+            delta_boosted = true;
+        }
     }
 
     // 2) ACE: 优先级降为 Idle + 限制亲和性为 CPU0
@@ -617,7 +634,10 @@ pub async fn optimize_all_game_processes() -> Result<AllGameOptimizeResult, Stri
     for process in system.processes().values() {
         let name = process.name().to_string();
         let name_lower = name.to_lowercase();
-        if ACE_PROCESS_NAMES.iter().any(|n| n.to_lowercase() == name_lower) {
+        if ACE_PROCESS_NAMES
+            .iter()
+            .any(|n| n.to_lowercase() == name_lower)
+        {
             ace_found += 1;
             let pid = process.pid().as_u32();
             let priority_ok = set_process_low_priority(pid);
@@ -682,13 +702,22 @@ mod tests {
     fn ace_message_partial_success_mentions_protected_count() {
         let msg = ace_message(3, 2, "已限制 {} 个 ACE 进程优先级");
         assert!(msg.starts_with("已限制 2 个 ACE 进程优先级"), "实际: {msg}");
-        assert!(msg.contains("另有 1 个受 ACE 反作弊保护无法修改"), "实际: {msg}");
+        assert!(
+            msg.contains("另有 1 个受 ACE 反作弊保护无法修改"),
+            "实际: {msg}"
+        );
     }
 
     #[test]
     fn ace_message_full_success_is_plain_template() {
-        assert_eq!(ace_message(2, 2, "已限制 {} 个 ACE 进程优先级"), "已限制 2 个 ACE 进程优先级");
-        assert_eq!(ace_message(1, 1, "效能模式已开启 {} 个"), "效能模式已开启 1 个");
+        assert_eq!(
+            ace_message(2, 2, "已限制 {} 个 ACE 进程优先级"),
+            "已限制 2 个 ACE 进程优先级"
+        );
+        assert_eq!(
+            ace_message(1, 1, "效能模式已开启 {} 个"),
+            "效能模式已开启 1 个"
+        );
     }
 
     #[test]
@@ -696,7 +725,10 @@ mod tests {
         assert!(!ACE_PROCESS_NAMES.is_empty());
         for name in ACE_PROCESS_NAMES {
             assert!(name.ends_with(".exe"), "ACE 进程名应带 .exe: {name}");
-            assert!(!name.contains(char::is_whitespace), "ACE 进程名不应含空白: {name}");
+            assert!(
+                !name.contains(char::is_whitespace),
+                "ACE 进程名不应含空白: {name}"
+            );
         }
         // 大小写不敏感去重
         let mut lower: Vec<String> = ACE_PROCESS_NAMES.iter().map(|n| n.to_lowercase()).collect();
@@ -727,7 +759,10 @@ mod tests {
         names.dedup();
         assert_eq!(names.len(), before, "IFEO 目标进程不应重复");
         for (proc_name, values) in ACE_IFEO_PERF {
-            assert!(proc_name.ends_with(".exe"), "IFEO 目标应为 exe: {proc_name}");
+            assert!(
+                proc_name.ends_with(".exe"),
+                "IFEO 目标应为 exe: {proc_name}"
+            );
             assert!(!values.is_empty(), "{proc_name} 应至少写一个值");
             for (value_name, value) in *values {
                 assert!(
@@ -752,4 +787,3 @@ mod tests {
         assert!(!AceAutoDetectConfig::default().enabled);
     }
 }
-

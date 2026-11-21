@@ -9,7 +9,7 @@
   <link rel="shortcut icon" href="logo/LunathBoxB.png" type="image/png">
   <title>下载 Lunath Box - Windows 安装包下载（版本 / 大小 / 安装步骤）</title>
   <link rel="canonical" href="https://lunath.top/download.html">
-  <link rel="stylesheet" href="styles.index.css?v=137">
+  <link rel="stylesheet" href="styles.index.css?v=155">
   <script>
     (function () {
       /* 进入页面始终回到顶部：避免浏览器恢复滚动位置，导致导航状态(全宽/胶囊)不一致 */
@@ -33,7 +33,7 @@
 <nav class="nav">
   <div class="container nav-inner">
     <a class="nav-brand" href="index.html">
-      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 34 34" fill="none"><path d="M17 3.4 29.4 10.5v13L17 30.6 4.6 23.5v-13L17 3.4Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M4.6 10.5 17 17.4l12.4-6.9M17 17.4v13.2" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span>
+      <span class="brand-mark" aria-hidden="true"><img class="brand-img" src="logo/LunathBox-mark.png" alt="" /></span>
       <span class="brand-word">Lunath Box</span></a>
     <ul class="nav-links">
       <li><a href="index.html">主页</a></li>
@@ -194,7 +194,7 @@
 <footer>
   <div class="container footer-inner">
     <div class="footer-brand">
-      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 34 34" fill="none"><path d="M17 3.4 29.4 10.5v13L17 30.6 4.6 23.5v-13L17 3.4Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M4.6 10.5 17 17.4l12.4-6.9M17 17.4v13.2" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span>
+      <span class="brand-mark" aria-hidden="true"><img class="brand-img" src="logo/LunathBox-mark.png" alt="" /></span>
       <span class="brand-word">Lunath Box</span>
     </div>
     <div class="footer-note">
@@ -236,7 +236,22 @@
     window.addEventListener('scroll', update, { passive: true });
     if (!reduce) update();
   })();
+  /* 载入显现（参考 nexbox.cn）：加载时首屏从上到下依次淡入，不依赖 IO；首屏以下滚到哪里淡入到哪里 */
   (function () {
+    var els = [].slice.call(document.querySelectorAll('.reveal'));
+    var vh = window.innerHeight || document.documentElement.clientHeight;
+    var first = els.filter(function (el) {
+      var r = el.getBoundingClientRect();
+      return r.top < vh - 30 && r.bottom > 0;
+    });
+    first.forEach(function (el, i) {
+      setTimeout(function () { el.classList.add('in'); }, i * 90);
+    });
+    var rest = els.filter(function (el) { return first.indexOf(el) === -1; });
+    if (!('IntersectionObserver' in window)) {
+      rest.forEach(function (el) { el.classList.add('in'); });
+      return;
+    }
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (e, i) {
         if (e.isIntersecting) {
@@ -245,7 +260,7 @@
         }
       });
     }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
-    document.querySelectorAll('.reveal').forEach(function (el) { io.observe(el); });
+    rest.forEach(function (el) { io.observe(el); });
   })();
 </script>
 

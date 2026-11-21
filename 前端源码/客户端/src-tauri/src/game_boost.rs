@@ -113,7 +113,6 @@ pub struct BoostStatus {
     pub game_exe: Option<String>,
 }
 
-
 /// state.json：状态 + 还原所需的原值。
 /// applied 标记与 prevPowerPlanGuid 是还原的唯一依据：
 /// 只有真正生效过的步骤才会在还原时被处理。
@@ -133,7 +132,6 @@ struct BoostState {
     /// CPU 调度规则是否真正下发过
     scheduler_applied: bool,
 }
-
 
 // ─── 落盘 ───
 
@@ -177,7 +175,8 @@ fn load_config() -> BoostConfig {
 }
 
 fn save_config(cfg: &BoostConfig) -> Result<(), String> {
-    let text = serde_json::to_string_pretty(cfg).map_err(|e| format!("序列化加速配置失败: {}", e))?;
+    let text =
+        serde_json::to_string_pretty(cfg).map_err(|e| format!("序列化加速配置失败: {}", e))?;
     write_atomic(&config_path(), &text)
 }
 
@@ -189,7 +188,8 @@ fn load_state() -> BoostState {
 }
 
 fn save_state(state: &BoostState) -> Result<(), String> {
-    let text = serde_json::to_string_pretty(state).map_err(|e| format!("序列化加速状态失败: {}", e))?;
+    let text =
+        serde_json::to_string_pretty(state).map_err(|e| format!("序列化加速状态失败: {}", e))?;
     write_atomic(&state_path(), &text)
 }
 
@@ -271,7 +271,9 @@ fn list_power_plans() -> Vec<(String, String)> {
     };
     let text = String::from_utf8_lossy(&out.stdout);
     for line in text.lines() {
-        let Some(guid) = extract_guid(line) else { continue };
+        let Some(guid) = extract_guid(line) else {
+            continue;
+        };
         let Some(pos) = line.find('}') else { continue };
         let name = line[pos + 1..]
             .trim()
@@ -293,10 +295,7 @@ fn extract_guid(line: &str) -> Option<String> {
     let end = rest.find('}')?;
     let candidate = &rest[..=end];
     let inner = &candidate[1..candidate.len() - 1];
-    let valid = inner.len() == 36
-        && inner
-            .chars()
-            .all(|c| c.is_ascii_hexdigit() || c == '-');
+    let valid = inner.len() == 36 && inner.chars().all(|c| c.is_ascii_hexdigit() || c == '-');
     if valid {
         Some(candidate.to_string())
     } else {
@@ -346,7 +345,10 @@ async fn step_suppress_background(app: &tauri::AppHandle, prev_on: bool) -> Boos
                     KEY,
                     LABEL,
                     false,
-                    format!("开启游戏模式压制失败，已跳过本步；可稍后在游戏模式面板重试（原因: {}）", e),
+                    format!(
+                        "开启游戏模式压制失败，已跳过本步；可稍后在游戏模式面板重试（原因: {}）",
+                        e
+                    ),
                 ),
             }
         }
@@ -415,7 +417,10 @@ async fn step_prioritize_game(app: &tauri::AppHandle, game_exe: Option<&str>) ->
             KEY,
             LABEL,
             false,
-            format!("提升「{}」进程优先级失败，本步跳过（原因: {}）", game.name, e),
+            format!(
+                "提升「{}」进程优先级失败，本步跳过（原因: {}）",
+                game.name, e
+            ),
         ),
     }
 }
@@ -508,7 +513,12 @@ async fn step_power_plan() -> (BoostStep, Option<String>) {
             }
         }
         Ok(r) => (
-            BoostStep::done(KEY, LABEL, false, format!("切换电源计划未成功: {}", r.message)),
+            BoostStep::done(
+                KEY,
+                LABEL,
+                false,
+                format!("切换电源计划未成功: {}", r.message),
+            ),
             None,
         ),
         Err(e) => (
@@ -579,8 +589,18 @@ async fn restore_from_state(state: &BoostState) -> BoostStatus {
     // 2. 网络调优：只有 apply 时真正生效过才恢复
     if state.scheduler_applied {
         match crate::cpu_scheduler::restore_process_affinity(0).await {
-            Ok(_) => steps.push(BoostStep::done("scheduler", "还原 CPU 调度", true, "已请求还原调度规则")),
-            Err(e) => steps.push(BoostStep::done("scheduler", "还原 CPU 调度", false, format!("还原失败：{e}"))),
+            Ok(_) => steps.push(BoostStep::done(
+                "scheduler",
+                "还原 CPU 调度",
+                true,
+                "已请求还原调度规则",
+            )),
+            Err(e) => steps.push(BoostStep::done(
+                "scheduler",
+                "还原 CPU 调度",
+                false,
+                format!("还原失败：{e}"),
+            )),
         }
     }
     if state.network_applied {
@@ -597,7 +617,10 @@ async fn restore_from_state(state: &BoostState) -> BoostStatus {
                     "networkTweaks",
                     "还原网络设置",
                     false,
-                    format!("网络设置还原失败，可能与系统默认值有差异，可稍后重试（原因: {}）", e),
+                    format!(
+                        "网络设置还原失败，可能与系统默认值有差异，可稍后重试（原因: {}）",
+                        e
+                    ),
                 ));
             }
         }
@@ -606,14 +629,22 @@ async fn restore_from_state(state: &BoostState) -> BoostStatus {
     // 3. DNS：只有 apply 时真正改过才恢复为自动获取
     if state.dns_applied {
         match network_optimize::restore_dns_servers().await {
-            Ok(res) => steps.push(BoostStep::done("dnsBoost", "还原 DNS", res.success, res.message)),
+            Ok(res) => steps.push(BoostStep::done(
+                "dnsBoost",
+                "还原 DNS",
+                res.success,
+                res.message,
+            )),
             Err(e) => {
                 still_active = true;
                 steps.push(BoostStep::done(
                     "dnsBoost",
                     "还原 DNS",
                     false,
-                    format!("DNS 还原失败，可稍后在网络优化里手动恢复自动获取（原因: {}）", e),
+                    format!(
+                        "DNS 还原失败，可稍后在网络优化里手动恢复自动获取（原因: {}）",
+                        e
+                    ),
                 ));
             }
         }
@@ -639,7 +670,10 @@ async fn restore_from_state(state: &BoostState) -> BoostStatus {
                     "powerPlan",
                     "还原电源计划",
                     false,
-                    format!("电源计划还原失败，可稍后在系统电源选项里手动切换（原因: {}）", e),
+                    format!(
+                        "电源计划还原失败，可稍后在系统电源选项里手动切换（原因: {}）",
+                        e
+                    ),
                 ));
             }
         }
@@ -657,7 +691,11 @@ async fn restore_from_state(state: &BoostState) -> BoostStatus {
 
     BoostStatus {
         active: still_active,
-        applied_at: if still_active { state.status.applied_at } else { None },
+        applied_at: if still_active {
+            state.status.applied_at
+        } else {
+            None
+        },
         steps,
         game_exe: None,
     }
@@ -735,7 +773,12 @@ pub async fn boost_apply(
                 )),
             }
         } else {
-            steps.push(BoostStep::done("scheduler", "CPU 调度规则", false, "从路径里取不到进程名，跳过"));
+            steps.push(BoostStep::done(
+                "scheduler",
+                "CPU 调度规则",
+                false,
+                "从路径里取不到进程名，跳过",
+            ));
         }
     } else {
         steps.push(BoostStep::done(
@@ -832,7 +875,10 @@ pub async fn boost_restore(app: tauri::AppHandle) -> Result<BoostStatus, String>
                     "suppressBackground",
                     "还原后台压制",
                     false,
-                    format!("关闭游戏模式压制失败，可稍后在游戏模式面板手动关闭（原因: {}）", e),
+                    format!(
+                        "关闭游戏模式压制失败，可稍后在游戏模式面板手动关闭（原因: {}）",
+                        e
+                    ),
                 )
             }
         };

@@ -77,7 +77,11 @@ static NET_TIME_SYNC_ACTIVE: AtomicBool = AtomicBool::new(false);
 /// 获取网络时间偏移量（毫秒）。若尚未同步成功，返回 None。
 fn get_net_offset_ms() -> Option<i64> {
     let v = NET_TIME_OFFSET_MS.load(Ordering::SeqCst);
-    if v == i64::MIN { None } else { Some(v) }
+    if v == i64::MIN {
+        None
+    } else {
+        Some(v)
+    }
 }
 
 /// 后台线程周期性从 HTTP 响应头 Date 字段同步网络时间。
@@ -106,7 +110,11 @@ pub(crate) fn start_net_time_sync() {
                     // 这里简单用响应到达时刻 - 单程估计（200ms）
                     let offset = server_ms - (local_before - 200);
                     NET_TIME_OFFSET_MS.store(offset, Ordering::SeqCst);
-                    log::info!("overlay: 网络时间同步成功 offset_ms={} (endpoint={})", offset, url);
+                    log::info!(
+                        "overlay: 网络时间同步成功 offset_ms={} (endpoint={})",
+                        offset,
+                        url
+                    );
                     break;
                 }
             }
@@ -157,8 +165,17 @@ fn is_virtual_iface(row: &windows_sys::Win32::NetworkManagement::IpHelper::MIB_I
         .unwrap_or(row.Alias.len());
     let alias = String::from_utf16_lossy(&row.Alias[..alias_end]).to_lowercase();
     const VIRTUAL_HINTS: [&str; 11] = [
-        "vethernet", "tap", "virtual", "loopback", "wsl", "tailscale",
-        "wireguard", "tunnel", "bluetooth", "zerotier", "tor",
+        "vethernet",
+        "tap",
+        "virtual",
+        "loopback",
+        "wsl",
+        "tailscale",
+        "wireguard",
+        "tunnel",
+        "bluetooth",
+        "zerotier",
+        "tor",
     ];
     VIRTUAL_HINTS.iter().any(|h| alias.contains(h))
 }
@@ -167,7 +184,9 @@ fn is_virtual_iface(row: &windows_sys::Win32::NetworkManagement::IpHelper::MIB_I
 fn read_if_octets() -> Option<(u64, u64)> {
     #[cfg(target_os = "windows")]
     unsafe {
-        use windows_sys::Win32::NetworkManagement::IpHelper::{FreeMibTable, GetIfTable2, MIB_IF_TABLE2};
+        use windows_sys::Win32::NetworkManagement::IpHelper::{
+            FreeMibTable, GetIfTable2, MIB_IF_TABLE2,
+        };
 
         // 必须用 GetIfTable2（MIB_IF_ROW2）：旧版 GetIfTable 的
         // dwInOctets/dwOutOctets 计数器在较新 Windows 上不更新，会恒为 0
@@ -277,32 +296,128 @@ fn default_font_color() -> String {
 }
 
 fn default_display_items() -> DisplayItems {
-        vec![
-            DisplayItem { id: "time".to_string(), label: "时间".to_string(), enabled: false },
-            DisplayItem { id: "fps".to_string(), label: "FPS".to_string(), enabled: false },
-            DisplayItem { id: "fps_1low".to_string(), label: "1% Low".to_string(), enabled: false },
-            DisplayItem { id: "fps_01low".to_string(), label: "0.1% Low".to_string(), enabled: false },
-            DisplayItem { id: "cpu_temp".to_string(), label: "CPU温度".to_string(), enabled: false },
-            DisplayItem { id: "cpu_usage".to_string(), label: "CPU占用".to_string(), enabled: true },
-            DisplayItem { id: "cpu_fan_speed".to_string(), label: "CPU风扇转速".to_string(), enabled: false },
-            DisplayItem { id: "cpu_clock".to_string(), label: "CPU频率".to_string(), enabled: false },
-            DisplayItem { id: "cpu_voltage".to_string(), label: "CPU电压".to_string(), enabled: false },
-            DisplayItem { id: "cpu_power".to_string(), label: "CPU功耗".to_string(), enabled: false },
-            DisplayItem { id: "gpu_temp".to_string(), label: "GPU温度".to_string(), enabled: true },
-            DisplayItem { id: "gpu_usage".to_string(), label: "GPU占用".to_string(), enabled: true },
-            DisplayItem { id: "gpu_fan_speed".to_string(), label: "GPU风扇转速".to_string(), enabled: false },
-            DisplayItem { id: "gpu_power".to_string(), label: "GPU功耗".to_string(), enabled: false },
-            DisplayItem { id: "gpu_clock".to_string(), label: "GPU频率".to_string(), enabled: false },
-            DisplayItem { id: "gpu_voltage".to_string(), label: "GPU电压".to_string(), enabled: false },
-            DisplayItem { id: "gpu_vram".to_string(), label: "GPU显存占用".to_string(), enabled: false },
-            DisplayItem { id: "gpu_memory_clock".to_string(), label: "GPU显存频率".to_string(), enabled: false },
-            DisplayItem { id: "memory_usage".to_string(), label: "内存占用".to_string(), enabled: true },
-            DisplayItem { id: "ssd_temp".to_string(), label: "硬盘温度".to_string(), enabled: false },
-            DisplayItem { id: "game_ping".to_string(), label: "游戏延迟".to_string(), enabled: true },
-            DisplayItem { id: "delta_password".to_string(), label: "三角洲密码".to_string(), enabled: false },
-            DisplayItem { id: "net_down".to_string(), label: "下载速率".to_string(), enabled: false },
-            DisplayItem { id: "net_up".to_string(), label: "上传速率".to_string(), enabled: false },
-        ]
+    vec![
+        DisplayItem {
+            id: "time".to_string(),
+            label: "时间".to_string(),
+            enabled: false,
+        },
+        DisplayItem {
+            id: "fps".to_string(),
+            label: "FPS".to_string(),
+            enabled: false,
+        },
+        DisplayItem {
+            id: "fps_1low".to_string(),
+            label: "1% Low".to_string(),
+            enabled: false,
+        },
+        DisplayItem {
+            id: "fps_01low".to_string(),
+            label: "0.1% Low".to_string(),
+            enabled: false,
+        },
+        DisplayItem {
+            id: "cpu_temp".to_string(),
+            label: "CPU温度".to_string(),
+            enabled: false,
+        },
+        DisplayItem {
+            id: "cpu_usage".to_string(),
+            label: "CPU占用".to_string(),
+            enabled: true,
+        },
+        DisplayItem {
+            id: "cpu_fan_speed".to_string(),
+            label: "CPU风扇转速".to_string(),
+            enabled: false,
+        },
+        DisplayItem {
+            id: "cpu_clock".to_string(),
+            label: "CPU频率".to_string(),
+            enabled: false,
+        },
+        DisplayItem {
+            id: "cpu_voltage".to_string(),
+            label: "CPU电压".to_string(),
+            enabled: false,
+        },
+        DisplayItem {
+            id: "cpu_power".to_string(),
+            label: "CPU功耗".to_string(),
+            enabled: false,
+        },
+        DisplayItem {
+            id: "gpu_temp".to_string(),
+            label: "GPU温度".to_string(),
+            enabled: true,
+        },
+        DisplayItem {
+            id: "gpu_usage".to_string(),
+            label: "GPU占用".to_string(),
+            enabled: true,
+        },
+        DisplayItem {
+            id: "gpu_fan_speed".to_string(),
+            label: "GPU风扇转速".to_string(),
+            enabled: false,
+        },
+        DisplayItem {
+            id: "gpu_power".to_string(),
+            label: "GPU功耗".to_string(),
+            enabled: false,
+        },
+        DisplayItem {
+            id: "gpu_clock".to_string(),
+            label: "GPU频率".to_string(),
+            enabled: false,
+        },
+        DisplayItem {
+            id: "gpu_voltage".to_string(),
+            label: "GPU电压".to_string(),
+            enabled: false,
+        },
+        DisplayItem {
+            id: "gpu_vram".to_string(),
+            label: "GPU显存占用".to_string(),
+            enabled: false,
+        },
+        DisplayItem {
+            id: "gpu_memory_clock".to_string(),
+            label: "GPU显存频率".to_string(),
+            enabled: false,
+        },
+        DisplayItem {
+            id: "memory_usage".to_string(),
+            label: "内存占用".to_string(),
+            enabled: true,
+        },
+        DisplayItem {
+            id: "ssd_temp".to_string(),
+            label: "硬盘温度".to_string(),
+            enabled: false,
+        },
+        DisplayItem {
+            id: "game_ping".to_string(),
+            label: "游戏延迟".to_string(),
+            enabled: true,
+        },
+        DisplayItem {
+            id: "delta_password".to_string(),
+            label: "三角洲密码".to_string(),
+            enabled: false,
+        },
+        DisplayItem {
+            id: "net_down".to_string(),
+            label: "下载速率".to_string(),
+            enabled: false,
+        },
+        DisplayItem {
+            id: "net_up".to_string(),
+            label: "上传速率".to_string(),
+            enabled: false,
+        },
+    ]
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
@@ -387,8 +502,7 @@ pub struct GpuSensorData {
     pub voltage: Option<f64>,
 }
 
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
-#[derive(Default)]
+#[derive(Clone, serde::Serialize, serde::Deserialize, Default)]
 pub struct OverlayHardwareData {
     fps: Option<u32>,
     fps_1low: Option<u32>,
@@ -424,10 +538,10 @@ pub struct OverlayHardwareData {
     pub active_gpu_index: usize,
 }
 
-
 pub static CURRENT_SETTINGS: Mutex<Option<OverlaySettings>> = Mutex::new(None);
 pub static CURRENT_HARDWARE_DATA: Mutex<Option<OverlayHardwareData>> = Mutex::new(None);
-pub static SETTINGS_LOADED_FROM_STORE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub static SETTINGS_LOADED_FROM_STORE: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 
 /// 全量硬件采集（LHM 传感器 + 网络 + 进程表）的最小间隔。
 /// 采集比绘制贵一个数量级，绘制跟着 250ms 定时器走，采集压到 1s 一次。
@@ -518,7 +632,9 @@ pub fn try_load_persisted_settings(app_handle: &tauri::AppHandle) {
             if let Ok(content) = std::fs::read_to_string(&store_path) {
                 if let Ok(json) = serde_json::from_str::<serde_json::Value>(&content) {
                     if let Some(saved) = json.get("overlay-settings") {
-                        if let Ok(settings) = serde_json::from_value::<OverlaySettings>(saved.clone()) {
+                        if let Ok(settings) =
+                            serde_json::from_value::<OverlaySettings>(saved.clone())
+                        {
                             log::info!("从持久化存储加载悬浮框设置成功");
                             *lock = Some(settings);
                         }
@@ -595,9 +711,7 @@ static ACTIVE_GPU_INDEX: std::sync::atomic::AtomicUsize = std::sync::atomic::Ato
 
 /// 从 LHML 传感器列表中收集所有 GPU 的传感器数据（支持多 GPU）
 /// 按 hardware 名称分组（而非 hardware_type），避免 AMD 核显+独显都是 GpuAmd 被合并的问题
-fn collect_all_gpu_sensors(
-    sensors: &[crate::sensor::SensorReading],
-) -> Vec<GpuSensorData> {
+fn collect_all_gpu_sensors(sensors: &[crate::sensor::SensorReading]) -> Vec<GpuSensorData> {
     // 找到所有唯一的 GPU 硬件名称
     let gpu_hardware_names: Vec<String> = {
         let mut names: Vec<String> = sensors
@@ -640,55 +754,99 @@ fn collect_all_gpu_sensors(
         let name = hw_name.clone();
 
         let temperature = extract_sensor(
-            sensors, "Temperature", &hw_type, Some(hw_name),
+            sensors,
+            "Temperature",
+            &hw_type,
+            Some(hw_name),
             &["GPU Core", "GPU", "Core", "GPU Temperature"],
             false,
-        ).map(|(v, _)| v);
+        )
+        .map(|(v, _)| v);
 
         let usage = extract_sensor(
-            sensors, "Load", &hw_type, Some(hw_name),
+            sensors,
+            "Load",
+            &hw_type,
+            Some(hw_name),
             &["GPU Core", "D3D 3D", "GPU", "D3D Usage", "Core"],
             false,
-        ).map(|(v, _)| v as u32);
+        )
+        .map(|(v, _)| v as u32);
 
-        let fan_speed = extract_all_avg(sensors, "Fan", &hw_type, Some(hw_name), &["GPU Fan", "GPU", "Fans"])
-            .map(|v| v as u32);
+        let fan_speed = extract_all_avg(
+            sensors,
+            "Fan",
+            &hw_type,
+            Some(hw_name),
+            &["GPU Fan", "GPU", "Fans"],
+        )
+        .map(|v| v as u32);
 
         let power = extract_sensor(
-            sensors, "Power", &hw_type, Some(hw_name),
-            &["GPU Power", "GPU Package", "GPU Chip Power", "Power", "Package"],
+            sensors,
+            "Power",
+            &hw_type,
+            Some(hw_name),
+            &[
+                "GPU Power",
+                "GPU Package",
+                "GPU Chip Power",
+                "Power",
+                "Package",
+            ],
             false,
-        ).map(|(v, _)| v as u32);
+        )
+        .map(|(v, _)| v as u32);
 
         let clock = extract_sensor(
-            sensors, "Clock", &hw_type, Some(hw_name),
+            sensors,
+            "Clock",
+            &hw_type,
+            Some(hw_name),
             &["GPU Core", "GPU", "Core"],
             false,
-        ).map(|(v, _)| v as u32);
+        )
+        .map(|(v, _)| v as u32);
 
         let vram_used = extract_sensor(
-            sensors, "SmallData", &hw_type, Some(hw_name),
+            sensors,
+            "SmallData",
+            &hw_type,
+            Some(hw_name),
             &["GPU Memory Used", "D3D Shared Memory Used", "GPU Memory"],
             false,
-        ).map(|(v, _)| v as u32);
+        )
+        .map(|(v, _)| v as u32);
 
         let vram_total = extract_sensor(
-            sensors, "SmallData", &hw_type, Some(hw_name),
+            sensors,
+            "SmallData",
+            &hw_type,
+            Some(hw_name),
             &["GPU Memory Total", "GPU Memory"],
             false,
-        ).map(|(v, _)| v as u32);
+        )
+        .map(|(v, _)| v as u32);
 
         let memory_clock = extract_sensor(
-            sensors, "Clock", &hw_type, Some(hw_name),
+            sensors,
+            "Clock",
+            &hw_type,
+            Some(hw_name),
             &["GPU Memory", "Memory"],
             false,
-        ).map(|(v, _)| v as u32);
+        )
+        .map(|(v, _)| v as u32);
 
         let voltage = extract_sensor(
-            sensors, "Voltage", &hw_type, Some(hw_name),
+            sensors,
+            "Voltage",
+            &hw_type,
+            Some(hw_name),
             &["GPU Core Voltage", "GPU Core", "GPU Voltage", "GPU", "Core"],
             false,
-        ).map(|(v, _)| v);
+        )
+        .map(|(v, _)| v);
 
         gpus.push(GpuSensorData {
             name,
@@ -728,7 +886,10 @@ fn is_integrated_gpu(hw_type: &str, name: &str) -> bool {
         // Intel Arc 为独立显卡
         !(n.contains("arc") || n.contains("a3") || n.contains("a5") || n.contains("a7"))
     } else if t.contains("amd") {
-        n.contains("graphics") || n.contains("vega 3") || n.contains("vega 8") || n.contains("vega 11")
+        n.contains("graphics")
+            || n.contains("vega 3")
+            || n.contains("vega 8")
+            || n.contains("vega 11")
     } else {
         true
     }
@@ -748,9 +909,9 @@ fn gpu_priority(hw_type: &str, name: &str) -> u8 {
 pub fn collect_hardware_data() -> OverlayHardwareData {
     // 实时网络速率（与传感器同周期采样）
     let (net_down_speed, net_up_speed) = get_net_speed_kbs();
-let fps = crate::game_fps::get_cached_fps();
-let fps_1low = crate::game_fps::get_cached_1low_fps();
-let fps_01low = crate::game_fps::get_cached_01low_fps();
+    let fps = crate::game_fps::get_cached_fps();
+    let fps_1low = crate::game_fps::get_cached_1low_fps();
+    let fps_01low = crate::game_fps::get_cached_01low_fps();
 
     let selected_maps = {
         let settings = get_or_init_settings();
@@ -764,9 +925,12 @@ let fps_01low = crate::game_fps::get_cached_01low_fps();
 
     let game_ping = crate::game_ping::get_cached_ping();
 
-    let current_time = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
+    let current_time = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as u64;
     let last_time = LAST_LHML_UPDATE.load(std::sync::atomic::Ordering::Relaxed);
-    
+
     let use_cached_lhml = if current_time - last_time < 1000 {
         true
     } else {
@@ -775,13 +939,54 @@ let fps_01low = crate::game_fps::get_cached_01low_fps();
     };
 
     // 从 LHML (LunathBoxMonitor) 获取硬件传感器数据
-    let (cpu_usage, cpu_temp, cpu_clock, cpu_voltage, cpu_power, cpu_fan_speed, ssd_temp, memory_usage, gpu_temp, gpu_usage, gpu_fan_speed, gpu_power, gpu_clock, gpu_vram_used, gpu_vram_total, gpu_memory_clock, gpu_voltage, gpu_sensors, active_gpu_index) =
-        if use_cached_lhml {
-            let prev = CURRENT_HARDWARE_DATA.lock().unwrap().clone().unwrap_or_default();
-            (
-                prev.cpu_usage, prev.cpu_temp, prev.cpu_clock, prev.cpu_voltage, prev.cpu_power, prev.cpu_fan_speed, prev.ssd_temp, prev.memory_usage, prev.gpu_temp, prev.gpu_usage, prev.gpu_fan_speed, prev.gpu_power, prev.gpu_clock, prev.gpu_vram_used, prev.gpu_vram_total, prev.gpu_memory_clock, prev.gpu_voltage, prev.gpu_sensors, prev.active_gpu_index
-            )
-        } else {
+    let (
+        cpu_usage,
+        cpu_temp,
+        cpu_clock,
+        cpu_voltage,
+        cpu_power,
+        cpu_fan_speed,
+        ssd_temp,
+        memory_usage,
+        gpu_temp,
+        gpu_usage,
+        gpu_fan_speed,
+        gpu_power,
+        gpu_clock,
+        gpu_vram_used,
+        gpu_vram_total,
+        gpu_memory_clock,
+        gpu_voltage,
+        gpu_sensors,
+        active_gpu_index,
+    ) = if use_cached_lhml {
+        let prev = CURRENT_HARDWARE_DATA
+            .lock()
+            .unwrap()
+            .clone()
+            .unwrap_or_default();
+        (
+            prev.cpu_usage,
+            prev.cpu_temp,
+            prev.cpu_clock,
+            prev.cpu_voltage,
+            prev.cpu_power,
+            prev.cpu_fan_speed,
+            prev.ssd_temp,
+            prev.memory_usage,
+            prev.gpu_temp,
+            prev.gpu_usage,
+            prev.gpu_fan_speed,
+            prev.gpu_power,
+            prev.gpu_clock,
+            prev.gpu_vram_used,
+            prev.gpu_vram_total,
+            prev.gpu_memory_clock,
+            prev.gpu_voltage,
+            prev.gpu_sensors,
+            prev.active_gpu_index,
+        )
+    } else {
         match crate::sensor::read_lhm_sensors() {
             Ok(response) => {
                 // CPU 占用 (Load 类型)
@@ -792,7 +997,8 @@ let fps_01low = crate::game_fps::get_cached_01low_fps();
                     None,
                     &["CPU Total", "Total"],
                     false,
-                ).unzip();
+                )
+                .unzip();
                 let mut cpu_usage = cpu_usage.map(|v| v as u16);
                 // LHML 缺 CPU Load 传感器时回退 sysinfo（用户态，任何 CPU 可用）：
                 // AMD FX/Bulldozer 被 LibreHardwareMonitor 0.9.6 禁用支持（PawnIO 模块死机问题），
@@ -809,9 +1015,27 @@ let fps_01low = crate::game_fps::get_cached_01low_fps();
                     &["Core (Tctl/Tdie)", "CPU Package", "Tctl", "Core"],
                     false,
                 )
-                    .or_else(|| extract_sensor(&response.sensors, "Temperature", "SuperIO", None, &["CPU", "CPU Core", "CPU Temperature", "Core"], false))
-                    .or_else(|| extract_sensor(&response.sensors, "Temperature", "Motherboard", None, &["CPU", "CPU Core", "CPU Temperature", "Core"], false))
-                    .unzip();
+                .or_else(|| {
+                    extract_sensor(
+                        &response.sensors,
+                        "Temperature",
+                        "SuperIO",
+                        None,
+                        &["CPU", "CPU Core", "CPU Temperature", "Core"],
+                        false,
+                    )
+                })
+                .or_else(|| {
+                    extract_sensor(
+                        &response.sensors,
+                        "Temperature",
+                        "Motherboard",
+                        None,
+                        &["CPU", "CPU Core", "CPU Temperature", "Core"],
+                        false,
+                    )
+                })
+                .unzip();
                 // CPU 频率 (老AMD可能通过SuperIO报告总线频率)
                 let (cpu_clock, cpu_clock_name) = extract_sensor(
                     &response.sensors,
@@ -821,8 +1045,17 @@ let fps_01low = crate::game_fps::get_cached_01low_fps();
                     &["Cores (Average)", "Core #1", "Bus Speed"],
                     true,
                 )
-                    .or_else(|| extract_sensor(&response.sensors, "Clock", "SuperIO", None, &["Bus Speed", "CPU Clock"], true))
-                    .unzip();
+                .or_else(|| {
+                    extract_sensor(
+                        &response.sensors,
+                        "Clock",
+                        "SuperIO",
+                        None,
+                        &["Bus Speed", "CPU Clock"],
+                        true,
+                    )
+                })
+                .unzip();
                 let cpu_clock = cpu_clock.map(|v| v as u32);
                 // LHML 缺 CPU 频率传感器时回退 CallNtPowerInformation（用户态，免驱动）
                 let cpu_clock = cpu_clock.or_else(crate::hardware::get_cpu_clock_mhz_fallback);
@@ -835,7 +1068,16 @@ let fps_01low = crate::game_fps::get_cached_01low_fps();
                     &["CPU Core", "Vcore", "Core", "CPU VCore"],
                     false,
                 )
-                    .or_else(|| extract_sensor(&response.sensors, "Voltage", "SuperIO", None, &["CPU Core", "Vcore", "CPU VCore", "CPU"], false));
+                .or_else(|| {
+                    extract_sensor(
+                        &response.sensors,
+                        "Voltage",
+                        "SuperIO",
+                        None,
+                        &["CPU Core", "Vcore", "CPU VCore", "CPU"],
+                        false,
+                    )
+                });
                 let cpu_voltage = cpu_voltage_result.as_ref().map(|(v, _)| *v);
                 // CPU 功耗
                 let cpu_power_result = extract_sensor(
@@ -855,7 +1097,8 @@ let fps_01low = crate::game_fps::get_cached_01low_fps();
                     None,
                     &["Composite Temperature", "Temperature #1", "Temperature"],
                     true,
-                ).unzip();
+                )
+                .unzip();
 
                 // 内存占用 (从 LHML Memory 硬件获取)
                 let memory_usage = extract_sensor(
@@ -865,45 +1108,85 @@ let fps_01low = crate::game_fps::get_cached_01low_fps();
                     None,
                     &["Memory"],
                     false,
-                ).map(|(v, _)| v);
+                )
+                .map(|(v, _)| v);
 
                 // 调试：打印所有 RAM 传感器
-                let memory_sensors: Vec<_> = response.sensors.iter()
+                let memory_sensors: Vec<_> = response
+                    .sensors
+                    .iter()
                     .filter(|s| s.hardware_type.eq_ignore_ascii_case("Memory"))
-                    .map(|s| format!("{}|{}|{}={}", s.hardware_type, s.sensor_type, s.name, s.value))
+                    .map(|s| {
+                        format!(
+                            "{}|{}|{}={}",
+                            s.hardware_type, s.sensor_type, s.name, s.value
+                        )
+                    })
                     .collect();
                 log::debug!("LHML Memory sensors: {:?}", memory_sensors);
 
                 // 调试：打印所有 CPU 和主板传感器
-                let cpu_sensors: Vec<_> = response.sensors.iter()
+                let cpu_sensors: Vec<_> = response
+                    .sensors
+                    .iter()
                     .filter(|s| s.hardware_type.eq_ignore_ascii_case("CPU"))
-                    .map(|s| format!("{}|{}|{}={}", s.hardware_type, s.sensor_type, s.name, s.value))
+                    .map(|s| {
+                        format!(
+                            "{}|{}|{}={}",
+                            s.hardware_type, s.sensor_type, s.name, s.value
+                        )
+                    })
                     .collect();
                 log::debug!("LHML CPU sensors: {:?}", cpu_sensors);
                 // 打印所有非 GPU/CPU/HDD 的硬件类型（用于排查主板传感器）
-                let other_types: std::collections::BTreeSet<_> = response.sensors.iter()
-                    .filter(|s| !s.hardware_type.to_lowercase().starts_with("gpu")
-                        && !s.hardware_type.eq_ignore_ascii_case("CPU")
-                        && !s.hardware_type.eq_ignore_ascii_case("Storage")
-                        && !s.hardware_type.eq_ignore_ascii_case("RAM"))
-                    .map(|s| format!("{}|{}|{}={}", s.hardware_type, s.sensor_type, s.name, s.value))
+                let other_types: std::collections::BTreeSet<_> = response
+                    .sensors
+                    .iter()
+                    .filter(|s| {
+                        !s.hardware_type.to_lowercase().starts_with("gpu")
+                            && !s.hardware_type.eq_ignore_ascii_case("CPU")
+                            && !s.hardware_type.eq_ignore_ascii_case("Storage")
+                            && !s.hardware_type.eq_ignore_ascii_case("RAM")
+                    })
+                    .map(|s| {
+                        format!(
+                            "{}|{}|{}={}",
+                            s.hardware_type, s.sensor_type, s.name, s.value
+                        )
+                    })
                     .collect();
                 log::debug!("LHML other sensors: {:?}", other_types);
 
                 // 调试：打印 SuperIO/Motherboard 传感器（用于排查老AMD CPU温压数据）
-                let superio_sensors: Vec<_> = response.sensors.iter()
-                    .filter(|s| s.hardware_type.eq_ignore_ascii_case("SuperIO")
-                        || s.hardware_type.eq_ignore_ascii_case("Motherboard"))
-                    .map(|s| format!("{}|{}|{}={}", s.hardware_type, s.sensor_type, s.name, s.value))
+                let superio_sensors: Vec<_> = response
+                    .sensors
+                    .iter()
+                    .filter(|s| {
+                        s.hardware_type.eq_ignore_ascii_case("SuperIO")
+                            || s.hardware_type.eq_ignore_ascii_case("Motherboard")
+                    })
+                    .map(|s| {
+                        format!(
+                            "{}|{}|{}={}",
+                            s.hardware_type, s.sensor_type, s.name, s.value
+                        )
+                    })
                     .collect();
                 if !superio_sensors.is_empty() {
                     log::debug!("LHML SuperIO/Motherboard sensors: {:?}", superio_sensors);
                 }
 
                 // 调试：打印所有 GPU 传感器
-                let gpu_sensors: Vec<_> = response.sensors.iter()
+                let gpu_sensors: Vec<_> = response
+                    .sensors
+                    .iter()
                     .filter(|s| s.hardware_type.to_lowercase().starts_with("gpu"))
-                    .map(|s| format!("{}|{}|{}={}", s.hardware_type, s.sensor_type, s.name, s.value))
+                    .map(|s| {
+                        format!(
+                            "{}|{}|{}={}",
+                            s.hardware_type, s.sensor_type, s.name, s.value
+                        )
+                    })
                     .collect();
                 log::debug!("LHML GPU sensors: {:?}", gpu_sensors);
 
@@ -930,42 +1213,80 @@ let fps_01low = crate::game_fps::get_cached_01low_fps();
                 let gpu_memory_clock = active_gpu.and_then(|g| g.memory_clock);
                 let gpu_voltage = active_gpu.and_then(|g| g.voltage);
                 let gpu_temp_name = active_gpu.and_then(|g| {
-                    if g.temperature.is_some() { Some(g.name.clone()) } else { None }
+                    if g.temperature.is_some() {
+                        Some(g.name.clone())
+                    } else {
+                        None
+                    }
                 });
                 let gpu_usage_name = active_gpu.and_then(|g| {
-                    if g.usage.is_some() { Some(g.name.clone()) } else { None }
+                    if g.usage.is_some() {
+                        Some(g.name.clone())
+                    } else {
+                        None
+                    }
                 });
                 let gpu_power_name = active_gpu.and_then(|g| {
-                    if g.power.is_some() { Some(g.name.clone()) } else { None }
+                    if g.power.is_some() {
+                        Some(g.name.clone())
+                    } else {
+                        None
+                    }
                 });
                 let gpu_clock_name = active_gpu.and_then(|g| {
-                    if g.clock.is_some() { Some(g.name.clone()) } else { None }
+                    if g.clock.is_some() {
+                        Some(g.name.clone())
+                    } else {
+                        None
+                    }
                 });
 
                 // CPU 风扇
                 // LHML 中 CPU 风扇传感器出现在 SuperIO（Nuvoton 等）或 Motherboard 硬件类型下
                 // 名称通常为 "Fan #1"、"CPU Fan"、"CPU1 Fan" 等，优先取第一个非零值风扇作为 CPU 风扇
                 let cpu_fan_speed = {
-                    let fan = extract_sensor(&response.sensors, "Fan", "SuperIO", None, &["Fan #1", "Fan #2", "CPU Fan", "CPU1 Fan", "CPUFAN"], false)
-                        .or_else(|| {
-                            // 取 SuperIO 下第一个非零 RPM 的风扇
-                            response.sensors.iter().find(|s| s.sensor_type == "Fan"
+                    let fan = extract_sensor(
+                        &response.sensors,
+                        "Fan",
+                        "SuperIO",
+                        None,
+                        &["Fan #1", "Fan #2", "CPU Fan", "CPU1 Fan", "CPUFAN"],
+                        false,
+                    )
+                    .or_else(|| {
+                        // 取 SuperIO 下第一个非零 RPM 的风扇
+                        response
+                            .sensors
+                            .iter()
+                            .find(|s| {
+                                s.sensor_type == "Fan"
                                     && s.hardware_type.eq_ignore_ascii_case("SuperIO")
-                                    && s.value > 0.0)
-                                .map(|s| (s.value, s.name.clone()))
-                        })
-                        .or_else(|| {
-                            // 兜底：任意 SuperIO 风扇
-                            response.sensors.iter().find(|s| s.sensor_type == "Fan"
-                                    && s.hardware_type.eq_ignore_ascii_case("SuperIO"))
-                                .map(|s| (s.value, s.name.clone()))
-                        })
-                        .or_else(|| {
-                            // 再兜底：Motherboard 下的风扇
-                            response.sensors.iter().find(|s| s.sensor_type == "Fan"
-                                    && s.hardware_type.eq_ignore_ascii_case("Motherboard"))
-                                .map(|s| (s.value, s.name.clone()))
-                        });
+                                    && s.value > 0.0
+                            })
+                            .map(|s| (s.value, s.name.clone()))
+                    })
+                    .or_else(|| {
+                        // 兜底：任意 SuperIO 风扇
+                        response
+                            .sensors
+                            .iter()
+                            .find(|s| {
+                                s.sensor_type == "Fan"
+                                    && s.hardware_type.eq_ignore_ascii_case("SuperIO")
+                            })
+                            .map(|s| (s.value, s.name.clone()))
+                    })
+                    .or_else(|| {
+                        // 再兜底：Motherboard 下的风扇
+                        response
+                            .sensors
+                            .iter()
+                            .find(|s| {
+                                s.sensor_type == "Fan"
+                                    && s.hardware_type.eq_ignore_ascii_case("Motherboard")
+                            })
+                            .map(|s| (s.value, s.name.clone()))
+                    });
                     fan.map(|(v, _)| v as u32)
                 };
 
@@ -998,7 +1319,27 @@ let fps_01low = crate::game_fps::get_cached_01low_fps();
                     gpu_sensors.len(),
                 );
 
-                (cpu_usage, cpu_temp, cpu_clock, cpu_voltage, cpu_power, cpu_fan_speed, ssd_temp, memory_usage, gpu_temp, gpu_usage, gpu_fan_speed, gpu_power, gpu_clock, gpu_vram_used, gpu_vram_total, gpu_memory_clock, gpu_voltage, gpu_sensors, active_gpu_index)
+                (
+                    cpu_usage,
+                    cpu_temp,
+                    cpu_clock,
+                    cpu_voltage,
+                    cpu_power,
+                    cpu_fan_speed,
+                    ssd_temp,
+                    memory_usage,
+                    gpu_temp,
+                    gpu_usage,
+                    gpu_fan_speed,
+                    gpu_power,
+                    gpu_clock,
+                    gpu_vram_used,
+                    gpu_vram_total,
+                    gpu_memory_clock,
+                    gpu_voltage,
+                    gpu_sensors,
+                    active_gpu_index,
+                )
             }
             Err(e) => {
                 // 传感器启动早期未就绪是正常现象，降级为 debug 日志
@@ -1010,7 +1351,27 @@ let fps_01low = crate::game_fps::get_cached_01low_fps();
                 // 子进程整体失败时，CPU 占用/频率仍可由用户态兜底获取，避免悬窗 CPU 长期显示 --
                 let cpu_usage = crate::hardware::get_cpu_dynamic_info();
                 let cpu_clock = crate::hardware::get_cpu_clock_mhz_fallback();
-                (cpu_usage, None, cpu_clock, None, None, None, None, None, None, None, None, None, None, None, None, None, None, Vec::new(), 0)
+                (
+                    cpu_usage,
+                    None,
+                    cpu_clock,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    Vec::new(),
+                    0,
+                )
             }
         }
     };
@@ -1061,7 +1422,9 @@ let fps_01low = crate::game_fps::get_cached_01low_fps();
             gpu_temp: new_data.gpu_temp.or(prev.gpu_temp),
             gpu_usage: new_data.gpu_usage.or(prev.gpu_usage),
             memory_usage: new_data.memory_usage.or(prev.memory_usage),
-            delta_password: new_data.delta_password.or_else(|| prev.delta_password.clone()),
+            delta_password: new_data
+                .delta_password
+                .or_else(|| prev.delta_password.clone()),
             game_ping: new_data.game_ping.or(prev.game_ping),
             cpu_fan_speed: new_data.cpu_fan_speed.or(prev.cpu_fan_speed),
             gpu_fan_speed: new_data.gpu_fan_speed.or(prev.gpu_fan_speed),
@@ -1077,8 +1440,16 @@ let fps_01low = crate::game_fps::get_cached_01low_fps();
             net_time_offset_ms: new_data.net_time_offset_ms.or(prev.net_time_offset_ms),
             net_down_speed: new_data.net_down_speed.or(prev.net_down_speed),
             net_up_speed: new_data.net_up_speed.or(prev.net_up_speed),
-            gpu_sensors: if has_new_gpu_data { new_data.gpu_sensors } else { prev.gpu_sensors },
-            active_gpu_index: if has_new_gpu_data { new_data.active_gpu_index } else { prev.active_gpu_index },
+            gpu_sensors: if has_new_gpu_data {
+                new_data.gpu_sensors
+            } else {
+                prev.gpu_sensors
+            },
+            active_gpu_index: if has_new_gpu_data {
+                new_data.active_gpu_index
+            } else {
+                prev.active_gpu_index
+            },
         }
     } else {
         new_data
@@ -1093,16 +1464,16 @@ let fps_01low = crate::game_fps::get_cached_01low_fps();
 
 #[cfg(target_os = "windows")]
 mod win32 {
+    use std::path::PathBuf;
+    use std::ptr;
+    use std::result::Result::Ok;
+    use std::sync::Mutex;
     use windows_sys::Win32::Foundation::*;
     use windows_sys::Win32::Graphics::Gdi::*;
     use windows_sys::Win32::Graphics::GdiPlus::*;
-    use windows_sys::Win32::UI::WindowsAndMessaging::*;
-    use windows_sys::Win32::UI::Accessibility::*;
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-    use std::path::PathBuf;
-    use std::ptr;
-    use std::sync::Mutex;
-    use std::result::Result::Ok;
+    use windows_sys::Win32::UI::Accessibility::*;
+    use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
     static GDIPLUS_TOKEN: Mutex<Option<usize>> = Mutex::new(None);
     static WIN_EVENT_HOOK: Mutex<Option<usize>> = Mutex::new(None);
@@ -1128,7 +1499,10 @@ mod win32 {
             SetWindowPos(
                 overlay_hwnd,
                 HWND_TOPMOST,
-                0, 0, 0, 0,
+                0,
+                0,
+                0,
+                0,
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
             );
         }
@@ -1167,7 +1541,12 @@ mod win32 {
                     parent.join("fonts").join(font_name),
                     parent.join("..").join("Fonts").join(font_name),
                     parent.join("..").join("..").join("Fonts").join(font_name),
-                    parent.join("..").join("..").join("..").join("Fonts").join(font_name),
+                    parent
+                        .join("..")
+                        .join("..")
+                        .join("..")
+                        .join("Fonts")
+                        .join(font_name),
                 ];
                 for path in &candidates {
                     if path.exists() {
@@ -1180,7 +1559,11 @@ mod win32 {
         let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let candidates = [
             manifest_dir.join("..").join("Fonts").join(font_name),
-            manifest_dir.join("..").join("public").join("fonts").join(font_name),
+            manifest_dir
+                .join("..")
+                .join("public")
+                .join("fonts")
+                .join(font_name),
         ];
         for path in &candidates {
             if path.exists() {
@@ -1201,7 +1584,11 @@ mod win32 {
                 }
                 log::info!("overlay: 已加载字体: {}", path_str);
             } else {
-                log::warn!("overlay: 加载字体失败: {} (error: {})", path_str, GetLastError());
+                log::warn!(
+                    "overlay: 加载字体失败: {} (error: {})",
+                    path_str,
+                    GetLastError()
+                );
             }
         } else {
             log::info!("overlay: 未找到 MiSansVF.ttf 字体文件，使用系统默认字体");
@@ -1258,7 +1645,11 @@ mod win32 {
         let normal_item_width = settings.item_width as i32;
         // 默认密码项宽度（逻辑像素）
         let mut password_item_width = 220;
-        if settings.display_items.iter().any(|item| item.id == "delta_password" && item.enabled) {
+        if settings
+            .display_items
+            .iter()
+            .any(|item| item.id == "delta_password" && item.enabled)
+        {
             if let Ok(lock) = super::CURRENT_HARDWARE_DATA.lock() {
                 if let Some(ref data) = *lock {
                     if let Some(ref pwd) = data.delta_password {
@@ -1268,13 +1659,17 @@ mod win32 {
                             if !screen_dc.is_null() {
                                 let dpi_x = GetDeviceCaps(screen_dc, 88);
                                 let dpi_scale = dpi_x as f32 / 96.0;
-                                let hfont = create_compatible_font(dpi_scale, &settings.font, settings.font_size);
+                                let hfont = create_compatible_font(
+                                    dpi_scale,
+                                    &settings.font,
+                                    settings.font_size,
+                                );
                                 if !hfont.is_null() {
                                     let val_w = measure_text_width(screen_dc, hfont, pwd);
                                     let est = val_w + (12.0 * dpi_scale) as i32 + 20;
-                                                if est > password_item_width {
-                                                    password_item_width = est;
-                                                }
+                                    if est > password_item_width {
+                                        password_item_width = est;
+                                    }
                                     DeleteObject(hfont as _);
                                 }
                                 ReleaseDC(ptr::null_mut(), screen_dc);
@@ -1291,8 +1686,12 @@ mod win32 {
             if item.enabled {
                 enabled_count += 1;
                 match item.id.as_str() {
-                    "delta_password" => { width += password_item_width; }
-                    _ => { width += normal_item_width; }
+                    "delta_password" => {
+                        width += password_item_width;
+                    }
+                    _ => {
+                        width += normal_item_width;
+                    }
                 }
             }
         }
@@ -1307,15 +1706,19 @@ mod win32 {
             }
         }
 
-        if width == 0 { return 200; }
+        if width == 0 {
+            return 200;
+        }
         enabled_count += custom_count;
-        let sep_count = if enabled_count > 1 { enabled_count - 1 } else { 0 };
+        let sep_count = if enabled_count > 1 {
+            enabled_count - 1
+        } else {
+            0
+        };
         width + 32 + sep_count * 16
     }
 
-    pub unsafe fn create_overlay_window(
-        settings: &super::OverlaySettings,
-    ) -> Result<HWND, String> {
+    pub unsafe fn create_overlay_window(settings: &super::OverlaySettings) -> Result<HWND, String> {
         init_gdiplus();
 
         let h_instance = GetModuleHandleW(ptr::null());
@@ -1346,14 +1749,22 @@ mod win32 {
         }
 
         let screen_dc = GetDC(ptr::null_mut());
-        let dpi_x = if screen_dc.is_null() { 96 } else { GetDeviceCaps(screen_dc, 88) };
+        let dpi_x = if screen_dc.is_null() {
+            96
+        } else {
+            GetDeviceCaps(screen_dc, 88)
+        };
         if !screen_dc.is_null() {
             ReleaseDC(ptr::null_mut(), screen_dc);
         }
         let dpi_scale = dpi_x as f32 / 96.0;
 
         let logical_width = calculate_window_width(settings);
-        let base_height = if settings.style == "dynamic_island" { 36 } else { 28 };
+        let base_height = if settings.style == "dynamic_island" {
+            36
+        } else {
+            28
+        };
         let logical_height = base_height + (settings.font_size.saturating_sub(13) * 2) as i32;
         let physical_width = (logical_width as f32 * dpi_scale) as i32;
         let physical_height = (logical_height as f32 * dpi_scale) as i32;
@@ -1364,7 +1775,11 @@ mod win32 {
         } else {
             let screen_width = GetSystemMetrics(SM_CXSCREEN);
             let default_x = (screen_width - physical_width) / 2;
-            let default_y = if settings.style == "dynamic_island" { 4 } else { 0 };
+            let default_y = if settings.style == "dynamic_island" {
+                4
+            } else {
+                0
+            };
             (default_x, default_y)
         };
 
@@ -1502,50 +1917,134 @@ mod win32 {
                             .map(|d| d.as_millis() as i64)
                             .unwrap_or(0)
                             + offset_ms;
-                        chrono::DateTime::from_timestamp_millis(now_ms)
-                            .map(|dt| dt.with_timezone(&chrono::FixedOffset::east_opt(8 * 3600).unwrap()))
+                        chrono::DateTime::from_timestamp_millis(now_ms).map(|dt| {
+                            dt.with_timezone(&chrono::FixedOffset::east_opt(8 * 3600).unwrap())
+                        })
                     } else {
-                        Some(chrono::Utc::now().with_timezone(&chrono::FixedOffset::east_opt(8 * 3600).unwrap()))
+                        Some(
+                            chrono::Utc::now()
+                                .with_timezone(&chrono::FixedOffset::east_opt(8 * 3600).unwrap()),
+                        )
                     };
                     if let Some(now) = now {
                         items.push(DisplayItem {
                             label: String::new(),
                             value: now.format("%H:%M:%S").to_string(),
-                            label_width: 0, value_width: 0, total_width: 0, custom_color: None,
+                            label_width: 0,
+                            value_width: 0,
+                            total_width: 0,
+                            custom_color: None,
                         });
                     }
                 }
                 "cpu_usage" => {
-                    let val = data.cpu_usage.map(|v| format!("{}%", v)).unwrap_or_else(|| "--%".to_string());
-                    items.push(DisplayItem { label: "CPU".to_string(), value: val, label_width: 0, value_width: 0, total_width: 0, custom_color: None });
+                    let val = data
+                        .cpu_usage
+                        .map(|v| format!("{}%", v))
+                        .unwrap_or_else(|| "--%".to_string());
+                    items.push(DisplayItem {
+                        label: "CPU".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: None,
+                    });
                 }
                 "gpu_temp" => {
-                    let val = data.gpu_temp.map(|v| format!("{:.0}°C", v)).unwrap_or_else(|| "--°C".to_string());
-                    items.push(DisplayItem { label: "GPU".to_string(), value: val, label_width: 0, value_width: 0, total_width: 0, custom_color: None });
+                    let val = data
+                        .gpu_temp
+                        .map(|v| format!("{:.0}°C", v))
+                        .unwrap_or_else(|| "--°C".to_string());
+                    items.push(DisplayItem {
+                        label: "GPU".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: None,
+                    });
                 }
                 "gpu_usage" => {
-                    let val = data.gpu_usage.map(|v| format!("{}%", v)).unwrap_or_else(|| "--%".to_string());
-                    items.push(DisplayItem { label: "GPU".to_string(), value: val, label_width: 0, value_width: 0, total_width: 0, custom_color: None });
+                    let val = data
+                        .gpu_usage
+                        .map(|v| format!("{}%", v))
+                        .unwrap_or_else(|| "--%".to_string());
+                    items.push(DisplayItem {
+                        label: "GPU".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: None,
+                    });
                 }
                 "memory_usage" => {
-                    let val = data.memory_usage.map(|v| format!("{}%", v.round() as i32)).unwrap_or_else(|| "--%".to_string());
-                    items.push(DisplayItem { label: "RAM".to_string(), value: val, label_width: 0, value_width: 0, total_width: 0, custom_color: None });
+                    let val = data
+                        .memory_usage
+                        .map(|v| format!("{}%", v.round() as i32))
+                        .unwrap_or_else(|| "--%".to_string());
+                    items.push(DisplayItem {
+                        label: "RAM".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: None,
+                    });
                 }
                 "delta_password" => {
                     let val = data.delta_password.as_deref().unwrap_or("--").to_string();
-                    items.push(DisplayItem { label: "".to_string(), value: val, label_width: 0, value_width: 0, total_width: 0, custom_color: None });
+                    items.push(DisplayItem {
+                        label: "".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: None,
+                    });
                 }
                 "game_ping" => {
-                    let val = data.game_ping.map(|v| format!("{}ms", v)).unwrap_or_else(|| "--ms".to_string());
-                    items.push(DisplayItem { label: "PING".to_string(), value: val, label_width: 0, value_width: 0, total_width: 0, custom_color: None });
+                    let val = data
+                        .game_ping
+                        .map(|v| format!("{}ms", v))
+                        .unwrap_or_else(|| "--ms".to_string());
+                    items.push(DisplayItem {
+                        label: "PING".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: None,
+                    });
                 }
                 "net_down" => {
-                    let val = data.net_down_speed.map(super::format_net_speed).unwrap_or_else(|| "--KB/s".to_string());
-                    items.push(DisplayItem { label: "下载".to_string(), value: val, label_width: 0, value_width: 0, total_width: 0, custom_color: None });
+                    let val = data
+                        .net_down_speed
+                        .map(super::format_net_speed)
+                        .unwrap_or_else(|| "--KB/s".to_string());
+                    items.push(DisplayItem {
+                        label: "下载".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: None,
+                    });
                 }
                 "net_up" => {
-                    let val = data.net_up_speed.map(super::format_net_speed).unwrap_or_else(|| "--KB/s".to_string());
-                    items.push(DisplayItem { label: "上传".to_string(), value: val, label_width: 0, value_width: 0, total_width: 0, custom_color: None });
+                    let val = data
+                        .net_up_speed
+                        .map(super::format_net_speed)
+                        .unwrap_or_else(|| "--KB/s".to_string());
+                    items.push(DisplayItem {
+                        label: "上传".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: None,
+                    });
                 }
                 "fps" => {
                     let (val, color) = match data.fps {
@@ -1561,7 +2060,14 @@ mod win32 {
                         }
                         None => ("--".to_string(), None),
                     };
-                    items.push(DisplayItem { label: "FPS".to_string(), value: val, label_width: 0, value_width: 0, total_width: 0, custom_color: color });
+                    items.push(DisplayItem {
+                        label: "FPS".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: color,
+                    });
                 }
                 "fps_1low" => {
                     let (val, color) = match data.fps_1low {
@@ -1577,7 +2083,14 @@ mod win32 {
                         }
                         None => ("--".to_string(), None),
                     };
-                    items.push(DisplayItem { label: "1%".to_string(), value: val, label_width: 0, value_width: 0, total_width: 0, custom_color: color });
+                    items.push(DisplayItem {
+                        label: "1%".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: color,
+                    });
                 }
                 "fps_01low" => {
                     let (val, color) = match data.fps_01low {
@@ -1593,23 +2106,70 @@ mod win32 {
                         }
                         None => ("--".to_string(), None),
                     };
-                    items.push(DisplayItem { label: "0.1%".to_string(), value: val, label_width: 0, value_width: 0, total_width: 0, custom_color: color });
+                    items.push(DisplayItem {
+                        label: "0.1%".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: color,
+                    });
                 }
                 "cpu_fan_speed" => {
-                    let val = data.cpu_fan_speed.map(|v| format!("{}RPM", v)).unwrap_or_else(|| "--RPM".to_string());
-                    items.push(DisplayItem { label: "CPU".to_string(), value: val, label_width: 0, value_width: 0, total_width: 0, custom_color: None });
+                    let val = data
+                        .cpu_fan_speed
+                        .map(|v| format!("{}RPM", v))
+                        .unwrap_or_else(|| "--RPM".to_string());
+                    items.push(DisplayItem {
+                        label: "CPU".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: None,
+                    });
                 }
                 "gpu_fan_speed" => {
-                    let val = data.gpu_fan_speed.map(|v| format!("{}RPM", v)).unwrap_or_else(|| "--RPM".to_string());
-                    items.push(DisplayItem { label: "GPU".to_string(), value: val, label_width: 0, value_width: 0, total_width: 0, custom_color: None });
+                    let val = data
+                        .gpu_fan_speed
+                        .map(|v| format!("{}RPM", v))
+                        .unwrap_or_else(|| "--RPM".to_string());
+                    items.push(DisplayItem {
+                        label: "GPU".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: None,
+                    });
                 }
                 "gpu_power" => {
-                    let val = data.gpu_power.map(|v| format!("{}W", v)).unwrap_or_else(|| "--W".to_string());
-                    items.push(DisplayItem { label: "GPU".to_string(), value: val, label_width: 0, value_width: 0, total_width: 0, custom_color: None });
+                    let val = data
+                        .gpu_power
+                        .map(|v| format!("{}W", v))
+                        .unwrap_or_else(|| "--W".to_string());
+                    items.push(DisplayItem {
+                        label: "GPU".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: None,
+                    });
                 }
                 "gpu_clock" => {
-                    let val = data.gpu_clock.map(|v| format!("{}MHz", v)).unwrap_or_else(|| "--MHz".to_string());
-                    items.push(DisplayItem { label: "GPU".to_string(), value: val, label_width: 0, value_width: 0, total_width: 0, custom_color: None });
+                    let val = data
+                        .gpu_clock
+                        .map(|v| format!("{}MHz", v))
+                        .unwrap_or_else(|| "--MHz".to_string());
+                    items.push(DisplayItem {
+                        label: "GPU".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: None,
+                    });
                 }
                 "gpu_vram" => {
                     let val = match (data.gpu_vram_used, data.gpu_vram_total) {
@@ -1620,35 +2180,112 @@ mod win32 {
                         }
                         _ => "--G/--G".to_string(),
                     };
-                    items.push(DisplayItem { label: "GPU".to_string(), value: val, label_width: 0, value_width: 0, total_width: 0, custom_color: None });
+                    items.push(DisplayItem {
+                        label: "GPU".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: None,
+                    });
                 }
                 "gpu_memory_clock" => {
-                    let val = data.gpu_memory_clock.map(|v| format!("{}MHz", v)).unwrap_or_else(|| "--MHz".to_string());
-                    items.push(DisplayItem { label: "GPU".to_string(), value: val, label_width: 0, value_width: 0, total_width: 0, custom_color: None });
+                    let val = data
+                        .gpu_memory_clock
+                        .map(|v| format!("{}MHz", v))
+                        .unwrap_or_else(|| "--MHz".to_string());
+                    items.push(DisplayItem {
+                        label: "GPU".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: None,
+                    });
                 }
                 "gpu_voltage" => {
-                    let val = data.gpu_voltage.map(|v| format!("{:.3}V", v)).unwrap_or_else(|| "--V".to_string());
-                    items.push(DisplayItem { label: "GPU".to_string(), value: val, label_width: 0, value_width: 0, total_width: 0, custom_color: None });
+                    let val = data
+                        .gpu_voltage
+                        .map(|v| format!("{:.3}V", v))
+                        .unwrap_or_else(|| "--V".to_string());
+                    items.push(DisplayItem {
+                        label: "GPU".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: None,
+                    });
                 }
                 "cpu_temp" => {
-                    let val = data.cpu_temp.map(|v| format!("{:.0}°C", v)).unwrap_or_else(|| "--°C".to_string());
-                    items.push(DisplayItem { label: "CPU".to_string(), value: val, label_width: 0, value_width: 0, total_width: 0, custom_color: None });
+                    let val = data
+                        .cpu_temp
+                        .map(|v| format!("{:.0}°C", v))
+                        .unwrap_or_else(|| "--°C".to_string());
+                    items.push(DisplayItem {
+                        label: "CPU".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: None,
+                    });
                 }
                 "cpu_clock" => {
-                    let val = data.cpu_clock.map(|v| format!("{}MHz", v)).unwrap_or_else(|| "--MHz".to_string());
-                    items.push(DisplayItem { label: "CPU".to_string(), value: val, label_width: 0, value_width: 0, total_width: 0, custom_color: None });
+                    let val = data
+                        .cpu_clock
+                        .map(|v| format!("{}MHz", v))
+                        .unwrap_or_else(|| "--MHz".to_string());
+                    items.push(DisplayItem {
+                        label: "CPU".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: None,
+                    });
                 }
                 "cpu_voltage" => {
-                    let val = data.cpu_voltage.map(|v| format!("{:.3}V", v)).unwrap_or_else(|| "--V".to_string());
-                    items.push(DisplayItem { label: "CPU".to_string(), value: val, label_width: 0, value_width: 0, total_width: 0, custom_color: None });
+                    let val = data
+                        .cpu_voltage
+                        .map(|v| format!("{:.3}V", v))
+                        .unwrap_or_else(|| "--V".to_string());
+                    items.push(DisplayItem {
+                        label: "CPU".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: None,
+                    });
                 }
                 "cpu_power" => {
-                    let val = data.cpu_power.map(|v| format!("{:.1}W", v)).unwrap_or_else(|| "--W".to_string());
-                    items.push(DisplayItem { label: "CPU".to_string(), value: val, label_width: 0, value_width: 0, total_width: 0, custom_color: None });
+                    let val = data
+                        .cpu_power
+                        .map(|v| format!("{:.1}W", v))
+                        .unwrap_or_else(|| "--W".to_string());
+                    items.push(DisplayItem {
+                        label: "CPU".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: None,
+                    });
                 }
                 "ssd_temp" => {
-                    let val = data.ssd_temp.map(|v| format!("{:.0}°C", v)).unwrap_or_else(|| "--°C".to_string());
-                    items.push(DisplayItem { label: "硬盘".to_string(), value: val, label_width: 0, value_width: 0, total_width: 0, custom_color: None });
+                    let val = data
+                        .ssd_temp
+                        .map(|v| format!("{:.0}°C", v))
+                        .unwrap_or_else(|| "--°C".to_string());
+                    items.push(DisplayItem {
+                        label: "硬盘".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: None,
+                    });
                 }
                 _ => {}
             }
@@ -1697,7 +2334,11 @@ mod win32 {
     ) {
         let dpi_scale = {
             let dc = GetDC(hwnd);
-            let dpi = if dc.is_null() { 96 } else { GetDeviceCaps(dc, 88) };
+            let dpi = if dc.is_null() {
+                96
+            } else {
+                GetDeviceCaps(dc, 88)
+            };
             if !dc.is_null() {
                 ReleaseDC(hwnd, dc);
             }
@@ -1716,7 +2357,11 @@ mod win32 {
         let item_gap = (16.0 * dpi_scale) as i32;
         let content_width = measure_and_layout_items(temp_dc, hfont, &mut items, dpi_scale);
         ReleaseDC(ptr::null_mut(), temp_dc);
-        let sep_count = if items.len() > 1 { items.len() as i32 - 1 } else { 0 };
+        let sep_count = if items.len() > 1 {
+            items.len() as i32 - 1
+        } else {
+            0
+        };
         let total_content_width = content_width + sep_count * item_gap + padding * 2;
         let logical_height = 28 + (settings.font_size.saturating_sub(13) * 2) as i32;
         let physical_height = (logical_height as f32 * dpi_scale) as i32;
@@ -1734,7 +2379,14 @@ mod win32 {
         bmi.bmiHeader.biCompression = BI_RGB;
 
         let mut bits: *mut std::ffi::c_void = ptr::null_mut();
-        let hbitmap = CreateDIBSection(screen_dc, &bmi, DIB_RGB_COLORS, &mut bits, ptr::null_mut(), 0);
+        let hbitmap = CreateDIBSection(
+            screen_dc,
+            &bmi,
+            DIB_RGB_COLORS,
+            &mut bits,
+            ptr::null_mut(),
+            0,
+        );
         ReleaseDC(ptr::null_mut(), screen_dc);
 
         if hbitmap.is_null() {
@@ -1758,7 +2410,14 @@ mod win32 {
 
         let mut clear_brush: *mut GpSolidFill = ptr::null_mut();
         GdipCreateSolidFill(0x00000001, &mut clear_brush);
-        GdipFillRectangle(graphics, clear_brush as *mut GpBrush, 0.0, 0.0, dib_width as f32, dib_height as f32);
+        GdipFillRectangle(
+            graphics,
+            clear_brush as *mut GpBrush,
+            0.0,
+            0.0,
+            dib_width as f32,
+            dib_height as f32,
+        );
         GdipDeleteBrush(clear_brush as *mut GpBrush);
 
         // opacity>0 时才填充背景：opacity=0 时跳过，避免 GDI+ 预乘 alpha 把背景 rgb 归零，
@@ -1767,7 +2426,14 @@ mod win32 {
             let bg_argb: u32 = ((settings.opacity as u32) << 24) | 0x00111111;
             let mut bg_brush: *mut GpSolidFill = ptr::null_mut();
             GdipCreateSolidFill(bg_argb, &mut bg_brush);
-            GdipFillRectangle(graphics, bg_brush as *mut GpBrush, 0.0, 0.0, dib_width as f32, dib_height as f32);
+            GdipFillRectangle(
+                graphics,
+                bg_brush as *mut GpBrush,
+                0.0,
+                0.0,
+                dib_width as f32,
+                dib_height as f32,
+            );
             GdipDeleteBrush(bg_brush as *mut GpBrush);
         }
         GdipDeleteGraphics(graphics);
@@ -1785,7 +2451,11 @@ mod win32 {
             }
 
             if !item.label.is_empty() {
-                let wide_label: Vec<u16> = item.label.encode_utf16().chain(std::iter::once(0)).collect();
+                let wide_label: Vec<u16> = item
+                    .label
+                    .encode_utf16()
+                    .chain(std::iter::once(0))
+                    .collect();
                 let mut label_rect = RECT {
                     left: current_x,
                     top: 0,
@@ -1807,7 +2477,11 @@ mod win32 {
             } else {
                 current_x + item.label_width + gap
             };
-            let wide_value: Vec<u16> = item.value.encode_utf16().chain(std::iter::once(0)).collect();
+            let wide_value: Vec<u16> = item
+                .value
+                .encode_utf16()
+                .chain(std::iter::once(0))
+                .collect();
             let mut value_rect = RECT {
                 left: value_x,
                 top: 0,
@@ -1818,8 +2492,11 @@ mod win32 {
             let mut color: u32 = font_color;
             if let Some(custom_color) = item.custom_color {
                 color = custom_color;
-            } else if !item.label.is_empty() && !item.value.contains("--")
-                && (item.value.contains("°C") || item.value.contains('%') || item.value.bytes().all(|b| b.is_ascii_digit()))
+            } else if !item.label.is_empty()
+                && !item.value.contains("--")
+                && (item.value.contains("°C")
+                    || item.value.contains('%')
+                    || item.value.bytes().all(|b| b.is_ascii_digit()))
             {
                 let mut num_str = String::new();
                 for ch in item.value.chars() {
@@ -1858,10 +2535,8 @@ mod win32 {
         SelectObject(mem_dc, old_font);
 
         if !bits.is_null() {
-            let pixels = std::slice::from_raw_parts_mut(
-                bits as *mut u32,
-                (dib_width * dib_height) as usize,
-            );
+            let pixels =
+                std::slice::from_raw_parts_mut(bits as *mut u32, (dib_width * dib_height) as usize);
             for pixel in pixels.iter_mut() {
                 let alpha = (*pixel >> 24) & 0xFF;
                 let rgb = *pixel & 0x00FFFFFF;
@@ -1881,7 +2556,10 @@ mod win32 {
         let use_y = settings.position_y.unwrap_or(0);
 
         let ppt_dst = POINT { x: use_x, y: use_y };
-        let psize = SIZE { cx: dib_width, cy: dib_height };
+        let psize = SIZE {
+            cx: dib_width,
+            cy: dib_height,
+        };
         let ppt_src = POINT { x: 0, y: 0 };
         let blend = BLENDFUNCTION {
             BlendOp: AC_SRC_OVER as u8,
@@ -1915,7 +2593,11 @@ mod win32 {
     ) {
         let dpi_scale = {
             let dc = GetDC(hwnd);
-            let dpi = if dc.is_null() { 96 } else { GetDeviceCaps(dc, 88) };
+            let dpi = if dc.is_null() {
+                96
+            } else {
+                GetDeviceCaps(dc, 88)
+            };
             if !dc.is_null() {
                 ReleaseDC(hwnd, dc);
             }
@@ -1945,24 +2627,42 @@ mod win32 {
 
             let mut mg: *mut GpGraphics = ptr::null_mut();
             let gdiplus_ok = !temp_dc.is_null()
-                && GdipCreateFromHDC(temp_dc, &mut mg) == 0 && !mg.is_null()
+                && GdipCreateFromHDC(temp_dc, &mut mg) == 0
+                && !mg.is_null()
                 && crisp_font.is_some();
 
-            let sep_count = if layout_items_tmp.len() > 1 { layout_items_tmp.len() as i32 - 1 } else { 0 };
+            let sep_count = if layout_items_tmp.len() > 1 {
+                layout_items_tmp.len() as i32 - 1
+            } else {
+                0
+            };
             let mut content_width: i32 = -1;
             if gdiplus_ok {
                 let font_handle = crisp_font.as_ref().unwrap().handle();
                 let mut fmt: *mut GpStringFormat = ptr::null_mut();
-                if GdipCreateStringFormat(StringFormatFlagsNoWrap, 0, &mut fmt) == 0 && !fmt.is_null() {
+                if GdipCreateStringFormat(StringFormatFlagsNoWrap, 0, &mut fmt) == 0
+                    && !fmt.is_null()
+                {
                     let mut c = 0i32;
                     for item in layout_items_tmp.iter_mut() {
                         let measure_w = |s: &str| -> i32 {
                             if s.is_empty() {
                                 return 0;
                             }
-                            let wide: Vec<u16> = s.encode_utf16().chain(std::iter::once(0)).collect();
-                            let arect = RectF { X: 0.0, Y: 0.0, Width: 100000.0, Height: 100000.0 };
-                            let mut brect = RectF { X: 0.0, Y: 0.0, Width: 0.0, Height: 0.0 };
+                            let wide: Vec<u16> =
+                                s.encode_utf16().chain(std::iter::once(0)).collect();
+                            let arect = RectF {
+                                X: 0.0,
+                                Y: 0.0,
+                                Width: 100000.0,
+                                Height: 100000.0,
+                            };
+                            let mut brect = RectF {
+                                X: 0.0,
+                                Y: 0.0,
+                                Width: 0.0,
+                                Height: 0.0,
+                            };
                             if GdipMeasureString(
                                 mg,
                                 wide.as_ptr(),
@@ -1973,7 +2673,8 @@ mod win32 {
                                 &mut brect,
                                 ptr::null_mut(),
                                 ptr::null_mut(),
-                            ) != 0 {
+                            ) != 0
+                            {
                                 return 0;
                             }
                             brect.Width.ceil() as i32
@@ -2026,7 +2727,14 @@ mod win32 {
         bmi.bmiHeader.biCompression = BI_RGB;
 
         let mut bits: *mut std::ffi::c_void = ptr::null_mut();
-        let hbitmap = CreateDIBSection(screen_dc, &bmi, DIB_RGB_COLORS, &mut bits, ptr::null_mut(), 0);
+        let hbitmap = CreateDIBSection(
+            screen_dc,
+            &bmi,
+            DIB_RGB_COLORS,
+            &mut bits,
+            ptr::null_mut(),
+            0,
+        );
         ReleaseDC(ptr::null_mut(), screen_dc);
 
         if hbitmap.is_null() {
@@ -2053,7 +2761,14 @@ mod win32 {
         // 圆角外区域保持全透明，配合末尾逆预乘不会再出现黑边/不透明圆角。
         let mut clear_brush: *mut GpSolidFill = ptr::null_mut();
         GdipCreateSolidFill(0x00000000, &mut clear_brush);
-        GdipFillRectangle(graphics, clear_brush as *mut GpBrush, 0.0, 0.0, dib_width as f32, dib_height as f32);
+        GdipFillRectangle(
+            graphics,
+            clear_brush as *mut GpBrush,
+            0.0,
+            0.0,
+            dib_width as f32,
+            dib_height as f32,
+        );
         GdipDeleteBrush(clear_brush as *mut GpBrush);
 
         // Draw rounded rect with GDI+ (proper per-pixel alpha anti-aliasing)。
@@ -2094,7 +2809,9 @@ mod win32 {
             // StringFormatFlagsNoWrap：禁止自动换行，文字始终单行显示（对齐旧 GDI DT_SINGLELINE 行为）
             // StringFormatFlagsNoClip：网格对齐关闭后字形宽度会有零点几像素溢出，不 NoClip 容易被切边
             let fmt_flags = StringFormatFlagsNoWrap | StringFormatFlagsNoClip;
-            if GdipCreateStringFormat(fmt_flags, 0, &mut string_format) == 0 && !string_format.is_null() {
+            if GdipCreateStringFormat(fmt_flags, 0, &mut string_format) == 0
+                && !string_format.is_null()
+            {
                 // 灰度反锯齿，**不做网格吸附**。
                 // 之前用 AntiAliasGridFit 会把字形轮廓吸附到整数像素网格，在 125%/150% 等
                 // 非整数倍缩放下导致笔画落在半像素上、边缘发灰发虚。AntiAlias 是纯灰度反锯齿，
@@ -2114,7 +2831,9 @@ mod win32 {
                     // label：右对齐
                     if !item.label.is_empty() {
                         let mut brush_handle: *mut GpSolidFill = ptr::null_mut();
-                        if GdipCreateSolidFill(gdi_to_argb(font_color), &mut brush_handle) == 0 && !brush_handle.is_null() {
+                        if GdipCreateSolidFill(gdi_to_argb(font_color), &mut brush_handle) == 0
+                            && !brush_handle.is_null()
+                        {
                             let rect_f = RectF {
                                 X: current_x as f32,
                                 Y: 0.0,
@@ -2122,7 +2841,11 @@ mod win32 {
                                 Height: dib_height as f32,
                             };
                             GdipSetStringFormatAlign(string_format, StringAlignmentFar);
-                            let wide: Vec<u16> = item.label.encode_utf16().chain(std::iter::once(0)).collect();
+                            let wide: Vec<u16> = item
+                                .label
+                                .encode_utf16()
+                                .chain(std::iter::once(0))
+                                .collect();
                             GdipDrawString(
                                 graphics,
                                 wide.as_ptr(),
@@ -2146,8 +2869,11 @@ mod win32 {
                     let mut color: u32 = font_color;
                     if let Some(custom_color) = item.custom_color {
                         color = custom_color;
-                    } else if !item.label.is_empty() && !item.value.contains("--")
-                        && (item.value.contains("°C") || item.value.contains('%') || item.value.bytes().all(|b| b.is_ascii_digit()))
+                    } else if !item.label.is_empty()
+                        && !item.value.contains("--")
+                        && (item.value.contains("°C")
+                            || item.value.contains('%')
+                            || item.value.bytes().all(|b| b.is_ascii_digit()))
                     {
                         let mut num_str = String::new();
                         for ch in item.value.chars() {
@@ -2172,7 +2898,9 @@ mod win32 {
                     }
 
                     let mut brush_handle: *mut GpSolidFill = ptr::null_mut();
-                    if GdipCreateSolidFill(gdi_to_argb(color), &mut brush_handle) == 0 && !brush_handle.is_null() {
+                    if GdipCreateSolidFill(gdi_to_argb(color), &mut brush_handle) == 0
+                        && !brush_handle.is_null()
+                    {
                         let rect_f = RectF {
                             X: value_x as f32,
                             Y: 0.0,
@@ -2180,7 +2908,11 @@ mod win32 {
                             Height: dib_height as f32,
                         };
                         GdipSetStringFormatAlign(string_format, StringAlignmentNear);
-                        let wide: Vec<u16> = item.value.encode_utf16().chain(std::iter::once(0)).collect();
+                        let wide: Vec<u16> = item
+                            .value
+                            .encode_utf16()
+                            .chain(std::iter::once(0))
+                            .collect();
                         GdipDrawString(
                             graphics,
                             wide.as_ptr(),
@@ -2207,10 +2939,8 @@ mod win32 {
         // 而 UpdateLayeredWindow(AC_SRC_ALPHA) 需要直线 alpha，否则半透明边缘会偏暗、发黑。
         // alpha==0（透明/圆角外）与 alpha==255（纯不透明）保持不动。
         if !bits.is_null() {
-            let pixels = std::slice::from_raw_parts_mut(
-                bits as *mut u32,
-                (dib_width * dib_height) as usize,
-            );
+            let pixels =
+                std::slice::from_raw_parts_mut(bits as *mut u32, (dib_width * dib_height) as usize);
             for pixel in pixels.iter_mut() {
                 let v = *pixel;
                 let a = (v >> 24) & 0xFF;
@@ -2219,7 +2949,10 @@ mod win32 {
                     let r = ((v >> 16) & 0xFF) * 255 / ar;
                     let g = ((v >> 8) & 0xFF) * 255 / ar;
                     let b = (v & 0xFF) * 255 / ar;
-                    *pixel = a << 24 | (r.clamp(0, 255) << 16) | (g.clamp(0, 255) << 8) | b.clamp(0, 255);
+                    *pixel = a << 24
+                        | (r.clamp(0, 255) << 16)
+                        | (g.clamp(0, 255) << 8)
+                        | b.clamp(0, 255);
                 }
             }
             // 缓存本帧 alpha 供 WM_NCHITTEST 判定：动态岛清屏 alpha=0（圆角外全透明），阈值取 1
@@ -2233,7 +2966,10 @@ mod win32 {
         let use_y = settings.position_y.unwrap_or(4);
 
         let ppt_dst = POINT { x: use_x, y: use_y };
-        let psize = SIZE { cx: dib_width, cy: dib_height };
+        let psize = SIZE {
+            cx: dib_width,
+            cy: dib_height,
+        };
         let ppt_src = POINT { x: 0, y: 0 };
         let blend = BLENDFUNCTION {
             BlendOp: AC_SRC_OVER as u8,
@@ -2300,7 +3036,11 @@ mod win32 {
                     let data = if super::hw_collect_due() {
                         super::collect_hardware_data()
                     } else {
-                        super::CURRENT_HARDWARE_DATA.lock().unwrap().clone().unwrap_or_default()
+                        super::CURRENT_HARDWARE_DATA
+                            .lock()
+                            .unwrap()
+                            .clone()
+                            .unwrap_or_default()
                     };
                     let settings = super::get_or_init_settings();
                     if settings.style == "dynamic_island" {
@@ -2319,7 +3059,12 @@ mod win32 {
                 // 非拖动模式：按最近一帧绘制位图的 alpha 逐像素判定——
                 // 胶囊内 HTCLIENT（可点），透明/圆角外 HTTRANSPARENT（穿透，保持"不遮挡桌面"）。
                 // 这样既修好了"灵动岛点不到"，又没有把整块窗口矩形都变成鼠标热区。
-                let mut win_rect = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+                let mut win_rect = RECT {
+                    left: 0,
+                    top: 0,
+                    right: 0,
+                    bottom: 0,
+                };
                 if GetWindowRect(hwnd, &mut win_rect) != 0 {
                     // WM_NCHITTEST 的 lParam 高低 16 位是屏幕坐标（有符号）
                     let screen_x = ((lparam as i32) & 0xFFFF) as i16 as i32;
@@ -2341,7 +3086,12 @@ mod win32 {
                 // 退出由前端按钮控制，避免样式切换导致位置重置
                 if super::DRAG_MODE.load(std::sync::atomic::Ordering::SeqCst) {
                     // 获取当前窗口位置
-                    let mut rect = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+                    let mut rect = RECT {
+                        left: 0,
+                        top: 0,
+                        right: 0,
+                        bottom: 0,
+                    };
                     GetWindowRect(hwnd, &mut rect);
 
                     // 保存位置到设置
@@ -2434,9 +3184,25 @@ pub fn start_overlay(settings: OverlaySettings) -> Result<OverlayResult, String>
                     crate::game_fps::set_overlay_hwnd(hwnd as u64);
 
                     if settings.style == "dynamic_island" {
-                        win32::draw_overlay_content_dynamic_island(hwnd, &settings, &CURRENT_HARDWARE_DATA.lock().unwrap().clone().unwrap_or_default());
+                        win32::draw_overlay_content_dynamic_island(
+                            hwnd,
+                            &settings,
+                            &CURRENT_HARDWARE_DATA
+                                .lock()
+                                .unwrap()
+                                .clone()
+                                .unwrap_or_default(),
+                        );
                     } else {
-                        win32::draw_overlay_content(hwnd, &settings, &CURRENT_HARDWARE_DATA.lock().unwrap().clone().unwrap_or_default());
+                        win32::draw_overlay_content(
+                            hwnd,
+                            &settings,
+                            &CURRENT_HARDWARE_DATA
+                                .lock()
+                                .unwrap()
+                                .clone()
+                                .unwrap_or_default(),
+                        );
                     }
 
                     // 与 WM_TIMER 里的续期保持一致：250ms 一拍（统计窗口仍 500ms）
@@ -2617,7 +3383,8 @@ pub async fn toggle_overlay_panel(app_handle: tauri::AppHandle) -> Result<Overla
 
 #[tauri::command]
 pub async fn get_overlay_panel_status() -> Result<bool, String> {
-    Ok(OVERLAY_ACTIVE.load(Ordering::SeqCst) || crate::vertical_overlay::is_vertical_overlay_active())
+    Ok(OVERLAY_ACTIVE.load(Ordering::SeqCst)
+        || crate::vertical_overlay::is_vertical_overlay_active())
 }
 
 #[tauri::command]
@@ -2638,7 +3405,10 @@ pub async fn get_overlay_hardware_data() -> Result<OverlayHardwareData, String> 
 }
 
 #[tauri::command]
-pub async fn update_overlay_settings(app_handle: tauri::AppHandle, settings: OverlaySettings) -> Result<OverlayResult, String> {
+pub async fn update_overlay_settings(
+    app_handle: tauri::AppHandle,
+    settings: OverlaySettings,
+) -> Result<OverlayResult, String> {
     let mut settings = settings;
     // 透明度下限钳制为 1：不允许保存为 0（0 会导致背景完全透明，影响文字可读性）
     settings.opacity = settings.opacity.max(1);
@@ -2706,7 +3476,9 @@ pub async fn update_overlay_settings(app_handle: tauri::AppHandle, settings: Ove
             // 如果有活跃的 overlay，启动新样式的 overlay
             if any_active {
                 if new_is_vertical {
-                    let _ = crate::vertical_overlay::start_vertical_overlay(app_handle, Some(settings)).await;
+                    let _ =
+                        crate::vertical_overlay::start_vertical_overlay(app_handle, Some(settings))
+                            .await;
                 } else {
                     start_overlay(settings)?;
                     let _ = app_handle.emit("overlay-status-changed", ());
@@ -2721,8 +3493,13 @@ pub async fn update_overlay_settings(app_handle: tauri::AppHandle, settings: Ove
             unsafe {
                 let hwnd = OVERLAY_HANDLE.load(Ordering::SeqCst);
                 if !hwnd.is_null() {
-                    let data = CURRENT_HARDWARE_DATA.lock().unwrap().clone().unwrap_or_default();
-                    let current_settings = CURRENT_SETTINGS.lock().unwrap().clone().unwrap_or_default();
+                    let data = CURRENT_HARDWARE_DATA
+                        .lock()
+                        .unwrap()
+                        .clone()
+                        .unwrap_or_default();
+                    let current_settings =
+                        CURRENT_SETTINGS.lock().unwrap().clone().unwrap_or_default();
                     if new_style == "dynamic_island" {
                         win32::draw_overlay_content_dynamic_island(hwnd, &current_settings, &data);
                     } else {
@@ -2747,9 +3524,9 @@ pub async fn set_overlay_drag_mode(enabled: bool) -> Result<OverlayResult, Strin
 
     #[cfg(target_os = "windows")]
     unsafe {
-        use windows_sys::Win32::UI::WindowsAndMessaging::*;
         use windows_sys::Win32::Foundation::RECT;
-        
+        use windows_sys::Win32::UI::WindowsAndMessaging::*;
+
         let hwnd = OVERLAY_HANDLE.load(Ordering::SeqCst);
         if hwnd.is_null() {
             return Err("悬浮框窗口不存在".to_string());
@@ -2757,9 +3534,14 @@ pub async fn set_overlay_drag_mode(enabled: bool) -> Result<OverlayResult, Strin
 
         if !enabled {
             // 退出拖动模式时，先保存当前位置
-            let mut rect = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+            let mut rect = RECT {
+                left: 0,
+                top: 0,
+                right: 0,
+                bottom: 0,
+            };
             GetWindowRect(hwnd, &mut rect);
-            
+
             {
                 let mut settings_lock = CURRENT_SETTINGS.lock().unwrap();
                 if let Some(ref mut settings) = *settings_lock {
@@ -2782,11 +3564,16 @@ pub async fn set_overlay_drag_mode(enabled: bool) -> Result<OverlayResult, Strin
                     (None, None)
                 }
             };
-            
+
             // 获取当前位置
-            let mut rect = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+            let mut rect = RECT {
+                left: 0,
+                top: 0,
+                right: 0,
+                bottom: 0,
+            };
             GetWindowRect(hwnd, &mut rect);
-            
+
             // 如果位置发生变化，恢复到保存的位置
             if let (Some(sx), Some(sy)) = (saved_x, saved_y) {
                 if rect.left != sx || rect.top != sy {
@@ -2801,12 +3588,12 @@ pub async fn set_overlay_drag_mode(enabled: bool) -> Result<OverlayResult, Strin
                     );
                 }
             }
-            
+
             POSITION_CHANGED.store(false, Ordering::SeqCst);
         }
     }
 
-    let message = if enabled { 
+    let message = if enabled {
         "已进入拖动模式".to_string()
     } else {
         "已退出拖动模式".to_string()
@@ -2825,7 +3612,11 @@ pub async fn get_overlay_current_settings() -> Result<OverlaySettings, String> {
     let defaults = default_display_items();
     let mut merged = false;
     for default_item in &defaults {
-        if !settings.display_items.iter().any(|i| i.id == default_item.id) {
+        if !settings
+            .display_items
+            .iter()
+            .any(|i| i.id == default_item.id)
+        {
             settings.display_items.push(default_item.clone());
             merged = true;
         }
@@ -2961,4 +3752,3 @@ pub fn cleanup() {
         win32::shutdown_gdiplus();
     }
 }
-

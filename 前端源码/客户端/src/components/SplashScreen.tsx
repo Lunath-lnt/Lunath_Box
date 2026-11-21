@@ -1,20 +1,30 @@
 import { useAppStartup } from "@/contexts/app-startup-context";
 import { asset } from "@/lib/asset-path";
 import { useThemeColor } from "@/contexts/theme-color-context";
-import { Box } from "@chakra-ui/react";
+import { Box, Center, useColorModeValue } from "@chakra-ui/react";
 import { useEffect, useRef, useState } from "react";
 import { store } from "@/lib/store";
 import { useSplashWebgl } from "@/hooks/use-splash-webgl";
 
 const DEFAULT_LOGO = asset("/logo/LunathBoxW.png");
 
-export function SplashScreen() {
+interface SplashScreenProps {
+  /** 主界面与背景已一起就位（phase=ui）才开始淡出；此前保持不透明，
+   *  避免启动页提前淡出后露出空布局黑底 / 单独壁纸 / 分批蹦元素。 */
+  reveal?: boolean;
+  /** 演示站：加载期只给对应主题的 UI 底色 + 居中转圈（与 index.html 预挂载态同款），
+   *  不放 Logo / 进度条 / WebGL 霓虹线，就绪后整屏一起揭示。 */
+  plain?: boolean;
+}
+
+export function SplashScreen({ reveal = false, plain = false }: SplashScreenProps) {
   const { startupProgress } = useAppStartup();
   const { getActiveColor } = useThemeColor();
   const primaryColor = getActiveColor();
+  const plainBg = useColorModeValue("#fafafa", "#0a0a0a");
   // WebGL 霓虹线动画背景（配色跟随主题色，与 Mineradio 区分）
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  useSplashWebgl(canvasRef, primaryColor, startupProgress < 100);
+  useSplashWebgl(canvasRef, primaryColor, startupProgress < 100 && !plain);
   // 启动阶段一律不铺壁纸：背景要等初始化彻底完成后再出现（见 App.tsx 的揭示时序），
   // 这里只保留启动页自己的渐变 + WebGL 霓虹线。
   const [logoSrc, setLogoSrc] = useState<string>(() => {
@@ -40,6 +50,30 @@ export function SplashScreen() {
     })();
   }, []);
 
+  // 演示站加载态：底色 + 居中转圈，与预挂载层视觉连续，就绪前不露任何应用内容
+  if (plain) {
+    return (
+      <Box
+        w="100vw"
+        h="100vh"
+        className="lunathbox-splash lunathbox-splash-plain"
+        position="fixed"
+        top="0"
+        left="0"
+        zIndex="9999"
+        bg={plainBg}
+        opacity={reveal ? 0 : 1}
+        transition="opacity 0.4s ease-out"
+        pointerEvents={reveal ? "none" : "auto"}
+        willChange="opacity"
+      >
+        <Center h="100%">
+          <div className="lunathbox-native-spinner" />
+        </Center>
+      </Box>
+    );
+  }
+
   return (
     <Box
       w="100vw"
@@ -50,10 +84,10 @@ export function SplashScreen() {
       left="0"
       zIndex="9999"
       data-tauri-drag-region
-      opacity={startupProgress >= 100 ? 0 : 1}
+      opacity={reveal ? 0 : 1}
       transition="opacity 0.4s ease-out"
-      // 淡出过程中已经完全透明的一整屏遮罩不能继续吃掉点击（bg 阶段它还要留在页面上做交叉淡入）
-      pointerEvents={startupProgress >= 100 ? "none" : "auto"}
+      // 淡出过程中已经完全透明的一整屏遮罩不能继续吃掉点击
+      pointerEvents={reveal ? "none" : "auto"}
       willChange="opacity"
     >
       {/* 背景层：渐变斜光 + 网格线 + 呼吸（对应 Mineradio #splash::before） */}

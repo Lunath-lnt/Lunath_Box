@@ -29,10 +29,16 @@ static COLLECTED: OnceLock<Mutex<std::collections::HashMap<String, serde_json::V
 /// 会话判定失效标记：置位后 role_info 兜底不再复活登录态（须重新扫码）
 static SESSION_BROKEN: OnceLock<Mutex<bool>> = OnceLock::new();
 fn session_broken_set(v: bool) {
-    *SESSION_BROKEN.get_or_init(|| Mutex::new(false)).lock().unwrap() = v;
+    *SESSION_BROKEN
+        .get_or_init(|| Mutex::new(false))
+        .lock()
+        .unwrap() = v;
 }
 fn session_broken_get() -> bool {
-    *SESSION_BROKEN.get_or_init(|| Mutex::new(false)).lock().unwrap()
+    *SESSION_BROKEN
+        .get_or_init(|| Mutex::new(false))
+        .lock()
+        .unwrap()
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -302,15 +308,22 @@ fn handle_poll_result(app: &AppHandle, value: &str) {
     if trimmed.is_empty() || trimmed == "{}" {
         return;
     }
-    let Ok(map) = serde_json::from_str::<std::collections::HashMap<String, serde_json::Value>>(trimmed)
+    let Ok(map) =
+        serde_json::from_str::<std::collections::HashMap<String, serde_json::Value>>(trimmed)
     else {
-        log::warn!("[DfStats] poll parse failed: {}", &trimmed[..trimmed.len().min(200)]);
+        log::warn!(
+            "[DfStats] poll parse failed: {}",
+            &trimmed[..trimmed.len().min(200)]
+        );
         return;
     };
     // 诊断字段
     if let Some(ok) = map.get("__ok") {
         if ok.as_bool() != Some(true) {
-            let err = map.get("__role_error").and_then(|v| v.as_str()).unwrap_or("");
+            let err = map
+                .get("__role_error")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
             log::info!("[DfStats] GetRoleInfo not ok: {}", err);
             return;
         }
@@ -327,12 +340,26 @@ fn handle_poll_result(app: &AppHandle, value: &str) {
             log::info!("[DfStats] LOGIN DETECTED via role_info: {}", name);
             let state = DfLoginState {
                 logged_in: true,
-                openid: role.get("openid").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-                area: role.get("area").map(|v| v.to_string()).unwrap_or_else(|| "36".to_string()),
+                openid: role
+                    .get("openid")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string(),
+                area: role
+                    .get("area")
+                    .map(|v| v.to_string())
+                    .unwrap_or_else(|| "36".to_string()),
                 nickname: name.to_string(),
-                avatar: role.get("icon").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+                avatar: role
+                    .get("icon")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string(),
                 level: role.get("level").map(|v| v.to_string()).unwrap_or_default(),
-                tgp_id: role.get("tgp_id").map(|v| v.to_string()).unwrap_or_default(),
+                tgp_id: role
+                    .get("tgp_id")
+                    .map(|v| v.to_string())
+                    .unwrap_or_default(),
                 account_type: 2,
                 login_time: now_ms(),
             };
@@ -356,7 +383,10 @@ fn handle_poll_result(app: &AppHandle, value: &str) {
         if kind.starts_with("__") {
             continue;
         }
-        let _ = handle_collect(app, &serde_json::json!({ "kind": kind, "payload": payload }).to_string());
+        let _ = handle_collect(
+            app,
+            &serde_json::json!({ "kind": kind, "payload": payload }).to_string(),
+        );
     }
 }
 
@@ -371,8 +401,13 @@ fn handle_collect(app: &AppHandle, body: &str) -> Result<serde_json::Value, Stri
 
     // 所有采集数据落盘持久化（重启/切页不丢）
     if parsed.kind != "login_state" {
-        let safe = parsed.kind.replace(|c: char| !c.is_ascii_alphanumeric(), "_");
-        let _ = std::fs::write(data_dir().join(format!("data_{safe}.json")), serde_json::to_string(&parsed.payload).unwrap_or_default());
+        let safe = parsed
+            .kind
+            .replace(|c: char| !c.is_ascii_alphanumeric(), "_");
+        let _ = std::fs::write(
+            data_dir().join(format!("data_{safe}.json")),
+            serde_json::to_string(&parsed.payload).unwrap_or_default(),
+        );
     }
 
     match parsed.kind.as_str() {
@@ -397,7 +432,10 @@ fn handle_collect(app: &AppHandle, body: &str) -> Result<serde_json::Value, Stri
                 .lock()
                 .unwrap()
                 .insert(parsed.kind.clone(), parsed.payload.clone());
-            let _ = app.emit("df-stats-data", (parsed.kind.clone(), parsed.payload.clone()));
+            let _ = app.emit(
+                "df-stats-data",
+                (parsed.kind.clone(), parsed.payload.clone()),
+            );
         }
     }
     Ok(serde_json::json!({ "ok": true }))
@@ -417,14 +455,26 @@ pub fn close_df_stats_login(app: AppHandle) {
 /// 微信登录无长期凭据（uin+skey 为空）→ 不做续期校验，直接放行。
 #[tauri::command]
 pub async fn check_df_stats_login() -> Option<DfLoginState> {
-    let found = login_store().lock().unwrap().clone().or_else(load_login_state);
+    let found = login_store()
+        .lock()
+        .unwrap()
+        .clone()
+        .or_else(load_login_state);
     if let Some(s) = found {
         if s.logged_in {
             // 恢复持久化 cookie 供续期 / 采集使用
             restore_cookies_from_disk();
             let cookies = load_cookie_snapshot();
-            let has_long = !cookies.get("uin").map(|v| v.as_str()).unwrap_or("").is_empty()
-                && !cookies.get("skey").map(|v| v.as_str()).unwrap_or("").is_empty();
+            let has_long = !cookies
+                .get("uin")
+                .map(|v| v.as_str())
+                .unwrap_or("")
+                .is_empty()
+                && !cookies
+                    .get("skey")
+                    .map(|v| v.as_str())
+                    .unwrap_or("")
+                    .is_empty();
             if !has_long && !session_broken_get() {
                 // 微信登录（无 uin+skey 长期凭据）且本次未判定失效 → 直接放行
                 return Some(s);
@@ -447,7 +497,9 @@ pub async fn check_df_stats_login() -> Option<DfLoginState> {
                 }
                 _ => {
                     // 续期失败：QQ 令牌已过期/吊销 → 显式清除登录态，引导重新扫码（保留采集缓存）
-                    log::warn!("[DfStats] check login: session expired (renew failed), forcing re-login");
+                    log::warn!(
+                        "[DfStats] check login: session expired (renew failed), forcing re-login"
+                    );
                     session_broken_set(true);
                     clear_login_state();
                     return None;
@@ -464,17 +516,32 @@ pub async fn check_df_stats_login() -> Option<DfLoginState> {
     let path = data_dir().join("data_role_info.json");
     if let Ok(text) = std::fs::read_to_string(&path) {
         if let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) {
-            let name = v.get("name").and_then(|s| s.as_str()).unwrap_or("").to_string();
-            let openid = v.get("openid").and_then(|s| s.as_str()).unwrap_or("").to_string();
+            let name = v
+                .get("name")
+                .and_then(|s| s.as_str())
+                .unwrap_or("")
+                .to_string();
+            let openid = v
+                .get("openid")
+                .and_then(|s| s.as_str())
+                .unwrap_or("")
+                .to_string();
             if !openid.is_empty() {
-                let area = v.get("area").map(|s| s.to_string()).unwrap_or_else(|| "36".to_string());
+                let area = v
+                    .get("area")
+                    .map(|s| s.to_string())
+                    .unwrap_or_else(|| "36".to_string());
                 let level = v.get("level").map(|s| s.to_string()).unwrap_or_default();
                 let state = DfLoginState {
                     logged_in: true,
                     openid,
                     area,
                     nickname: name,
-                    avatar: v.get("icon").and_then(|s| s.as_str()).unwrap_or("").to_string(),
+                    avatar: v
+                        .get("icon")
+                        .and_then(|s| s.as_str())
+                        .unwrap_or("")
+                        .to_string(),
                     level,
                     tgp_id: "".to_string(),
                     account_type: 2,
@@ -498,7 +565,12 @@ pub fn logout_df_stats(app: AppHandle) {
     clear_login_state();
     collected_store().lock().unwrap().clear();
     let dir = data_dir();
-    for name in ["login_state.json", "data_role_info.json", "data_cookie_diag.json", "cookies.json"] {
+    for name in [
+        "login_state.json",
+        "data_role_info.json",
+        "data_cookie_diag.json",
+        "cookies.json",
+    ] {
         let _ = std::fs::remove_file(dir.join(name));
     }
 
@@ -546,7 +618,10 @@ pub fn get_df_stats_cached_data(kind: String) -> Option<serde_json::Value> {
     let path = data_dir().join(format!("data_{safe}.json"));
     if let Ok(text) = std::fs::read_to_string(&path) {
         if let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) {
-            collected_store().lock().unwrap().insert(kind.clone(), v.clone());
+            collected_store()
+                .lock()
+                .unwrap()
+                .insert(kind.clone(), v.clone());
             return Some(v);
         }
     }
@@ -560,9 +635,7 @@ pub fn refresh_df_stats_collect(app: AppHandle) {
     let app2 = app.clone();
     tauri::async_runtime::spawn(async move {
         // account_type 从持久化登录态读取（QQ=1 / 微信=2），缺省 1
-        let account_type = load_login_state()
-            .map(|s| s.account_type)
-            .unwrap_or(1);
+        let account_type = load_login_state().map(|s| s.account_type).unwrap_or(1);
         match df_stats_do_collect(&client, account_type).await {
             Ok(collected) => {
                 // 新采集结果写入内存 store（get_df_stats_cached_data 优先读内存，
@@ -647,12 +720,16 @@ fn wx_client() -> &'static Mutex<reqwest::Client> {
 /// 向共享 jar 注入一条 cookie（Domain 限定 .wegame.com.cn）
 fn jar_add_wegame_cookie(name: &str, value: &str) {
     let jar = df_jar();
-    let url = url::Url::parse("https://www.wegame.com.cn/").unwrap_or_else(|_| url::Url::parse("https://wegame.com.cn/").unwrap());
+    let url = url::Url::parse("https://www.wegame.com.cn/")
+        .unwrap_or_else(|_| url::Url::parse("https://wegame.com.cn/").unwrap());
     jar.add_cookie_str(
         &format!(r#"{name}={value}; Domain=.wegame.com.cn; Path=/; Secure"#),
         &url,
     );
-    log::info!("[DfStats] jar cookie: {name}={}", value.chars().take(20).collect::<String>());
+    log::info!(
+        "[DfStats] jar cookie: {name}={}",
+        value.chars().take(20).collect::<String>()
+    );
 }
 
 /// 登录换取响应中的 wegame.com.cn 域 Set-Cookie 全集（显式携带兜底）
@@ -718,11 +795,7 @@ pub async fn df_stats_qr_gen() -> Result<serde_json::Value, String> {
     let url = format!(
         "https://ssl.ptlogin2.qq.com/ptqrshow?appid={QQ_APPID}&e=2&l=M&s=3&d=72&v=4&t={ts}&daid={QQ_DAID}&pt_3rd_aid=0&u1={QQ_U1}&pt_estags=2"
     );
-    let resp = client
-        .get(&url)
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
+    let resp = client.get(&url).send().await.map_err(|e| e.to_string())?;
 
     let cookies: Vec<String> = resp
         .headers()
@@ -742,7 +815,11 @@ pub async fn df_stats_qr_gen() -> Result<serde_json::Value, String> {
     use base64::Engine;
     let qr_b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
 
-    log::info!("[DfStats] qr_gen qrsig.len={} img={}B", qrsig.len(), bytes.len());
+    log::info!(
+        "[DfStats] qr_gen qrsig.len={} img={}B",
+        qrsig.len(),
+        bytes.len()
+    );
     Ok(serde_json::json!({
         "qr_base64": qr_b64,
         "qrsig": qrsig,
@@ -874,32 +951,61 @@ pub async fn df_stats_qr_poll(
                                 let key = kv[0].trim();
                                 let val = kv[1].to_string();
                                 match key {
-                                    "p_skey" | "pskey" => if !val.is_empty() { sig = val.clone(); },
+                                    "p_skey" | "pskey" => {
+                                        if !val.is_empty() {
+                                            sig = val.clone();
+                                        }
+                                    }
                                     "p_uin" | "puin" => {
                                         let v = val.trim_start_matches('o').trim_start_matches('0');
-                                        if !v.is_empty() { uin = v.to_string(); }
+                                        if !v.is_empty() {
+                                            uin = v.to_string();
+                                        }
                                     }
                                     _ => {}
                                 }
-                                log::info!("[DfStats] jump set-cookie {key} len={} domain_has_qq={}", val.len(), hs.to_lowercase().contains("qq.com"));
+                                log::info!(
+                                    "[DfStats] jump set-cookie {key} len={} domain_has_qq={}",
+                                    val.len(),
+                                    hs.to_lowercase().contains("qq.com")
+                                );
                             }
                         }
                     }
                     // 若 jump 响应是跳转（304/302），跟随最后到 wegame 回调页
                     if r.status().is_redirection() {
-                        if let Some(loc) = r.headers().get(reqwest::header::LOCATION).and_then(|v| v.to_str().ok()) {
-                            let mut hop = if loc.starts_with("http") { loc.to_string() } else {
+                        if let Some(loc) = r
+                            .headers()
+                            .get(reqwest::header::LOCATION)
+                            .and_then(|v| v.to_str().ok())
+                        {
+                            let mut hop = if loc.starts_with("http") {
+                                loc.to_string()
+                            } else {
                                 format!("https://www.wegame.com.cn{loc}")
                             };
                             let mut step = 0;
                             while step < 6 {
-                                let hop_resp = match chase.get(&hop).header("Referer", "https://xui.ptlogin2.qq.com/").send().await {
+                                let hop_resp = match chase
+                                    .get(&hop)
+                                    .header("Referer", "https://xui.ptlogin2.qq.com/")
+                                    .send()
+                                    .await
+                                {
                                     Ok(x) => x,
                                     Err(_) => break,
                                 };
                                 if hop_resp.status().is_redirection() {
-                                    if let Some(l2) = hop_resp.headers().get(reqwest::header::LOCATION).and_then(|v| v.to_str().ok()) {
-                                        hop = if l2.starts_with("http") { l2.to_string() } else { format!("https://www.wegame.com.cn{l2}") };
+                                    if let Some(l2) = hop_resp
+                                        .headers()
+                                        .get(reqwest::header::LOCATION)
+                                        .and_then(|v| v.to_str().ok())
+                                    {
+                                        hop = if l2.starts_with("http") {
+                                            l2.to_string()
+                                        } else {
+                                            format!("https://www.wegame.com.cn{l2}")
+                                        };
                                         step += 1;
                                         continue;
                                     }
@@ -924,9 +1030,16 @@ pub async fn df_stats_qr_poll(
                 .await
             {
                 Ok(r) => r,
-                Err(e) => { log::warn!("[DfStats] chase hop failed: {e}"); break; }
+                Err(e) => {
+                    log::warn!("[DfStats] chase hop failed: {e}");
+                    break;
+                }
             };
-            log::info!("[DfStats] chase hop#{hop_idx} => status={} url={}", r.status().as_u16(), hop.chars().take(120).collect::<String>());
+            log::info!(
+                "[DfStats] chase hop#{hop_idx} => status={} url={}",
+                r.status().as_u16(),
+                hop.chars().take(120).collect::<String>()
+            );
             for h in r.headers().get_all(reqwest::header::SET_COOKIE) {
                 if let Ok(hs) = h.to_str() {
                     let basic = hs.split(';').next().unwrap_or("").trim().to_string();
@@ -936,27 +1049,52 @@ pub async fn df_stats_qr_poll(
                         let val = kv[1].to_string();
                         match key {
                             // p_skey/p_uin 是 QQ 域长期令牌（约 30 天），必须优先收集
-                            "p_skey" | "pskey" => if !val.is_empty() { sig = val.clone(); },
+                            "p_skey" | "pskey" => {
+                                if !val.is_empty() {
+                                    sig = val.clone();
+                                }
+                            }
                             "p_uin" | "puin" => {
                                 let v = val.trim_start_matches('o').trim_start_matches('0');
-                                if !v.is_empty() { uin = v.to_string(); }
+                                if !v.is_empty() {
+                                    uin = v.to_string();
+                                }
                             }
-                            "skey" | "key" => if sig.is_empty() && !val.is_empty() { sig = val.clone(); }
+                            "skey" | "key" => {
+                                if sig.is_empty() && !val.is_empty() {
+                                    sig = val.clone();
+                                }
+                            }
                             "uin" => {
                                 let v = val.trim_start_matches('o').trim_start_matches('0');
-                                if !v.is_empty() && uin.is_empty() { uin = v.to_string(); }
+                                if !v.is_empty() && uin.is_empty() {
+                                    uin = v.to_string();
+                                }
                             }
                             _ => {}
                         }
                         let dl = hs.to_lowercase();
-                        let domain = dl.split(';').find(|p| p.contains("domain=")).unwrap_or("").trim();
-                        log::info!("[DfStats] chase set-cookie {key} len={} domain={domain}", val.len());
+                        let domain = dl
+                            .split(';')
+                            .find(|p| p.contains("domain="))
+                            .unwrap_or("")
+                            .trim();
+                        log::info!(
+                            "[DfStats] chase set-cookie {key} len={} domain={domain}",
+                            val.len()
+                        );
                     }
                 }
             }
             if r.status().is_redirection() {
-                if let Some(loc) = r.headers().get(reqwest::header::LOCATION).and_then(|v| v.to_str().ok()) {
-                    hop = if loc.starts_with("http") { loc.to_string() } else {
+                if let Some(loc) = r
+                    .headers()
+                    .get(reqwest::header::LOCATION)
+                    .and_then(|v| v.to_str().ok())
+                {
+                    hop = if loc.starts_with("http") {
+                        loc.to_string()
+                    } else {
                         let base = "https://www.wegame.com.cn";
                         format!("{base}{loc}")
                     };
@@ -966,9 +1104,15 @@ pub async fn df_stats_qr_poll(
             // 到达最终页（回调页），收集完毕
             break;
         }
-        log::info!("[DfStats] qq chase done uin={} sig_len={} login_sig_present={}", uin, sig.len(), !login_sig.is_empty());
+        log::info!(
+            "[DfStats] qq chase done uin={} sig_len={} login_sig_present={}",
+            uin,
+            sig.len(),
+            !login_sig.is_empty()
+        );
         if !uin.is_empty() && !sig.is_empty() {
-            return df_stats_finish_login(app.clone(), "qq".to_string(), sig, uin, String::new()).await;
+            return df_stats_finish_login(app.clone(), "qq".to_string(), sig, uin, String::new())
+                .await;
         }
     }
     Ok(serde_json::json!({
@@ -1025,14 +1169,17 @@ pub async fn df_stats_qr_wx_poll(
     let errcode = regex_extract(&text, r"wx_errcode=(\d+)").unwrap_or_default();
     let code = regex_extract(&text, r"wx_code='([^']*)'").unwrap_or_default();
     let state = match errcode.as_str() {
-        "405" => "scanned",   // 已扫码授权，code 就绪
-        "408" => "waiting",   // 等待扫码
-        "404" => "expired",   // 二维码过期
+        "405" => "scanned", // 已扫码授权，code 就绪
+        "408" => "waiting", // 等待扫码
+        "404" => "expired", // 二维码过期
         _ => "unknown",
     };
     if errcode.is_empty() {
         // 响应不含 wx_errcode（异常页面/验证拦截）→ 按 retry 处理，避免误判过期
-        log::warn!("[DfStats] wx poll no errcode, raw: {}", text.chars().take(120).collect::<String>());
+        log::warn!(
+            "[DfStats] wx poll no errcode, raw: {}",
+            text.chars().take(120).collect::<String>()
+        );
         return Ok(serde_json::json!({
             "state": "retry",
             "errcode": "no_errcode",
@@ -1041,7 +1188,8 @@ pub async fn df_stats_qr_wx_poll(
         }));
     }
     if state == "scanned" && !code.is_empty() {
-        return df_stats_finish_login(app, "wx".to_string(), String::new(), String::new(), code).await;
+        return df_stats_finish_login(app, "wx".to_string(), String::new(), String::new(), code)
+            .await;
     }
     Ok(serde_json::json!({
         "state": state,
@@ -1059,10 +1207,10 @@ pub async fn df_stats_qr_wx_poll(
 #[tauri::command]
 pub async fn df_stats_finish_login(
     app: AppHandle,
-    method: String,       // "qq" | "wx"
-    sig: String,          // QQ:ptqrlogin 成功 url 里的 sig；微信空
-    uin: String,          // QQ:clientuin；微信空
-    code: String,         // 微信:qrconnect 返回的授权 code；QQ 空
+    method: String, // "qq" | "wx"
+    sig: String,    // QQ:ptqrlogin 成功 url 里的 sig；微信空
+    uin: String,    // QQ:clientuin；微信空
+    code: String,   // 微信:qrconnect 返回的授权 code；QQ 空
 ) -> Result<serde_json::Value, String> {
     let method_l = method.to_lowercase();
     // 微信方法必须用微信独立 client（带 qrconnect 会话 cookie）；QQ 用共享 df_client
@@ -1119,12 +1267,22 @@ pub async fn df_stats_finish_login(
     if !set_cookie_parts.is_empty() {
         let joined = set_cookie_parts.join("; ");
         set_login_cookies(joined.clone());
-        log::info!("[DfStats] login set-cookie string ready len={}", joined.len());
+        log::info!(
+            "[DfStats] login set-cookie string ready len={}",
+            joined.len()
+        );
     }
     let text = resp.text().await.map_err(|e| e.to_string())?;
-    log::info!("[DfStats] {api} resp: {}", text.chars().take(400).collect::<String>());
-    let v: serde_json::Value = serde_json::from_str(&text).unwrap_or(serde_json::json!({"raw": text}));
-    let code_v = v.pointer("/data/result").map(|x| x.as_i64().unwrap_or(-1)).unwrap_or(-1);
+    log::info!(
+        "[DfStats] {api} resp: {}",
+        text.chars().take(400).collect::<String>()
+    );
+    let v: serde_json::Value =
+        serde_json::from_str(&text).unwrap_or(serde_json::json!({"raw": text}));
+    let code_v = v
+        .pointer("/data/result")
+        .map(|x| x.as_i64().unwrap_or(-1))
+        .unwrap_or(-1);
     if code_v != 0 {
         // 该次扫码换取失败：尝试匹配微信 / 微信第三方防盗背后的真实原因
         return Ok(serde_json::json!({
@@ -1135,10 +1293,24 @@ pub async fn df_stats_finish_login(
         }));
     }
     // 换取成功：组装 Dfm API 鉴权 cookie 注入共享 jar（官方 JS 写 document.cookie）
-    let account_type = if method_l == "wx" || method_l == "wechat" { 2 } else { 1 };
-    let user_info = v.pointer("/data/user_info").cloned().unwrap_or(serde_json::Value::Null);
-    let tgpid = user_info.get("tgpid").map(|x| x.as_i64().unwrap_or(0)).unwrap_or(0);
-    let wx_third = if method_l == "wx" || method_l == "wechat" { "1" } else { "0" };
+    let account_type = if method_l == "wx" || method_l == "wechat" {
+        2
+    } else {
+        1
+    };
+    let user_info = v
+        .pointer("/data/user_info")
+        .cloned()
+        .unwrap_or(serde_json::Value::Null);
+    let tgpid = user_info
+        .get("tgpid")
+        .map(|x| x.as_i64().unwrap_or(0))
+        .unwrap_or(0);
+    let wx_third = if method_l == "wx" || method_l == "wechat" {
+        "1"
+    } else {
+        "0"
+    };
 
     // 注入 tgp_* 到共享 jar
     if tgpid > 0 {
@@ -1194,21 +1366,41 @@ pub async fn df_stats_finish_login(
     }
 
     // 用 user_info 构造登录态（头像/昵称/级别），openid 兜底用 data.openid
-    let openid = v.pointer("/data/openid").and_then(|x| x.as_str()).unwrap_or("").to_string();
-    let nickname = user_info.get("new_name")
+    let openid = v
+        .pointer("/data/openid")
+        .and_then(|x| x.as_str())
+        .unwrap_or("")
+        .to_string();
+    let nickname = user_info
+        .get("new_name")
         .or_else(|| user_info.get("nick"))
         .and_then(|x| x.as_str())
         .unwrap_or("已登录")
         .to_string();
-    let avatar = user_info.get("picurl").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let avatar = user_info
+        .get("picurl")
+        .and_then(|x| x.as_str())
+        .unwrap_or("")
+        .to_string();
     let login_state = DfLoginState {
         logged_in: true,
         area: "36".to_string(),
-        openid: if openid.is_empty() { format!("{tgpid}_10001") } else { openid },
+        openid: if openid.is_empty() {
+            format!("{tgpid}_10001")
+        } else {
+            openid
+        },
         nickname,
         avatar,
-        level: user_info.get("judge_level").map(|x| x.to_string()).unwrap_or_default(),
-        tgp_id: if tgpid > 0 { tgpid.to_string() } else { uin.clone() },
+        level: user_info
+            .get("judge_level")
+            .map(|x| x.to_string())
+            .unwrap_or_default(),
+        tgp_id: if tgpid > 0 {
+            tgpid.to_string()
+        } else {
+            uin.clone()
+        },
         account_type,
         login_time: now_ms(),
     };
@@ -1221,7 +1413,10 @@ pub async fn df_stats_finish_login(
     if let Ok(entries) = std::fs::read_dir(data_dir()) {
         for e in entries.flatten() {
             let name = e.file_name().to_string_lossy().to_string();
-            if name.starts_with("data_") && name != "data_role_info.json" && name != "data_collect_done.json" {
+            if name.starts_with("data_")
+                && name != "data_role_info.json"
+                && name != "data_collect_done.json"
+            {
                 let _ = std::fs::remove_file(e.path());
             }
         }
@@ -1238,7 +1433,10 @@ pub async fn df_stats_finish_login(
     };
     // 用 role_info 回填登录态昵称（QQ 登录 user_info 无 nick，昵称在角色数据里）
     if let Some(ri) = collect.get("role_info").cloned() {
-        let _ = std::fs::write(data_dir().join("data_role_info.json"), serde_json::to_string(&ri).unwrap_or_default());
+        let _ = std::fs::write(
+            data_dir().join("data_role_info.json"),
+            serde_json::to_string(&ri).unwrap_or_default(),
+        );
         if let Some(nm) = ri.get("name").and_then(|v| v.as_str()) {
             if !nm.is_empty() && login_state.nickname.is_empty() {
                 let mut st = login_state.clone();
@@ -1252,20 +1450,26 @@ pub async fn df_stats_finish_login(
     for (kind, val) in &collect {
         if !kind.starts_with("__") {
             let safe = kind.replace(|c: char| !c.is_ascii_alphanumeric(), "_");
-            let _ = std::fs::write(data_dir().join(format!("data_{safe}.json")), serde_json::to_string(val).unwrap_or_default());
+            let _ = std::fs::write(
+                data_dir().join(format!("data_{safe}.json")),
+                serde_json::to_string(val).unwrap_or_default(),
+            );
             let _ = app.emit("df-stats-data", (kind.clone(), val.clone()));
         }
     }
     // 确保前端能读到 role_info（若采集失败至少回显登录态）
     if !collect.contains_key("role_info") {
-        collect.insert("role_info".to_string(), serde_json::json!({
-            "openid": login_state.openid,
-            "area": 36,
-            "name": login_state.nickname,
-            "icon": login_state.avatar,
-            "level": login_state.level,
-            "tgp_id": login_state.tgp_id,
-        }));
+        collect.insert(
+            "role_info".to_string(),
+            serde_json::json!({
+                "openid": login_state.openid,
+                "area": 36,
+                "name": login_state.nickname,
+                "icon": login_state.avatar,
+                "level": login_state.level,
+                "tgp_id": login_state.tgp_id,
+            }),
+        );
     }
     Ok(serde_json::json!({
         "ok": true,
@@ -1356,24 +1560,42 @@ pub async fn df_stats_do_collect(
                 return serde_json::Value::Object(obj);
             }
         };
-        let ok1 = resp1.pointer("/result/error_code").map(|x| x.as_i64().unwrap_or(-1)).unwrap_or(-1) == 0;
+        let ok1 = resp1
+            .pointer("/result/error_code")
+            .map(|x| x.as_i64().unwrap_or(-1))
+            .unwrap_or(-1)
+            == 0;
         if !ok1 {
-            let em = resp1.pointer("/result/error_message").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            let em = resp1
+                .pointer("/result/error_message")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string();
             log::warn!("[DfStats] GetBattleList({queue}) page1 not ok: {em}");
             return resp1;
         }
         let mut first_resp = resp1.clone();
-        let items1 = resp1.get(list_key).and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        let items1 = resp1
+            .get(list_key)
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
         for it in &items1 {
-            let key = it.get("roomId").and_then(|x| x.as_str())
+            let key = it
+                .get("roomId")
+                .and_then(|x| x.as_str())
                 .or_else(|| it.get("startTime").and_then(|x| x.as_str()))
-                .unwrap_or("").to_string();
+                .unwrap_or("")
+                .to_string();
             if !key.is_empty() && seen.insert(key) {
                 all.push(it.clone());
             }
         }
         if items1.len() < 8 {
-            log::info!("[DfStats] GetBattleList({queue}) first page has {} (<8), no pagination needed", all.len());
+            log::info!(
+                "[DfStats] GetBattleList({queue}) first page has {} (<8), no pagination needed",
+                all.len()
+            );
             first_resp[list_key] = serde_json::Value::Array(all);
             return first_resp;
         }
@@ -1382,10 +1604,14 @@ pub async fn df_stats_do_collect(
         let last1 = &items1[items1.len() - 1];
         let mut candidates: Vec<(&str, serde_json::Value)> = Vec::new();
         if let Some(v) = last1.get("startTime") {
-            if !v.is_null() { candidates.push(("startTime", v.clone())); }
+            if !v.is_null() {
+                candidates.push(("startTime", v.clone()));
+            }
         }
         if let Some(v) = last1.get("roomId") {
-            if !v.is_null() { candidates.push(("roomId", v.clone())); }
+            if !v.is_null() {
+                candidates.push(("roomId", v.clone()));
+            }
         }
 
         for (field, cursor0) in candidates {
@@ -1402,28 +1628,44 @@ pub async fn df_stats_do_collect(
                     "after": cursor,
                     "filters": []
                 });
-                let resp = match call(client, api, caller, extra_cookie, "GetBattleList", data).await {
+                let resp = match call(client, api, caller, extra_cookie, "GetBattleList", data)
+                    .await
+                {
                     Ok(v) => v,
                     Err(e) => {
                         log::warn!("[DfStats] GetBattleList({queue}) page {page} ({field} cursor) failed: {e}");
                         break;
                     }
                 };
-                let ok = resp.pointer("/result/error_code").map(|x| x.as_i64().unwrap_or(-1)).unwrap_or(-1) == 0;
+                let ok = resp
+                    .pointer("/result/error_code")
+                    .map(|x| x.as_i64().unwrap_or(-1))
+                    .unwrap_or(-1)
+                    == 0;
                 if !ok {
-                    let em = resp.pointer("/result/error_message").and_then(|x| x.as_str()).unwrap_or("");
+                    let em = resp
+                        .pointer("/result/error_message")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("");
                     log::warn!("[DfStats] GetBattleList({queue}) page {page} ({field} cursor) not ok: {em}");
                     break;
                 }
-                let items = resp.get(list_key).and_then(|v| v.as_array()).cloned().unwrap_or_default();
+                let items = resp
+                    .get(list_key)
+                    .and_then(|v| v.as_array())
+                    .cloned()
+                    .unwrap_or_default();
                 if items.is_empty() {
                     break; // 该策略翻到底了
                 }
                 let mut added = 0usize;
                 for it in &items {
-                    let key = it.get("roomId").and_then(|x| x.as_str())
+                    let key = it
+                        .get("roomId")
+                        .and_then(|x| x.as_str())
                         .or_else(|| it.get("startTime").and_then(|x| x.as_str()))
-                        .unwrap_or("").to_string();
+                        .unwrap_or("")
+                        .to_string();
                     if !key.is_empty() && seen.insert(key) {
                         all.push(it.clone());
                         added += 1;
@@ -1442,7 +1684,10 @@ pub async fn df_stats_do_collect(
                 }
             }
             if new_in_strategy > 0 {
-                log::info!("[DfStats] GetBattleList({queue}) cursor strategy '{field}' worked, total={}", all.len());
+                log::info!(
+                    "[DfStats] GetBattleList({queue}) cursor strategy '{field}' worked, total={}",
+                    all.len()
+                );
                 break;
             }
             log::warn!("[DfStats] GetBattleList({queue}) cursor strategy '{field}' made no progress, trying next");
@@ -1456,7 +1701,16 @@ pub async fn df_stats_do_collect(
     let mut out = std::collections::HashMap::new();
     let cookie_str = get_login_cookies();
     // 显式带 wegame 域 cookie（响应 Set-Cookie + jar 双保险），加浏览器头避开 tqos 702
-    let role = match call(client, api, caller, &cookie_str, "GetRoleInfo", serde_json::json!({"from_src":"df_web","account_type":account_type,"area":36})).await {
+    let role = match call(
+        client,
+        api,
+        caller,
+        &cookie_str,
+        "GetRoleInfo",
+        serde_json::json!({"from_src":"df_web","account_type":account_type,"area":36}),
+    )
+    .await
+    {
         Ok(r) => r,
         Err(e) => {
             log::warn!("[DfStats] GetRoleInfo call failed: {e}");
@@ -1464,25 +1718,67 @@ pub async fn df_stats_do_collect(
             return Ok(out);
         }
     };
-    log::info!("[DfStats] GetRoleInfo resp: {}", role.to_string().chars().take(400).collect::<String>());
-    let role_ok = role.pointer("/result/error_code").map(|x| x.as_i64().unwrap_or(-1)).unwrap_or(-1) == 0;
+    log::info!(
+        "[DfStats] GetRoleInfo resp: {}",
+        role.to_string().chars().take(400).collect::<String>()
+    );
+    let role_ok = role
+        .pointer("/result/error_code")
+        .map(|x| x.as_i64().unwrap_or(-1))
+        .unwrap_or(-1)
+        == 0;
     out.insert("role_info_raw".to_string(), role.clone());
     if !role_ok {
-        let err_msg = role.pointer("/result/error_message").and_then(|x| x.as_str()).unwrap_or("role failed").to_string();
+        let err_msg = role
+            .pointer("/result/error_message")
+            .and_then(|x| x.as_str())
+            .unwrap_or("role failed")
+            .to_string();
         log::warn!("[DfStats] GetRoleInfo not ok: {err_msg}");
         out.insert("__role_error".to_string(), err_msg.into());
         return Ok(out);
     }
-    let openid = role.pointer("/role_info/openid").and_then(|x| x.as_str()).unwrap_or("").to_string();
-    let info = role.pointer("/role_info").cloned().unwrap_or(serde_json::Value::Null);
+    let openid = role
+        .pointer("/role_info/openid")
+        .and_then(|x| x.as_str())
+        .unwrap_or("")
+        .to_string();
+    let info = role
+        .pointer("/role_info")
+        .cloned()
+        .unwrap_or(serde_json::Value::Null);
     out.insert("role_info".to_string(), info.clone());
 
     let mut tasks = Vec::new();
     tasks.push(("battle_report_sol", "GetBattleReport", serde_json::json!({"from_src":"df_web","openid":openid,"area":36,"account_type":account_type,"queue":"sol","sid":"0"})));
     tasks.push(("battle_report_tdm", "GetBattleReport", serde_json::json!({"from_src":"df_web","openid":openid,"area":36,"account_type":account_type,"queue":"tdm","sid":"0"})));
     // 对局列表：官方单次上限 8 条，需 after 游标翻页拉满
-    out.insert("battle_list".to_string(), fetch_battle_list_paged(client, api, caller, &cookie_str, &openid, account_type, "sol").await);
-    out.insert("battle_list_tdm".to_string(), fetch_battle_list_paged(client, api, caller, &cookie_str, &openid, account_type, "tdm").await);
+    out.insert(
+        "battle_list".to_string(),
+        fetch_battle_list_paged(
+            client,
+            api,
+            caller,
+            &cookie_str,
+            &openid,
+            account_type,
+            "sol",
+        )
+        .await,
+    );
+    out.insert(
+        "battle_list_tdm".to_string(),
+        fetch_battle_list_paged(
+            client,
+            api,
+            caller,
+            &cookie_str,
+            &openid,
+            account_type,
+            "tdm",
+        )
+        .await,
+    );
     tasks.push(("collectibles", "GetCollectibles", serde_json::json!({"from_src":"df_web","openid":openid,"area":36,"account_type":account_type})));
     tasks.push(("daily_stats", "GetDailyStats", serde_json::json!({"from_src":"df_web","openid":openid,"area":36,"account_type":account_type})));
     // 赛季列表 + 干员/地图/皮肤字典（S1-S11 筛选用）
@@ -1494,25 +1790,41 @@ pub async fn df_stats_do_collect(
     for (kind, method, data) in tasks {
         match call(client, api, caller, &cookie_str, method, data).await {
             Ok(v) => {
-                let ok = v.pointer("/result/error_code").map(|x| x.as_i64().unwrap_or(-1)).unwrap_or(-1) == 0;
+                let ok = v
+                    .pointer("/result/error_code")
+                    .map(|x| x.as_i64().unwrap_or(-1))
+                    .unwrap_or(-1)
+                    == 0;
                 if !ok {
-                    let em = v.pointer("/result/error_message").and_then(|x| x.as_str()).unwrap_or("").to_string();
+                    let em = v
+                        .pointer("/result/error_message")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("")
+                        .to_string();
                     log::warn!("[DfStats] {kind} not ok: {em}");
                 }
                 out.insert(kind.to_string(), v);
             }
-            Err(e) => { log::warn!("[DfStats] {kind} failed: {e}"); }
+            Err(e) => {
+                log::warn!("[DfStats] {kind} failed: {e}");
+            }
         }
     }
     // 落盘
     for (kind, v) in &out {
         let safe = kind.replace(|c: char| !c.is_ascii_alphanumeric(), "_");
         if !kind.starts_with("__") {
-            let _ = std::fs::write(data_dir().join(format!("data_{safe}.json")), serde_json::to_string(v).unwrap_or_default());
+            let _ = std::fs::write(
+                data_dir().join(format!("data_{safe}.json")),
+                serde_json::to_string(v).unwrap_or_default(),
+            );
         }
     }
     // role_info 落盘（前端直接读）
-    let _ = std::fs::write(data_dir().join("data_role_info.json"), serde_json::to_string(&info).unwrap_or_default());
+    let _ = std::fs::write(
+        data_dir().join("data_role_info.json"),
+        serde_json::to_string(&info).unwrap_or_default(),
+    );
     Ok(out)
 }
 
@@ -1537,20 +1849,39 @@ async fn fetch_season_list(client: &reqwest::Client) -> serde_json::Value {
     match resp {
         Ok(r) => match r.json::<serde_json::Value>().await {
             Ok(v) => {
-                let ok = v.pointer("/result/error_code").map(|x| x.as_i64().unwrap_or(-1)).unwrap_or(-1) == 0;
-                let items = v.pointer("/items").cloned().unwrap_or(serde_json::Value::Null);
-                log::info!("[DfStats] seasons ok={ok} count={}", items.as_array().map(|a| a.len()).unwrap_or(0));
+                let ok = v
+                    .pointer("/result/error_code")
+                    .map(|x| x.as_i64().unwrap_or(-1))
+                    .unwrap_or(-1)
+                    == 0;
+                let items = v
+                    .pointer("/items")
+                    .cloned()
+                    .unwrap_or(serde_json::Value::Null);
+                log::info!(
+                    "[DfStats] seasons ok={ok} count={}",
+                    items.as_array().map(|a| a.len()).unwrap_or(0)
+                );
                 serde_json::json!({ "ok": ok, "seasons": items })
             }
-            Err(e) => { log::warn!("[DfStats] seasons parse failed: {e}"); serde_json::json!({ "ok": false, "seasons": [] }) }
+            Err(e) => {
+                log::warn!("[DfStats] seasons parse failed: {e}");
+                serde_json::json!({ "ok": false, "seasons": [] })
+            }
         },
-        Err(e) => { log::warn!("[DfStats] seasons fetch failed: {e}"); serde_json::json!({ "ok": false, "seasons": [] }) }
+        Err(e) => {
+            log::warn!("[DfStats] seasons fetch failed: {e}");
+            serde_json::json!({ "ok": false, "seasons": [] })
+        }
     }
 }
 
 /// 按赛季拉取战报（sid：""=总览，1~11=对应赛季），返回 season.stats
 #[tauri::command]
-pub async fn df_stats_battle_report_season(sid: String, queue: String) -> Result<serde_json::Value, String> {
+pub async fn df_stats_battle_report_season(
+    sid: String,
+    queue: String,
+) -> Result<serde_json::Value, String> {
     let client = df_client().lock().unwrap().clone();
     // 先尝试用持久化凭据续期短期会话（tgp_ticket）；失败则视为登录态过期
     let renewed = try_renew_session(&client).await.unwrap_or(false);
@@ -1565,7 +1896,10 @@ pub async fn df_stats_battle_report_season(sid: String, queue: String) -> Result
         }));
     }
     let account_type = load_login_state().map(|s| s.account_type).unwrap_or(1);
-    let openid = load_login_state().map(|s| s.openid).filter(|o| !o.is_empty()).unwrap_or_default();
+    let openid = load_login_state()
+        .map(|s| s.openid)
+        .filter(|o| !o.is_empty())
+        .unwrap_or_default();
     let cookie_str = get_login_cookies();
     let caller = "wegame.pallas.web.DfmBattle";
     let api = "https://www.wegame.com.cn/api/v1/wegame.pallas.dfm.DfmBattle";
@@ -1590,11 +1924,22 @@ pub async fn df_stats_battle_report_season(sid: String, queue: String) -> Result
     let resp = rb.json(&data).send().await.map_err(|e| e.to_string())?;
     let v: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
     // 提取 season.stats（统一给前端）
-    let stats = v.pointer("/season/stats").cloned().unwrap_or(serde_json::Value::Null);
-    let season = v.pointer("/season").cloned().unwrap_or(serde_json::Value::Null);
-    log::info!("[DfStats] battle_report season sid={sid} queue={queue} stats={}", stats.is_object());
+    let stats = v
+        .pointer("/season/stats")
+        .cloned()
+        .unwrap_or(serde_json::Value::Null);
+    let season = v
+        .pointer("/season")
+        .cloned()
+        .unwrap_or(serde_json::Value::Null);
+    log::info!(
+        "[DfStats] battle_report season sid={sid} queue={queue} stats={}",
+        stats.is_object()
+    );
     let ok = stats.is_object();
-    Ok(serde_json::json!({ "ok": ok, "session_valid": true, "stats": stats, "season": season, "raw": v }))
+    Ok(
+        serde_json::json!({ "ok": ok, "session_valid": true, "stats": stats, "season": season, "raw": v }),
+    )
 }
 
 /// 拉取干员 + 地图 + 皮肤字典（彩虹 CDN + ams），返回可并入 out 的 map
@@ -1605,10 +1950,19 @@ async fn fetch_rainbow_dicts(
     const MAP_URL: &str = "https://jsonschema.qpic.cn/f17859b917badfa9a083ad92c9eca90b/558596903da9c0e12df38eee20dcfc36/map";
     const SKIN_URL: &str = "https://comm.ams.game.qq.com/ide/?instanceid=661959&sIdeFlow=xXpyy2&method=dfm/object.list&param=%7B%22primary%22%3A%22assets%22%7D";
     let mut out = std::collections::HashMap::new();
-    async fn get_json(client: &reqwest::Client, url: &str, post: bool) -> Result<serde_json::Value, String> {
+    async fn get_json(
+        client: &reqwest::Client,
+        url: &str,
+        post: bool,
+    ) -> Result<serde_json::Value, String> {
         let ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36";
         let resp = if post {
-            client.post(url).header("User-Agent", ua).body("{}").send().await
+            client
+                .post(url)
+                .header("User-Agent", ua)
+                .body("{}")
+                .send()
+                .await
         } else {
             client.get(url).header("User-Agent", ua).send().await
         };
@@ -1618,15 +1972,24 @@ async fn fetch_rainbow_dicts(
             .map_err(|e| e.to_string())
     }
     match get_json(client, AGENT_URL, false).await {
-        Ok(v) => { out.insert("agents".to_string(), v.clone()); log::info!("[DfStats] agents dict loaded"); }
+        Ok(v) => {
+            out.insert("agents".to_string(), v.clone());
+            log::info!("[DfStats] agents dict loaded");
+        }
         Err(e) => log::warn!("[DfStats] agents dict failed: {e}"),
     }
     match get_json(client, MAP_URL, false).await {
-        Ok(v) => { out.insert("maps".to_string(), v.clone()); log::info!("[DfStats] maps dict loaded"); }
+        Ok(v) => {
+            out.insert("maps".to_string(), v.clone());
+            log::info!("[DfStats] maps dict loaded");
+        }
         Err(e) => log::warn!("[DfStats] maps dict failed: {e}"),
     }
     match get_json(client, SKIN_URL, true).await {
-        Ok(v) => { out.insert("skins".to_string(), v.clone()); log::info!("[DfStats] skins dict loaded"); }
+        Ok(v) => {
+            out.insert("skins".to_string(), v.clone());
+            log::info!("[DfStats] skins dict loaded");
+        }
         Err(e) => log::warn!("[DfStats] skins dict failed: {e}"),
     }
     out
@@ -1681,16 +2044,26 @@ pub async fn df_stats_battle_detail(
     }
     let resp = rb.json(&data).send().await.map_err(|e| e.to_string())?;
     let v: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
-    let ok = v.pointer("/result/error_code").map(|x| x.as_i64().unwrap_or(-1)).unwrap_or(-1) == 0;
+    let ok = v
+        .pointer("/result/error_code")
+        .map(|x| x.as_i64().unwrap_or(-1))
+        .unwrap_or(-1)
+        == 0;
     // 诊断：落盘原始对局详情（含真实玩家字段 killCnt/killPlayer 语义），前端点击对局行后读取
     if ok {
-        let _ = std::fs::write(data_dir().join("data_battle_detail_diag.json"), serde_json::to_string_pretty(&v).unwrap_or_default());
+        let _ = std::fs::write(
+            data_dir().join("data_battle_detail_diag.json"),
+            serde_json::to_string_pretty(&v).unwrap_or_default(),
+        );
         log::info!("[DfStats] battle_detail diag saved");
     }
     // 合并战场上所有玩家（sol/tdm/brick），供前端对局详情展示
     let mut all: Vec<serde_json::Value> = Vec::new();
     for key in ["sol_players", "tdm_players", "brick_players"] {
-        if let Some(arr) = v.pointer(&format!("/battle_detail/{key}")).and_then(|x| x.as_array()) {
+        if let Some(arr) = v
+            .pointer(&format!("/battle_detail/{key}"))
+            .and_then(|x| x.as_array())
+        {
             all.extend(arr.iter().cloned());
         }
     }
@@ -1759,7 +2132,10 @@ pub async fn df_stats_map_stats(sid: String, queue: String) -> Result<serde_json
         }));
     }
     let account_type = load_login_state().map(|s| s.account_type).unwrap_or(1);
-    let openid = load_login_state().map(|s| s.openid).filter(|o| !o.is_empty()).unwrap_or_default();
+    let openid = load_login_state()
+        .map(|s| s.openid)
+        .filter(|o| !o.is_empty())
+        .unwrap_or_default();
     let cookie_str = get_login_cookies();
     let caller = "wegame.pallas.web.DfmBattle";
     let api = "https://www.wegame.com.cn/api/v1/wegame.pallas.dfm.DfmBattle";
@@ -1793,9 +2169,19 @@ pub async fn df_stats_map_stats(sid: String, queue: String) -> Result<serde_json
     }
     let resp = rb.json(&data).send().await.map_err(|e| e.to_string())?;
     let v: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
-    let ok = v.pointer("/result/error_code").map(|x| x.as_i64().unwrap_or(-1)).unwrap_or(-1) == 0;
-    let maps = v.pointer("/maps").cloned().unwrap_or(serde_json::Value::Null);
-    log::info!("[DfStats] map_stats sid={sid} queue={queue} ok={ok} maps={}", maps.as_array().map(|a| a.len()).unwrap_or(0));
+    let ok = v
+        .pointer("/result/error_code")
+        .map(|x| x.as_i64().unwrap_or(-1))
+        .unwrap_or(-1)
+        == 0;
+    let maps = v
+        .pointer("/maps")
+        .cloned()
+        .unwrap_or(serde_json::Value::Null);
+    log::info!(
+        "[DfStats] map_stats sid={sid} queue={queue} ok={ok} maps={}",
+        maps.as_array().map(|a| a.len()).unwrap_or(0)
+    );
     Ok(serde_json::json!({ "ok": ok, "session_valid": true, "maps": maps, "raw": v }))
 }
 
@@ -1847,8 +2233,12 @@ async fn try_renew_session(client: &reqwest::Client) -> Result<bool, String> {
         }
     }
     let text = resp.text().await.map_err(|e| e.to_string())?;
-    let v: serde_json::Value = serde_json::from_str(&text).unwrap_or(serde_json::json!({"raw": text}));
-    let code_v = v.pointer("/data/result").map(|x| x.as_i64().unwrap_or(-1)).unwrap_or(-1);
+    let v: serde_json::Value =
+        serde_json::from_str(&text).unwrap_or(serde_json::json!({"raw": text}));
+    let code_v = v
+        .pointer("/data/result")
+        .map(|x| x.as_i64().unwrap_or(-1))
+        .unwrap_or(-1);
     if code_v == 0 {
         // 续期成功：更新会话 cookie 到磁盘
         let joined = new_cookies

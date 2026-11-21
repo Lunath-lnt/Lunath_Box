@@ -86,8 +86,8 @@ fn aes_cbc_encrypt_pkcs7(input: &[u8], key: &[u8; 16], iv: &[u8; 16]) -> Vec<u8>
 /// 裸 RSA 加密 (无填充): m = bytes(secret), c = m^e mod n, 输出 128 字节 hex
 /// 对应 node-forge 的 encrypt(str, 'NONE') 行为
 fn weapi_rsa_encrypt(secret_reversed: &[u8]) -> String {
-    let n = BigUint::parse_bytes(NETEASE_WEAPI_MODULUS.as_bytes(), 16)
-        .expect("invalid weapi modulus");
+    let n =
+        BigUint::parse_bytes(NETEASE_WEAPI_MODULUS.as_bytes(), 16).expect("invalid weapi modulus");
     let e = BigUint::from(NETEASE_WEAPI_E);
     let m = BigUint::from_bytes_be(secret_reversed);
     let c = m.modpow(&e, &n);
@@ -121,7 +121,10 @@ pub fn encrypt_weapi_payload(payload_text: &str) -> (String, String) {
     let inner_b64 = base64::engine::general_purpose::STANDARD.encode(&inner);
     let params_bytes = aes_cbc_encrypt_pkcs7(
         inner_b64.as_bytes(),
-        secret_key.as_bytes().try_into().expect("16-byte secret key"),
+        secret_key
+            .as_bytes()
+            .try_into()
+            .expect("16-byte secret key"),
         NETEASE_WEAPI_IV,
     );
     let params = base64::engine::general_purpose::STANDARD.encode(&params_bytes);

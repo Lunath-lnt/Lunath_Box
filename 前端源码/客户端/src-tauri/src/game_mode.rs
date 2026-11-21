@@ -201,16 +201,42 @@ fn apply_config(app: &tauri::AppHandle, config: GameModeConfig) {
 
 const CORE_SYSTEM_PROCESSES: &[&str] = &[
     // 内核与系统服务（Pavise PresetWhitelist 同款）
-    "system", "secure system", "registry", "memory compression",
-    "smss", "csrss", "wininit", "winlogon", "services", "lsass", "svchost",
-    "dwm", "fontdrvhost", "audiodg", "wudfhost", "wmiprvse",
+    "system",
+    "secure system",
+    "registry",
+    "memory compression",
+    "smss",
+    "csrss",
+    "wininit",
+    "winlogon",
+    "services",
+    "lsass",
+    "svchost",
+    "dwm",
+    "fontdrvhost",
+    "audiodg",
+    "wudfhost",
+    "wmiprvse",
     // 外壳与系统 UI：被压会直接导致桌面/任务栏/输入法卡顿
-    "explorer", "ctfmon", "textinputhost", "sihost", "taskhostw",
-    "conhost", "dllhost", "runtimebroker", "applicationframehost",
-    "shellexperiencehost", "startmenuexperiencehost", "searchhost",
-    "lockapp", "logonui", "securityhealthsystray",
+    "explorer",
+    "ctfmon",
+    "textinputhost",
+    "sihost",
+    "taskhostw",
+    "conhost",
+    "dllhost",
+    "runtimebroker",
+    "applicationframehost",
+    "shellexperiencehost",
+    "startmenuexperiencehost",
+    "searchhost",
+    "lockapp",
+    "logonui",
+    "securityhealthsystray",
     // 虚拟化（WSL / Hyper-V）
-    "vmmem", "vmmemwsl", "wslservice",
+    "vmmem",
+    "vmmemwsl",
+    "wslservice",
 ];
 
 /// 性能监控/叠加层：自身被压制会导致监控采样变慢、OSD 卡顿，永不压制
@@ -219,9 +245,11 @@ const PERF_MONITOR_PROCESSES: &[&str] = &["msiafterburner", "rtss"];
 /// 录屏/直播软件（OBS 等）：被压制会导致录制卡顿、丢帧、直播流不稳，永不压制
 const RECORDING_PROCESSES: &[&str] = &[
     // OBS Studio
-    "obs64", "obs32",
+    "obs64",
+    "obs32",
     // Bandicam / Bandicut
-    "bdcam", "bdcut",
+    "bdcam",
+    "bdcut",
     // Fraps
     "fraps",
     // Dxtory
@@ -231,7 +259,8 @@ const RECORDING_PROCESSES: &[&str] = &[
     // Medal
     "medal",
     // Camtasia
-    "camtasia", "camtasiastudio",
+    "camtasia",
+    "camtasiastudio",
 ];
 
 /// 录屏/直播软件兜底关键词（前缀/包含匹配，覆盖多进程家族与第三方 OBS 构建）
@@ -239,63 +268,168 @@ const RECORDING_KEYWORDS: &[&str] = &[
     // OBS 内置浏览器等子进程
     "obs-browser",
     // Xbox Game Bar / GameDVR（GameBar*.exe、AppBar.exe 等多进程）
-    "gamebar", "appbar",
+    "gamebar",
+    "appbar",
     // 其他主流录屏/直播
-    "bandicam", "bandicut", "fraps", "dxtory", "sharex", "camtasia",
-    "mirillis", "shadowplay", "streamlabs", "screencast", "screenrec", "medal",
+    "bandicam",
+    "bandicut",
+    "fraps",
+    "dxtory",
+    "sharex",
+    "camtasia",
+    "mirillis",
+    "shadowplay",
+    "streamlabs",
+    "screencast",
+    "screenrec",
+    "medal",
     // 直播伴侣 / Bilibili 直播姬 / 斗鱼虎牙等直播工具
-    "livepartner", "livehime", "douyu", "huya", "直播",
+    "livepartner",
+    "livehime",
+    "douyu",
+    "huya",
+    "直播",
 ];
 
 const INPUT_AUDIO_KEYWORDS: &[&str] = &[
-    "keyboard", "mouse", "hotkey", "keymap", "macro", "autohotkey", "hid", "input", "ime",
-    "pinyin", "qqpy", "sogou", "sgtool", "wetype", "iflyime", "wubi", "audio", "sound", "voice",
-    "headset", "nahimic", "realtek", "rtkaud", "creative", "logi", "lghub", "lcore", "razer",
-    "synapse", "icue", "corsair", "steelseries", "armoury", "wooting", "keychron", "dareu",
-    "rapoo", "bloody", "a4tech", "vgn", "langtu", "gamepp",
+    "keyboard",
+    "mouse",
+    "hotkey",
+    "keymap",
+    "macro",
+    "autohotkey",
+    "hid",
+    "input",
+    "ime",
+    "pinyin",
+    "qqpy",
+    "sogou",
+    "sgtool",
+    "wetype",
+    "iflyime",
+    "wubi",
+    "audio",
+    "sound",
+    "voice",
+    "headset",
+    "nahimic",
+    "realtek",
+    "rtkaud",
+    "creative",
+    "logi",
+    "lghub",
+    "lcore",
+    "razer",
+    "synapse",
+    "icue",
+    "corsair",
+    "steelseries",
+    "armoury",
+    "wooting",
+    "keychron",
+    "dareu",
+    "rapoo",
+    "bloody",
+    "a4tech",
+    "vgn",
+    "langtu",
+    "gamepp",
 ];
 
 const PLATFORM_SHELL_KEYWORDS: &[&str] = &[
-    "steam", "epic", "wegame", "battle.net", "blizzard", "agent", "galaxy", "ubisoft",
-    "uplay", "leagueclient", "riotclient", "eadesktop", "origin", "xbox", "gamebar",
+    "steam",
+    "epic",
+    "wegame",
+    "battle.net",
+    "blizzard",
+    "agent",
+    "galaxy",
+    "ubisoft",
+    "uplay",
+    "leagueclient",
+    "riotclient",
+    "eadesktop",
+    "origin",
+    "xbox",
+    "gamebar",
 ];
 
 /// 网游加速器（Pavise NetAcceleratorCatalog 同款）：被压制会直接恶化游戏延迟，永不压制
 const ACCELERATOR_PROCESSES: &[&str] = &[
-    "uu", "uu_ball", "xunyou", "leigod", "leigod_launcher", "leishensdk", "qiyou",
-    "biubiu", "bbservice", "dolphinq", "wtfast",
+    "uu",
+    "uu_ball",
+    "xunyou",
+    "leigod",
+    "leigod_launcher",
+    "leishensdk",
+    "qiyou",
+    "biubiu",
+    "bbservice",
+    "dolphinq",
+    "wtfast",
 ];
 
 const ACCELERATOR_KEYWORDS: &[&str] = &[
-    "accelerat", "booster", "加速器", "xunyou", "leigod", "leishen", "qiyou", "biubiu",
-    "dolphinq", "wtfast", "exitlag", "noping", "mudfish",
+    "accelerat",
+    "booster",
+    "加速器",
+    "xunyou",
+    "leigod",
+    "leishen",
+    "qiyou",
+    "biubiu",
+    "dolphinq",
+    "wtfast",
+    "exitlag",
+    "noping",
+    "mudfish",
 ];
 
 /// 笔记本厂商控制台/整机管家：负责风扇曲线、性能/功耗模式、灯效与驱动管理。
 /// 被压制（EcoQoS+小核）会导致风扇失控、性能模式切换失效 → 热节流降频，永不压制。
 const OEM_CONSOLE_KEYWORDS: &[&str] = &[
     // 联想 / 拯救者（Vantage、Legion Zone、联想电脑管家）
-    "lenovo", "vantage", "legion",
+    "lenovo",
+    "vantage",
+    "legion",
     // 惠普 / 暗影精灵（OMEN Gaming Hub、HP Support Assistant）
-    "omen", "hpsupport",
+    "omen",
+    "hpsupport",
     // 戴尔 / 外星人（Alienware Command Center、Dell Optimizer、MyDell）
-    "alienware", "awcc", "delloptimizer", "mydell",
+    "alienware",
+    "awcc",
+    "delloptimizer",
+    "mydell",
     // 华硕 / ROG（Armoury Crate、MyASUS、奥创中心）
-    "asus", "armoury", "ghelper",
+    "asus",
+    "armoury",
+    "ghelper",
     // 微星（MSI Center / Dragon Center / Creator Center）
-    "msicenter", "msi center", "dragoncenter", "creatorcenter",
+    "msicenter",
+    "msi center",
+    "dragoncenter",
+    "creatorcenter",
     // 宏碁（PredatorSense、NitroSense、Acer Care Center）
-    "acer", "predator", "nitrosense",
+    "acer",
+    "predator",
+    "nitrosense",
     // 机械革命 / 神舟 / 炫龙 / 雷神等 Clevo 系（Control Center）
-    "mechrevo", "controlcenter", "machenike", "thunderobot",
+    "mechrevo",
+    "controlcenter",
+    "machenike",
+    "thunderobot",
     // 七彩虹（iGame Center）
     "igamecenter",
     // 技嘉 / AORUS（Gigabyte Control Center、AORUS Engine）
-    "gigabyte", "aorus",
+    "gigabyte",
+    "aorus",
     // 华为 / 荣耀（电脑管家、荣耀智慧互联）
-    "huawei", "honor", "magicbook",
+    "huawei",
+    "honor",
+    "magicbook",
     // 小米 / Redmi（小米笔记本管家等）
-    "xiaomi", "redmi",
+    "xiaomi",
+    "redmi",
     // 三星（Samsung Settings / Update）
     "samsung",
 ];
@@ -315,7 +449,10 @@ fn process_matches(process_name: &str, entry: &str) -> bool {
 
 /// 剥离 ".exe" 后缀（sysinfo 在 Windows 上返回的进程名带后缀）
 fn strip_exe_suffix(name: &str) -> &str {
-    match name.strip_suffix(".exe").or_else(|| name.strip_suffix(".EXE")) {
+    match name
+        .strip_suffix(".exe")
+        .or_else(|| name.strip_suffix(".EXE"))
+    {
         Some(s) => s,
         None => name,
     }
@@ -522,10 +659,8 @@ fn release_pid(pid: u32) {
 fn release_all() {
     let mut core = CORE.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(map) = core.as_mut() {
-        let entries: Vec<(u32, ProcessSnapshot)> = map
-            .drain()
-            .map(|(pid, e)| (pid, e.snapshot))
-            .collect();
+        let entries: Vec<(u32, ProcessSnapshot)> =
+            map.drain().map(|(pid, e)| (pid, e.snapshot)).collect();
         for (pid, snapshot) in entries {
             restore_level(pid, &snapshot);
         }
@@ -562,14 +697,12 @@ fn sweep_loop(app: tauri::AppHandle, generation: u64) {
         // 生效档位：游戏运行且未手动覆盖且设置了自动档时用自动档，否则用用户手动选择。
         // 手动覆盖（MANUAL_OVERRIDE）仅对当前游戏会话生效，游戏退出后自动清除。
         let manual_override = MANUAL_OVERRIDE.load(Ordering::Relaxed);
-        let effective = if game_running
-            && !manual_override
-            && config.auto_preset != GameModePreset::Default
-        {
-            config.auto_preset
-        } else {
-            config.preset
-        };
+        let effective =
+            if game_running && !manual_override && config.auto_preset != GameModePreset::Default {
+                config.auto_preset
+            } else {
+                config.preset
+            };
         let active = effective != GameModePreset::Default;
 
         {
@@ -590,7 +723,11 @@ fn sweep_loop(app: tauri::AppHandle, generation: u64) {
         }
 
         if !active {
-            if !CORE.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_none_or(|m| m.is_empty())
+            if !CORE
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .as_ref()
+                .is_none_or(|m| m.is_empty())
             {
                 release_all();
             }
@@ -635,9 +772,14 @@ fn sweep_loop(app: tauri::AppHandle, generation: u64) {
                     continue;
                 }
             }
-            if is_anticheat(&name) || is_core_system(&name) || is_input_audio(&name)
-                || is_platform_shell(&name) || is_perf_monitor(&name) || is_net_accelerator(&name)
-                || is_oem_console(&name) || is_recording_software(&name)
+            if is_anticheat(&name)
+                || is_core_system(&name)
+                || is_input_audio(&name)
+                || is_platform_shell(&name)
+                || is_perf_monitor(&name)
+                || is_net_accelerator(&name)
+                || is_oem_console(&name)
+                || is_recording_software(&name)
             {
                 continue;
             }
@@ -659,8 +801,7 @@ fn sweep_loop(app: tauri::AppHandle, generation: u64) {
                 continue;
             }
             // 常规档：只压明显占资源的
-            if effective == GameModePreset::Regular && process.cpu_usage() < REGULAR_CPU_THRESHOLD
-            {
+            if effective == GameModePreset::Regular && process.cpu_usage() < REGULAR_CPU_THRESHOLD {
                 continue;
             }
             should_suppress.insert(pid);
@@ -691,7 +832,11 @@ fn sweep_loop(app: tauri::AppHandle, generation: u64) {
         // 释放本期不再需要压制的进程
         let core_map = CORE.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(map) = core_map.as_ref() {
-            let to_release: Vec<u32> = map.keys().copied().filter(|p| !should_suppress.contains(p)).collect();
+            let to_release: Vec<u32> = map
+                .keys()
+                .copied()
+                .filter(|p| !should_suppress.contains(p))
+                .collect();
             drop(core_map);
             for pid in to_release {
                 release_pid(pid);
@@ -712,7 +857,8 @@ pub async fn init(app: tauri::AppHandle) -> Result<(), String> {
     let gen = GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
     let app_clone = app.clone();
     thread::spawn(move || {
-        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| sweep_loop(app_clone, gen)));
+        let _ =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| sweep_loop(app_clone, gen)));
     });
     Ok(())
 }
@@ -730,10 +876,7 @@ pub async fn game_mode_get_config(_app: tauri::AppHandle) -> Result<GameModeConf
 }
 
 #[tauri::command]
-pub async fn game_mode_set_preset(
-    app: tauri::AppHandle,
-    preset: String,
-) -> Result<(), String> {
+pub async fn game_mode_set_preset(app: tauri::AppHandle, preset: String) -> Result<(), String> {
     let mut config = get_config();
     let new = GameModePreset::from_str(&preset);
     config.preset = new;

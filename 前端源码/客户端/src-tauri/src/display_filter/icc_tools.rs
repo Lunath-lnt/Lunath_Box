@@ -72,7 +72,10 @@ pub(crate) fn get_tool_path(tool_name: &str) -> Result<PathBuf, String> {
         // Try from exe directory
         std::env::current_exe()
             .ok()
-            .and_then(|p| p.parent().map(|p| p.join("resources/binaries/icc-tools").join(tool_name)))
+            .and_then(|p| {
+                p.parent()
+                    .map(|p| p.join("resources/binaries/icc-tools").join(tool_name))
+            })
             .unwrap_or_else(|| PathBuf::from("resources/binaries/icc-tools").join(tool_name)),
     ];
 
@@ -84,7 +87,9 @@ pub(crate) fn get_tool_path(tool_name: &str) -> Result<PathBuf, String> {
 
     // Fallback: try Tauri resource dir via env
     if let Ok(resource_dir) = std::env::var("RESOURCE_DIR") {
-        let path = PathBuf::from(resource_dir).join("binaries/icc-tools").join(tool_name);
+        let path = PathBuf::from(resource_dir)
+            .join("binaries/icc-tools")
+            .join(tool_name);
         if path.exists() {
             return Ok(path);
         }
@@ -98,7 +103,10 @@ pub(crate) fn get_tool_path(tool_name: &str) -> Result<PathBuf, String> {
         }
     }
 
-    Err(format!("找不到工具程序: {} (搜索路径: {:?})", tool_name, possible_paths))
+    Err(format!(
+        "找不到工具程序: {} (搜索路径: {:?})",
+        tool_name, possible_paths
+    ))
 }
 
 /// Get the path to a builtin ICC preset file.
@@ -112,12 +120,18 @@ pub(crate) fn get_builtin_icc_path(preset_filename: &str) -> Result<PathBuf, Str
     // If not found and name starts with "LunathBox_", try without the prefix
     if let Some(stripped) = preset_filename.strip_prefix("LunathBox_") {
         if let Some(path) = try_find_icc_file(stripped) {
-            log::info!("get_builtin_icc_path: found '{}' (without LunathBox_ prefix)", stripped);
+            log::info!(
+                "get_builtin_icc_path: found '{}' (without LunathBox_ prefix)",
+                stripped
+            );
             return Ok(path);
         }
     }
 
-    Err(format!("找不到内置 ICC 预设文件: {} (也尝试过不带 LunathBox_ 前缀)", preset_filename))
+    Err(format!(
+        "找不到内置 ICC 预设文件: {} (也尝试过不带 LunathBox_ 前缀)",
+        preset_filename
+    ))
 }
 
 fn try_find_icc_file(filename: &str) -> Option<PathBuf> {
@@ -143,7 +157,9 @@ fn try_find_icc_file(filename: &str) -> Option<PathBuf> {
 
     // Also check RESOURCE_DIR env var
     if let Ok(resource_dir) = std::env::var("RESOURCE_DIR") {
-        let path = PathBuf::from(&resource_dir).join("icc-presets").join(filename);
+        let path = PathBuf::from(&resource_dir)
+            .join("icc-presets")
+            .join(filename);
         if path.exists() {
             return Some(path);
         }
@@ -156,7 +172,12 @@ fn try_find_icc_file(filename: &str) -> Option<PathBuf> {
 /// Uses std::process::Command (CreateProcessW) — NOT PowerShell.
 pub(crate) fn apply_icc_via_xcalib(icc_path: &Path, display_index: usize) -> Result<(), String> {
     let tool = get_tool_path("xcalib.exe")?;
-    log::info!("apply_icc_via_xcalib[{}]: {} {}", display_index, tool.display(), icc_path.display());
+    log::info!(
+        "apply_icc_via_xcalib[{}]: {} {}",
+        display_index,
+        tool.display(),
+        icc_path.display()
+    );
 
     let mut cmd = Command::new(&tool);
     cmd.arg("-screen").arg(display_index.to_string());
@@ -171,14 +192,27 @@ pub(crate) fn apply_icc_via_xcalib(icc_path: &Path, display_index: usize) -> Res
 
     // 协调层（DisplayOps::apply_icc）会在调用本函数前置位 restore_pending；
     // 这里只做物理落屏，不参与待恢复标记管理（避免后端递归）。
-    let output = cmd.output()
+    let output = cmd
+        .output()
         .map_err(|e| format!("xcalib 调用失败: {}", e))?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         let stdout = String::from_utf8_lossy(&output.stdout);
-        log::error!("xcalib 失败: stdout={}, stderr={}, code={:?}", stdout, stderr, output.status.code());
-        return Err(format!("xcalib 应用 ICC 失败: {}", if stderr.is_empty() { stdout.to_string() } else { stderr.to_string() }));
+        log::error!(
+            "xcalib 失败: stdout={}, stderr={}, code={:?}",
+            stdout,
+            stderr,
+            output.status.code()
+        );
+        return Err(format!(
+            "xcalib 应用 ICC 失败: {}",
+            if stderr.is_empty() {
+                stdout.to_string()
+            } else {
+                stderr.to_string()
+            }
+        ));
     }
 
     log::info!("xcalib 应用成功: {}", icc_path.display());
@@ -187,7 +221,7 @@ pub(crate) fn apply_icc_via_xcalib(icc_path: &Path, display_index: usize) -> Res
 
 /// Get the temp ICC path for custom filter.
 pub(crate) fn get_temp_icc_path(display_index: usize, label: &str) -> PathBuf {
-// 测试重定向：同 battery_guard::data_dir，测试进程写不了用户配置目录。
+    // 测试重定向：同 battery_guard::data_dir，测试进程写不了用户配置目录。
     #[cfg(test)]
     let config_dir = std::env::temp_dir().join("lunathbox_test_data");
     #[cfg(not(test))]
@@ -195,7 +229,10 @@ pub(crate) fn get_temp_icc_path(display_index: usize, label: &str) -> PathBuf {
     let temp_dir = config_dir.join("LunathBox").join("temp");
     let _ = fs::create_dir_all(&temp_dir);
     let sequence = TEMP_ICC_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    temp_dir.join(format!("{}_display_{}_{}.icc", label, display_index, sequence))
+    temp_dir.join(format!(
+        "{}_display_{}_{}.icc",
+        label, display_index, sequence
+    ))
 }
 
 // ─── HDR detection ───
@@ -205,23 +242,38 @@ pub(crate) fn is_hdr_enabled() -> bool {
     use winreg::enums::*;
     use winreg::RegKey;
 
-    if let Ok(video_settings) = RegKey::predef(HKEY_CURRENT_USER)
-        .open_subkey_with_flags(r"Software\Microsoft\Windows\CurrentVersion\VideoSettings", KEY_READ)
-    {
+    if let Ok(video_settings) = RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(
+        r"Software\Microsoft\Windows\CurrentVersion\VideoSettings",
+        KEY_READ,
+    ) {
         for name_result in video_settings.enum_values() {
-            let (name, value) = match name_result { Ok(v) => v, Err(_) => continue };
+            let (name, value) = match name_result {
+                Ok(v) => v,
+                Err(_) => continue,
+            };
             if name.starts_with("EnableHdrForMonitor")
-                && value.vtype == winreg::enums::REG_DWORD && value.bytes.len() >= 4 {
-                    let val = u32::from_le_bytes([value.bytes[0], value.bytes[1], value.bytes[2], value.bytes[3]]);
-                    if val == 1 { return true; }
+                && value.vtype == winreg::enums::REG_DWORD
+                && value.bytes.len() >= 4
+            {
+                let val = u32::from_le_bytes([
+                    value.bytes[0],
+                    value.bytes[1],
+                    value.bytes[2],
+                    value.bytes[3],
+                ]);
+                if val == 1 {
+                    return true;
                 }
+            }
         }
     }
     false
 }
 
 #[cfg(not(target_os = "windows"))]
-pub(crate) fn is_hdr_enabled() -> bool { false }
+pub(crate) fn is_hdr_enabled() -> bool {
+    false
+}
 
 // ====================== ICC 工具层自检 ======================
 
@@ -260,7 +312,11 @@ mod icc_tools_tests {
         let dir = get_writable_binaries_dir().expect("应能创建本地应用数据回退目录");
         assert!(dir.is_dir(), "回退目录应已创建: {:?}", dir);
         assert!(
-            dir.ends_with(PathBuf::from("LunathBox").join("resources").join("binaries")),
+            dir.ends_with(
+                PathBuf::from("LunathBox")
+                    .join("resources")
+                    .join("binaries")
+            ),
             "回退目录约定为 LunathBox/resources/binaries: {:?}",
             dir
         );
@@ -270,8 +326,10 @@ mod icc_tools_tests {
     /// 可写探测：可写目录返回 true 且探针文件清理干净；不存在的目录返回 false
     #[test]
     fn test_writable_reports_true_and_cleans_probe() {
-        let dir = std::env::temp_dir()
-            .join(format!("lunathbox_icc_writable_test_{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!(
+            "lunathbox_icc_writable_test_{}",
+            uuid::Uuid::new_v4()
+        ));
         fs::create_dir_all(&dir).expect("创建临时目录");
         assert!(test_writable(&dir), "可写目录应探测为 true");
         let leftover: Vec<_> = fs::read_dir(&dir)
@@ -287,13 +345,18 @@ mod icc_tools_tests {
     /// 找不到工具/预设时必须报错并带上文件名（不许静默给出错误路径）
     #[test]
     fn missing_tool_and_preset_report_error_with_filename() {
-        let err =
-            get_tool_path("__lunath_no_such_tool__.exe").expect_err("不存在的工具应报错");
-        assert!(err.contains("__lunath_no_such_tool__.exe"), "错误应带上文件名: {err}");
+        let err = get_tool_path("__lunath_no_such_tool__.exe").expect_err("不存在的工具应报错");
+        assert!(
+            err.contains("__lunath_no_such_tool__.exe"),
+            "错误应带上文件名: {err}"
+        );
 
-        let err = get_builtin_icc_path("__lunath_no_such_preset__.icc")
-            .expect_err("不存在的预设应报错");
-        assert!(err.contains("__lunath_no_such_preset__.icc"), "错误应带上文件名: {err}");
+        let err =
+            get_builtin_icc_path("__lunath_no_such_preset__.icc").expect_err("不存在的预设应报错");
+        assert!(
+            err.contains("__lunath_no_such_preset__.icc"),
+            "错误应带上文件名: {err}"
+        );
     }
 
     /// 临时 ICC 路径：文件名带标签、屏幕序号与递增序号，且目录已创建
@@ -306,8 +369,16 @@ mod icc_tools_tests {
             "临时目录应已创建: {:?}",
             a
         );
-        let an = a.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string();
-        let bn = b.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string();
+        let an = a
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default()
+            .to_string();
+        let bn = b
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default()
+            .to_string();
         assert!(
             an.starts_with("warm_display_2_") && an.ends_with(".icc"),
             "文件名应带标签与屏幕序号: {an}"
@@ -323,4 +394,3 @@ mod icc_tools_tests {
         assert_eq!(first, second, "同一环境下连续检测应稳定");
     }
 }
-

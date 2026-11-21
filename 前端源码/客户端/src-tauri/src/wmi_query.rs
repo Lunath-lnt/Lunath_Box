@@ -2,12 +2,11 @@
 // 基于 wmi crate（底层即 windows crate 的 COM 调用）
 
 use std::collections::HashMap;
-use wmi::{COMLibrary, WMIConnection};
 pub use wmi::Variant;
+use wmi::{COMLibrary, WMIConnection};
 
 fn create_connection() -> Result<WMIConnection, String> {
-    let com_con =
-        COMLibrary::new().map_err(|e| format!("COM初始化失败: {}", e))?;
+    let com_con = COMLibrary::new().map_err(|e| format!("COM初始化失败: {}", e))?;
     WMIConnection::new(com_con).map_err(|e| format!("WMI连接失败: {}", e))
 }
 
@@ -34,7 +33,11 @@ pub fn v_str(v: &Variant) -> Option<String> {
     match v {
         Variant::String(s) => {
             let s = s.trim();
-            if s.is_empty() { None } else { Some(s.to_string()) }
+            if s.is_empty() {
+                None
+            } else {
+                Some(s.to_string())
+            }
         }
         Variant::UI1(n) => Some(n.to_string()),
         Variant::UI2(n) => Some(n.to_string()),

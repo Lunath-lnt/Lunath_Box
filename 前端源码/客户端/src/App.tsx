@@ -105,6 +105,7 @@ const KeyboardTestPage = lazy(() => import("./pages/KeyboardTestPage"));
 const EyeRestPage = lazy(() => import("./pages/EyeRestPage"));
 import { AccelIslandBridge } from "./components/ui/accel-island-bridge";
 import { IS_DEMO_BUILD } from "./lib/build-flags";
+import { withTimeout } from "./lib/async-timeout";
 
 /** 启动完成后展示一次开屏广告弹窗（ads 为空时不显示任何内容） */
 function StartupAdHost() {
@@ -122,20 +123,39 @@ function App() {
   // 第二帧骤减会直接违反 React 规则白屏。
   const [downloaderMode, setDownloaderMode] = useState<boolean | null>(null);
   useEffect(() => {
-    invoke<boolean>("is_downloader_mode")
-      .then((v) => setDownloaderMode(Boolean(v)))
-      .catch(() => setDownloaderMode(false));
+    let active = true;
+    withTimeout(invoke<boolean>("is_downloader_mode"), 2000, "is_downloader_mode")
+      .then((v) => { if (active) setDownloaderMode(Boolean(v)); })
+      .catch((error) => {
+        console.error("Failed to detect downloader mode; using full UI:", error);
+        if (active) setDownloaderMode(false);
+      });
+    return () => { active = false; };
   }, []);
 
-  // 启动揭示时序：startup(只有启动页，背景与主界面都不挂载)
-  //   → bg(初始化彻底完成，先把背景铺出来)
-  //   → ui(背景就位，再进入主界面)
+  // 启动揭示时序（v13.0.2 重做）：startup 与 bg 阶段屏幕上只有启动页
+  // （演示站为底色+转圈），壁纸虽在 bg 阶段挂载解码但视觉隐藏；
+  // 背景就位进入 ui 后，壁纸与顶栏/页面一起揭示，启动页同时淡出——
+  // 不再出现「空布局黑底 → 壁纸单独露出 → 元素分批蹦」的三段式跳变。
   const [phase, setPhase] = useState<"startup" | "bg" | "ui">("startup");
   useEffect(() => {
     if (isStartupComplete) setPhase((p) => (p === "startup" ? "bg" : p));
     else setPhase("startup");
   }, [isStartupComplete]);
   const enterUi = useCallback(() => setPhase((p) => (p === "bg" ? "ui" : p)), []);
+  // 启动页淡出（0.4s）结束后再卸载，避免淡出中途被抽掉闪一帧
+  const [splashGone, setSplashGone] = useState(false);
+  useEffect(() => {
+    if (phase !== "ui") return;
+    const t = setTimeout(() => setSplashGone(true), 450);
+    return () => clearTimeout(t);
+  }, [phase]);
+  // bg 阶段预取首屏页面 chunk：ui 揭示时页面已缓存，元素与壁纸同帧出现
+  useEffect(() => {
+    if (phase !== "bg") return;
+    void import("./pages/HomePage");
+    void import("./pages/ToolsPage");
+  }, [phase]);
   // 常驻挂载的首页/工具页：离开 10 分钟后卸载，避免长期驻留导致内存只增不减
   const [homeMounted, setHomeMounted] = useState(true);
   const [toolsMounted, setToolsMounted] = useState(true);
@@ -258,9 +278,9 @@ function App() {
   return (
     <MusicProvider>
       <>
-        {/* 启动页留到 ui 阶段再卸载：bg 阶段它正好用自带的 0.4s 淡出与新铺出的背景交叉淡入，
-            不会出现"啪"地跳一下。主界面依旧只在完全启动成功后挂载。 */}
-        {phase !== "ui" && <SplashScreen />}
+        {/* 启动页留到 ui 淡出结束后再卸载：ui 阶段壁纸与主界面已一起就位，
+            启动页 0.4s 淡出是与完整场景交叉淡入，不会露出半成品画面。 */}
+        {!splashGone && <SplashScreen reveal={phase === "ui"} plain={IS_DEMO_BUILD} />}
         {phase === "ui" && <StartupAdHost />}
         {IS_DEMO_BUILD && (
           <Box

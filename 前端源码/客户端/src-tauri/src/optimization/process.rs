@@ -4,7 +4,10 @@ use super::*;
 
 pub(crate) fn get_powershell_path() -> String {
     if let Ok(sysroot) = env::var("SystemRoot") {
-        let ps_path = format!(r"{}\System32\WindowsPowerShell\v1.0\powershell.exe", sysroot);
+        let ps_path = format!(
+            r"{}\System32\WindowsPowerShell\v1.0\powershell.exe",
+            sysroot
+        );
         if Path::new(&ps_path).exists() {
             return ps_path;
         }
@@ -178,13 +181,17 @@ pub(crate) fn enable_se_debug_privilege() {
     unsafe {
         use windows_sys::Win32::Foundation::{CloseHandle, LUID};
         use windows_sys::Win32::Security::{
-            AdjustTokenPrivileges, LookupPrivilegeValueW, LUID_AND_ATTRIBUTES, SE_PRIVILEGE_ENABLED,
-            TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES, TOKEN_QUERY,
+            AdjustTokenPrivileges, LookupPrivilegeValueW, LUID_AND_ATTRIBUTES,
+            SE_PRIVILEGE_ENABLED, TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES, TOKEN_QUERY,
         };
         use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 
         let mut token: HANDLE = std::ptr::null_mut();
-        if OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &mut token) == 0
+        if OpenProcessToken(
+            GetCurrentProcess(),
+            TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY,
+            &mut token,
+        ) == 0
         {
             return;
         }
@@ -201,14 +208,7 @@ pub(crate) fn enable_se_debug_privilege() {
                     Attributes: SE_PRIVILEGE_ENABLED,
                 }],
             };
-            AdjustTokenPrivileges(
-                token,
-                0,
-                &tp,
-                0,
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-            );
+            AdjustTokenPrivileges(token, 0, &tp, 0, std::ptr::null_mut(), std::ptr::null_mut());
         }
         CloseHandle(token);
     }
@@ -529,9 +529,15 @@ pub(crate) fn run_bcdedit_admin(args: &str) -> Result<String, String> {
         "Start-Process bcdedit -ArgumentList '{}' -Verb RunAs -Wait -WindowStyle Hidden",
         args
     );
-    
+
     let result = Command::new("powershell")
-        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &ps_script])
+        .args([
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            &ps_script,
+        ])
         .creation_flags(CREATE_NO_WINDOW)
         .output();
 
@@ -584,7 +590,11 @@ mod tests {
         let mut seen = PROTECTED_SYSTEM_PROCESSES.to_vec();
         seen.sort();
         seen.dedup();
-        assert_eq!(seen.len(), PROTECTED_SYSTEM_PROCESSES.len(), "保护名单不应有重复项");
+        assert_eq!(
+            seen.len(),
+            PROTECTED_SYSTEM_PROCESSES.len(),
+            "保护名单不应有重复项"
+        );
     }
 
     #[test]
@@ -593,7 +603,10 @@ mod tests {
             "system", "registry", "csrss", "wininit", "winlogon", "lsass", "dwm", "explorer",
             "svchost", "conhost",
         ] {
-            assert!(PROTECTED_SYSTEM_PROCESSES.contains(&name), "缺少关键系统进程: {name}");
+            assert!(
+                PROTECTED_SYSTEM_PROCESSES.contains(&name),
+                "缺少关键系统进程: {name}"
+            );
         }
     }
 
@@ -634,4 +647,3 @@ mod tests {
         assert!(!set_process_gpu_priority(GHOST_PID, 2));
     }
 }
-

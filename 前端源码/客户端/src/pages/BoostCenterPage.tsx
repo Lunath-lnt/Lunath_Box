@@ -3,7 +3,7 @@
  * 后端只做只读采集与可还原的编排；结束进程一类的动作一律不在这里做。
  */
 import {
-  Badge, Box, Button, HStack, Heading, Input, Select, Spinner, Switch, Tab, TabList,
+  Badge, Box, Button, HStack, Heading, Input, Spinner, Switch, Tab, TabList,
   TabPanel, TabPanels, Table, Tabs, Tbody, Td, Text, Th, Thead, Tr, VStack,
   useColorModeValue, useToast,
 } from "@chakra-ui/react";
@@ -12,6 +12,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Gauge, RefreshCw, Rocket, ShieldCheck, Zap } from "lucide-react";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
+import { CustomSelect } from "@/components/special/custom-select";
 import { useNavigate } from "react-router-dom";
 import { useAdaptiveTextColor } from "@/hooks/use-adaptive-text-color";
 import { useNavPosition } from "@/components/ui/main-layout";
@@ -258,11 +259,17 @@ export default function BoostCenterPage() {
                     <HStack spacing={2}>
                       <Input size="sm" placeholder={t("boostCenter.sessionName")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
                       <Input size="sm" placeholder={t("boostCenter.gameName")} value={form.game} onChange={(e) => setForm({ ...form, game: e.target.value })} />
-                      <Select size="sm" maxW="150px" value={form.stage} onChange={(e) => setForm({ ...form, stage: e.target.value as (typeof STAGES)[number] })}>
-                        <option value="before">{t("boostCenter.stageBefore")}</option>
-                        <option value="during">{t("boostCenter.stageDuring")}</option>
-                        <option value="after">{t("boostCenter.stageAfter")}</option>
-                      </Select>
+                      <CustomSelect
+                        width="150px"
+                        value={form.stage}
+                        onChange={(value) => setForm({ ...form, stage: value as (typeof STAGES)[number] })}
+                        options={[
+                          { value: "before", label: t("boostCenter.stageBefore") },
+                          { value: "during", label: t("boostCenter.stageDuring") },
+                          { value: "after", label: t("boostCenter.stageAfter") },
+                        ]}
+                        aria-label={t("boostCenter.stage")}
+                      />
                     </HStack>
                     <HStack spacing={2}>
                       <Button size="sm" colorScheme="teal" onClick={startCapture} isLoading={busy} isDisabled={!!capture}>{t("boostCenter.startCapture")}</Button>

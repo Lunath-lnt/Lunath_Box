@@ -21,7 +21,13 @@ pub struct OcrOutcome {
 /// 识别一张前端传来的截图（data URL）里指定的矩形区域。
 /// 坐标是截图的物理像素坐标，与取色器一致。
 #[tauri::command]
-pub async fn ocr_recognize(data_url: String, x: i32, y: i32, w: i32, h: i32) -> Result<OcrOutcome, String> {
+pub async fn ocr_recognize(
+    data_url: String,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+) -> Result<OcrOutcome, String> {
     tauri::async_runtime::spawn_blocking(move || ocr_blocking(&data_url, x, y, w, h))
         .await
         .map_err(|e| format!("OCR 线程异常: {e}"))?
@@ -65,8 +71,8 @@ fn now_ms() -> u128 {
 
 #[cfg(windows)]
 fn run_ocr_ps(image_path: &str) -> Result<OcrOutcome, String> {
-    use std::process::{Command, Stdio};
     use std::os::windows::process::CommandExt;
+    use std::process::{Command, Stdio};
 
     // 结果由 PowerShell 侧用 UTF-8 亲手写进结果文件，绕开控制台代码页的坑：
     // PS 5.1 重定向 stdout 的编码随宿主变（GBK/UTF-16），靠读回stdout必然踩雷。
@@ -106,8 +112,15 @@ Write-Result ('__LANG__'+$lang+"`n__TEXT__`n"+$r.Text)
         out_path = "",
     );
 
-    let out_path = crate::app_paths::safe_temp_dir().join(format!("lunathbox_ocr_out_{}.txt", now_ms()));
-    let script = script.replace("{out_path}", &out_path.to_string_lossy().replace('\\', "\\\\").replace('\'', "''"));
+    let out_path =
+        crate::app_paths::safe_temp_dir().join(format!("lunathbox_ocr_out_{}.txt", now_ms()));
+    let script = script.replace(
+        "{out_path}",
+        &out_path
+            .to_string_lossy()
+            .replace('\\', "\\\\")
+            .replace('\'', "''"),
+    );
 
     let encoded = {
         use base64::engine::general_purpose::STANDARD;
@@ -117,7 +130,14 @@ Write-Result ('__LANG__'+$lang+"`n__TEXT__`n"+$r.Text)
     };
 
     let mut child = Command::new("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", &encoded])
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-EncodedCommand",
+            &encoded,
+        ])
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .creation_flags(0x08000000) // CREATE_NO_WINDOW
@@ -150,7 +170,10 @@ fn parse_ocr_output(text: &str, ok: bool) -> Result<OcrOutcome, String> {
         return Err("本机没有可用的 OCR 引擎：请在系统设置 → 时间和语言 → 语言里安装中文或英文的「文本识别」可选功能后重试".into());
     }
     if let Some(rest) = text.strip_prefix("__ERR__") {
-        return Err(format!("OCR 调用失败: {}", rest.lines().next().unwrap_or("")));
+        return Err(format!(
+            "OCR 调用失败: {}",
+            rest.lines().next().unwrap_or("")
+        ));
     }
     let mut lang = String::new();
     let mut body: Option<String> = None;

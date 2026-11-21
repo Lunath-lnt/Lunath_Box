@@ -244,7 +244,11 @@ unsafe fn send_vk(vk: u16, keyup: bool) {
             },
         },
     };
-    let _ = SendInput(1, &input as *const INPUT, std::mem::size_of::<INPUT>() as i32);
+    let _ = SendInput(
+        1,
+        &input as *const INPUT,
+        std::mem::size_of::<INPUT>() as i32,
+    );
 }
 
 /// 注入一个 UTF-16 码元（KEYEVENTF_UNICODE 路径，中文等非 ASCII 也走这条）
@@ -265,13 +269,21 @@ unsafe fn send_unicode_unit(unit: u16, keyup: bool) {
             },
         },
     };
-    let _ = SendInput(1, &input as *const INPUT, std::mem::size_of::<INPUT>() as i32);
+    let _ = SendInput(
+        1,
+        &input as *const INPUT,
+        std::mem::size_of::<INPUT>() as i32,
+    );
 }
 
 /// 按 "Ctrl+Shift+A" 形式按下并抬起一整组键
 #[cfg(windows)]
 fn press_combo(combo: &str) -> Result<(), String> {
-    let parts: Vec<&str> = combo.split('+').map(|s| s.trim()).filter(|s| !s.is_empty()).collect();
+    let parts: Vec<&str> = combo
+        .split('+')
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .collect();
     if parts.is_empty() {
         return Err("按键为空".into());
     }
@@ -463,10 +475,7 @@ fn match_template(
 }
 
 #[cfg(windows)]
-fn find_image_once(
-    template_path: &str,
-    region: &[i32],
-) -> Result<Option<(i32, i32, f64)>, String> {
+fn find_image_once(template_path: &str, region: &[i32]) -> Result<Option<(i32, i32, f64)>, String> {
     let img = image::open(template_path).map_err(|e| format!("模板图读取失败: {e}"))?;
     let tpl_gray = img.to_luma8();
     let (tw, th) = (tpl_gray.width() as usize, tpl_gray.height() as usize);
@@ -481,7 +490,11 @@ fn find_image_once(
 
 /// 在屏幕（或指定区域）里找颜色，返回首个命中的屏幕坐标
 #[cfg(windows)]
-fn find_color_once(color: &str, tolerance: i32, region: &[i32]) -> Result<Option<(i32, i32)>, String> {
+fn find_color_once(
+    color: &str,
+    tolerance: i32,
+    region: &[i32],
+) -> Result<Option<(i32, i32)>, String> {
     use windows_sys::Win32::Foundation::RECT;
     use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN};
 
@@ -539,7 +552,11 @@ fn sleep_ms(ms: u64) {
     std::thread::sleep(Duration::from_millis(capped));
 }
 
-fn exec_step(app: &tauri::AppHandle, st: &MacroStep, status: &mut MacroRunStatus) -> Result<(), String> {
+fn exec_step(
+    app: &tauri::AppHandle,
+    st: &MacroStep,
+    status: &mut MacroRunStatus,
+) -> Result<(), String> {
     // waitImage / waitColor 只等不点，其它按步骤自己的 clickAfter 决定
     let want_click = st.click_after && st.kind != "waitImage" && st.kind != "waitColor";
     match st.kind.as_str() {
@@ -582,9 +599,17 @@ fn exec_step(app: &tauri::AppHandle, st: &MacroStep, status: &mut MacroRunStatus
             Ok(())
         }
         "findImage" | "waitImage" => {
-            let timeout = if st.timeout_ms == 0 { DEFAULT_FIND_TIMEOUT_MS } else { st.timeout_ms.min(MAX_DELAY_MS) };
+            let timeout = if st.timeout_ms == 0 {
+                DEFAULT_FIND_TIMEOUT_MS
+            } else {
+                st.timeout_ms.min(MAX_DELAY_MS)
+            };
             let started = now_ms();
-            let threshold = if st.threshold <= 0.0 { 0.9 } else { st.threshold };
+            let threshold = if st.threshold <= 0.0 {
+                0.9
+            } else {
+                st.threshold
+            };
             loop {
                 if STOP.load(Ordering::SeqCst) {
                     return Ok(());
@@ -606,13 +631,21 @@ fn exec_step(app: &tauri::AppHandle, st: &MacroStep, status: &mut MacroRunStatus
                     }
                 }
                 if now_ms() - started >= timeout as i64 {
-                    return Err(format!("识图超时：{} 秒内没找到 {}", timeout / 1000, st.image));
+                    return Err(format!(
+                        "识图超时：{} 秒内没找到 {}",
+                        timeout / 1000,
+                        st.image
+                    ));
                 }
                 sleep_ms(FIND_POLL_MS);
             }
         }
         "findColor" | "waitColor" => {
-            let timeout = if st.timeout_ms == 0 { DEFAULT_FIND_TIMEOUT_MS } else { st.timeout_ms.min(MAX_DELAY_MS) };
+            let timeout = if st.timeout_ms == 0 {
+                DEFAULT_FIND_TIMEOUT_MS
+            } else {
+                st.timeout_ms.min(MAX_DELAY_MS)
+            };
             let started = now_ms();
             loop {
                 if STOP.load(Ordering::SeqCst) {
@@ -632,7 +665,11 @@ fn exec_step(app: &tauri::AppHandle, st: &MacroStep, status: &mut MacroRunStatus
                     }
                 }
                 if now_ms() - started >= timeout as i64 {
-                    return Err(format!("找色超时：{} 秒内没找到 {}", timeout / 1000, st.color));
+                    return Err(format!(
+                        "找色超时：{} 秒内没找到 {}",
+                        timeout / 1000,
+                        st.color
+                    ));
                 }
                 sleep_ms(FIND_POLL_MS);
             }
@@ -824,7 +861,13 @@ pub fn macro_stop() -> Result<(), String> {
 
 /// 截取屏幕一块并存成 PNG，作为识图模板。返回保存路径。
 #[tauri::command]
-pub fn macro_capture_template(x: i32, y: i32, w: i32, h: i32, name: String) -> Result<String, String> {
+pub fn macro_capture_template(
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    name: String,
+) -> Result<String, String> {
     if w <= 0 || h <= 0 {
         return Err("框选区域太小".into());
     }
@@ -834,7 +877,11 @@ pub fn macro_capture_template(x: i32, y: i32, w: i32, h: i32, name: String) -> R
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_' || (*c as u32) > 127)
         .collect();
-    let stem = if stem.is_empty() { format!("tpl_{}", now_ms()) } else { stem };
+    let stem = if stem.is_empty() {
+        format!("tpl_{}", now_ms())
+    } else {
+        stem
+    };
     let save_path = data_dir().join("templates").join(format!("{stem}.png"));
     #[cfg(windows)]
     {
@@ -846,7 +893,8 @@ pub fn macro_capture_template(x: i32, y: i32, w: i32, h: i32, name: String) -> R
             bottom: y + h,
         };
         let (rgba, cw, ch) = crate::screen_pick::grab_rect_rgba(&rc)?;
-        let buf = image::RgbaImage::from_raw(cw, ch, rgba).ok_or_else(|| "截取缓冲尺寸不匹配".to_string())?;
+        let buf = image::RgbaImage::from_raw(cw, ch, rgba)
+            .ok_or_else(|| "截取缓冲尺寸不匹配".to_string())?;
         let path = save_path;
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|e| format!("创建目录失败: {e}"))?;
@@ -1027,7 +1075,8 @@ pub fn macro_decode(code: String) -> Result<Macro, String> {
         .decode(raw.as_bytes())
         .map_err(|_| "分享码格式不对".to_string())?;
     let text = String::from_utf8(bytes).map_err(|_| "分享码内容不是文本".to_string())?;
-    let mut m: Macro = serde_json::from_str(&text).map_err(|e| format!("分享码内容解析失败: {e}"))?;
+    let mut m: Macro =
+        serde_json::from_str(&text).map_err(|e| format!("分享码内容解析失败: {e}"))?;
     // 导入的宏一律换新 id，避免覆盖本机同 id 的宏
     m.id = uuid::Uuid::new_v4().to_string();
     m.updated_at = now_ms();
@@ -1054,7 +1103,8 @@ pub fn macro_export_file(macros: Vec<Macro>, path: String) -> Result<String, Str
 /// 从文件导入，返回导入的宏（id 一律换新，不覆盖本机）
 #[tauri::command]
 pub fn macro_import_file(path: String) -> Result<Vec<Macro>, String> {
-    let text = std::fs::read_to_string(PathBuf::from(path.trim())).map_err(|e| format!("读取失败: {e}"))?;
+    let text = std::fs::read_to_string(PathBuf::from(path.trim()))
+        .map_err(|e| format!("读取失败: {e}"))?;
     let mut list: Vec<Macro> = serde_json::from_str(&text).map_err(|e| format!("解析失败: {e}"))?;
     let now = now_ms();
     for m in list.iter_mut() {
@@ -1090,12 +1140,29 @@ const TAIL_TRIM_MS: i64 = 700;
 #[derive(Clone, Copy)]
 enum RawEv {
     /// btn: 0 左 1 右 2 中
-    Down { btn: u8, x: i32, y: i32 },
-    Up { btn: u8, x: i32, y: i32 },
-    Wheel { delta: i32 },
-    Move { x: i32, y: i32 },
-    KeyDown { vk: u16 },
-    KeyUp { vk: u16 },
+    Down {
+        btn: u8,
+        x: i32,
+        y: i32,
+    },
+    Up {
+        btn: u8,
+        x: i32,
+        y: i32,
+    },
+    Wheel {
+        delta: i32,
+    },
+    Move {
+        x: i32,
+        y: i32,
+    },
+    KeyDown {
+        vk: u16,
+    },
+    KeyUp {
+        vk: u16,
+    },
 }
 
 #[cfg(windows)]
@@ -1353,37 +1420,63 @@ impl RawEvT {
 
 #[cfg(windows)]
 unsafe fn rec_over_limit() -> bool {
-    let over_events = REC_EVENTS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .len()
-        >= MAX_RECORD_EVENTS;
+    let over_events =
+        REC_EVENTS.lock().unwrap_or_else(|e| e.into_inner()).len() >= MAX_RECORD_EVENTS;
     let over_time = now_ms() - REC_START_T.load(Ordering::SeqCst) > MAX_RECORD_MS;
     over_events || over_time
 }
 
 #[cfg(windows)]
 unsafe extern "system" fn rec_mouse_proc(code: i32, wparam: usize, lparam: isize) -> isize {
-    use windows_sys::Win32::Foundation::{LRESULT, LPARAM, WPARAM};
+    use windows_sys::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CallNextHookEx, MSLLHOOKSTRUCT, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP,
-        WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_RBUTTONUP, LLMHF_INJECTED,
+        CallNextHookEx, LLMHF_INJECTED, MSLLHOOKSTRUCT, WM_LBUTTONDOWN, WM_LBUTTONUP,
+        WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_RBUTTONUP,
     };
     if code >= 0 && REC_ACTIVE.load(Ordering::SeqCst) && !rec_over_limit() {
         let info = &*(lparam as *const MSLLHOOKSTRUCT);
         if info.flags & LLMHF_INJECTED == 0 {
             let ev = match wparam as u32 {
-                WM_LBUTTONDOWN => Some(RawEv::Down { btn: 0, x: info.pt.x, y: info.pt.y }),
-                WM_LBUTTONUP => Some(RawEv::Up { btn: 0, x: info.pt.x, y: info.pt.y }),
-                WM_RBUTTONDOWN => Some(RawEv::Down { btn: 1, x: info.pt.x, y: info.pt.y }),
-                WM_RBUTTONUP => Some(RawEv::Up { btn: 1, x: info.pt.x, y: info.pt.y }),
-                WM_MBUTTONDOWN => Some(RawEv::Down { btn: 2, x: info.pt.x, y: info.pt.y }),
-                WM_MBUTTONUP => Some(RawEv::Up { btn: 2, x: info.pt.x, y: info.pt.y }),
-                WM_MOUSEMOVE => Some(RawEv::Move { x: info.pt.x, y: info.pt.y }),
+                WM_LBUTTONDOWN => Some(RawEv::Down {
+                    btn: 0,
+                    x: info.pt.x,
+                    y: info.pt.y,
+                }),
+                WM_LBUTTONUP => Some(RawEv::Up {
+                    btn: 0,
+                    x: info.pt.x,
+                    y: info.pt.y,
+                }),
+                WM_RBUTTONDOWN => Some(RawEv::Down {
+                    btn: 1,
+                    x: info.pt.x,
+                    y: info.pt.y,
+                }),
+                WM_RBUTTONUP => Some(RawEv::Up {
+                    btn: 1,
+                    x: info.pt.x,
+                    y: info.pt.y,
+                }),
+                WM_MBUTTONDOWN => Some(RawEv::Down {
+                    btn: 2,
+                    x: info.pt.x,
+                    y: info.pt.y,
+                }),
+                WM_MBUTTONUP => Some(RawEv::Up {
+                    btn: 2,
+                    x: info.pt.x,
+                    y: info.pt.y,
+                }),
+                WM_MOUSEMOVE => Some(RawEv::Move {
+                    x: info.pt.x,
+                    y: info.pt.y,
+                }),
                 WM_MOUSEWHEEL => {
                     let d = ((info.mouseData >> 16) as u16) as i16;
                     if d != 0 {
-                        Some(RawEv::Wheel { delta: (d as i32) / 120 })
+                        Some(RawEv::Wheel {
+                            delta: (d as i32) / 120,
+                        })
                     } else {
                         None
                     }
@@ -1398,14 +1491,20 @@ unsafe extern "system" fn rec_mouse_proc(code: i32, wparam: usize, lparam: isize
             }
         }
     }
-    CallNextHookEx(std::ptr::null_mut(), code, wparam as WPARAM, lparam as LPARAM) as LRESULT
+    CallNextHookEx(
+        std::ptr::null_mut(),
+        code,
+        wparam as WPARAM,
+        lparam as LPARAM,
+    ) as LRESULT
 }
 
 #[cfg(windows)]
 unsafe extern "system" fn rec_key_proc(code: i32, wparam: usize, lparam: isize) -> isize {
-    use windows_sys::Win32::Foundation::{LRESULT, LPARAM, WPARAM};
+    use windows_sys::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CallNextHookEx, KBDLLHOOKSTRUCT, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP, LLKHF_INJECTED,
+        CallNextHookEx, KBDLLHOOKSTRUCT, LLKHF_INJECTED, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN,
+        WM_SYSKEYUP,
     };
     if code >= 0 && REC_ACTIVE.load(Ordering::SeqCst) && !rec_over_limit() {
         let info = &*(lparam as *const KBDLLHOOKSTRUCT);
@@ -1424,7 +1523,12 @@ unsafe extern "system" fn rec_key_proc(code: i32, wparam: usize, lparam: isize) 
             }
         }
     }
-    CallNextHookEx(std::ptr::null_mut(), code, wparam as WPARAM, lparam as LPARAM) as LRESULT
+    CallNextHookEx(
+        std::ptr::null_mut(),
+        code,
+        wparam as WPARAM,
+        lparam as LPARAM,
+    ) as LRESULT
 }
 
 /// 录制线程：装钩子、泵消息，收到 WM_QUIT 后卸钩退出
@@ -1463,10 +1567,7 @@ pub fn macro_record_start(min_move_interval_ms: u64) -> Result<(), String> {
         if RUNNING.load(Ordering::SeqCst) {
             return Err("宏正在运行，先停掉再录制".into());
         }
-        REC_EVENTS
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clear();
+        REC_EVENTS.lock().unwrap_or_else(|e| e.into_inner()).clear();
         REC_DONE.store(false, Ordering::SeqCst);
         REC_ACTIVE.store(true, Ordering::SeqCst);
         REC_START_T.store(now_ms(), Ordering::SeqCst);
@@ -1519,9 +1620,7 @@ pub fn macro_record_stop() -> Result<Vec<MacroStep>, String> {
             std::thread::sleep(Duration::from_millis(20));
         }
         let interval = REC_MOVE_INTERVAL.load(Ordering::SeqCst);
-        let mut events = std::mem::take(
-            &mut *REC_EVENTS.lock().unwrap_or_else(|e| e.into_inner()),
-        );
+        let mut events = std::mem::take(&mut *REC_EVENTS.lock().unwrap_or_else(|e| e.into_inner()));
         // 裁掉尾部：点「停止录制」按钮的那一下不该被录进宏
         if let Some(last_t) = events.last().map(|e| e.t) {
             let cutoff = last_t - TAIL_TRIM_MS;
@@ -1537,4 +1636,3 @@ pub fn macro_record_stop() -> Result<Vec<MacroStep>, String> {
         Err("仅支持 Windows".into())
     }
 }
-

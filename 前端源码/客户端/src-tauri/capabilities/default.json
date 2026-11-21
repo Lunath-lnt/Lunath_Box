@@ -59,6 +59,15 @@
     "core:webview:allow-create-webview-window",
     "core:webview:allow-set-webview-focus",
     "shell:allow-open",
+    {
+      "identifier": "http:default",
+      "allow": [
+        "https://lunath.top:*/*",
+        "https://dl.lunath.top:*/*",
+        "https://gitcode.com/*",
+        "https://*.gitcode.com/*"
+      ]
+    },
     "store:default",
     "fs:default",
     "opener:default",

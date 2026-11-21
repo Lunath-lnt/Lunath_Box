@@ -198,9 +198,13 @@ mod imp {
     fn resolve(host: &str) -> Option<String> {
         let with_port = format!("{}:0", host);
         let addrs: Vec<SocketAddr> = with_port.to_socket_addrs().ok()?.collect();
-        addrs
-            .iter()
-            .find_map(|a| if let SocketAddr::V4(v4) = a { Some(v4.ip().to_string()) } else { None })
+        addrs.iter().find_map(|a| {
+            if let SocketAddr::V4(v4) = a {
+                Some(v4.ip().to_string())
+            } else {
+                None
+            }
+        })
     }
 
     pub fn start(targets: Vec<PingTargetInput>) -> Result<(), String> {
@@ -219,7 +223,12 @@ mod imp {
 
         let fresh: HashMap<String, TargetData> = list
             .iter()
-            .map(|t| (t.id.clone(), TargetData::new(t.name.clone(), t.host.clone())))
+            .map(|t| {
+                (
+                    t.id.clone(),
+                    TargetData::new(t.name.clone(), t.host.clone()),
+                )
+            })
             .collect();
         if fresh.len() != list.len() {
             return Err("监测目标 ID 重复".to_string());
@@ -265,9 +274,7 @@ mod imp {
                 }
 
                 loop {
-                    if !RUNNING.load(Ordering::SeqCst)
-                        || GENERATION.load(Ordering::SeqCst) != gen
-                    {
+                    if !RUNNING.load(Ordering::SeqCst) || GENERATION.load(Ordering::SeqCst) != gen {
                         break;
                     }
                     let started = Instant::now();

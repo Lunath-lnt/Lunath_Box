@@ -16,7 +16,13 @@ fn run_ps_script(script: &str) -> Result<std::process::Output, String> {
     let script_path = tmp_dir.join(format!("lunathbox_{}.ps1", std::process::id()));
     fs::write(&script_path, script).map_err(|e| format!("写入临时脚本失败: {}", e))?;
     let result = Command::new(&ps_path)
-        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", &script_path.to_string_lossy()])
+        .args([
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            &script_path.to_string_lossy(),
+        ])
         .creation_flags(CREATE_NO_WINDOW)
         .output()
         .map_err(|e| format!("执行命令失败: {}", e));
@@ -28,13 +34,24 @@ fn run_ps_script(script: &str) -> Result<std::process::Output, String> {
 pub(crate) fn run_simple_feature(script: &str) -> Result<PerfTweakResult, String> {
     let result = run_ps_script(script)?;
     if result.status.success() {
-        Ok(PerfTweakResult { success: true, message: "操作成功".to_string() })
+        Ok(PerfTweakResult {
+            success: true,
+            message: "操作成功".to_string(),
+        })
     } else {
         let stderr = String::from_utf8_lossy(&result.stderr).to_string();
         let stdout = String::from_utf8_lossy(&result.stdout).to_string();
-        let err_msg = if !stderr.trim().is_empty() { stderr.trim().to_string() } else { stdout.trim().to_string() };
+        let err_msg = if !stderr.trim().is_empty() {
+            stderr.trim().to_string()
+        } else {
+            stdout.trim().to_string()
+        };
         let lower = err_msg.to_lowercase();
-        if lower.contains("access denied") || lower.contains("denied") || lower.contains("拒绝访问") || lower.contains("权限不足") {
+        if lower.contains("access denied")
+            || lower.contains("denied")
+            || lower.contains("拒绝访问")
+            || lower.contains("权限不足")
+        {
             Err("需要管理员权限，请以管理员身份运行 LunathBox".to_string())
         } else {
             Err(format!("操作失败: {}", err_msg))
@@ -100,12 +117,18 @@ fn set_service_start_reg(service_name: &str, start_type: u32) -> Result<(), Stri
         let err = String::from_utf8_lossy(&sc_output.stderr);
         log::info!(
             "sc.exe config {} start={} 输出: {} {}",
-            service_name, type_str,
-            out.trim(), err.trim()
+            service_name,
+            type_str,
+            out.trim(),
+            err.trim()
         );
         // Verify through the registry (SCM writes Start there as well).
         if get_service_start(service_name) == Some(start_type) {
-            log::info!("服务 {} Start={} 设置成功 (sc config)", service_name, start_type);
+            log::info!(
+                "服务 {} Start={} 设置成功 (sc config)",
+                service_name,
+                start_type
+            );
             return Ok(());
         }
         log::warn!(
@@ -117,8 +140,10 @@ fn set_service_start_reg(service_name: &str, start_type: u32) -> Result<(), Stri
         let out = String::from_utf8_lossy(&sc_output.stdout);
         log::warn!(
             "sc.exe config {} start= {} 失败: {} {}",
-            service_name, type_str,
-            out.trim(), err.trim()
+            service_name,
+            type_str,
+            out.trim(),
+            err.trim()
         );
     }
 
@@ -139,9 +164,18 @@ fn set_service_start_reg(service_name: &str, start_type: u32) -> Result<(), Stri
 
         if output.status.success() {
             let after = get_service_start(service_name);
-            log::info!("reg add 尝试 {} 后 {} Start = {:?}", attempt, service_name, after);
+            log::info!(
+                "reg add 尝试 {} 后 {} Start = {:?}",
+                attempt,
+                service_name,
+                after
+            );
             if after == Some(start_type) {
-                log::info!("服务 {} Start={} 设置成功 (reg add)", service_name, start_type);
+                log::info!(
+                    "服务 {} Start={} 设置成功 (reg add)",
+                    service_name,
+                    start_type
+                );
                 return Ok(());
             }
             last_msg = format!("写入后 Start = {:?}", after);
@@ -150,7 +184,10 @@ fn set_service_start_reg(service_name: &str, start_type: u32) -> Result<(), Stri
         }
         thread::sleep(Duration::from_millis(200 * attempt as u64));
     }
-    Err(format!("设置服务 {} Start={} 失败: {}", service_name, start_type, last_msg))
+    Err(format!(
+        "设置服务 {} Start={} 失败: {}",
+        service_name, start_type, last_msg
+    ))
 }
 
 /// Helper: control a service (stop/start).
@@ -158,12 +195,10 @@ fn set_service_start_reg(service_name: &str, start_type: u32) -> Result<(), Stri
 /// actually reaches the STOPPED state, so the running check reflects reality.
 unsafe fn control_service(service_name: &str, control: u32) -> Result<(), String> {
     use windows_sys::Win32::System::Services::{
-        OpenSCManagerW, OpenServiceW, ControlService, CloseServiceHandle, StartServiceW,
-        QueryServiceStatus,
-        SC_MANAGER_CONNECT, SERVICE_STOP, SERVICE_START,
-        SERVICE_QUERY_STATUS, SERVICE_STOPPED, SERVICE_RUNNING, SERVICE_START_PENDING,
-        SERVICE_STOP_PENDING, SERVICE_CONTINUE_PENDING, SERVICE_PAUSE_PENDING, SERVICE_PAUSED,
-        SERVICE_CONTROL_STOP,
+        CloseServiceHandle, ControlService, OpenSCManagerW, OpenServiceW, QueryServiceStatus,
+        StartServiceW, SC_MANAGER_CONNECT, SERVICE_CONTINUE_PENDING, SERVICE_CONTROL_STOP,
+        SERVICE_PAUSED, SERVICE_PAUSE_PENDING, SERVICE_QUERY_STATUS, SERVICE_RUNNING,
+        SERVICE_START, SERVICE_START_PENDING, SERVICE_STOP, SERVICE_STOPPED, SERVICE_STOP_PENDING,
     };
 
     let scm = OpenSCManagerW(std::ptr::null(), std::ptr::null(), SC_MANAGER_CONNECT);
@@ -172,8 +207,11 @@ unsafe fn control_service(service_name: &str, control: u32) -> Result<(), String
     }
 
     let svc_name = to_wide(service_name);
-    let access = if control == SERVICE_CONTROL_STOP { SERVICE_STOP | SERVICE_QUERY_STATUS }
-                 else { SERVICE_START | SERVICE_QUERY_STATUS };
+    let access = if control == SERVICE_CONTROL_STOP {
+        SERVICE_STOP | SERVICE_QUERY_STATUS
+    } else {
+        SERVICE_START | SERVICE_QUERY_STATUS
+    };
     let svc = OpenServiceW(scm, svc_name.as_ptr(), access);
     if svc.is_null() {
         CloseServiceHandle(scm);
@@ -229,7 +267,8 @@ unsafe fn control_service(service_name: &str, control: u32) -> Result<(), String
         for _ in 0..20 {
             thread::sleep(Duration::from_millis(250));
             let _ = QueryServiceStatus(svc, &mut status);
-            if status.dwCurrentState == SERVICE_RUNNING || status.dwCurrentState == SERVICE_STOPPED {
+            if status.dwCurrentState == SERVICE_RUNNING || status.dwCurrentState == SERVICE_STOPPED
+            {
                 break;
             }
         }
@@ -330,11 +369,7 @@ fn schtasks_wu_tasks(enable: bool) -> Result<(), String> {
         match result {
             Ok(output) => {
                 if output.status.success() {
-                    log::info!(
-                        "schtasks {} {} -> 成功",
-                        sch_action,
-                        task_path
-                    );
+                    log::info!("schtasks {} {} -> 成功", sch_action, task_path);
                     changed += 1;
                 } else {
                     let out_str = String::from_utf8_lossy(&output.stdout);
@@ -417,8 +452,7 @@ fn check_schtasks_wu_disabled() -> bool {
 
 /// Fallback: check the TaskCache registry for a disabled State (used if PowerShell fails).
 fn check_schtasks_wu_disabled_registry() -> bool {
-    const TREE_PATH: &str =
-        r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\Microsoft\Windows\WindowsUpdate";
+    const TREE_PATH: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\Microsoft\Windows\WindowsUpdate";
     const TASKS_PATH: &str =
         r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tasks";
     const STATE_DISABLED: u32 = 1;
@@ -577,8 +611,11 @@ pub async fn disable_windows_update() -> Result<String, String> {
     for svc in &services {
         log::info!("停止服务: {}", svc);
         unsafe {
-            control_service(svc, windows_sys::Win32::System::Services::SERVICE_CONTROL_STOP)
-                .unwrap_or_else(|e| log::error!("停止服务 {} 失败: {}", svc, e));
+            control_service(
+                svc,
+                windows_sys::Win32::System::Services::SERVICE_CONTROL_STOP,
+            )
+            .unwrap_or_else(|e| log::error!("停止服务 {} 失败: {}", svc, e));
         }
     }
 
@@ -617,18 +654,28 @@ pub async fn disable_windows_update() -> Result<String, String> {
     // 6. Registry policies
     log::info!("设置注册表策略: NoAutoUpdate, AUOptions");
     let hklm = winreg::RegKey::predef(winreg::enums::HKEY_LOCAL_MACHINE);
-    let (wu_key, _) = hklm.create_subkey(
-        r"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU"
-    ).map_err(|e| format!("创建/打开注册表键失败: {}", e))?;
-    wu_key.set_value("NoAutoUpdate", &1u32).map_err(|e| format!("设置 NoAutoUpdate 失败: {}", e))?;
-    wu_key.set_value("AUOptions", &1u32).map_err(|e| format!("设置 AUOptions 失败: {}", e))?;
+    let (wu_key, _) = hklm
+        .create_subkey(r"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU")
+        .map_err(|e| format!("创建/打开注册表键失败: {}", e))?;
+    wu_key
+        .set_value("NoAutoUpdate", &1u32)
+        .map_err(|e| format!("设置 NoAutoUpdate 失败: {}", e))?;
+    wu_key
+        .set_value("AUOptions", &1u32)
+        .map_err(|e| format!("设置 AUOptions 失败: {}", e))?;
 
     // Optional: DisableWindowsUpdateAccess for Pro/Enterprise
-    let (wu_policy_key, _) = hklm.create_subkey(
-        r"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate"
-    ).map_err(|e| format!("创建 WindowsUpdate 策略键失败: {}", e))?;
-    wu_policy_key.set_value("DisableWindowsUpdateAccess", &1u32)
-        .unwrap_or_else(|e| log::info!("DisableWindowsUpdateAccess 设置跳过（非 Pro/Enterprise 系统）: {}", e));
+    let (wu_policy_key, _) = hklm
+        .create_subkey(r"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate")
+        .map_err(|e| format!("创建 WindowsUpdate 策略键失败: {}", e))?;
+    wu_policy_key
+        .set_value("DisableWindowsUpdateAccess", &1u32)
+        .unwrap_or_else(|e| {
+            log::info!(
+                "DisableWindowsUpdateAccess 设置跳过（非 Pro/Enterprise 系统）: {}",
+                e
+            )
+        });
 
     // 7. Clean up downloaded update files
     log::info!("清理 Windows Update 下载缓存");
@@ -639,7 +686,10 @@ pub async fn disable_windows_update() -> Result<String, String> {
         Ok("Windows Update 已彻底关闭".to_string())
     } else {
         log::warn!("Windows Update 关闭完成，但有警告: {:?}", warnings);
-        Ok(format!("Windows Update 已关闭（部分项需注意: {}）", warnings.join("; ")))
+        Ok(format!(
+            "Windows Update 已关闭（部分项需注意: {}）",
+            warnings.join("; ")
+        ))
     }
 }
 
@@ -654,8 +704,8 @@ pub async fn enable_windows_update() -> Result<String, String> {
 
     // 2. Restore service start types
     let services_config = [
-        ("wuauserv", 3u32),   // demand
-        ("UsoSvc", 2u32),     // auto
+        ("wuauserv", 3u32),     // demand
+        ("UsoSvc", 2u32),       // auto
         ("WaaSMedicSvc", 3u32), // demand
     ];
 
@@ -673,7 +723,7 @@ pub async fn enable_windows_update() -> Result<String, String> {
 
     if let Ok(wu_key) = hklm.open_subkey_with_flags(
         r"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU",
-        winreg::enums::KEY_SET_VALUE
+        winreg::enums::KEY_SET_VALUE,
     ) {
         let _ = wu_key.delete_value("NoAutoUpdate");
         let _ = wu_key.delete_value("AUOptions");
@@ -681,7 +731,7 @@ pub async fn enable_windows_update() -> Result<String, String> {
 
     if let Ok(wu_policy_key) = hklm.open_subkey_with_flags(
         r"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate",
-        winreg::enums::KEY_SET_VALUE
+        winreg::enums::KEY_SET_VALUE,
     ) {
         let _ = wu_policy_key.delete_value("DisableWindowsUpdateAccess");
     }
@@ -694,7 +744,10 @@ pub async fn enable_windows_update() -> Result<String, String> {
     if warnings.is_empty() {
         Ok("Windows Update 已恢复".to_string())
     } else {
-        Ok(format!("Windows Update 已恢复（部分项需注意: {}）", warnings.join("; ")))
+        Ok(format!(
+            "Windows Update 已恢复（部分项需注意: {}）",
+            warnings.join("; ")
+        ))
     }
 }
 
@@ -755,9 +808,9 @@ fn are_update_dlls_renamed() -> bool {
 #[tauri::command]
 pub async fn check_windows_update_state() -> Result<serde_json::Value, String> {
     let services_to_check = ["wuauserv", "UsoSvc", "WaaSMedicSvc"];
-    let services_disabled = services_to_check.iter().all(|svc| {
-            get_service_start(svc) == Some(4)
-        });
+    let services_disabled = services_to_check
+        .iter()
+        .all(|svc| get_service_start(svc) == Some(4));
     log::info!(
         "check_windows_update_state: services_disabled={} (wuauserv={:?} UsoSvc={:?} WaaSMedicSvc={:?})",
         services_disabled,
@@ -768,11 +821,10 @@ pub async fn check_windows_update_state() -> Result<serde_json::Value, String> {
 
     // Check registry: NoAutoUpdate == 1?
     let hklm = winreg::RegKey::predef(winreg::enums::HKEY_LOCAL_MACHINE);
-    let policy_set = hklm.open_subkey(
-        r"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU"
-    ).and_then(|key| {
-        key.get_value::<u32, _>("NoAutoUpdate")
-    }).is_ok_and(|v| v == 1);
+    let policy_set = hklm
+        .open_subkey(r"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU")
+        .and_then(|key| key.get_value::<u32, _>("NoAutoUpdate"))
+        .is_ok_and(|v| v == 1);
 
     let scheduler_disabled = check_schtasks_wu_disabled();
     let dlls_renamed = are_update_dlls_renamed();
@@ -821,7 +873,13 @@ pub async fn delete_power_plan(guid: String) -> Result<PowerPlanOperationResult,
             if !output.status.success() {
                 let stderr = String::from_utf8_lossy(&output.stderr).to_string();
                 let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-                let err_msg = if !stderr.trim().is_empty() { stderr.trim().to_string() } else if !stdout.trim().is_empty() { stdout.trim().to_string() } else { "未知错误".to_string() };
+                let err_msg = if !stderr.trim().is_empty() {
+                    stderr.trim().to_string()
+                } else if !stdout.trim().is_empty() {
+                    stdout.trim().to_string()
+                } else {
+                    "未知错误".to_string()
+                };
                 return Err(format!("删除电源计划失败: {}", err_msg));
             }
 
@@ -871,7 +929,10 @@ mod tests {
 
     #[test]
     fn perf_tweak_result_serializes_expected_fields() {
-        let r = PerfTweakResult { success: true, message: "操作成功".to_string() };
+        let r = PerfTweakResult {
+            success: true,
+            message: "操作成功".to_string(),
+        };
         let v = serde_json::to_value(&r).unwrap();
         assert_eq!(v["success"], serde_json::json!(true));
         assert_eq!(v["message"], serde_json::json!("操作成功"));
@@ -883,4 +944,3 @@ mod tests {
         assert_eq!(get_service_start("__lunathbox_no_such_service__"), None);
     }
 }
-

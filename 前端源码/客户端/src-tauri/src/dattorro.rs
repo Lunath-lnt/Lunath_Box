@@ -101,12 +101,26 @@ pub struct DattorroReverb {
     tank2b_pos: usize,
 
     // Tap offsets in samples
-    d1_t1: usize, d1_t2: usize, d1_t3: usize, d1_t4: usize,
-    l6_dly: usize, l6_t1: usize, l6_t2: usize,
-    d2_t1: usize, d2_t2: usize, d2_t3: usize,
-    d3_t1: usize, d3_t2: usize, d3_t3: usize, d3_t4: usize,
-    l8_dly: usize, l8_t1: usize, l8_t2: usize,
-    d4_t1: usize, d4_t2: usize, d4_t3: usize,
+    d1_t1: usize,
+    d1_t2: usize,
+    d1_t3: usize,
+    d1_t4: usize,
+    l6_dly: usize,
+    l6_t1: usize,
+    l6_t2: usize,
+    d2_t1: usize,
+    d2_t2: usize,
+    d2_t3: usize,
+    d3_t1: usize,
+    d3_t2: usize,
+    d3_t3: usize,
+    d3_t4: usize,
+    l8_dly: usize,
+    l8_t1: usize,
+    l8_t2: usize,
+    d4_t1: usize,
+    d4_t2: usize,
+    d4_t3: usize,
 
     // Modulated delay lengths (nominal, in samples)
     lat5_nom: f64,
@@ -119,7 +133,7 @@ pub struct DattorroReverb {
 
     // LFO state
     osc_phase: f64,
-    osc_step: f64, // radians per sample
+    osc_step: f64,  // radians per sample
     mod_depth: f64, // modulation depth in samples
 
     // Cross-feedback value (D4 output from previous iteration)
@@ -177,9 +191,7 @@ impl DattorroReverb {
         let tank2_max: f64 = (lat7_nom + lat5_mod_max).max(d3_t4 as f64);
         let tank2_size = (tank2_max.ceil() as usize).next_power_of_two();
 
-        let tank2b_size = l8_delay
-            .max(d4_t3)
-            .next_power_of_two();
+        let tank2b_size = l8_delay.max(d4_t3).next_power_of_two();
 
         // Pre-delay buffer: 1 sample (FxFxSound default)
         let pre_size = 2usize; // minimum for 1-sample pre-delay
@@ -209,12 +221,26 @@ impl DattorroReverb {
             tank2b_buf: vec![0.0; tank2b_size],
             tank2b_pos: 0,
 
-            d1_t1, d1_t2, d1_t3, d1_t4,
-            l6_dly: l6_delay, l6_t1, l6_t2,
-            d2_t1, d2_t2, d2_t3,
-            d3_t1, d3_t2, d3_t3, d3_t4,
-            l8_dly: l8_delay, l8_t1, l8_t2,
-            d4_t1, d4_t2, d4_t3,
+            d1_t1,
+            d1_t2,
+            d1_t3,
+            d1_t4,
+            l6_dly: l6_delay,
+            l6_t1,
+            l6_t2,
+            d2_t1,
+            d2_t2,
+            d2_t3,
+            d3_t1,
+            d3_t2,
+            d3_t3,
+            d3_t4,
+            l8_dly: l8_delay,
+            l8_t1,
+            l8_t2,
+            d4_t1,
+            d4_t2,
+            d4_t3,
 
             lat5_nom,
             lat7_nom,
@@ -256,14 +282,26 @@ impl DattorroReverb {
         self.bw_old = bw_out;
 
         // -- Input diffusers (LAT1-4) --
-        let lat1_out = Self::lattice_allpass(
-            &mut self.lat1_buf, &mut self.lat1_pos, bw_out, LAT12_COEFF);
+        let lat1_out =
+            Self::lattice_allpass(&mut self.lat1_buf, &mut self.lat1_pos, bw_out, LAT12_COEFF);
         let lat2_out = Self::lattice_allpass(
-            &mut self.lat2_buf, &mut self.lat2_pos, lat1_out, LAT12_COEFF);
+            &mut self.lat2_buf,
+            &mut self.lat2_pos,
+            lat1_out,
+            LAT12_COEFF,
+        );
         let lat3_out = Self::lattice_allpass(
-            &mut self.lat3_buf, &mut self.lat3_pos, lat2_out, LAT34_COEFF);
+            &mut self.lat3_buf,
+            &mut self.lat3_pos,
+            lat2_out,
+            LAT34_COEFF,
+        );
         let diffuser_out = Self::lattice_allpass(
-            &mut self.lat4_buf, &mut self.lat4_pos, lat3_out, LAT34_COEFF);
+            &mut self.lat4_buf,
+            &mut self.lat4_pos,
+            lat3_out,
+            LAT34_COEFF,
+        );
 
         // -- LFO modulation --
         let osc_val = self.osc_phase.sin();
@@ -279,7 +317,12 @@ impl DattorroReverb {
 
         let lat5_in = diffuser_out + self.d4_fb * decay; // feedback from previous D4
         let _lat5_out = Self::decay_diffuser(
-            &mut self.tank1_buf, &mut self.tank1_pos, lat5_in, LAT57_COEFF, lat5_delay);
+            &mut self.tank1_buf,
+            &mut self.tank1_pos,
+            lat5_in,
+            LAT57_COEFF,
+            lat5_delay,
+        );
 
         let d1_tap1 = Self::read_tap(&self.tank1_buf, self.tank1_pos, self.d1_t1);
         let d1_tap2 = Self::read_tap(&self.tank1_buf, self.tank1_pos, self.d1_t2);
@@ -292,7 +335,12 @@ impl DattorroReverb {
 
         let lat6_in = damp1_out * decay;
         let _lat6_out = Self::lattice_allpass_explicit(
-            &mut self.tank1b_buf, &mut self.tank1b_pos, lat6_in, lat6_coeff, self.l6_dly);
+            &mut self.tank1b_buf,
+            &mut self.tank1b_pos,
+            lat6_in,
+            lat6_coeff,
+            self.l6_dly,
+        );
 
         let l6_tap1 = Self::read_tap(&self.tank1b_buf, self.tank1b_pos, self.l6_t1);
         let l6_tap2 = Self::read_tap(&self.tank1b_buf, self.tank1b_pos, self.l6_t2);
@@ -304,7 +352,12 @@ impl DattorroReverb {
 
         let lat7_in = diffuser_out + d2_tap3 * decay; // feedback from current D2
         let _lat7_out = Self::decay_diffuser(
-            &mut self.tank2_buf, &mut self.tank2_pos, lat7_in, LAT57_COEFF, lat7_delay);
+            &mut self.tank2_buf,
+            &mut self.tank2_pos,
+            lat7_in,
+            LAT57_COEFF,
+            lat7_delay,
+        );
 
         let d3_tap1 = Self::read_tap(&self.tank2_buf, self.tank2_pos, self.d3_t1);
         let d3_tap2 = Self::read_tap(&self.tank2_buf, self.tank2_pos, self.d3_t2);
@@ -317,7 +370,12 @@ impl DattorroReverb {
 
         let lat8_in = damp2_out * decay;
         let _lat8_out = Self::lattice_allpass_explicit(
-            &mut self.tank2b_buf, &mut self.tank2b_pos, lat8_in, lat6_coeff, self.l8_dly);
+            &mut self.tank2b_buf,
+            &mut self.tank2b_pos,
+            lat8_in,
+            lat6_coeff,
+            self.l8_dly,
+        );
 
         let l8_tap1 = Self::read_tap(&self.tank2b_buf, self.tank2b_pos, self.l8_t1);
         let l8_tap2 = Self::read_tap(&self.tank2b_buf, self.tank2b_pos, self.l8_t2);
@@ -330,10 +388,8 @@ impl DattorroReverb {
 
         // ═══════ Output matrix (FxSound mixing) ═══════
 
-        let out1 = -d1_tap2 - l6_tap1 - d2_tap1
-            + d3_tap1 + d3_tap3 - l8_tap2 + d4_tap2;
-        let out2 = d1_tap1 + d1_tap3 - l6_tap2 + d2_tap2
-            - d3_tap2 - l8_tap1 - d4_tap1;
+        let out1 = -d1_tap2 - l6_tap1 - d2_tap1 + d3_tap1 + d3_tap3 - l8_tap2 + d4_tap2;
+        let out2 = d1_tap1 + d1_tap3 - l6_tap2 + d2_tap2 - d3_tap2 - l8_tap1 - d4_tap1;
 
         // Return pure reverb output (scaled, without dry mix)
         let rev_l = (out1 * OUTPUT_SCALE).clamp(-2.0, 2.0);
@@ -388,7 +444,11 @@ impl DattorroReverb {
     /// For LAT6/LAT8 in shared buffers where delay != buffer size.
     #[inline(always)]
     fn lattice_allpass_explicit(
-        buf: &mut [f64], pos: &mut usize, input: f64, coeff: f64, delay: usize,
+        buf: &mut [f64],
+        pos: &mut usize,
+        input: f64,
+        coeff: f64,
+        delay: usize,
     ) -> f64 {
         let len = buf.len();
         let old = buf[(*pos + len - delay) % len];
@@ -401,9 +461,7 @@ impl DattorroReverb {
     /// Modulated decay diffuser (with linear interpolation).
     /// Reads from interpolated position, writes buf[pos], advances pos.
     #[inline(always)]
-    fn decay_diffuser(
-        buf: &mut [f64], pos: &mut usize, input: f64, coeff: f64, delay: f64,
-    ) -> f64 {
+    fn decay_diffuser(buf: &mut [f64], pos: &mut usize, input: f64, coeff: f64, delay: f64) -> f64 {
         let len = buf.len();
         let idly = delay as usize;
         let frac = delay - idly as f64;

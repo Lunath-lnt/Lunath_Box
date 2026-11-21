@@ -1,7 +1,6 @@
 {
   "name": "lunathbox",
-  "version": "13.0.1",
-
+  "version": "13.0.2",
   "private": true,
   "type": "module",
   "license": "GPL-3.0",
@@ -24,6 +23,7 @@
     "msix:install": "powershell -NoProfile -ExecutionPolicy Bypass -File msix/install-msix.ps1",
     "prepare": "husky",
     "test": "vitest run",
+    "test:extension": "node --test tests/extension-protocol.test.mjs tests/extension-delivery.test.mjs",
     "build:demo": "vite build --mode demo --outDir dist-demo"
   },
   "dependencies": {
@@ -36,6 +36,7 @@
     "@tauri-apps/api": "^2.10.1",
     "@tauri-apps/plugin-clipboard-manager": "^2.3.2",
     "@tauri-apps/plugin-dialog": "^2.7.1",
+    "@tauri-apps/plugin-http": "2.5.9",
     "@tauri-apps/plugin-opener": "^2",
     "@tauri-apps/plugin-process": "^2.3.1",
     "@tauri-apps/plugin-shell": "^2.3.5",

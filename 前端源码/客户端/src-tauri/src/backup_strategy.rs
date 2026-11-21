@@ -31,7 +31,14 @@ const CONFIG_NAME: &str = "config.json";
 const MANIFEST_NAME: &str = "manifest.json";
 /// 强制生效的凭据/密钥类关键词：即使配置里被删掉也照样排除，避免把私钥备份出去
 const MANDATORY_EXCLUDE: [&str; 8] = [
-    "key", "token", "secret", "password", "credential", ".pem", ".pfx", "id_rsa",
+    "key",
+    "token",
+    "secret",
+    "password",
+    "credential",
+    ".pem",
+    ".pfx",
+    "id_rsa",
 ];
 /// 单次扫描的文件数上限（防止超大目录把界面拖死）
 const SCAN_MAX_FILES: usize = 200_000;
@@ -94,32 +101,80 @@ pub struct BackupConfig {
 
 impl Default for BackupConfig {
     fn default() -> Self {
-        Self { sources: Vec::new(), mode: "auto".into(), max_total_mb: 2048, max_file_mb: 512,
-            exclude_keywords: vec!["key".into(), "token".into(), "secret".into(), "password".into(), "credential".into(), ".pem".into(), ".pfx".into(), "id_rsa".into()] }
+        Self {
+            sources: Vec::new(),
+            mode: "auto".into(),
+            max_total_mb: 2048,
+            max_file_mb: 512,
+            exclude_keywords: vec![
+                "key".into(),
+                "token".into(),
+                "secret".into(),
+                "password".into(),
+                "credential".into(),
+                ".pem".into(),
+                ".pfx".into(),
+                "id_rsa".into(),
+            ],
+        }
     }
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct BackupSource { pub path: String, pub label: String, pub exists: bool, pub bytes: u64, pub files: usize }
+pub struct BackupSource {
+    pub path: String,
+    pub label: String,
+    pub exists: bool,
+    pub bytes: u64,
+    pub files: usize,
+}
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct BackupPlan { pub kind: String, pub reason: String, pub files: usize, pub bytes: u64, pub changed: usize }
+pub struct BackupPlan {
+    pub kind: String,
+    pub reason: String,
+    pub files: usize,
+    pub bytes: u64,
+    pub changed: usize,
+}
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct BackupRun { pub id: String, pub kind: String, pub started_at: i64, pub ended_at: i64, pub files: usize, pub bytes: u64, pub skipped: usize, pub manifest: String, pub errors: Vec<String>,
+pub struct BackupRun {
+    pub id: String,
+    pub kind: String,
+    pub started_at: i64,
+    pub ended_at: i64,
+    pub files: usize,
+    pub bytes: u64,
+    pub skipped: usize,
+    pub manifest: String,
+    pub errors: Vec<String>,
     /// 本轮的中文说明（跳过凭据文件、达到上限停止等），errors 只放真正的失败
-    pub notes: Vec<String> }
+    pub notes: Vec<String>,
+}
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct BackupMeta { pub id: String, pub kind: String, pub at: i64, pub files: usize, pub bytes: u64, pub manifest: String }
+pub struct BackupMeta {
+    pub id: String,
+    pub kind: String,
+    pub at: i64,
+    pub files: usize,
+    pub bytes: u64,
+    pub manifest: String,
+}
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct RestoreResult { pub dry_run: bool, pub planned: usize, pub restored: usize, pub skipped: Vec<String> }
+pub struct RestoreResult {
+    pub dry_run: bool,
+    pub planned: usize,
+    pub restored: usize,
+    pub skipped: Vec<String>,
+}
 
 // ---------------------------------------------------------------------------
 // 清单结构（新增；不含任何凭据，只记录相对路径、大小、修改时间与 SHA-256）
@@ -214,10 +269,12 @@ fn safe_join(root: &Path, rel: &str) -> Result<PathBuf, String> {
     if rp.is_absolute() {
         return Err(format!("相对路径不允许写成绝对路径：{rel}"));
     }
-    if rp
-        .components()
-        .any(|c| matches!(c, Component::ParentDir | Component::RootDir | Component::Prefix(_)))
-    {
+    if rp.components().any(|c| {
+        matches!(
+            c,
+            Component::ParentDir | Component::RootDir | Component::Prefix(_)
+        )
+    }) {
         return Err(format!("相对路径包含 .. 或盘符，已拒绝：{rel}"));
     }
     let root_n = normalize(root);
@@ -258,7 +315,9 @@ fn rel_string(p: &Path) -> String {
 /// 目录名清洗：去掉 Windows 非法字符与控制字符
 fn sanitize_name(s: &str) -> String {
     s.chars()
-        .filter(|c| !matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') && !c.is_control())
+        .filter(|c| {
+            !matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') && !c.is_control()
+        })
         .collect::<String>()
         .trim_matches(|c| c == ' ' || c == '.')
         .to_string()
@@ -274,7 +333,9 @@ fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
 }
 
 fn write_json_atomic<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
-    let dir = path.parent().ok_or_else(|| "目标路径没有父目录".to_string())?;
+    let dir = path
+        .parent()
+        .ok_or_else(|| "目标路径没有父目录".to_string())?;
     std::fs::create_dir_all(dir).map_err(|e| format!("创建目录失败：{e}"))?;
     let text = serde_json::to_string_pretty(value).map_err(|e| format!("序列化失败：{e}"))?;
     let tmp = path.with_extension("json.tmp");
@@ -321,7 +382,9 @@ fn sanitize_config(mut cfg: BackupConfig) -> BackupConfig {
 }
 
 fn load_config() -> BackupConfig {
-    read_json(&config_path()).map(sanitize_config).unwrap_or_default()
+    read_json(&config_path())
+        .map(sanitize_config)
+        .unwrap_or_default()
 }
 
 fn save_config(cfg: &BackupConfig) -> Result<(), String> {
@@ -550,7 +613,9 @@ fn scan_selected(cfg: &BackupConfig) -> (Vec<PlanFile>, ScanStat, Vec<String>) {
         stat.errors += s.errors;
         stat.timed_out |= s.timed_out;
         if s.timed_out {
-            notes.push(format!("{text} 的扫描达到时间或数量上限，可能有文件未纳入本次计划"));
+            notes.push(format!(
+                "{text} 的扫描达到时间或数量上限，可能有文件未纳入本次计划"
+            ));
         }
         let source = p.to_string_lossy().to_string();
         for e in entries {
@@ -760,13 +825,12 @@ fn decide_kind(
     }
 }
 
-fn build_plan(
-    cfg: &BackupConfig,
-    files: &[PlanFile],
-    prev: Option<&BackupManifest>,
-) -> BackupPlan {
+fn build_plan(cfg: &BackupConfig, files: &[PlanFile], prev: Option<&BackupManifest>) -> BackupPlan {
     let total_files = files.len();
-    let total_bytes: u64 = files.iter().map(|f| f.size).fold(0u64, |a, b| a.saturating_add(b));
+    let total_bytes: u64 = files
+        .iter()
+        .map(|f| f.size)
+        .fold(0u64, |a, b| a.saturating_add(b));
     let prev_map = entries_map(prev);
     let change = diff_against(&prev_map, files);
     let (kind, reason, run_files, run_bytes) =
@@ -872,7 +936,9 @@ fn hash_file(path: &Path) -> Result<String, String> {
     let mut hasher = Sha256::new();
     let mut buf = vec![0u8; BUF_SIZE];
     loop {
-        let n = reader.read(&mut buf).map_err(|e| format!("读取失败：{e}"))?;
+        let n = reader
+            .read(&mut buf)
+            .map_err(|e| format!("读取失败：{e}"))?;
         if n == 0 {
             break;
         }
@@ -891,7 +957,9 @@ fn copy_with_hash(src: &Path, dst: &Path) -> Result<(String, u64), String> {
     let mut buf = vec![0u8; BUF_SIZE];
     let mut total = 0u64;
     loop {
-        let n = reader.read(&mut buf).map_err(|e| format!("读取源文件失败：{e}"))?;
+        let n = reader
+            .read(&mut buf)
+            .map_err(|e| format!("读取源文件失败：{e}"))?;
         if n == 0 {
             break;
         }
@@ -1015,11 +1083,9 @@ pub async fn backup_plan() -> Result<BackupPlan, String> {
 /// 真正执行备份。kind 传 None / auto 时按计划自动决定，也可显式 full / incremental。
 #[tauri::command]
 pub async fn backup_run(kind: Option<String>) -> Result<BackupRun, String> {
-    tauri::async_runtime::spawn_blocking(move || -> Result<BackupRun, String> {
-        run_backup(kind)
-    })
-    .await
-    .map_err(|e| format!("备份线程异常：{e}"))?
+    tauri::async_runtime::spawn_blocking(move || -> Result<BackupRun, String> { run_backup(kind) })
+        .await
+        .map_err(|e| format!("备份线程异常：{e}"))?
 }
 
 fn run_backup(kind: Option<String>) -> Result<BackupRun, String> {
@@ -1265,7 +1331,9 @@ pub async fn backup_restore(id: String, dry_run: bool) -> Result<RestoreResult, 
         };
         for (processed, (key, (entry, dir))) in merged.into_iter().enumerate() {
             if processed >= ENTRY_MAX {
-                result.skipped.push("清单条目达到上限，剩余条目未处理".to_string());
+                result
+                    .skipped
+                    .push("清单条目达到上限，剩余条目未处理".to_string());
                 break;
             }
 
@@ -1297,9 +1365,7 @@ pub async fn backup_restore(id: String, dry_run: bool) -> Result<RestoreResult, 
                 }
             };
             if !src_file.is_file() {
-                result
-                    .skipped
-                    .push(format!("{key}（备份文件缺失，跳过）"));
+                result.skipped.push(format!("{key}（备份文件缺失，跳过）"));
                 continue;
             }
             if target.is_file() && !entry.sha256.trim().is_empty() {
@@ -1347,9 +1413,15 @@ mod tests {
         let root = Path::new("C:/tmp/backuproot");
         assert!(safe_join(root, "sub/file.txt").is_ok());
         assert!(safe_join(root, "../outside.txt").is_err(), ".. 必须被拒绝");
-        assert!(safe_join(root, "sub/../../outside.txt").is_err(), "多层 .. 必须被拒绝");
+        assert!(
+            safe_join(root, "sub/../../outside.txt").is_err(),
+            "多层 .. 必须被拒绝"
+        );
         assert!(safe_join(root, "a/../../b").is_err(), "夹带 .. 必须被拒绝");
-        assert!(safe_join(root, "C:/windows/system32").is_err(), "绝对路径必须被拒绝");
+        assert!(
+            safe_join(root, "C:/windows/system32").is_err(),
+            "绝对路径必须被拒绝"
+        );
     }
 
     #[test]

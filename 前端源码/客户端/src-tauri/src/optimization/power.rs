@@ -38,8 +38,8 @@ pub async fn set_high_performance_power_plan() -> Result<PowerPlanResult, String
     }
 
     // 1. 记录当前计划（直接调 powercfg，不经过 PowerShell）
-    let previous_plan = get_active_plan_internal()
-        .map(|(guid, name)| format!("{} ({})", name, guid));
+    let previous_plan =
+        get_active_plan_internal().map(|(guid, name)| format!("{} ({})", name, guid));
 
     // 2. 枚举所有系统计划，尝试按名称匹配高性能方案
     let system_plans = get_system_plans_internal();
@@ -88,10 +88,19 @@ mod tests {
             plan("g-high", "高性能", false),
             plan("g-ultimate", "Ultimate Performance", false),
         ];
-        assert_eq!(find_high_performance_guid(&plans).as_deref(), Some("g-ultimate"));
+        assert_eq!(
+            find_high_performance_guid(&plans).as_deref(),
+            Some("g-ultimate")
+        );
 
-        let plans = vec![plan("g-high", "高性能", false), plan("g-ultimate", "卓越性能", false)];
-        assert_eq!(find_high_performance_guid(&plans).as_deref(), Some("g-ultimate"));
+        let plans = vec![
+            plan("g-high", "高性能", false),
+            plan("g-ultimate", "卓越性能", false),
+        ];
+        assert_eq!(
+            find_high_performance_guid(&plans).as_deref(),
+            Some("g-ultimate")
+        );
     }
 
     #[test]
@@ -99,7 +108,10 @@ mod tests {
         let plans = vec![plan("g1", "节能", false), plan("g2", "高性能", false)];
         assert_eq!(find_high_performance_guid(&plans).as_deref(), Some("g2"));
 
-        let plans = vec![plan("g1", "Power saver", false), plan("g2", "High performance", false)];
+        let plans = vec![
+            plan("g1", "Power saver", false),
+            plan("g2", "High performance", false),
+        ];
         assert_eq!(find_high_performance_guid(&plans).as_deref(), Some("g2"));
 
         // 关键词大小写不敏感
@@ -121,10 +133,17 @@ mod tests {
         let parts: Vec<&str> = KNOWN_HIGH_PERF_GUID.split('-').collect();
         assert_eq!(parts.len(), 5);
         assert_eq!(
-            (parts[0].len(), parts[1].len(), parts[2].len(), parts[3].len(), parts[4].len()),
+            (
+                parts[0].len(),
+                parts[1].len(),
+                parts[2].len(),
+                parts[3].len(),
+                parts[4].len()
+            ),
             (8, 4, 4, 4, 12)
         );
-        assert!(parts.iter().all(|s| s.chars().all(|c| c.is_ascii_hexdigit())));
+        assert!(parts
+            .iter()
+            .all(|s| s.chars().all(|c| c.is_ascii_hexdigit())));
     }
 }
-

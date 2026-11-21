@@ -1,9 +1,9 @@
 use std::collections::hash_map::DefaultHasher;
+use std::fs;
 use std::hash::{Hash, Hasher};
 use std::os::windows::process::CommandExt;
-use std::process::Command;
-use std::fs;
 use std::path::PathBuf;
+use std::process::Command;
 use std::time::Duration;
 use tauri::Manager;
 
@@ -70,11 +70,13 @@ pub struct DLSSSettingsStatus {
     pub dlss_lock_enabled: bool,
 }
 
-static DELTA_PASSWORD_CACHE: std::sync::Mutex<Option<(Vec<DeltaPasswordItem>, std::time::Instant)>> = std::sync::Mutex::new(None);
+static DELTA_PASSWORD_CACHE: std::sync::Mutex<
+    Option<(Vec<DeltaPasswordItem>, std::time::Instant)>,
+> = std::sync::Mutex::new(None);
 
 fn fetch_delta_passwords_from_primary_api() -> Option<Vec<DeltaPasswordItem>> {
     let url = "https://i.elaina.vin/api/%E4%B8%89%E8%A7%92%E6%B4%B2/%E5%AF%86%E7%A0%81/";
-    
+
     let response = reqwest::blocking::Client::new()
         .get(url)
         .timeout(Duration::from_secs(10))
@@ -82,7 +84,7 @@ fn fetch_delta_passwords_from_primary_api() -> Option<Vec<DeltaPasswordItem>> {
         .ok()?
         .json::<DeltaPasswordResponse>()
         .ok()?;
-    
+
     if response.status == "success" {
         Some(response.data)
     } else {
@@ -146,7 +148,11 @@ fn fetch_delta_passwords_from_backup_api() -> Option<Vec<DeltaPasswordItem>> {
         .ok()?;
 
     let items = parse_backup_password_text(&text);
-    if items.is_empty() { None } else { Some(items) }
+    if items.is_empty() {
+        None
+    } else {
+        Some(items)
+    }
 }
 
 /// 主接口优先，失败或数据为空时回退到备用接口
@@ -169,19 +175,17 @@ pub async fn get_delta_passwords() -> Result<Vec<DeltaPasswordItem>, String> {
             }
         }
     }
-    
-    let passwords = tokio::task::spawn_blocking(|| {
-        fetch_delta_passwords_from_api()
-    })
-    .await
-    .map_err(|e| format!("获取密码失败: {}", e))?
-    .ok_or_else(|| "无法获取三角洲密码数据".to_string())?;
-    
+
+    let passwords = tokio::task::spawn_blocking(|| fetch_delta_passwords_from_api())
+        .await
+        .map_err(|e| format!("获取密码失败: {}", e))?
+        .ok_or_else(|| "无法获取三角洲密码数据".to_string())?;
+
     {
         let mut cache = DELTA_PASSWORD_CACHE.lock().unwrap();
         *cache = Some((passwords.clone(), std::time::Instant::now()));
     }
-    
+
     Ok(passwords)
 }
 
@@ -190,7 +194,11 @@ fn get_cached_delta_password_items() -> Option<Vec<DeltaPasswordItem>> {
         let cache = DELTA_PASSWORD_CACHE.lock().unwrap();
         if let Some((data, time)) = cache.as_ref() {
             if time.elapsed().as_secs() < 300 {
-                return if data.is_empty() { None } else { Some(data.clone()) };
+                return if data.is_empty() {
+                    None
+                } else {
+                    Some(data.clone())
+                };
             }
         }
     }
@@ -213,7 +221,10 @@ pub fn get_cached_delta_password_filtered(selected_maps: &[String]) -> Option<St
     let filtered: Vec<_> = if selected_maps.is_empty() {
         items
     } else {
-        items.into_iter().filter(|item| selected_maps.contains(&item.name)).collect()
+        items
+            .into_iter()
+            .filter(|item| selected_maps.contains(&item.name))
+            .collect()
     };
     if filtered.is_empty() {
         return None;
@@ -267,37 +278,93 @@ pub async fn get_weapon_codes() -> Result<Vec<WeaponCode>, String> {
 #[tauri::command]
 pub async fn get_dlss_model_presets() -> Result<Vec<DLSSModelPreset>, String> {
     Ok(vec![
-        DLSSModelPreset { id: "A".to_string(), name: "Preset A".to_string(), description: "早期模型".to_string(), recommended: false },
-        DLSSModelPreset { id: "B".to_string(), name: "Preset B".to_string(), description: "早期模型".to_string(), recommended: false },
-        DLSSModelPreset { id: "C".to_string(), name: "Preset C".to_string(), description: "早期模型".to_string(), recommended: false },
-        DLSSModelPreset { id: "D".to_string(), name: "Preset D".to_string(), description: "稳定模型".to_string(), recommended: false },
-        DLSSModelPreset { id: "E".to_string(), name: "Preset E".to_string(), description: "实验性模型".to_string(), recommended: false },
-        DLSSModelPreset { id: "F".to_string(), name: "Preset F".to_string(), description: "改进模型".to_string(), recommended: false },
-        DLSSModelPreset { id: "G".to_string(), name: "Preset G".to_string(), description: "改进模型".to_string(), recommended: false },
-        DLSSModelPreset { id: "J".to_string(), name: "Preset J".to_string(), description: "较新模型，画质优先".to_string(), recommended: false },
-        DLSSModelPreset { id: "K".to_string(), name: "Preset K".to_string(), description: "推荐模型，大多数DLSS模式".to_string(), recommended: true },
-        DLSSModelPreset { id: "L".to_string(), name: "Preset L".to_string(), description: "优化Ultra Performance模式".to_string(), recommended: true },
-        DLSSModelPreset { id: "M".to_string(), name: "Preset M".to_string(), description: "优化Performance模式".to_string(), recommended: true },
+        DLSSModelPreset {
+            id: "A".to_string(),
+            name: "Preset A".to_string(),
+            description: "早期模型".to_string(),
+            recommended: false,
+        },
+        DLSSModelPreset {
+            id: "B".to_string(),
+            name: "Preset B".to_string(),
+            description: "早期模型".to_string(),
+            recommended: false,
+        },
+        DLSSModelPreset {
+            id: "C".to_string(),
+            name: "Preset C".to_string(),
+            description: "早期模型".to_string(),
+            recommended: false,
+        },
+        DLSSModelPreset {
+            id: "D".to_string(),
+            name: "Preset D".to_string(),
+            description: "稳定模型".to_string(),
+            recommended: false,
+        },
+        DLSSModelPreset {
+            id: "E".to_string(),
+            name: "Preset E".to_string(),
+            description: "实验性模型".to_string(),
+            recommended: false,
+        },
+        DLSSModelPreset {
+            id: "F".to_string(),
+            name: "Preset F".to_string(),
+            description: "改进模型".to_string(),
+            recommended: false,
+        },
+        DLSSModelPreset {
+            id: "G".to_string(),
+            name: "Preset G".to_string(),
+            description: "改进模型".to_string(),
+            recommended: false,
+        },
+        DLSSModelPreset {
+            id: "J".to_string(),
+            name: "Preset J".to_string(),
+            description: "较新模型，画质优先".to_string(),
+            recommended: false,
+        },
+        DLSSModelPreset {
+            id: "K".to_string(),
+            name: "Preset K".to_string(),
+            description: "推荐模型，大多数DLSS模式".to_string(),
+            recommended: true,
+        },
+        DLSSModelPreset {
+            id: "L".to_string(),
+            name: "Preset L".to_string(),
+            description: "优化Ultra Performance模式".to_string(),
+            recommended: true,
+        },
+        DLSSModelPreset {
+            id: "M".to_string(),
+            name: "Preset M".to_string(),
+            description: "优化Performance模式".to_string(),
+            recommended: true,
+        },
     ])
 }
 
 fn get_npi_path() -> Result<PathBuf, String> {
-    let exe_dir = std::env::current_exe()
-        .map_err(|e| format!("获取程序路径失败: {}", e))?;
+    let exe_dir = std::env::current_exe().map_err(|e| format!("获取程序路径失败: {}", e))?;
     let parent_dir = exe_dir.parent().ok_or("无法获取父目录")?;
-    
+
     let candidates = [
         parent_dir.join("nvidiaProfileInspector.exe"),
         parent_dir.join("_up_").join("nvidiaProfileInspector.exe"),
-        parent_dir.join("resources").join("nvidiaProfileInspector.exe"),
+        parent_dir
+            .join("resources")
+            .join("nvidiaProfileInspector.exe"),
     ];
-    
+
     for path in &candidates {
         if path.exists() {
             return Ok(path.clone());
         }
     }
-    
+
     Err("未找到NVIDIA Profile Inspector，请确保已安装或将其放在程序目录下".to_string())
 }
 
@@ -315,15 +382,29 @@ fn make_profile_setting(name: &str, setting_id: u32, value: u32) -> String {
     )
 }
 
-fn generate_nip_config(preset: &str, quality_level: &str, texture_quality: &str, antialiasing: &str) -> Vec<u8> {
+fn generate_nip_config(
+    preset: &str,
+    quality_level: &str,
+    texture_quality: &str,
+    antialiasing: &str,
+) -> Vec<u8> {
     // default: 由3D程序设置，不强制覆盖 DLSS-SR 预设
     let is_default = preset.eq_ignore_ascii_case("default");
     let preset_value: u32 = if is_default {
         0
     } else {
         match preset.to_uppercase().as_str() {
-            "A" => 1, "B" => 2, "C" => 3, "D" => 4, "E" => 5, "F" => 6, "G" => 7,
-            "J" => 10, "K" => 11, "L" => 12, "M" => 13,
+            "A" => 1,
+            "B" => 2,
+            "C" => 3,
+            "D" => 4,
+            "E" => 5,
+            "F" => 6,
+            "G" => 7,
+            "J" => 10,
+            "K" => 11,
+            "L" => 12,
+            "M" => 13,
             _ => 11,
         }
     };
@@ -338,7 +419,11 @@ fn generate_nip_config(preset: &str, quality_level: &str, texture_quality: &str,
         make_profile_setting("Flag to control smooth AFR behavior", 270198627, 0),
         make_profile_setting("Override DLSSG mode", 271614616, 1),
         make_profile_setting("Override DLSSG multi-frame count", 273507943, 0),
-        make_profile_setting("Override maximum DLSSG dynamic multi frame count", 274083087, 0),
+        make_profile_setting(
+            "Override maximum DLSSG dynamic multi frame count",
+            274083087,
+            0,
+        ),
         make_profile_setting("VRR requested state", 278196727, 0),
     ];
 
@@ -346,50 +431,86 @@ fn generate_nip_config(preset: &str, quality_level: &str, texture_quality: &str,
     if quality_level != "default" {
         let (forced_quality, forced_scaling) = match quality_level {
             "ultra_performance" => (5u32, 0x21u32),
-            "performance"       => (0u32, 0x32u32),
-            "balanced"          => (1u32, 0x3Au32),
-            "quality"           => (2u32, 0x42u32),
-            "dlaa"              => (4u32, 0x64u32),
+            "performance" => (0u32, 0x32u32),
+            "balanced" => (1u32, 0x3Au32),
+            "quality" => (2u32, 0x42u32),
+            "dlaa" => (4u32, 0x64u32),
             _ => (0u32, 0u32),
         };
-        settings.push(make_profile_setting("DLSS - Forced Quality Level", 279951208, forced_quality));
-        settings.push(make_profile_setting("DLSS - Forced Scaling Ratio", 283385333, forced_scaling));
+        settings.push(make_profile_setting(
+            "DLSS - Forced Quality Level",
+            279951208,
+            forced_quality,
+        ));
+        settings.push(make_profile_setting(
+            "DLSS - Forced Scaling Ratio",
+            283385333,
+            forced_scaling,
+        ));
     }
 
     // 纹理过滤质量 (SettingID: 0x00CE2751 = 13510289)
     if texture_quality != "default" {
         let val = match texture_quality {
-            "high_quality"    => 0xFFFFFFF6u32, // High Quality
-            "quality"         => 0x00000000u32, // Quality
-            "performance"     => 0x0000000Au32, // Performance
+            "high_quality" => 0xFFFFFFF6u32,     // High Quality
+            "quality" => 0x00000000u32,          // Quality
+            "performance" => 0x0000000Au32,      // Performance
             "high_performance" => 0x00000014u32, // High Performance
             _ => 0,
         };
         if val != 0 || texture_quality == "quality" {
-            settings.push(make_profile_setting("Texture filtering - Quality", 13510289, val));
+            settings.push(make_profile_setting(
+                "Texture filtering - Quality",
+                13510289,
+                val,
+            ));
         }
     }
 
     // 抗锯齿 - 透明度超采样 (SettingID: 0x10D48A85 = 282364549)
     if antialiasing != "default" {
         let val = match antialiasing {
-            "off"     => 0x00000000u32, // Off
-            "2x"      => 0x00000014u32, // 2x Supersampling
-            "4x"      => 0x00000024u32, // 4x Supersampling
-            "8x"      => 0x00000034u32, // 8x Supersampling
+            "off" => 0x00000000u32, // Off
+            "2x" => 0x00000014u32,  // 2x Supersampling
+            "4x" => 0x00000024u32,  // 4x Supersampling
+            "8x" => 0x00000034u32,  // 8x Supersampling
             _ => 0,
         };
         if val != 0 || antialiasing == "off" {
-            settings.push(make_profile_setting("Antialiasing - Transparency Supersampling", 282364549, val));
+            settings.push(make_profile_setting(
+                "Antialiasing - Transparency Supersampling",
+                282364549,
+                val,
+            ));
         }
     }
 
     // DLSS 相关（始终包含）
-    settings.push(make_profile_setting("Override DLSSG Target Frame Rate", 282018085, 0));
-    settings.push(make_profile_setting("Override DLSS-FG preset", 283385329, 0));
-    settings.push(make_profile_setting("Override DLSS-SR presets", 283385331, preset_value));
-    settings.push(make_profile_setting("Enable DLSS-SR override", 283385345, if is_default { 0 } else { 1 }));
-    settings.push(make_profile_setting("Enable DLSS-FG override", 283385347, 0));
+    settings.push(make_profile_setting(
+        "Override DLSSG Target Frame Rate",
+        282018085,
+        0,
+    ));
+    settings.push(make_profile_setting(
+        "Override DLSS-FG preset",
+        283385329,
+        0,
+    ));
+    settings.push(make_profile_setting(
+        "Override DLSS-SR presets",
+        283385331,
+        preset_value,
+    ));
+    settings.push(make_profile_setting(
+        "Enable DLSS-SR override",
+        283385345,
+        if is_default { 0 } else { 1 },
+    ));
+    settings.push(make_profile_setting(
+        "Enable DLSS-FG override",
+        283385347,
+        0,
+    ));
 
     let settings_xml = settings.join("\n");
 
@@ -418,33 +539,43 @@ fn generate_nip_config(preset: &str, quality_level: &str, texture_quality: &str,
 }
 
 #[tauri::command]
-pub async fn apply_dlss_model_preset(preset: String, quality: String, texture_quality: String, antialiasing: String) -> Result<DLSSApplyResult, String> {
+pub async fn apply_dlss_model_preset(
+    preset: String,
+    quality: String,
+    texture_quality: String,
+    antialiasing: String,
+) -> Result<DLSSApplyResult, String> {
     let npi_path = get_npi_path()?;
 
     let config_content = generate_nip_config(&preset, &quality, &texture_quality, &antialiasing);
 
     let temp_dir = crate::app_paths::safe_temp_dir();
     let temp_path = temp_dir.join("delta_force_dlss.nip");
-    fs::write(&temp_path, &config_content)
-        .map_err(|e| format!("写入配置文件失败: {}", e))?;
-    
+    fs::write(&temp_path, &config_content).map_err(|e| format!("写入配置文件失败: {}", e))?;
+
     let npi_str = npi_path.to_str().ok_or("路径编码错误")?;
     let temp_str = temp_path.to_str().ok_or("临时路径编码错误")?;
-    
+
     let ps_command = format!(
         "Start-Process -FilePath '{}' -ArgumentList '-silentImport','\"{}\"' -Verb RunAs -Wait",
         npi_str.replace('\'', "''"),
         temp_str.replace('\'', "''")
     );
-    
+
     let output = Command::new("powershell")
-        .args(["-WindowStyle", "Hidden", "-NoProfile", "-Command", &ps_command])
+        .args([
+            "-WindowStyle",
+            "Hidden",
+            "-NoProfile",
+            "-Command",
+            &ps_command,
+        ])
         .creation_flags(CREATE_NO_WINDOW)
         .output()
         .map_err(|e| format!("执行失败: {}", e))?;
-    
+
     let _ = fs::remove_file(&temp_path);
-    
+
     if output.status.success() {
         // 保存当前应用的预设状态，供前端查询
         let status = DLSSPresetStatus {
@@ -456,17 +587,30 @@ pub async fn apply_dlss_model_preset(preset: String, quality: String, texture_qu
         if let Ok(exe_path) = std::env::current_exe() {
             if let Some(parent_dir) = exe_path.parent() {
                 let status_path = parent_dir.join("delta_force_dlss_status.json");
-                let _ = fs::write(&status_path, serde_json::to_string(&status).unwrap_or_default());
+                let _ = fs::write(
+                    &status_path,
+                    serde_json::to_string(&status).unwrap_or_default(),
+                );
             }
         }
 
         let mut parts = vec![format!(
             "DLSS预设: {}",
-            if preset.eq_ignore_ascii_case("default") { "默认（由3D程序设置）" } else { &preset }
+            if preset.eq_ignore_ascii_case("default") {
+                "默认（由3D程序设置）"
+            } else {
+                &preset
+            }
         )];
-        if quality != "default" { parts.push(format!("质量: {}", quality)); }
-        if texture_quality != "default" { parts.push(format!("纹理: {}", texture_quality)); }
-        if antialiasing != "default" { parts.push(format!("抗锯齿: {}", antialiasing)); }
+        if quality != "default" {
+            parts.push(format!("质量: {}", quality));
+        }
+        if texture_quality != "default" {
+            parts.push(format!("纹理: {}", texture_quality));
+        }
+        if antialiasing != "default" {
+            parts.push(format!("抗锯齿: {}", antialiasing));
+        }
 
         Ok(DLSSApplyResult {
             success: true,
@@ -530,8 +674,7 @@ pub async fn toggle_dlss_indicator(enable: bool) -> Result<bool, String> {
 
     let temp_dir = crate::app_paths::safe_temp_dir();
     let temp_script = temp_dir.join("dlss_indicator.ps1");
-    fs::write(&temp_script, &script_content)
-        .map_err(|e| format!("写入临时脚本失败: {}", e))?;
+    fs::write(&temp_script, &script_content).map_err(|e| format!("写入临时脚本失败: {}", e))?;
 
     let script_path = temp_script.to_str().ok_or("路径编码错误")?;
 
@@ -541,7 +684,13 @@ pub async fn toggle_dlss_indicator(enable: bool) -> Result<bool, String> {
     );
 
     let output = Command::new("powershell")
-        .args(["-WindowStyle", "Hidden", "-NoProfile", "-Command", &ps_command])
+        .args([
+            "-WindowStyle",
+            "Hidden",
+            "-NoProfile",
+            "-Command",
+            &ps_command,
+        ])
         .creation_flags(CREATE_NO_WINDOW)
         .output()
         .map_err(|e| format!("执行失败: {}", e))?;
@@ -569,8 +718,7 @@ pub async fn toggle_dlss_lock(enable: bool) -> Result<bool, String> {
 
     let temp_dir = crate::app_paths::safe_temp_dir();
     let temp_path = temp_dir.join("delta_force_dlss_lock.nip");
-    fs::write(&temp_path, &lock_config)
-        .map_err(|e| format!("写入锁定配置文件失败: {}", e))?;
+    fs::write(&temp_path, &lock_config).map_err(|e| format!("写入锁定配置文件失败: {}", e))?;
 
     let npi_str = npi_path.to_str().ok_or("路径编码错误")?;
     let temp_str = temp_path.to_str().ok_or("临时路径编码错误")?;
@@ -582,7 +730,13 @@ pub async fn toggle_dlss_lock(enable: bool) -> Result<bool, String> {
     );
 
     let output = Command::new("powershell")
-        .args(["-WindowStyle", "Hidden", "-NoProfile", "-Command", &ps_command])
+        .args([
+            "-WindowStyle",
+            "Hidden",
+            "-NoProfile",
+            "-Command",
+            &ps_command,
+        ])
         .creation_flags(CREATE_NO_WINDOW)
         .output()
         .map_err(|e| format!("执行失败: {}", e))?;
@@ -635,9 +789,11 @@ fn generate_dlss_lock_config(lock_enabled: bool) -> Vec<u8> {
 
     let mut bytes: Vec<u8> = vec![0xFF, 0xFE];
     bytes.extend(
-        xml_content.encode_utf16().collect::<Vec<u16>>()
+        xml_content
+            .encode_utf16()
+            .collect::<Vec<u16>>()
             .iter()
-            .flat_map(|&c| c.to_le_bytes())
+            .flat_map(|&c| c.to_le_bytes()),
     );
     bytes
 }
@@ -656,20 +812,24 @@ pub async fn get_dlss_settings_status() -> Result<DLSSSettingsStatus, String> {
 
 #[tauri::command]
 pub async fn get_dlss_preset_status() -> Result<DLSSPresetStatus, String> {
-    let exe_path = std::env::current_exe()
-        .map_err(|e| format!("获取程序路径失败: {}", e))?;
+    let exe_path = std::env::current_exe().map_err(|e| format!("获取程序路径失败: {}", e))?;
     let parent_dir = exe_path.parent().ok_or("无法获取父目录")?;
     let status_path = parent_dir.join("delta_force_dlss_status.json");
 
     if status_path.exists() {
-        let content = fs::read_to_string(&status_path)
-            .map_err(|e| format!("读取状态文件失败: {}", e))?;
+        let content =
+            fs::read_to_string(&status_path).map_err(|e| format!("读取状态文件失败: {}", e))?;
         if let Ok(status) = serde_json::from_str::<DLSSPresetStatus>(&content) {
             return Ok(status);
         }
     }
 
-    Ok(DLSSPresetStatus { preset: "default".to_string(), quality: "default".to_string(), texture_quality: "default".to_string(), antialiasing: "default".to_string() })
+    Ok(DLSSPresetStatus {
+        preset: "default".to_string(),
+        quality: "default".to_string(),
+        texture_quality: "default".to_string(),
+        antialiasing: "default".to_string(),
+    })
 }
 
 /// 在独立 WebView 窗口中打开外部平台链接，iframe 内嵌支持完整跳转
@@ -680,9 +840,9 @@ pub async fn open_platform_window(
     title: String,
     label: String,
 ) -> Result<(), String> {
+    use tauri::Manager;
     use tauri::WebviewUrl;
     use tauri::WebviewWindowBuilder;
-    use tauri::Manager;
 
     // 目标 URL 编码后通过 hash fragment 传入 platform-viewer.html
     let encoded = urlencoding::encode(&url);
@@ -756,5 +916,3 @@ pub async fn cache_delta_image(app: tauri::AppHandle, url: String) -> Result<Str
 
     Ok(file.to_string_lossy().to_string())
 }
-
-

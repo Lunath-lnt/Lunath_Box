@@ -82,7 +82,10 @@ const ALERT_MAX: usize = 50;
 const PROC_MAX: usize = 50;
 
 /// 体检类一次要跑的九项
-type CheckJob = (&'static str, fn() -> Result<crate::syscheck::Verdict, String>);
+type CheckJob = (
+    &'static str,
+    fn() -> Result<crate::syscheck::Verdict, String>,
+);
 
 // ====================== 小工具 ======================
 
@@ -238,7 +241,8 @@ fn update_index(meta: EvidenceMeta) -> Result<(), String> {
         let drop = index.items.len() - INDEX_MAX;
         index.items.drain(0..drop);
     }
-    let text = serde_json::to_string_pretty(&index).map_err(|e| format!("序列化证据索引失败：{e}"))?;
+    let text =
+        serde_json::to_string_pretty(&index).map_err(|e| format!("序列化证据索引失败：{e}"))?;
     write_atomic(&index_path(), &text)
 }
 
@@ -318,31 +322,46 @@ impl Draft {
 
 fn collect_check(built_at: i64, notes: &mut Vec<String>) -> Draft {
     let jobs: Vec<CheckJob> = vec![
-        ("开机耗时", || crate::syscheck::syscheck_boot().map(|r| r.verdict)),
-        ("内存频率", || crate::syscheck::syscheck_memory().map(|r| r.verdict)),
-        ("显卡链路", || crate::syscheck::syscheck_gpu_link().map(|r| r.verdict)),
-        ("GPU 调度", || crate::syscheck::syscheck_hags().map(|r| r.verdict)),
+        ("开机耗时", || {
+            crate::syscheck::syscheck_boot().map(|r| r.verdict)
+        }),
+        ("内存频率", || {
+            crate::syscheck::syscheck_memory().map(|r| r.verdict)
+        }),
+        ("显卡链路", || {
+            crate::syscheck::syscheck_gpu_link().map(|r| r.verdict)
+        }),
+        ("GPU 调度", || {
+            crate::syscheck::syscheck_hags().map(|r| r.verdict)
+        }),
         ("MPO", || crate::syscheck::syscheck_mpo().map(|r| r.verdict)),
-        ("USB 省电", || crate::syscheck::syscheck_usb().map(|r| r.verdict)),
-        ("电池", || crate::syscheck::syscheck_battery().map(|r| r.verdict)),
+        ("USB 省电", || {
+            crate::syscheck::syscheck_usb().map(|r| r.verdict)
+        }),
+        ("电池", || {
+            crate::syscheck::syscheck_battery().map(|r| r.verdict)
+        }),
         ("DNS", || crate::syscheck::syscheck_dns().map(|r| r.verdict)),
-        ("刷新率", || crate::syscheck::syscheck_refresh().map(|r| r.verdict)),
+        ("刷新率", || {
+            crate::syscheck::syscheck_refresh().map(|r| r.verdict)
+        }),
     ];
     let total = jobs.len();
     // 各项内部是 WMI / 事件日志 / PowerShell，串行会把耗时叠起来，这里并发跑
-    let results: Vec<(&str, Result<crate::syscheck::Verdict, String>)> = std::thread::scope(|scope| {
-        let handles: Vec<_> = jobs
-            .into_iter()
-            .map(|(title, job)| scope.spawn(move || (title, job())))
-            .collect();
-        handles
-            .into_iter()
-            .map(|h| match h.join() {
-                Ok(v) => v,
-                Err(_) => ("体检项", Err("体检采集线程异常结束".to_string())),
-            })
-            .collect()
-    });
+    let results: Vec<(&str, Result<crate::syscheck::Verdict, String>)> =
+        std::thread::scope(|scope| {
+            let handles: Vec<_> = jobs
+                .into_iter()
+                .map(|(title, job)| scope.spawn(move || (title, job())))
+                .collect();
+            handles
+                .into_iter()
+                .map(|h| match h.join() {
+                    Ok(v) => v,
+                    Err(_) => ("体检项", Err("体检采集线程异常结束".to_string())),
+                })
+                .collect()
+        });
 
     let mut draft = Draft::new("体检类");
     let (mut got, mut ok, mut warn, mut bad, mut miss) = (0usize, 0usize, 0usize, 0usize, 0usize);
@@ -475,7 +494,10 @@ fn collect_security(built_at: i64, notes: &mut Vec<String>) -> Draft {
                 ));
             }
             if exposed.len() > EXPOSED_MAX {
-                draft.line(format!("    ……另有 {} 个未逐条列出", exposed.len() - EXPOSED_MAX));
+                draft.line(format!(
+                    "    ……另有 {} 个未逐条列出",
+                    exposed.len() - EXPOSED_MAX
+                ));
             }
             parts.push(format!("监听端口 {}", exposed.len()));
             if !exposed.is_empty() {
@@ -533,10 +555,8 @@ fn collect_security(built_at: i64, notes: &mut Vec<String>) -> Draft {
 
     // 3 可疑进程（monitor_center 的新进程判定）
     let procs = crate::monitor_center::monitor_new_processes(PROC_MAX);
-    let suspects: Vec<&crate::monitor_center::NewProc> = procs
-        .iter()
-        .filter(|p| p.verdict == "suspect")
-        .collect();
+    let suspects: Vec<&crate::monitor_center::NewProc> =
+        procs.iter().filter(|p| p.verdict == "suspect").collect();
     draft.line(format!(
         "新进程判定：本次纳入 {} 个，其中可疑 {} 个",
         procs.len(),
@@ -597,7 +617,9 @@ fn collect_all(built_at: i64) -> (Vec<EvidenceSection>, Vec<EvidenceEvent>, Vec<
     if events.len() > EVENTS_MAX {
         let drop = events.len() - EVENTS_MAX;
         events.drain(0..drop);
-        notes.push(format!("时间线超过 {EVENTS_MAX} 条，已丢弃最早的 {drop} 条事件。"));
+        notes.push(format!(
+            "时间线超过 {EVENTS_MAX} 条，已丢弃最早的 {drop} 条事件。"
+        ));
     }
     (sections, events, notes)
 }
@@ -627,12 +649,7 @@ fn render_txt(report: &EvidenceReport) -> String {
         out.push_str("（本次没有可记录的事件）\n");
     } else {
         for e in &report.timeline {
-            out.push_str(&format!(
-                "[{}] ({}) {}\n",
-                fmt_time(e.t),
-                e.kind,
-                e.title
-            ));
+            out.push_str(&format!("[{}] ({}) {}\n", fmt_time(e.t), e.kind, e.title));
             if !e.detail.is_empty() {
                 out.push_str(&format!("    {}\n", e.detail));
             }
@@ -649,7 +666,8 @@ fn render_txt(report: &EvidenceReport) -> String {
 /// 写 <id>.json 与 <id>.txt 并维护 index.json，返回索引条目
 fn persist(report: &EvidenceReport) -> Result<EvidenceMeta, String> {
     std::fs::create_dir_all(data_dir()).map_err(|e| format!("创建证据目录失败：{e}"))?;
-    let json = serde_json::to_string_pretty(report).map_err(|e| format!("序列化证据报告失败：{e}"))?;
+    let json =
+        serde_json::to_string_pretty(report).map_err(|e| format!("序列化证据报告失败：{e}"))?;
     write_atomic(&report_json_path(&report.id), &json)?;
     let txt = report_txt_path(&report.id);
     write_atomic(&txt, &render_txt(report))?;
@@ -749,8 +767,11 @@ mod tests {
         ] {
             let out = redact(line);
             assert!(
-                !out.contains("hunter2") && !out.contains("abc") && !out.contains("zzz")
-                    && !out.contains("AKIA") && !out.contains("BEGIN RSA"),
+                !out.contains("hunter2")
+                    && !out.contains("abc")
+                    && !out.contains("zzz")
+                    && !out.contains("AKIA")
+                    && !out.contains("BEGIN RSA"),
                 "凭据必须被抹掉：{line} -> {out}"
             );
             assert!(out.contains("已隐去"), "要写明这里被隐去了：{out}");

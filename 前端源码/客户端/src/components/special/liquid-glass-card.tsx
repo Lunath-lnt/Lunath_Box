@@ -13,6 +13,8 @@ interface LiquidGlassCardProps extends BoxProps {
   isDashed?: boolean;
   /** 强制启用液态玻璃效果（忽略全局开关） */
   forceGlass?: boolean;
+  type?: "button" | "submit" | "reset";
+  disabled?: boolean;
 }
 
 export function LiquidGlassCard({

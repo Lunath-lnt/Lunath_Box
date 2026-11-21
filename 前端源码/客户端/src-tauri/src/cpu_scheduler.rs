@@ -123,8 +123,14 @@ fn read_u16(buf: &[u8], off: usize) -> u16 {
 /// 读取 LE u64
 fn read_u64(buf: &[u8], off: usize) -> u64 {
     u64::from_le_bytes([
-        buf[off], buf[off + 1], buf[off + 2], buf[off + 3],
-        buf[off + 4], buf[off + 5], buf[off + 6], buf[off + 7],
+        buf[off],
+        buf[off + 1],
+        buf[off + 2],
+        buf[off + 3],
+        buf[off + 4],
+        buf[off + 5],
+        buf[off + 6],
+        buf[off + 7],
     ])
 }
 
@@ -159,7 +165,10 @@ fn get_cpu_topology_win32() -> Result<CpuTopology, String> {
     };
     if success == 0 {
         let err = unsafe { GetLastError() };
-        return Err(format!("GetLogicalProcessorInformationEx 失败, 错误码: {}", err));
+        return Err(format!(
+            "GetLogicalProcessorInformationEx 失败, 错误码: {}",
+            err
+        ));
     }
 
     // 转为字节切片
@@ -269,8 +278,12 @@ fn get_cpu_topology_win32() -> Result<CpuTopology, String> {
 
     // 次级兜底：老 Windows 10 在混合 CPU 上可能未正确上报 EfficiencyClass（全为 0），
     // 此时若线程数出现混合（部分 2 线程、部分 1 线程），退回「线程数」启发式识别 P/E。
-    let has_smt_mix = physical_cores.iter().any(|c| c.logical_processors.len() == 2)
-        && physical_cores.iter().any(|c| c.logical_processors.len() == 1);
+    let has_smt_mix = physical_cores
+        .iter()
+        .any(|c| c.logical_processors.len() == 2)
+        && physical_cores
+            .iter()
+            .any(|c| c.logical_processors.len() == 1);
 
     let has_hybrid = distinct_classes.len() > 1 || has_smt_mix;
 
@@ -363,15 +376,15 @@ const PROTECTED_PROCESSES: &[&str] = &[
 
 fn is_protected_process(name: &str) -> bool {
     let lower = name.to_lowercase();
-    PROTECTED_PROCESSES.iter().any(|p| p.to_lowercase() == lower)
+    PROTECTED_PROCESSES
+        .iter()
+        .any(|p| p.to_lowercase() == lower)
 }
 
 #[tauri::command]
 pub async fn get_process_list() -> Result<Vec<ProcessInfo>, String> {
     let mut sys = System::new();
-    sys.refresh_processes_specifics(
-        ProcessRefreshKind::everything().with_cpu().with_memory(),
-    );
+    sys.refresh_processes_specifics(ProcessRefreshKind::everything().with_cpu().with_memory());
 
     let mut processes: Vec<ProcessInfo> = Vec::new();
 
@@ -386,7 +399,10 @@ pub async fn get_process_list() -> Result<Vec<ProcessInfo>, String> {
             name,
             memory_mb,
             cpu_usage: proc_.cpu_usage(),
-            exe_path: proc_.exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_default(),
+            exe_path: proc_
+                .exe()
+                .map(|p| p.to_string_lossy().to_string())
+                .unwrap_or_default(),
         });
     }
 
@@ -407,24 +423,13 @@ fn open_process_for_affinity(pid: u32) -> Result<windows_sys::Win32::Foundation:
     use windows_sys::Win32::Foundation::GetLastError;
     use windows_sys::Win32::System::Threading::OpenProcess;
 
-    let handle = unsafe {
-        OpenProcess(
-            PROCESS_QUERY_INFORMATION | PROCESS_SET_INFORMATION,
-            0,
-            pid,
-        )
-    };
+    let handle =
+        unsafe { OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_SET_INFORMATION, 0, pid) };
 
     if handle.is_null() {
         let err = unsafe { GetLastError() };
         // 尝试以有限权限打开
-        let handle_limited = unsafe {
-            OpenProcess(
-                PROCESS_QUERY_INFORMATION,
-                0,
-                pid,
-            )
-        };
+        let handle_limited = unsafe { OpenProcess(PROCESS_QUERY_INFORMATION, 0, pid) };
         if handle_limited.is_null() {
             return Err(format!("无法打开进程 (PID: {}), 错误码: {}", pid, err));
         }
@@ -448,15 +453,16 @@ pub async fn get_process_affinity(pid: u32) -> Result<ProcessAffinityInfo, Strin
         let handle = open_process_for_affinity(pid)?;
         let mut process_mask: usize = 0;
         let mut system_mask: usize = 0;
-        let success = unsafe {
-            GetProcessAffinityMask(handle, &mut process_mask, &mut system_mask)
-        };
+        let success =
+            unsafe { GetProcessAffinityMask(handle, &mut process_mask, &mut system_mask) };
 
         let proc_name = get_process_name_by_pid(pid);
         let pm = process_mask as u64;
         let sm = system_mask as u64;
 
-        unsafe { CloseHandle(handle); }
+        unsafe {
+            CloseHandle(handle);
+        }
 
         if success == 0 {
             return Err(format!("获取进程亲和性失败 (PID: {})", pid));
@@ -496,10 +502,15 @@ pub async fn set_process_affinity(pid: u32, mask: u64) -> Result<bool, String> {
         let handle = open_process_for_affinity(pid)?;
         let success = unsafe { SetProcessAffinityMask(handle, mask as usize) };
         let err = unsafe { GetLastError() };
-        unsafe { CloseHandle(handle); }
+        unsafe {
+            CloseHandle(handle);
+        }
 
         if success == 0 {
-            return Err(format!("设置进程亲和性失败, 错误码: {} (可能需要管理员权限)", err));
+            return Err(format!(
+                "设置进程亲和性失败, 错误码: {} (可能需要管理员权限)",
+                err
+            ));
         }
 
         Ok(true)
@@ -530,15 +541,14 @@ const STORE_FILE: &str = "cpu-scheduler-rules.json";
 
 #[tauri::command]
 pub async fn get_saved_rules(app: AppHandle) -> Result<Vec<SchedulerRule>, String> {
-    let store = app.store(STORE_FILE).map_err(|e| format!("无法打开规则存储: {}", e))?;
+    let store = app
+        .store(STORE_FILE)
+        .map_err(|e| format!("无法打开规则存储: {}", e))?;
     let mut rules: Vec<SchedulerRule> = Vec::new();
 
     for (key, value) in store.entries() {
         if let Some(obj) = value.as_object() {
-            let mask = obj
-                .get("mask")
-                .and_then(|v| v.as_u64())
-                .unwrap_or(0);
+            let mask = obj.get("mask").and_then(|v| v.as_u64()).unwrap_or(0);
             let preset = obj
                 .get("preset")
                 .and_then(|v| v.as_str())
@@ -570,32 +580,37 @@ pub async fn save_rule(
     preset: String,
     description: String,
 ) -> Result<bool, String> {
-    let store = app.store(STORE_FILE).map_err(|e| format!("无法打开规则存储: {}", e))?;
+    let store = app
+        .store(STORE_FILE)
+        .map_err(|e| format!("无法打开规则存储: {}", e))?;
     let rule = serde_json::json!({
         "mask": mask,
         "preset": preset,
         "description": description,
     });
     store.set(&process_name, rule);
-    store
-        .save()
-        .map_err(|e| format!("保存规则失败: {}", e))?;
+    store.save().map_err(|e| format!("保存规则失败: {}", e))?;
     Ok(true)
 }
 
 #[tauri::command]
 pub async fn delete_rule(app: AppHandle, process_name: String) -> Result<bool, String> {
-    let store = app.store(STORE_FILE).map_err(|e| format!("无法打开规则存储: {}", e))?;
+    let store = app
+        .store(STORE_FILE)
+        .map_err(|e| format!("无法打开规则存储: {}", e))?;
     store.delete(&process_name);
-    store
-        .save()
-        .map_err(|e| format!("删除规则失败: {}", e))?;
+    store.save().map_err(|e| format!("删除规则失败: {}", e))?;
     Ok(true)
 }
 
 #[tauri::command]
-pub async fn apply_rule_by_name(app: AppHandle, process_name: String) -> Result<(bool, u32), String> {
-    let store = app.store(STORE_FILE).map_err(|e| format!("无法打开规则存储: {}", e))?;
+pub async fn apply_rule_by_name(
+    app: AppHandle,
+    process_name: String,
+) -> Result<(bool, u32), String> {
+    let store = app
+        .store(STORE_FILE)
+        .map_err(|e| format!("无法打开规则存储: {}", e))?;
     let value = store
         .get(&process_name)
         .ok_or_else(|| format!("未找到进程 {} 的规则", process_name))?;
@@ -612,7 +627,9 @@ pub async fn apply_rule_by_name(app: AppHandle, process_name: String) -> Result<
     let mut count = 0u32;
     for proc_ in sys.processes().values() {
         if proc_.name() == process_name
-            && set_process_affinity(proc_.pid().as_u32(), mask).await.is_ok()
+            && set_process_affinity(proc_.pid().as_u32(), mask)
+                .await
+                .is_ok()
         {
             count += 1;
         }
@@ -705,9 +722,7 @@ fn save_isolation_state(app: &AppHandle, state: &IsolationStateRecord) -> Result
         "state",
         serde_json::to_value(state).map_err(|e| format!("隔离状态序列化失败: {}", e))?,
     );
-    store
-        .save()
-        .map_err(|e| format!("保存隔离状态失败: {}", e))
+    store.save().map_err(|e| format!("保存隔离状态失败: {}", e))
 }
 
 fn clear_isolation_state(app: &AppHandle) -> Result<(), String> {
@@ -715,9 +730,7 @@ fn clear_isolation_state(app: &AppHandle) -> Result<(), String> {
         .store(ISOLATION_STATE_FILE)
         .map_err(|e| format!("无法打开隔离状态存储: {}", e))?;
     store.delete("state");
-    store
-        .save()
-        .map_err(|e| format!("清除隔离状态失败: {}", e))
+    store.save().map_err(|e| format!("清除隔离状态失败: {}", e))
 }
 
 // ── Win32 同步辅助（仅 Windows）──────────────────────────────
@@ -732,7 +745,9 @@ fn get_process_mask_sync(pid: u32) -> Result<u64, String> {
     let mut process_mask: usize = 0;
     let mut system_mask: usize = 0;
     let success = unsafe { GetProcessAffinityMask(handle, &mut process_mask, &mut system_mask) };
-    unsafe { CloseHandle(handle); }
+    unsafe {
+        CloseHandle(handle);
+    }
 
     if success == 0 {
         return Err(format!("读取进程亲和掩码失败 (PID: {})", pid));
@@ -749,7 +764,9 @@ fn set_process_mask_sync(pid: u32, mask: u64) -> Result<(), String> {
     let handle = open_process_for_affinity(pid)?;
     let success = unsafe { SetProcessAffinityMask(handle, mask as usize) };
     let err = unsafe { GetLastError() };
-    unsafe { CloseHandle(handle); }
+    unsafe {
+        CloseHandle(handle);
+    }
 
     if success == 0 {
         return Err(format!(
@@ -957,9 +974,7 @@ pub async fn restore_core_isolation(app: AppHandle) -> Result<IsolationApplyResu
 }
 
 #[tauri::command]
-pub async fn get_isolation_state(
-    app: AppHandle,
-) -> Result<Option<IsolationStateRecord>, String> {
+pub async fn get_isolation_state(app: AppHandle) -> Result<Option<IsolationStateRecord>, String> {
     Ok(read_isolation_state(&app))
 }
 

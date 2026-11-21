@@ -10,7 +10,7 @@
 use super::parser::CleanerEntry;
 use super::path_expander::PathExpander;
 use winreg::enums::*;
-use winreg::{HKEY, RegKey};
+use winreg::{RegKey, HKEY};
 
 pub struct DetectionService {
     expander: PathExpander,
@@ -178,7 +178,7 @@ mod tests {
         let svc = DetectionService::new();
         assert_eq!(svc.try_check_special_detect("DET_UNKNOWN_CODE"), None);
         assert_eq!(svc.try_check_special_detect("det_ie"), Some(true)); // IE 注册表路径通常存在
-        // 大小写不敏感
+                                                                        // 大小写不敏感
         assert!(svc.try_check_special_detect("det_chrome").is_some());
     }
 }

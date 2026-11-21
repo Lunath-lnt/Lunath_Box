@@ -11,6 +11,7 @@ import {
   MenuButton,
   MenuList,
   MenuItem,
+  Portal,
   useDisclosure,
   Tooltip,
 } from "@chakra-ui/react";
@@ -410,6 +411,10 @@ export default function HardwarePage() {
   const [cpuTemp, setCpuTemp] = useState<number | null>(null);
   const [gpuSensors, setGpuSensors] = useState<GpuSensorData[]>([]);
   const [activeGpuIndex, setActiveGpuIndex] = useState(0);
+  const [gpuPowerLimits, setGpuPowerLimits] = useState<Record<string, number | null>>({});
+  // 实时功耗（瓦，一位小数）：仅在下拉展开时按 0.5s 轮询，收起即停，避免空转
+  const [gpuPowerNow, setGpuPowerNow] = useState<Record<number, number | null>>({});
+  const [gpuMenuOpen, setGpuMenuOpen] = useState(false);
   const [memoryStatus, setMemoryStatus] = useState<MemoryStatus | null>(null);
   const [diskStatus, setDiskStatus] = useState<DiskInfo | null>(null);
 
@@ -425,10 +430,11 @@ export default function HardwarePage() {
     icon: React.ElementType;
     type: string;
     specs: SpecItem[];
+    gpuIdx?: number;
   } | null>(null);
 
-  const handleOpenDetail = (title: string, icon: React.ElementType, type: string, specs: SpecItem[]) => {
-    setDetailCard({ title, icon, type, specs });
+  const handleOpenDetail = (title: string, icon: React.ElementType, type: string, specs: SpecItem[], gpuIdx?: number) => {
+    setDetailCard({ title, icon, type, specs, gpuIdx });
     onDetailOpen();
   };
 
@@ -442,6 +448,64 @@ export default function HardwarePage() {
       console.error("Failed to switch GPU:", e);
     }
   };
+
+  // 显卡功率上限缓存（nvidia-smi 查询，每张卡一次）
+  useEffect(() => {
+    const keys = gpuSensors
+      .map((g) => g.name || g.hardware_type || "GPU")
+      .filter((k, i, arr) => arr.indexOf(k) === i);
+    const need = keys.filter((k) => !(k in gpuPowerLimits));
+    if (need.length === 0) return;
+    setGpuPowerLimits((prev) => {
+      const next = { ...prev };
+      need.forEach((k) => { next[k] = null; });
+      return next;
+    });
+    need.forEach((k) => {
+      invoke<number | null>("get_gpu_power_limit", { gpuName: k })
+        .then((w) => setGpuPowerLimits((p) => ({ ...p, [k]: typeof w === "number" ? Math.round(w * 10) / 10 : null })))
+        .catch(() => setGpuPowerLimits((p) => ({ ...p, [k]: null })));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gpuSensors, gpuPowerLimits]);
+
+  // 实时功耗轮询：下拉展开期间每 0.5s 取一次（NVML 进程内查询，无子进程开销）
+  useEffect(() => {
+    if (!gpuMenuOpen || gpuSensors.length === 0) return;
+    let cancelled = false;
+    const tick = async () => {
+      const pairs = await Promise.all(
+        gpuSensors.map(async (gpu, i) => {
+          try {
+            const w = await invoke<number | null>("get_gpu_power_usage", {
+              gpuName: gpu.name || gpu.hardware_type || "GPU",
+            });
+            return [i, typeof w === "number" ? Math.round(w * 10) / 10 : null] as const;
+          } catch {
+            return [i, null] as const;
+          }
+        })
+      );
+      if (cancelled) return;
+      setGpuPowerNow(Object.fromEntries(pairs) as Record<number, number | null>);
+    };
+    void tick();
+    const id = window.setInterval(() => { void tick(); }, 500);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [gpuMenuOpen, gpuSensors]);
+
+  // 显卡详情弹窗打开时，功耗行随传感器每秒刷新
+  useEffect(() => {
+    if (!isDetailOpen || detailCard?.type !== "gpu" || detailCard.gpuIdx == null || !hardwareInfo) return;
+    const idx = detailCard.gpuIdx;
+    const gpu = hardwareInfo.gpu[idx];
+    if (!gpu) return;
+    setDetailCard((prev) => (prev && prev.type === "gpu" ? { ...prev, specs: buildGpuSpecs(gpu, idx) } : prev));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gpuSensors, gpuPowerLimits, isDetailOpen]);
 
   const isMounted = useRef(true);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -662,7 +726,11 @@ export default function HardwarePage() {
     if (gpu.memory_gb != null && gpu.memory_gb > 0) {
       specs.push({ label: t("hardware.memory"), value: `${gpu.memory_gb.toFixed(1)} GB` });
     }
+    const livePowerW = gpuSensors[idx]?.power ?? null;
+    const maxPowerW = (gpuSensors[idx]?.name ? gpuPowerLimits[gpuSensors[idx].name] : null) ?? null;
     specs.push(
+      { label: t("hardware.maxPowerW") || "最高功耗", value: maxPowerW != null ? `${maxPowerW} W` : "--" },
+      { label: t("hardware.livePowerW") || "实时功耗", value: livePowerW != null ? `${livePowerW} W` : "--" },
       { label: t("hardware.videoMemoryType") || "显存类型", value: gpu.video_memory_type || "--" },
       { label: t("hardware.driverVersion"), value: gpu.driver_version },
       { label: t("hardware.driverDate") || "驱动日期", value: gpu.driver_date || "--" },
@@ -943,7 +1011,14 @@ export default function HardwarePage() {
           />
           <StatCard
             titleContent={gpuSensors.length >= 1 ? (
-              <Menu placement="bottom-start" isLazy gutter={4} boundary={typeof document !== "undefined" ? document.body : undefined}>
+              <Menu
+                placement="bottom-start"
+                isLazy
+                gutter={4}
+                boundary={typeof document !== "undefined" ? document.body : undefined}
+                onOpen={() => setGpuMenuOpen(true)}
+                onClose={() => setGpuMenuOpen(false)}
+              >
                 <MenuButton
                   cursor="pointer"
                   color={subTextColor}
@@ -974,31 +1049,52 @@ export default function HardwarePage() {
                 </MenuButton>
                 {/* 下拉必须用 Portal 渲染：卡片外层是 overflow="hidden"（毛玻璃卡片裁剪），
                     菜单直接挂在卡片里会被裁掉一半，展开的显卡名看不见。 */}
-                <MenuList
-                  bg={cardBg}
-                  borderColor={btnBorderColor}
-                  minW="min(13.75rem, 100%)"
-                  maxW="min(22.5rem, 100%)"
-                  zIndex={9999}
-                  overflowY="auto"
-                  maxH="min(15rem, 50vh)"
-                >
-                  {gpuSensors.map((gpu, i) => (
-                    <MenuItem
-                      key={i}
-                      onClick={() => handleGpuSwitch(i)}
-                      bg={i === activeGpuIndex ? "whiteAlpha.200" : "transparent"}
-                      color={i === activeGpuIndex ? textColor : subTextColor}
-                      fontSize="sm"
-                      _hover={{ bg: "whiteAlpha.100" }}
-                      whiteSpace="normal"
-                      lineHeight="1.45"
-                      py={1.5}
-                    >
-                      {gpu.name || gpu.hardware_type}
-                    </MenuItem>
-                  ))}
-                </MenuList>
+                <Portal>
+                  <MenuList
+                    bg={cardBg}
+                    borderColor={btnBorderColor}
+                    minW="min(22.5rem, 92vw)"
+                    maxW="min(26rem, 92vw)"
+                    zIndex={9999}
+                    overflowY="auto"
+                    maxH="min(20rem, 60vh)"
+                    overflowX="hidden"
+                  >
+                    {gpuSensors.map((gpu, i) => {
+                      const limitKey = gpu.name || gpu.hardware_type || "GPU";
+                      const nowW = gpuPowerNow[i];
+                      const maxW = gpuPowerLimits[limitKey];
+                      const hasPower = typeof nowW === "number" || typeof maxW === "number";
+                      return (
+                        <MenuItem
+                          key={i}
+                          onClick={() => handleGpuSwitch(i)}
+                          bg={i === activeGpuIndex ? "whiteAlpha.200" : "transparent"}
+                          color={i === activeGpuIndex ? textColor : subTextColor}
+                          fontSize="sm"
+                          _hover={{ bg: "whiteAlpha.100" }}
+                          whiteSpace="normal"
+                          lineHeight="1.45"
+                          py={1.5}
+                          h="auto"
+                          minH="40px"
+                          wordBreak="break-word"
+                          overflowWrap="anywhere"
+                        >
+                          <VStack align="stretch" spacing={0.5} w="100%">
+                            <Text fontSize="sm">{gpu.name || gpu.hardware_type}</Text>
+                            {hasPower && (
+                              <Text fontSize="xs" fontFamily="mono" color={subTextColor}>
+                                实时 {typeof nowW === "number" ? nowW.toFixed(1) : "--"} W · 最高{" "}
+                                {typeof maxW === "number" ? maxW.toFixed(1) : "--"} W
+                              </Text>
+                            )}
+                          </VStack>
+                        </MenuItem>
+                      );
+                    })}
+                  </MenuList>
+                </Portal>
               </Menu>
             ) : (
               <Text fontSize="sm" color={subTextColor} fontWeight="medium">GPU</Text>
@@ -1080,7 +1176,7 @@ export default function HardwarePage() {
               subTextColor={subTextColor}
               liquidGlassEnabled={liquidGlassEnabled}
               brandText={hardwareInfo && hardwareInfo.gpu[i] ? `${hardwareInfo.gpu[i].name} ${hardwareInfo.gpu[i].vendor}` : undefined}
-              onClick={hardwareInfo && hardwareInfo.gpu[i] ? () => handleOpenDetail(t("hardware.gpu"), Monitor, "gpu", buildGpuSpecs(hardwareInfo.gpu[i], i)) : undefined}
+              onClick={hardwareInfo && hardwareInfo.gpu[i] ? () => handleOpenDetail(t("hardware.gpu"), Monitor, "gpu", buildGpuSpecs(hardwareInfo.gpu[i], i), i) : undefined}
             />
           ))}
           <DetailCard

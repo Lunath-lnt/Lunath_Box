@@ -7,7 +7,10 @@ use std::thread;
 use std::time::Duration;
 use tauri::{Emitter, Manager};
 
-use crate::overlay_panel::{OverlayResult, OverlaySettings, collect_hardware_data, CURRENT_HARDWARE_DATA, CURRENT_SETTINGS, get_or_init_settings};
+use crate::overlay_panel::{
+    collect_hardware_data, get_or_init_settings, OverlayResult, OverlaySettings,
+    CURRENT_HARDWARE_DATA, CURRENT_SETTINGS,
+};
 
 static VERTICAL_OVERLAY_ACTIVE: AtomicBool = AtomicBool::new(false);
 static DATA_THREAD_STARTED: AtomicBool = AtomicBool::new(false);
@@ -67,12 +70,18 @@ pub async fn start_vertical_overlay(
     // 先设置初始窗口大小，再显示，避免窗口以默认大尺寸闪一下
     let init_width = settings.item_width as f64;
     let init_height = 60.0_f64;
-    let _ = window.set_size(tauri::LogicalSize { width: init_width, height: init_height });
+    let _ = window.set_size(tauri::LogicalSize {
+        width: init_width,
+        height: init_height,
+    });
 
     // 恢复保存的位置或使用默认位置（屏幕右上角）
     // 竖排悬浮框位置独立于 Win32 悬浮框，优先从持久化文件读取，避免前端传入的设置覆盖已保存的位置
-    let restored_pos = read_persisted_vertical_overlay_position(&app_handle)
-        .or_else(|| settings.vertical_position_x.zip(settings.vertical_position_y));
+    let restored_pos = read_persisted_vertical_overlay_position(&app_handle).or_else(|| {
+        settings
+            .vertical_position_x
+            .zip(settings.vertical_position_y)
+    });
     log::info!("[vertical-overlay] restore position: {:?}", restored_pos);
     if let Some((x, y)) = restored_pos {
         let _ = window.set_position(tauri::PhysicalPosition { x, y });
@@ -164,9 +173,7 @@ pub fn vertical_overlay_ready(app_handle: tauri::AppHandle) -> Result<(), String
 
 /// 停止竖排悬浮框
 #[tauri::command]
-pub async fn stop_vertical_overlay(
-    app_handle: tauri::AppHandle,
-) -> Result<OverlayResult, String> {
+pub async fn stop_vertical_overlay(app_handle: tauri::AppHandle) -> Result<OverlayResult, String> {
     if !VERTICAL_OVERLAY_ACTIVE.load(Ordering::SeqCst) {
         return Ok(OverlayResult {
             success: true,
@@ -190,7 +197,10 @@ pub async fn stop_vertical_overlay(
             }
             persist_vertical_overlay_position(&app_handle, x, y);
             log::info!("[vertical-overlay] save position on stop x={x} y={y}");
-            let _ = app_handle.emit("overlay-position-saved", serde_json::json!({ "x": x, "y": y }));
+            let _ = app_handle.emit(
+                "overlay-position-saved",
+                serde_json::json!({ "x": x, "y": y }),
+            );
         }
     }
 
@@ -228,7 +238,10 @@ pub async fn save_vertical_overlay_position(
     log::info!("[vertical-overlay] save position x={x} y={y}");
     persist_vertical_overlay_position(&app_handle, x, y);
     // 通知主应用同步位置状态，避免其持有旧缓存后续保存时覆盖
-    let _ = app_handle.emit("overlay-position-saved", serde_json::json!({ "x": x, "y": y }));
+    let _ = app_handle.emit(
+        "overlay-position-saved",
+        serde_json::json!({ "x": x, "y": y }),
+    );
     Ok(OverlayResult {
         success: true,
         message: "位置已保存".to_string(),
@@ -246,7 +259,9 @@ fn persist_vertical_overlay_position(app_handle: &tauri::AppHandle, x: i32, y: i
         .and_then(|c| serde_json::from_str(&c).ok())
         .unwrap_or_else(|| serde_json::json!({}));
     if let Some(obj) = json.as_object_mut() {
-        let overlay = obj.entry("overlay-settings").or_insert(serde_json::json!({}));
+        let overlay = obj
+            .entry("overlay-settings")
+            .or_insert(serde_json::json!({}));
         if let Some(o) = overlay.as_object_mut() {
             o.insert("vertical_position_x".to_string(), serde_json::json!(x));
             o.insert("vertical_position_y".to_string(), serde_json::json!(y));
@@ -280,7 +295,10 @@ fn clear_persisted_vertical_overlay_position(app_handle: &tauri::AppHandle) {
         .and_then(|c| serde_json::from_str(&c).ok())
         .unwrap_or_else(|| serde_json::json!({}));
     if let Some(obj) = json.as_object_mut() {
-        if let Some(overlay) = obj.get_mut("overlay-settings").and_then(|o| o.as_object_mut()) {
+        if let Some(overlay) = obj
+            .get_mut("overlay-settings")
+            .and_then(|o| o.as_object_mut())
+        {
             overlay.remove("vertical_position_x");
             overlay.remove("vertical_position_y");
         }
@@ -368,14 +386,10 @@ pub fn toggle_vertical_overlay(app_handle: &tauri::AppHandle) -> Result<OverlayR
     if VERTICAL_OVERLAY_ACTIVE.load(Ordering::SeqCst) {
         // 使用 blocking 方式调用 async 命令
         let handle = app_handle.clone();
-        tauri::async_runtime::block_on(async move {
-            stop_vertical_overlay(handle).await
-        })
+        tauri::async_runtime::block_on(async move { stop_vertical_overlay(handle).await })
     } else {
         let handle = app_handle.clone();
-        tauri::async_runtime::block_on(async move {
-            start_vertical_overlay(handle, None).await
-        })
+        tauri::async_runtime::block_on(async move { start_vertical_overlay(handle, None).await })
     }
 }
 

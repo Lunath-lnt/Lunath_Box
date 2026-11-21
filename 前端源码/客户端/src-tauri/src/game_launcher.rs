@@ -87,7 +87,7 @@ pub async fn search_delta_force_launcher() -> Option<String> {
 #[tauri::command]
 pub async fn get_default_delta_force_game() -> Option<GameShortcut> {
     let launcher_path = search_delta_force_launcher().await?;
-    
+
     Some(GameShortcut {
         id: "delta-force".to_string(),
         name: "三角洲行动".to_string(),
@@ -185,7 +185,10 @@ fn fallback_ico_data_uri(file_path: &str) -> Option<String> {
         if let Ok(entries) = fs::read_dir(dir) {
             for entry in entries.flatten() {
                 let p = entry.path();
-                if p.extension().map(|e| e.to_string_lossy().to_lowercase() == "ico").unwrap_or(false) {
+                if p.extension()
+                    .map(|e| e.to_string_lossy().to_lowercase() == "ico")
+                    .unwrap_or(false)
+                {
                     // 去重（避免与同名 ico 重复）
                     if !candidates.iter().any(|c| c == &p) {
                         candidates.push(p);
@@ -196,7 +199,9 @@ fn fallback_ico_data_uri(file_path: &str) -> Option<String> {
     }
 
     for ico_path in candidates {
-        let Ok(bytes) = fs::read(&ico_path) else { continue };
+        let Ok(bytes) = fs::read(&ico_path) else {
+            continue;
+        };
         // 仅解码 ico 格式；从容器中取最大分辨率帧
         let Ok(icon) = image::load_from_memory_with_format(&bytes, image::ImageFormat::Ico) else {
             continue;
@@ -210,7 +215,10 @@ fn fallback_ico_data_uri(file_path: &str) -> Option<String> {
             continue;
         }
         let b64 = base64::engine::general_purpose::STANDARD.encode(out.into_inner());
-        log::info!("[GameLauncher] 使用同目录 .ico 文件作为图标：{}", ico_path.display());
+        log::info!(
+            "[GameLauncher] 使用同目录 .ico 文件作为图标：{}",
+            ico_path.display()
+        );
         return Some(format!("data:image/png;base64,{}", b64));
     }
 

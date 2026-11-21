@@ -4,12 +4,13 @@
  * 除了重命名和 hosts 改动，其余全部只读。重命名有预览与撤销日志，hosts 每次改动前先备份。
  * 重复文件只报告不删除，删除动作留给用户在文件管理器里自己做。
  */
-import { Box, Text, Heading, VStack, HStack, IconButton, Button, Badge, Input, Select, Switch, Spinner, Table, Tbody, Td, Th, Thead, Tr, Tabs, Tab, TabList, TabPanel, TabPanels, useColorModeValue, useToast } from "@chakra-ui/react";
+import { Box, Text, Heading, VStack, HStack, IconButton, Button, Badge, Input, Switch, Spinner, Table, Tbody, Td, Th, Thead, Tr, Tabs, Tab, TabList, TabPanel, TabPanels, useColorModeValue, useToast } from "@chakra-ui/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Copy, Eye, FileSearch, FolderOpen, Grid3x3, Hash, RefreshCw, Repeat, ScrollText, Undo } from "lucide-react";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
+import { CustomSelect } from "@/components/special/custom-select";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import { useNavigate } from "react-router-dom";
 import { useAdaptiveTextColor } from "@/hooks/use-adaptive-text-color";
@@ -296,7 +297,7 @@ export default function FileKitPage() {
     if (!plan) return;
     void guard(async () => {
       const msg = await invoke<string>("filekit_rename_apply", { ops: plan.ops, journal: plan.journal });
-      toast({ title: msg, status: "success", duration: 5000, isClosable: true });
+      toast({ title: msg, status: msg.includes("失败") ? "warning" : "success", duration: 5000, isClosable: true });
       setPlan(null);
     });
   }, [guard, plan, toast]);
@@ -309,7 +310,7 @@ export default function FileKitPage() {
         return;
       }
       const msg = await invoke<string>("filekit_rename_undo", { journal: last });
-      toast({ title: msg, status: "success", duration: 5000, isClosable: true });
+      toast({ title: msg, status: msg.includes("失败") ? "warning" : "success", duration: 5000, isClosable: true });
     });
   }, [guard, toast, t]);
 
@@ -463,13 +464,13 @@ export default function FileKitPage() {
                   <Text fontSize="xs" color={label} wordBreak="break-all" flex={1}>
                     {dupRoot || t("filekit.noDir")}
                   </Text>
-                  <Select size="sm" w="min(8.125rem, 100%)" value={dupMin} onChange={(e) => setDupMin(Number(e.target.value))}>
-                    {[10, 50, 100, 500, 1024].map((n) => (
-                      <option key={n} value={n}>
-                        {t("filekit.minSize", { n })}
-                      </option>
-                    ))}
-                  </Select>
+                  <CustomSelect
+                    width="min(8.125rem, 100%)"
+                    value={String(dupMin)}
+                    onChange={(value) => setDupMin(Number(value))}
+                    options={[10, 50, 100, 500, 1024].map((n) => ({ value: String(n), label: t("filekit.minSize", { n }) }))}
+                    aria-label={t("filekit.minSize", { n: dupMin })}
+                  />
                   <Button size="sm" colorScheme="blue" isLoading={dupRunning} onClick={runDupes}>
                     {t("filekit.scanStart")}
                   </Button>
@@ -591,10 +592,15 @@ export default function FileKitPage() {
                         <Text fontSize="0.625rem" color={sub}>
                           {t("filekit.mode")}
                         </Text>
-                        <Select size="sm" value={rule.mode} onChange={(e) => setRule({ ...rule, mode: e.target.value })}>
-                          <option value="none">{t("filekit.modeKeep")}</option>
-                          <option value="number">{t("filekit.modeNumber")}</option>
-                        </Select>
+                        <CustomSelect
+                          value={rule.mode}
+                          onChange={(value) => setRule({ ...rule, mode: value })}
+                          options={[
+                            { value: "none", label: t("filekit.modeKeep") },
+                            { value: "number", label: t("filekit.modeNumber") },
+                          ]}
+                          aria-label={t("filekit.mode")}
+                        />
                       </Box>
                       <HStack spacing={1}>
                         <Text fontSize="0.625rem" color={sub}>

@@ -12,8 +12,8 @@ pub struct CursorPosition {
 #[cfg(windows)]
 #[tauri::command]
 pub fn get_cursor_position() -> Result<CursorPosition, String> {
-    use winapi::um::winuser::GetCursorPos;
     use winapi::shared::windef::POINT;
+    use winapi::um::winuser::GetCursorPos;
 
     let mut point = POINT { x: 0, y: 0 };
     let result = unsafe { GetCursorPos(&mut point) };
@@ -67,8 +67,19 @@ static CLICK_THROUGH: AtomicBool = AtomicBool::new(false);
 #[cfg(windows)]
 /// 属性名，用于在子窗口上存储原始窗口过程指针
 const PROP_ORIG_PROC: &[u16] = &[
-    b'n' as u16, b'x' as u16, b'_' as u16, b'o' as u16, b'r' as u16, b'i' as u16,
-    b'g' as u16, b'_' as u16, b'p' as u16, b'r' as u16, b'o' as u16, b'c' as u16, 0,
+    b'n' as u16,
+    b'x' as u16,
+    b'_' as u16,
+    b'o' as u16,
+    b'r' as u16,
+    b'i' as u16,
+    b'g' as u16,
+    b'_' as u16,
+    b'p' as u16,
+    b'r' as u16,
+    b'o' as u16,
+    b'c' as u16,
+    0,
 ];
 
 /// 获取指定点所在显示器的工作区（排除任务栏），失败返回 None
@@ -154,8 +165,7 @@ unsafe extern "system" fn hook_wndproc(
 ) -> isize {
     use windows_sys::Win32::Foundation::RECT;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CallWindowProcW, DefWindowProcW, GetPropW, HTTRANSPARENT, WM_MOVING, WM_NCHITTEST,
-        WNDPROC,
+        CallWindowProcW, DefWindowProcW, GetPropW, HTTRANSPARENT, WM_MOVING, WM_NCHITTEST, WNDPROC,
     };
 
     // 穿透模式下，WM_NCHITTEST 返回 HTTRANSPARENT
@@ -232,10 +242,10 @@ unsafe extern "system" fn enum_child_proc(
     hwnd: windows_sys::Win32::Foundation::HWND,
     lparam: isize,
 ) -> i32 {
+    use windows_sys::Win32::Foundation::HANDLE;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         GetPropW, GetWindowLongPtrW, SetPropW, SetWindowLongPtrW, GWLP_WNDPROC,
     };
-    use windows_sys::Win32::Foundation::HANDLE;
     // EnableWindow 在 winapi crate 中
     use winapi::um::winuser::EnableWindow;
 
@@ -260,7 +270,10 @@ unsafe extern "system" fn enum_child_proc(
     // 禁用/启用子窗口输入
     // 禁用的子窗口在鼠标命中测试时被系统跳过，事件传递到父窗口
     // 父窗口的 WS_EX_TRANSPARENT 使事件继续传递到下方的应用窗口
-    EnableWindow(hwnd as winapi::shared::windef::HWND, if enable { 1 } else { 0 });
+    EnableWindow(
+        hwnd as winapi::shared::windef::HWND,
+        if enable { 1 } else { 0 },
+    );
     1 // 继续枚举
 }
 
@@ -271,11 +284,10 @@ pub fn set_desktop_lyrics_click_through(
     ignore: bool,
 ) -> Result<bool, String> {
     use tauri::Manager;
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        EnumChildWindows, GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE,
-        WS_EX_TRANSPARENT,
-    };
     use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        EnumChildWindows, GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_TRANSPARENT,
+    };
 
     let window = app_handle
         .get_webview_window("desktop-lyrics")

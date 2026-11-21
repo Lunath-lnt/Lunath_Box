@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { LuCheck, LuRocket } from "react-icons/lu";
-import { closeInstallerWindow, launchInstalledApp, scheduleInstallerCleanup } from "../lib/bridge";
+import { LuBookOpen, LuCheck, LuRocket } from "react-icons/lu";
+import { closeInstallerWindow, launchInstalledApp, openExtensionGuide, scheduleInstallerCleanup } from "../lib/bridge";
 
 interface FinishPageProps {
   targetDir: string;
@@ -19,6 +19,14 @@ export default function FinishPage({ targetDir, version, createDesktopShortcut }
       // 清理调度失败不影响关窗
     }
     await closeInstallerWindow();
+  };
+
+  const handleGuide = async () => {
+    try {
+      await openExtensionGuide(targetDir);
+    } catch (e) {
+      console.error("打开浏览器扩展教程失败:", e);
+    }
   };
 
   const handleLaunch = async () => {
@@ -75,6 +83,10 @@ export default function FinishPage({ targetDir, version, createDesktopShortcut }
       </div>
 
       <footer className="page-foot page-foot-end">
+        <button type="button" className="btn btn-ghost extension-guide-entry" onClick={() => void handleGuide()}>
+          <LuBookOpen size={16} aria-hidden="true" />
+          {t("finish_extension_guide")}
+        </button>
         <button type="button" className="btn btn-ghost" onClick={() => void closeSelf()}>
           {t("finish_done")}
         </button>

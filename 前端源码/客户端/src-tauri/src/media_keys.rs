@@ -22,8 +22,8 @@ mod imp {
 
 #[cfg(target_os = "windows")]
 mod imp {
-    use std::sync::OnceLock;
     use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::OnceLock;
 
     use tauri::{AppHandle, Emitter, Manager};
     use windows_sys::Win32::Foundation::HWND;
@@ -34,8 +34,8 @@ mod imp {
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         CallWindowProcW, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW,
-        PeekMessageW, PM_REMOVE, RegisterClassExW, SetWindowLongPtrW, TranslateMessage,
-        UnregisterClassW, MSG, WNDCLASSEXW, WM_APPCOMMAND, WM_HOTKEY,
+        PeekMessageW, RegisterClassExW, SetWindowLongPtrW, TranslateMessage, UnregisterClassW, MSG,
+        PM_REMOVE, WM_APPCOMMAND, WM_HOTKEY, WNDCLASSEXW,
     };
 
     /// 供回调线程向前端 emit 使用（与 smtc.rs 一致）
@@ -261,14 +261,13 @@ mod imp {
         wparam: usize,
         lparam: isize,
     ) -> isize {
-        if msg == WM_APPCOMMAND
-            && ENABLED.load(Ordering::SeqCst) {
-                if let Some(action) = appcommand_action(lparam) {
-                    emit_control(action);
-                    // 已处理：返回 TRUE(1)，阻止继续向 DefaultWindowProc / 壳钩子冒泡
-                    return 1;
-                }
+        if msg == WM_APPCOMMAND && ENABLED.load(Ordering::SeqCst) {
+            if let Some(action) = appcommand_action(lparam) {
+                emit_control(action);
+                // 已处理：返回 TRUE(1)，阻止继续向 DefaultWindowProc / 壳钩子冒泡
+                return 1;
             }
+        }
         let orig = ORIGINAL_WNDPROC.lock().unwrap().unwrap_or(0);
         if orig != 0 {
             let p: unsafe extern "system" fn(

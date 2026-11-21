@@ -93,44 +93,40 @@ if (Test-Path $aqRegistryRestore) {
     Write-Host "  [OK] aq_registry_restore/*"
 }
 
-# 10. 浏览器扩展 CRX（14：安装包内置扩展，装完即可在应用内一键启用）
-$crxSrc = Get-ChildItem "$Root\浏览器扩展\LunathBox-Extension-*.crx" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-if ($crxSrc) {
-    New-Item -ItemType Directory -Path "$TempDir\resources\extension" -Force | Out-Null
-    Copy-Item $crxSrc.FullName "$TempDir\resources\extension\LunathBox-Extension.crx" -Force
-    Write-Host ("  [OK] extension crx = " + $crxSrc.Name)
-} else {
-    Write-Warning "  [WARN] 浏览器扩展目录里没有 CRX，安装包将不含扩展（应用内仍可云端下载）"
+# 10. 浏览器扩展安装教程（共享扩展 Lunath_Download_Expand：图文页＋截图＋
+#     解压好的扩展＋一键准备/扩展页/复制路径脚本）。源目录已按交付规范改名为
+#     扩展源码，旧脚本却指向不存在的 浏览器扩展，导致教程静默漏包；这里必须失败。
+$foolSrc = Join-Path (Split-Path $Root) "扩展源码\傻瓜安装包"
+$foolDest = "$TempDir\浏览器扩展安装教程"
+if (-not (Test-Path -LiteralPath "$foolSrc\图文教程.html")) {
+    throw "缺少浏览器扩展图文教程：$foolSrc"
 }
-
-# 11. 傻瓜安装包（共享扩展 Lunath_Download_Expand 手动添加套件：图文教程＋演示图＋
-#     解压好的扩展＋一键脚本；商店审核期的过渡安装方案，装完在安装目录即可找到）
-$foolSrc = Join-Path (Split-Path $Root) "浏览器扩展\傻瓜安装包"
-if (Test-Path $foolSrc) {
-    New-Item -ItemType Directory -Path "$TempDir\傻瓜安装包" -Force | Out-Null
-    Copy-Item "$foolSrc\*" "$TempDir\傻瓜安装包\" -Recurse -Force
-    Write-Host "  [OK] 傻瓜安装包/*"
-} else {
-    Write-Warning "  [WARN] 未找到 傻瓜安装包（$foolSrc），安装包将不含手动添加套件"
+$manifestPath = Join-Path $foolSrc "扩展\Lunath_Download_Expand\manifest.json"
+$manifest = Get-Content $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+if ($manifest.version -ne "1.2.2") {
+    throw "共享扩展版本不是 1.2.2：$manifestPath"
 }
+New-Item -ItemType Directory -Path $foolDest -Force | Out-Null
+Copy-Item "$foolSrc\*" "$foolDest\" -Recurse -Force
+Write-Host "  [OK] 浏览器扩展安装教程/*"
 
 # 7. Flat root files
 $rootFiles = @(
     "nvidiaProfileInspector.exe",
     "nvidiaProfileInspector.exe.config",
     "Reference.xml",
-    "LICENSE",
     "OPEN_SOURCE_NOTICES.md"
 )
 foreach ($file in $rootFiles) {
     $src = "$MainProject\$file"
-    if (Test-Path $src) {
-        Copy-Item $src $TempDir\
-        Write-Host "  [OK] $file"
-    } else {
-        Write-Warning "  [WARN] $file not found (skipping)"
-    }
+    if (-not (Test-Path $src)) { throw "$file not found" }
+    Copy-Item $src $TempDir\
+    Write-Host "  [OK] $file"
 }
+$licenseSrc = Join-Path (Split-Path $Root) "文档\协议\LICENSE.md"
+if (-not (Test-Path $licenseSrc)) { throw "缺少 LICENSE.md：$licenseSrc" }
+Copy-Item $licenseSrc "$TempDir\LICENSE.md"
+Write-Host "  [OK] LICENSE.md"
 
 # 8. NVAPI lib
 $nvapiDir = "$TempDir\R560-developer\amd64"
@@ -161,7 +157,8 @@ if (Test-Path $PayloadZip) {
 }
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-[System.IO.Compression.ZipFile]::CreateFromDirectory($TempDir, $PayloadZip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+# Fastest 显著缩短安装时的解压 CPU 开销；大文件本身已压缩，收益小于安装等待时间。
+[System.IO.Compression.ZipFile]::CreateFromDirectory($TempDir, $PayloadZip, [System.IO.Compression.CompressionLevel]::Fastest, $false)
 
 $zipSize = (Get-ChildItem $PayloadZip).Length
 $fileCount = (Get-ChildItem $TempDir -Recurse -File | Measure-Object).Count
@@ -172,14 +169,31 @@ $zip = [System.IO.Compression.ZipFile]::OpenRead($PayloadZip)
 # 注意: .NET Framework 的 ZipFile 写条目名用反斜杠，Rust 侧按 Windows 路径拼接，
 # 这里统一成反斜杠再比对，避免把 monitor\LunathBoxMonitor.exe 误判成缺失。
 $entryNames = @($zip.Entries | ForEach-Object { $_.FullName -replace '/', '\' })
-foreach ($need in @("lunathbox.exe", "uninstlunathbox.exe", "monitor\LunathBoxMonitor.exe")) {
+foreach ($need in @(
+    "lunathbox.exe",
+    "uninstlunathbox.exe",
+    "monitor\LunathBoxMonitor.exe",
+    "浏览器扩展安装教程\图文教程.html",
+    "浏览器扩展安装教程\使用说明.txt",
+    "浏览器扩展安装教程\安装扩展.cmd",
+    "浏览器扩展安装教程\install.ps1",
+    "浏览器扩展安装教程\images\01-address.png",
+    "浏览器扩展安装教程\images\02-load-unpacked.png",
+    "浏览器扩展安装教程\images\03-select-folder.png",
+    "浏览器扩展安装教程\扩展\Lunath_Download_Expand\manifest.json",
+    "resources\binaries\ffmpeg\ffmpeg.exe",
+    "resources\binaries\ffmpeg\ffprobe.exe",
+    "resources\binaries\ffmpeg\LICENSE",
+    "LICENSE.md",
+    "OPEN_SOURCE_NOTICES.md"
+)) {
     if ($entryNames -notcontains $need) {
         $zip.Dispose()
         throw "payload.zip 缺少 $need，安装包装出来不完整"
     }
 }
 $zip.Dispose()
-Write-Host "  [OK] payload.zip 自检通过 (lunathbox.exe / uninstlunathbox.exe / monitor\LunathBoxMonitor.exe)" -ForegroundColor Green
+Write-Host "  [OK] payload.zip 自检通过（主程序/卸载器/传感器/共享扩展教程/媒体许可）" -ForegroundColor Green
 
 # Cleanup temp
 Remove-Item $TempDir -Recurse -Force -ErrorAction SilentlyContinue

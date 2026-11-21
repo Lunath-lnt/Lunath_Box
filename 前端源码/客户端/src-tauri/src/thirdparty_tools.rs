@@ -76,7 +76,6 @@ fn get_tools_list() -> Vec<ThirdPartyTool> {
             website_url: Some("https://www.techpowerup.com/gpuz/".to_string()),
             check_executable: None,
         },
-
         ThirdPartyTool {
             id: "process-lasso".to_string(),
             name: "Process Lasso".to_string(),
@@ -173,7 +172,9 @@ fn get_tools_list() -> Vec<ThirdPartyTool> {
             tool_type: "install".to_string(),
             download_url: String::new(),
             file_name: String::new(),
-            website_url: Some("https://www.wagnardsoft.com/display-driver-uninstaller-DDU-".to_string()),
+            website_url: Some(
+                "https://www.wagnardsoft.com/display-driver-uninstaller-DDU-".to_string(),
+            ),
             check_executable: Some("Display Driver Uninstaller.exe".to_string()),
         },
         ThirdPartyTool {
@@ -283,7 +284,10 @@ fn get_tools_list() -> Vec<ThirdPartyTool> {
             tool_type: "install".to_string(),
             download_url: String::new(),
             file_name: String::new(),
-            website_url: Some("https://www.guru3d.com/download/rtss-rivatuner-statistics-server-download/".to_string()),
+            website_url: Some(
+                "https://www.guru3d.com/download/rtss-rivatuner-statistics-server-download/"
+                    .to_string(),
+            ),
             check_executable: Some("RTSS.exe".to_string()),
         },
         ThirdPartyTool {

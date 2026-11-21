@@ -16,9 +16,9 @@ pub fn restart_graphics_driver() -> Result<PerfTweakResult, String> {
     use std::time::Duration;
     use windows::core::{GUID, HRESULT};
     use windows::Win32::Devices::DeviceAndDriverInstallation::{
-        DICS_DISABLE, DICS_ENABLE, DICS_FLAG_GLOBAL, DIF_PROPERTYCHANGE, DIGCF_PRESENT,
         SetupDiCallClassInstaller, SetupDiDestroyDeviceInfoList, SetupDiEnumDeviceInfo,
-        SetupDiGetClassDevsW, SetupDiSetClassInstallParamsW, HDEVINFO, SP_CLASSINSTALL_HEADER,
+        SetupDiGetClassDevsW, SetupDiSetClassInstallParamsW, DICS_DISABLE, DICS_ENABLE,
+        DICS_FLAG_GLOBAL, DIF_PROPERTYCHANGE, DIGCF_PRESENT, HDEVINFO, SP_CLASSINSTALL_HEADER,
         SP_DEVINFO_DATA, SP_PROPCHANGE_PARAMS,
     };
     use windows::Win32::Foundation::HWND;
@@ -88,7 +88,10 @@ pub fn restart_graphics_driver() -> Result<PerfTweakResult, String> {
     let mut devices: Vec<SP_DEVINFO_DATA> = Vec::new();
     let mut index = 0u32;
     loop {
-        let mut dev_info = SP_DEVINFO_DATA { cbSize: size_of::<SP_DEVINFO_DATA>() as u32, ..Default::default() };
+        let mut dev_info = SP_DEVINFO_DATA {
+            cbSize: size_of::<SP_DEVINFO_DATA>() as u32,
+            ..Default::default()
+        };
         match unsafe { SetupDiEnumDeviceInfo(devs, index, &mut dev_info) } {
             Ok(()) => {
                 devices.push(dev_info);
@@ -96,13 +99,17 @@ pub fn restart_graphics_driver() -> Result<PerfTweakResult, String> {
             }
             Err(e) if e.code() == HRESULT_NO_MORE_ITEMS => break,
             Err(e) => {
-                unsafe { SetupDiDestroyDeviceInfoList(devs).ok(); }
+                unsafe {
+                    SetupDiDestroyDeviceInfoList(devs).ok();
+                }
                 return Err(format!("枚举显示适配器失败: {}", e));
             }
         }
     }
     if devices.is_empty() {
-        unsafe { SetupDiDestroyDeviceInfoList(devs).ok(); }
+        unsafe {
+            SetupDiDestroyDeviceInfoList(devs).ok();
+        }
         return Err("未找到可操作的显示适配器".to_string());
     }
 
@@ -121,7 +128,9 @@ pub fn restart_graphics_driver() -> Result<PerfTweakResult, String> {
         }
         Ok(())
     })();
-    unsafe { SetupDiDestroyDeviceInfoList(devs).ok(); }
+    unsafe {
+        SetupDiDestroyDeviceInfoList(devs).ok();
+    }
     step_result?;
 
     Ok(PerfTweakResult {
@@ -174,4 +183,3 @@ pub fn check_defender_state() -> Result<bool, String> {
 
 // ===================== 虚拟内存（页面文件）管理 =====================
 // 完全基于 winreg + ShellExecuteExW(runas)，不使用 PowerShell。
-

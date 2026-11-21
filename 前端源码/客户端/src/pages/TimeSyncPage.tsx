@@ -38,6 +38,17 @@ interface ServerCardData {
   syncedMsg: string | null;
 }
 
+const RESULT_MAX_AGE_MS = 60_000;
+const LARGE_OFFSET_MS = 12 * 60 * 60 * 1000;
+
+function isResultFresh(queriedAt: number | null, now = Date.now()): boolean {
+  return queriedAt !== null && now - queriedAt <= RESULT_MAX_AGE_MS;
+}
+
+function needsLargeOffsetConfirmation(offsetMs: number): boolean {
+  return Math.abs(offsetMs) >= LARGE_OFFSET_MS;
+}
+
 function pad2(n: number): string {
   return n < 10 ? `0${n}` : `${n}`;
 }
@@ -99,9 +110,6 @@ export default function TimeSyncPage() {
     cardsRef.current = cards;
   }, [cards]);
 
-  // 实时轮询间隔（毫秒）
-  const POLL_INTERVAL_MS = 1000;
-
   const setActive = useCallback((delta: number) => {
     activeCountRef.current += delta;
     setBatchRunning(activeCountRef.current > 0);
@@ -124,7 +132,7 @@ export default function TimeSyncPage() {
         .catch((err) => {
           console.error("ntp query failed:", err);
           setCards((prev) =>
-            prev.map((x) => (x.id === c.id ? { ...x, error: String(err) } : x)),
+            prev.map((x) => (x.id === c.id ? { ...x, result: null, error: String(err) } : x)),
           );
         })
         .finally(() => {
@@ -162,18 +170,15 @@ export default function TimeSyncPage() {
     };
   }, [fireBatch]);
 
-  // 实时轮询：每 1s 并发检测一轮
-  useEffect(() => {
-    if (cards.length === 0) return;
-    const id = setInterval(() => fireBatch(), POLL_INTERVAL_MS);
-    return () => clearInterval(id);
-  }, [cards.length, fireBatch]);
-
   // 校准：直接用最近一次检测到的偏差（毫秒），无需重新联网，秒级完成
   const handleApply = useCallback(
     async (id: string) => {
       const card = cardsRef.current.find((c) => c.id === id);
-      if (!card?.result) return;
+      if (!card?.result || !isResultFresh(batchQueriedAt)) return;
+      if (needsLargeOffsetConfirmation(card.result.offsetMs) &&
+          !window.confirm("检测到超过 12 小时的异常时间偏差，确定要把系统时间调整这么多吗？")) {
+        return;
+      }
       setCards((prev) =>
         prev.map((c) => (c.id === id ? { ...c, applying: true, syncedMsg: null } : c)),
       );
@@ -189,7 +194,7 @@ export default function TimeSyncPage() {
         );
       }
     },
-    [t],
+    [batchQueriedAt, t],
   );
 
   const adaptiveTitle = useAdaptiveTextColor();
@@ -291,6 +296,7 @@ export default function TimeSyncPage() {
         >
           {cards.map((card) => {
             const r = card.result;
+            const resultFresh = isResultFresh(batchQueriedAt);
             const offsetSecs = r ? r.offsetMs / 1000 : 0;
             const offsetAbs = Math.abs(offsetSecs);
             const offsetColor = !r ? subColor : offsetAbs < 1 ? "#38A169" : offsetAbs < 10 ? "#DD6B20" : "#E53E3E";
@@ -373,8 +379,8 @@ export default function TimeSyncPage() {
 
                 {/* 校准按钮（自动检测，无需手动点检测） */}
                 <Tooltip
-                  label={!isAdmin ? t("timeSync.adminRequired") : t("timeSync.applyHint")}
-                  isDisabled={isAdmin && !!r}
+                  label={!isAdmin ? t("timeSync.adminRequired") : resultFresh ? t("timeSync.applyHint") : t("timeSync.redetect")}
+                  isDisabled={isAdmin && !!r && resultFresh}
                 >
                   <Button
                     w="full"
@@ -389,7 +395,7 @@ export default function TimeSyncPage() {
                     transition="background-color 0.15s ease-in-out, transform 0.1s ease"
                     isLoading={card.applying}
                     loadingText={t("timeSync.applying")}
-                    isDisabled={!isAdmin || card.applying || !r}
+                    isDisabled={!isAdmin || card.applying || !r || !resultFresh}
                     leftIcon={<RefreshCw size={13} />}
                     onClick={() => handleApply(card.id)}
                     borderRadius="lg"

@@ -46,13 +46,15 @@ fn get_appdata_backup_path() -> Result<PathBuf, String> {
     let appdata_dir = dirs::config_dir()
         .ok_or("无法获取 APPDATA 目录")?
         .join("LunathBox");
-    std::fs::create_dir_all(&appdata_dir)
-        .map_err(|e| format!("创建数据目录失败: {}", e))?;
+    std::fs::create_dir_all(&appdata_dir).map_err(|e| format!("创建数据目录失败: {}", e))?;
     Ok(appdata_dir.join("gpu_rename_backup.json"))
 }
 
 fn get_install_dir_backup_path() -> Option<PathBuf> {
-    std::env::current_exe().ok()?.parent().map(|p| p.join("gpu_rename_backup.json"))
+    std::env::current_exe()
+        .ok()?
+        .parent()
+        .map(|p| p.join("gpu_rename_backup.json"))
 }
 
 /// 备份数据：新版为多显卡数组；旧版为单个对象（兼容迁移）
@@ -85,13 +87,12 @@ fn read_backup_from(path: &std::path::Path) -> Option<BackupData> {
 }
 
 fn save_backup(entries: &[GpuBackupEntry]) -> Result<(), String> {
-    let json = serde_json::to_string_pretty(entries)
-        .map_err(|e| format!("序列化备份数据失败: {}", e))?;
+    let json =
+        serde_json::to_string_pretty(entries).map_err(|e| format!("序列化备份数据失败: {}", e))?;
 
     // 写入 %APPDATA%/LunathBox/ — 持久保留
     let appdata_path = get_appdata_backup_path()?;
-    fs::write(&appdata_path, &json)
-        .map_err(|e| format!("写入备份文件失败: {}", e))?;
+    fs::write(&appdata_path, &json).map_err(|e| format!("写入备份文件失败: {}", e))?;
 
     // 同时也写一份到安装目录 — 方便用户直接查看
     if let Some(install_path) = get_install_dir_backup_path() {
@@ -128,31 +129,61 @@ fn load_backup() -> Result<Option<BackupData>, String> {
 #[cfg(target_os = "windows")]
 fn find_gpu_registry_keys() -> Result<Vec<(RegKey, String, bool)>, String> {
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
-    let enum_key = hklm.open_subkey("SYSTEM\\CurrentControlSet\\Enum\\PCI")
+    let enum_key = hklm
+        .open_subkey("SYSTEM\\CurrentControlSet\\Enum\\PCI")
         .map_err(|e| format!("打开注册表键失败: {}", e))?;
-    
+
     let mut gpu_keys = Vec::new();
-    
+
     // 支持的显卡厂商 PCI Vendor ID: NVIDIA(10DE)、AMD(1002)、Intel(8086)
     let supported_vendors = ["VEN_10DE", "VEN_1002", "VEN_8086"];
     // 排除关键词：USB控制器等非显卡设备、网卡（Intel 网卡同为 VEN_8086，
     // 名称含 "Intel" 会被误判为显卡）、Microsoft 基础显示适配器（未安装驱动的占位设备）
     let exclude_keywords = [
-        "usb", "controller", "控制器", "host", "xhci", "ehci", "uhci", "chipset", "smbus",
-        "audio", "sound", "basic display",
+        "usb",
+        "controller",
+        "控制器",
+        "host",
+        "xhci",
+        "ehci",
+        "uhci",
+        "chipset",
+        "smbus",
+        "audio",
+        "sound",
+        "basic display",
         // 网卡相关：Intel 网卡名通常含 "Intel" 且不含已知显卡关键词，需显式排除
-        "ethernet", "network", "网卡", "wlan", "wifi", "wi-fi", "wireless", "adapter",
-        "connection", "lan", "nic", "bluetooth",
+        "ethernet",
+        "network",
+        "网卡",
+        "wlan",
+        "wifi",
+        "wi-fi",
+        "wireless",
+        "adapter",
+        "connection",
+        "lan",
+        "nic",
+        "bluetooth",
     ];
     // 显卡名称关键词（NVIDIA / AMD / Intel）
     // 注意：不能包含裸 "intel" —— Intel 的 ME 接口、PCIe 根端口、共享 SRAM、
     // TypeC PCIe 等非显卡设备名同样含 "Intel"，会被误判为显卡。
     // 只有强显卡特征词（graphics/iris/uhd/hd/arc 等）才算显卡。
     let gpu_keywords = [
-        "nvidia", "geforce", "gtx", "rtx", "amd", "radeon",
-        "uhd graphics", "iris", "hd graphics", "arc", "graphics",
+        "nvidia",
+        "geforce",
+        "gtx",
+        "rtx",
+        "amd",
+        "radeon",
+        "uhd graphics",
+        "iris",
+        "hd graphics",
+        "arc",
+        "graphics",
     ];
-    
+
     for vendor_result in enum_key.enum_keys() {
         let vendor_key_name = match vendor_result {
             Ok(name) => name,
@@ -162,13 +193,13 @@ fn find_gpu_registry_keys() -> Result<Vec<(RegKey, String, bool)>, String> {
             Ok(key) => key,
             Err(_) => continue,
         };
-        
+
         // 只处理 NVIDIA / AMD 厂商
         let vendor_upper = vendor_key_name.to_uppercase();
         if !supported_vendors.iter().any(|v| vendor_upper.contains(v)) {
             continue;
         }
-        
+
         for device_result in vendor_key.enum_keys() {
             let device_key_name = match device_result {
                 Ok(name) => name,
@@ -179,7 +210,7 @@ fn find_gpu_registry_keys() -> Result<Vec<(RegKey, String, bool)>, String> {
                 Err(_) => continue,
             };
             let key_path = vendor_key_name.clone() + "\\" + &device_key_name;
-            
+
             // 排除 USB 控制器等非显卡设备
             let mut is_excluded = false;
             if let Ok(device_desc) = device_key.get_value::<String, _>("DeviceDesc") {
@@ -199,7 +230,7 @@ fn find_gpu_registry_keys() -> Result<Vec<(RegKey, String, bool)>, String> {
             if is_excluded {
                 continue;
             }
-            
+
             // 判断是否为显卡：
             // 1. 优先按 ClassGUID（显卡类 {4d36e968-...}）判断，NVIDIA / AMD 通用
             // 2. 回退按名称关键词判断（AMD 的 DeviceDesc 通常是硬件路径，需靠 FriendlyName 兜底）
@@ -237,20 +268,17 @@ fn find_gpu_registry_keys() -> Result<Vec<(RegKey, String, bool)>, String> {
                     }
                 }
             }
-            
+
             if is_gpu {
                 // 通过 LocationInformation 判断是否为核显（集成显卡）
                 // 核显的 LocationInformation 通常包含 "Internal Graphics" 或 "on board"
                 let is_integrated = check_is_integrated(&device_key, &key_path);
-                log::debug!(
-                    "显卡注册表: {} is_integrated={}",
-                    key_path, is_integrated
-                );
+                log::debug!("显卡注册表: {} is_integrated={}", key_path, is_integrated);
                 gpu_keys.push((device_key, key_path, is_integrated));
             }
         }
     }
-    
+
     Ok(gpu_keys)
 }
 
@@ -323,10 +351,7 @@ fn check_is_integrated(device_key: &RegKey, key_path: &str) -> bool {
                     || lower.contains("on board")
                     || lower.contains("internal")
                 {
-                    log::debug!(
-                        "检测到核显: {} LocationInformation={}",
-                        key_path, location
-                    );
+                    log::debug!("检测到核显: {} LocationInformation={}", key_path, location);
                     return true;
                 }
             }
@@ -340,10 +365,7 @@ fn check_is_integrated(device_key: &RegKey, key_path: &str) -> bool {
             .map(|n| n.to_lowercase().contains("arc"))
             .unwrap_or(false);
         if !is_arc_by_name {
-            log::debug!(
-                "检测到核显(Vendor兜底): {} (Intel 非 Arc)",
-                key_path
-            );
+            log::debug!("检测到核显(Vendor兜底): {} (Intel 非 Arc)", key_path);
             return true;
         }
     }
@@ -359,7 +381,11 @@ fn read_gpu_name(key: &RegKey) -> Option<String> {
     }
     if let Ok(name) = key.get_value::<String, _>("DeviceDesc") {
         let parts: Vec<&str> = name.split(';').collect();
-        return Some(if parts.len() > 1 { parts[1].to_string() } else { name });
+        return Some(if parts.len() > 1 {
+            parts[1].to_string()
+        } else {
+            name
+        });
     }
     None
 }
@@ -371,7 +397,8 @@ fn read_gpu_name(key: &RegKey) -> Option<String> {
 ///   避免出现「已备份但右侧没有原始显卡」的显示不一致。
 #[cfg(target_os = "windows")]
 fn apply_backup_to_list(list: &mut [GpuInfo], backup: &Option<BackupData>) {
-    let mut backup_map: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    let mut backup_map: std::collections::HashMap<String, String> =
+        std::collections::HashMap::new();
     if let Some(BackupData::Multi(entries)) = backup {
         for e in entries {
             backup_map.insert(e.key_path.clone(), e.original_name.clone());
@@ -383,10 +410,7 @@ fn apply_backup_to_list(list: &mut [GpuInfo], backup: &Option<BackupData>) {
         g.is_backed_up = original_name.is_some();
     }
     if let Some(BackupData::Legacy(legacy_name)) = backup {
-        let primary_index = list
-            .iter()
-            .position(|g| !g.is_integrated)
-            .unwrap_or(0);
+        let primary_index = list.iter().position(|g| !g.is_integrated).unwrap_or(0);
         if let Some(primary) = list.get_mut(primary_index) {
             primary.is_backed_up = true;
             primary.original_name = Some(legacy_name.clone());
@@ -425,7 +449,12 @@ fn get_gpu_list_from_wmi() -> Vec<GpuInfo> {
         )) {
             Ok(k) => k,
             Err(e) => {
-                log::warn!("WMI 显卡无对应注册表键，跳过: {} ({}) {}", gs.name, key_path, e);
+                log::warn!(
+                    "WMI 显卡无对应注册表键，跳过: {} ({}) {}",
+                    gs.name,
+                    key_path,
+                    e
+                );
                 continue;
             }
         };
@@ -516,10 +545,7 @@ fn get_gpu_list_inner() -> Result<Vec<GpuInfo>, String> {
 
 #[cfg(target_os = "windows")]
 fn rename_gpu(new_name: &str, target_key_path: &str) -> Result<(), String> {
-    log::info!(
-        "开始修改显卡 {} 的名称为: {}",
-        target_key_path, new_name
-    );
+    log::info!("开始修改显卡 {} 的名称为: {}", target_key_path, new_name);
 
     // 策略：只改写 target_key_path 指定的显卡，避免影响其他显卡
     // 1. Enum\PCI：通过 vendor\device 精确匹配 target_key_path
@@ -539,7 +565,11 @@ fn rename_gpu(new_name: &str, target_key_path: &str) -> Result<(), String> {
         read_gpu_name(&target_key).ok_or_else(|| "读取目标显卡当前名称失败".to_string())?;
     let target_matching_id: Option<String> = target_key.get_value("MatchingDeviceId").ok();
 
-    log::info!("目标显卡: {} 当前名称: {}", target_key_path, target_current_name);
+    log::info!(
+        "目标显卡: {} 当前名称: {}",
+        target_key_path,
+        target_current_name
+    );
 
     let mut modified = false;
 
@@ -585,7 +615,10 @@ fn rename_gpu(new_name: &str, target_key_path: &str) -> Result<(), String> {
                         if smid == mid {
                             match sub_key.set_value("DriverDesc", &new_name) {
                                 Ok(_) => {
-                                    log::info!("找到目标显卡 Class 键: {} 成功修改 DriverDesc", sub);
+                                    log::info!(
+                                        "找到目标显卡 Class 键: {} 成功修改 DriverDesc",
+                                        sub
+                                    );
                                     modified = true;
                                 }
                                 Err(e) => log::warn!("修改 Class DriverDesc 失败: {} {}", sub, e),
@@ -603,7 +636,8 @@ fn rename_gpu(new_name: &str, target_key_path: &str) -> Result<(), String> {
         for guid in video_key.enum_keys().filter_map(Result::ok) {
             if let Ok(guid_key) = video_key.open_subkey(&guid) {
                 for sub in guid_key.enum_keys().filter_map(Result::ok) {
-                    if let Ok(sub_key) = guid_key.open_subkey_with_flags(&sub, KEY_READ | KEY_WRITE) {
+                    if let Ok(sub_key) = guid_key.open_subkey_with_flags(&sub, KEY_READ | KEY_WRITE)
+                    {
                         let fields = [
                             sub_key.get_value::<String, _>("DriverDesc").ok(),
                             sub_key.get_value::<String, _>("DeviceDesc").ok(),
@@ -617,11 +651,15 @@ fn rename_gpu(new_name: &str, target_key_path: &str) -> Result<(), String> {
                                         Ok(_) => {
                                             log::info!(
                                                 "找到目标显卡 Video 键: {}\\{} 成功修改 {}",
-                                                guid, sub, n
+                                                guid,
+                                                sub,
+                                                n
                                             );
                                             modified = true;
                                         }
-                                        Err(e) => log::warn!("修改 Video {} 失败: {} {}", n, sub, e),
+                                        Err(e) => {
+                                            log::warn!("修改 Video {} 失败: {} {}", n, sub, e)
+                                        }
                                     }
                                 }
                             }
@@ -905,8 +943,10 @@ fn restore_gpu_by_entries(entries: &[GpuBackupEntry]) -> Result<(), String> {
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
 
     // 构建 key_path -> original_name 与 matching_id -> original_name 两个映射
-    let mut key_path_map: std::collections::HashMap<String, String> = std::collections::HashMap::new();
-    let mut matching_id_map: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    let mut key_path_map: std::collections::HashMap<String, String> =
+        std::collections::HashMap::new();
+    let mut matching_id_map: std::collections::HashMap<String, String> =
+        std::collections::HashMap::new();
     for e in entries {
         key_path_map.insert(e.key_path.clone(), e.original_name.clone());
         let enum_path = format!("SYSTEM\\CurrentControlSet\\Enum\\PCI\\{}", e.key_path);
@@ -937,7 +977,9 @@ fn restore_gpu_by_entries(entries: &[GpuBackupEntry]) -> Result<(), String> {
                         {
                             match device_key.set_value("FriendlyName", orig) {
                                 Ok(_) => log::info!("恢复 FriendlyName: {} -> {}", key_path, orig),
-                                Err(e) => log::warn!("恢复 FriendlyName 失败: {} ({})", key_path, e),
+                                Err(e) => {
+                                    log::warn!("恢复 FriendlyName 失败: {} ({})", key_path, e)
+                                }
                             }
                             if let Ok(desc) = device_key.get_value::<String, _>("DeviceDesc") {
                                 let new_desc = if let Some((prefix, _)) = desc.split_once(';') {
@@ -984,14 +1026,29 @@ fn restore_gpu_by_entries(entries: &[GpuBackupEntry]) -> Result<(), String> {
         for guid in video_key.enum_keys().filter_map(Result::ok) {
             if let Ok(guid_key) = video_key.open_subkey(&guid) {
                 for sub in guid_key.enum_keys().filter_map(Result::ok) {
-                    if let Ok(sub_key) = guid_key.open_subkey_with_flags(&sub, KEY_READ | KEY_WRITE) {
-                        let d1 = sub_key.get_value::<String, _>("DriverDesc").unwrap_or_default();
-                        let d2 = sub_key.get_value::<String, _>("DeviceDesc").unwrap_or_default();
-                        let d3 = sub_key.get_value::<String, _>("Description").unwrap_or_default();
+                    if let Ok(sub_key) = guid_key.open_subkey_with_flags(&sub, KEY_READ | KEY_WRITE)
+                    {
+                        let d1 = sub_key
+                            .get_value::<String, _>("DriverDesc")
+                            .unwrap_or_default();
+                        let d2 = sub_key
+                            .get_value::<String, _>("DeviceDesc")
+                            .unwrap_or_default();
+                        let d3 = sub_key
+                            .get_value::<String, _>("Description")
+                            .unwrap_or_default();
                         let check = format!("{} {} {}", d1, d2, d3).to_lowercase();
                         let is_gpu = [
-                            "nvidia", "geforce", "gtx", "rtx", "amd", "radeon", "intel",
-                            "uhd graphics", "iris", "hd graphics",
+                            "nvidia",
+                            "geforce",
+                            "gtx",
+                            "rtx",
+                            "amd",
+                            "radeon",
+                            "intel",
+                            "uhd graphics",
+                            "iris",
+                            "hd graphics",
                         ]
                         .iter()
                         .any(|kw| check.contains(kw));

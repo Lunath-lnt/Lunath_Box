@@ -42,10 +42,18 @@ async fn request_json(url: &str, headers: &[(&str, &str)]) -> Result<Value, Stri
         .await
         .map_err(|e| format!("Migu read response failed: {e}"))?;
     if !status.is_success() {
-        return Err(format!("Migu HTTP {}: {}", status.as_u16(), &text[..text.len().min(200)]));
+        return Err(format!(
+            "Migu HTTP {}: {}",
+            status.as_u16(),
+            &text[..text.len().min(200)]
+        ));
     }
-    serde_json::from_str(&text)
-        .map_err(|e| format!("Migu parse JSON failed: {e}, body: {}", &text[..text.len().min(200)]))
+    serde_json::from_str(&text).map_err(|e| {
+        format!(
+            "Migu parse JSON failed: {e}, body: {}",
+            &text[..text.len().min(200)]
+        )
+    })
 }
 
 /// 发送 GET 请求并返回原始字节 (listen 接口响应体是混淆流，不能按文本读)
@@ -272,7 +280,11 @@ fn parse_song3(data: &Value) -> Option<Song> {
     Some(Song {
         provider: "migu".into(),
         id: copyright_id,
-        content_id: if content_id.is_empty() { None } else { Some(content_id) },
+        content_id: if content_id.is_empty() {
+            None
+        } else {
+            Some(content_id)
+        },
         name,
         artist: artist.clone(),
         artists,
@@ -316,9 +328,16 @@ fn detect_vip(user: &Value) -> (bool, i32, String) {
     let raw = serde_json::to_string(user).unwrap_or_default();
     let truncated: String = raw.chars().take(600).collect();
     log::info!("[Migu] userInfoItem: {truncated}");
-    let is_vip = ["vipFlag", "vipStatus", "isVip", "vip", "isVipUser", "vipMark"]
-        .iter()
-        .any(|k| user.get(*k).map(truthy).unwrap_or(false))
+    let is_vip = [
+        "vipFlag",
+        "vipStatus",
+        "isVip",
+        "vip",
+        "isVipUser",
+        "vipMark",
+    ]
+    .iter()
+    .any(|k| user.get(*k).map(truthy).unwrap_or(false))
         || user
             .get("vipLevel")
             .and_then(|v| v.as_str())
@@ -412,10 +431,7 @@ async fn search_page(keywords: &str, page: u32, page_size: u32) -> Result<Vec<So
     );
     let json = request_json(
         &url,
-        &[
-            ("by", BY_HEADER),
-            ("Referer", "https://music.migu.cn/"),
-        ],
+        &[("by", BY_HEADER), ("Referer", "https://music.migu.cn/")],
     )
     .await?;
     Ok(parse_song_list(Some(&json)))
@@ -431,10 +447,7 @@ pub async fn playlist_search(keywords: &str, limit: u32) -> Result<Vec<Playlist>
     );
     let json = request_json(
         &url,
-        &[
-            ("by", BY_HEADER),
-            ("Referer", "https://music.migu.cn/"),
-        ],
+        &[("by", BY_HEADER), ("Referer", "https://music.migu.cn/")],
     )
     .await?;
 
@@ -476,10 +489,7 @@ pub async fn artist_search(keywords: &str, limit: u32) -> Result<Vec<Artist>, St
     );
     let json = request_json(
         &url,
-        &[
-            ("by", BY_HEADER),
-            ("Referer", "https://music.migu.cn/"),
-        ],
+        &[("by", BY_HEADER), ("Referer", "https://music.migu.cn/")],
     )
     .await?;
 
@@ -510,9 +520,7 @@ pub async fn artist_search(keywords: &str, limit: u32) -> Result<Vec<Artist>, St
         .take(10)
         .map(|a| (a.id.clone().unwrap_or_default(), a.name.clone()))
         .collect();
-    let futs = pairs
-        .iter()
-        .map(|(id, name)| fetch_singer_avatar(id, name));
+    let futs = pairs.iter().map(|(id, name)| fetch_singer_avatar(id, name));
     let avatars = futures_util::future::join_all(futs).await;
     for (i, avatar) in avatars.into_iter().enumerate() {
         if let (Some(url), Some(a)) = (avatar, artists.get_mut(i)) {
@@ -581,10 +589,18 @@ fn extract_music_list_id(action_url: &str) -> Option<String> {
 
 /// 歌单条目的歌曲数量：字段名因接口而异，逐个候选尝试
 fn playlist_count(m: &Value) -> u32 {
-    ["musicNum", "musicCount", "songNum", "num", "count", "contentCount", "trackCount"]
-        .iter()
-        .find_map(|k| m.get(*k).and_then(|v| v.as_u64()))
-        .unwrap_or(0) as u32
+    [
+        "musicNum",
+        "musicCount",
+        "songNum",
+        "num",
+        "count",
+        "contentCount",
+        "trackCount",
+    ]
+    .iter()
+    .find_map(|k| m.get(*k).and_then(|v| v.as_u64()))
+    .unwrap_or(0) as u32
 }
 
 /// 用户歌单 (对照 musiche yours)
@@ -609,7 +625,11 @@ pub async fn user_playlists(cookie: &str) -> Result<Vec<Playlist>, String> {
             playlists.push(Playlist {
                 provider: "migu".into(),
                 id,
-                name: m.get("title").and_then(|v| v.as_str()).unwrap_or("官方歌单").to_string(),
+                name: m
+                    .get("title")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("官方歌单")
+                    .to_string(),
                 cover: m
                     .get("picUrl")
                     .and_then(|v| v.as_str())
@@ -644,7 +664,11 @@ pub async fn user_playlists(cookie: &str) -> Result<Vec<Playlist>, String> {
             playlists.push(Playlist {
                 provider: "migu".into(),
                 id,
-                name: m.get("title").and_then(|v| v.as_str()).unwrap_or("收藏歌单").to_string(),
+                name: m
+                    .get("title")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("收藏歌单")
+                    .to_string(),
                 cover: m
                     .get("imgItem")
                     .and_then(|v| v.get("img"))
@@ -677,7 +701,11 @@ pub async fn user_playlists(cookie: &str) -> Result<Vec<Playlist>, String> {
             playlists.push(Playlist {
                 provider: "migu".into(),
                 id,
-                name: m.get("title").and_then(|v| v.as_str()).unwrap_or("创建歌单").to_string(),
+                name: m
+                    .get("title")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("创建歌单")
+                    .to_string(),
                 cover: m
                     .get("imgItem")
                     .and_then(|v| v.get("img"))
@@ -718,7 +746,11 @@ async fn playlist_info(id: &str) -> Result<Playlist, String> {
             .and_then(|v| v.as_str())
             .unwrap_or(id)
             .to_string(),
-        name: data.get("title").and_then(|v| v.as_str()).unwrap_or("咪咕歌单").to_string(),
+        name: data
+            .get("title")
+            .and_then(|v| v.as_str())
+            .unwrap_or("咪咕歌单")
+            .to_string(),
         cover: data
             .get("imgItem")
             .and_then(|v| v.get("img"))
@@ -745,7 +777,9 @@ async fn playlist_songs_page(id: &str, page_no: u32) -> Result<Vec<Song>, String
         ],
     )
     .await?;
-    Ok(parse_song_list(json.get("data").and_then(|d| d.get("songList"))))
+    Ok(parse_song_list(
+        json.get("data").and_then(|d| d.get("songList")),
+    ))
 }
 
 /// 完整歌单 (信息 + 全部歌曲，封顶 500 首防止超长歌单卡死)
@@ -765,7 +799,11 @@ pub async fn playlist_tracks(id: &str) -> Result<(Playlist, Vec<Song>), String> 
 }
 
 /// 偏移式取歌单片段 (start/count → pageNo 换算，跨页补齐)
-pub async fn playlist_tracks_range(id: &str, start: usize, count: usize) -> Result<Vec<Song>, String> {
+pub async fn playlist_tracks_range(
+    id: &str,
+    start: usize,
+    count: usize,
+) -> Result<Vec<Song>, String> {
     if count == 0 {
         return Ok(Vec::new());
     }
@@ -811,8 +849,12 @@ fn decode_listen_body(body: &[u8]) -> Result<Value, String> {
         .map(|(s, &b)| b.wrapping_add(offset).wrapping_sub(key[s % key.len()]))
         .collect();
     let text = String::from_utf8_lossy(&decoded).to_string();
-    serde_json::from_str(&text)
-        .map_err(|e| format!("Migu decode listen body failed: {e}, text: {}", &text[..text.len().min(120)]))
+    serde_json::from_str(&text).map_err(|e| {
+        format!(
+            "Migu decode listen body failed: {e}, text: {}",
+            &text[..text.len().min(120)]
+        )
+    })
 }
 
 /// 调用 listen 接口取播放 URL (对照 musiche listenUrl)
@@ -848,7 +890,11 @@ async fn listen_url(
         .unwrap_or("");
     let audio_url = data.get("url").and_then(|v| v.as_str()).unwrap_or("");
     if audio_url.is_empty() {
-        let code = if cannot_code.is_empty() { "empty_url" } else { cannot_code };
+        let code = if cannot_code.is_empty() {
+            "empty_url"
+        } else {
+            cannot_code
+        };
         return Err(format!("MiguUrlBlocked:{code}"));
     }
 
@@ -930,7 +976,12 @@ pub async fn song_url(
 // ============================================================
 
 /// 获取歌词：listen 返回 lrcUrl → 直接 GET 纯文本 LRC
-pub async fn lyric(cookie: &str, uid: &str, content_id: &str, copyright_id: &str) -> Result<Lyrics, String> {
+pub async fn lyric(
+    cookie: &str,
+    uid: &str,
+    content_id: &str,
+    copyright_id: &str,
+) -> Result<Lyrics, String> {
     let data = match listen_url(cookie, uid, content_id, copyright_id, "PQ").await {
         Ok(d) => d,
         Err(_) => {
@@ -980,13 +1031,18 @@ pub async fn rank_songs(column_id: &str, limit: u32) -> Result<Vec<Song>, String
         .unwrap_or_default();
     Ok(contents
         .iter()
-        .filter_map(|item| item.get("objectInfo")).filter_map(parse_song3)
+        .filter_map(|item| item.get("objectInfo"))
+        .filter_map(parse_song3)
         .collect())
 }
 
 /// 榜单列表 (三个内置榜单，逐个拉取封面与真实榜单名，如「尖叫热歌榜」)
 pub async fn rank_list() -> Vec<Playlist> {
-    let defs = [(RANK_HOT, "咪咕热歌榜"), (RANK_NEW, "咪咕新歌榜"), (RANK_ORIGINAL, "咪咕原创榜")];
+    let defs = [
+        (RANK_HOT, "咪咕热歌榜"),
+        (RANK_NEW, "咪咕新歌榜"),
+        (RANK_ORIGINAL, "咪咕原创榜"),
+    ];
     let mut out = Vec::new();
     for (id, fallback_name) in defs {
         let mut pl = Playlist {
@@ -996,7 +1052,9 @@ pub async fn rank_list() -> Vec<Playlist> {
             ..Default::default()
         };
         if let Ok(json) = request_json(
-            &format!("https://app.c.nf.migu.cn/MIGUM3.0/column/rank/h5/v1.0?pageSize=1&columnId={id}"),
+            &format!(
+                "https://app.c.nf.migu.cn/MIGUM3.0/column/rank/h5/v1.0?pageSize=1&columnId={id}"
+            ),
             &[],
         )
         .await

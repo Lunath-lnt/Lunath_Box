@@ -12,12 +12,36 @@ struct ServerConfig {
 }
 
 const SERVERS: &[ServerConfig] = &[
-    ServerConfig { id: "aliyun", name: "阿里云公共 NTP", host: "ntp.aliyun.com" },
-    ServerConfig { id: "neu", name: "东北大学", host: "ntp.neu.edu.cn" },
-    ServerConfig { id: "tencent", name: "腾讯公共 NTP", host: "ntp.tencent.com" },
-    ServerConfig { id: "pool", name: "全球 NTP 池", host: "pool.ntp.org" },
-    ServerConfig { id: "apple", name: "苹果", host: "time.apple.com" },
-    ServerConfig { id: "microsoft", name: "微软 (Windows 默认)", host: "time.windows.com" },
+    ServerConfig {
+        id: "aliyun",
+        name: "阿里云公共 NTP",
+        host: "ntp.aliyun.com",
+    },
+    ServerConfig {
+        id: "neu",
+        name: "东北大学",
+        host: "ntp.neu.edu.cn",
+    },
+    ServerConfig {
+        id: "tencent",
+        name: "腾讯公共 NTP",
+        host: "ntp.tencent.com",
+    },
+    ServerConfig {
+        id: "pool",
+        name: "全球 NTP 池",
+        host: "pool.ntp.org",
+    },
+    ServerConfig {
+        id: "apple",
+        name: "苹果",
+        host: "time.apple.com",
+    },
+    ServerConfig {
+        id: "microsoft",
+        name: "微软 (Windows 默认)",
+        host: "time.windows.com",
+    },
 ];
 
 fn find_server(id: &str) -> Option<&'static ServerConfig> {
@@ -74,7 +98,9 @@ fn be_u32(buf: &[u8]) -> u32 {
 fn make_request_packet() -> [u8; 48] {
     let mut req = [0u8; 48];
     req[0] = 0x23; // LI=0, VN=4, Mode=3(Client)
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
     let secs = (now.as_secs() + 2_208_988_800) as u32; // Unix → NTP 纪元（1900 年）
     let frac = now.subsec_nanos();
     req[40..44].copy_from_slice(&secs.to_be_bytes());
@@ -182,8 +208,7 @@ pub fn get_ntp_servers() -> Vec<NtpServerInfo> {
 /// 检测指定时间服务器的延迟与时间偏差
 #[tauri::command]
 pub async fn ntp_query(server: String) -> Result<NtpQueryResult, String> {
-    let cfg = find_server(&server)
-        .ok_or_else(|| format!("未知的时间服务器: {}", server))?;
+    let cfg = find_server(&server).ok_or_else(|| format!("未知的时间服务器: {}", server))?;
 
     let (offset, delay, server_time) = query_ntp(cfg.host).await?;
     let local_time = now_unix_f64();
@@ -216,14 +241,14 @@ pub async fn apply_time_offset(offset_ms: i64) -> Result<(), String> {
 
 #[cfg(windows)]
 fn set_system_time_utc(unix_secs: f64) -> Result<(), String> {
+    use chrono::{Datelike, Timelike};
     use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, HANDLE, SYSTEMTIME};
     use windows_sys::Win32::Security::{
         AdjustTokenPrivileges, LookupPrivilegeValueW, LUID_AND_ATTRIBUTES, SE_PRIVILEGE_ENABLED,
         TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES, TOKEN_QUERY,
     };
-    use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
     use windows_sys::Win32::System::SystemInformation::SetSystemTime;
-    use chrono::{Datelike, Timelike};
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 
     // 启用 SE_SYSTEMTIME_NAME 特权（管理员令牌下默认可能为禁用状态）
     fn enable_systemtime_privilege() -> bool {
@@ -287,7 +312,9 @@ fn set_system_time_utc(unix_secs: f64) -> Result<(), String> {
 
     let _ = enable_systemtime_privilege();
     if unsafe { SetSystemTime(&st) } == 0 {
-        return Err(format!("SetSystemTime 返回错误码 {}", unsafe { GetLastError() }));
+        return Err(format!("SetSystemTime 返回错误码 {}", unsafe {
+            GetLastError()
+        }));
     }
     Ok(())
 }

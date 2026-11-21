@@ -24,6 +24,7 @@ import {
   LuFolderOpen,
   LuCheck,
   LuPuzzle,
+  LuBookOpen,
   LuTriangleAlert,
   LuShieldCheck,
   LuCopy,
@@ -32,6 +33,7 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
+import { ExtensionGuideModal } from "@/components/special/extension-guide-modal";
 import { LiquidGlassButton } from "@/components/special/liquid-glass-button";
 import { CustomSelect } from "@/components/special/custom-select";
 import { useDynamicIsland } from "@/components/ui/dynamic-island";
@@ -142,6 +144,7 @@ function ExtensionSettings() {
   const [refreshing, setRefreshing] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [installing, setInstalling] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   // 浏览器授权状态（Edge/Chrome 白名单 + 扩展启用情况）
   const [policy, setPolicy] = useState<ExtensionPolicyStatus | null>(null);
@@ -280,65 +283,24 @@ function ExtensionSettings() {
     }
   };
 
-  /** 下载并直接注册安装到浏览器（白名单 + 外部安装注册表），装完回读真实状态 */
+  /** 安装/修复内嵌共享扩展：不下载旧 CRX，不写旧扩展 ID。 */
   const handleInstall = async () => {
     if (installing) return;
     setInstalling(true);
     try {
-      const result = await downloadExtensionPackage(bridgePort);
-      if (!result.ok || !result.path) {
-        toast({
-          title: t("settings.extensionSettings.installDownloadFailed"),
-          status: "error",
-          duration: 2400,
-        });
-        return;
-      }
-      // 必须过云端 sha256 校验：verified=false 一律报错，绝不提示"已安装"
-      if (!result.verified) {
-        toast({
-          title: result.expectedSha256
-            ? t("settings.extensionSettings.installVerifyFailed")
-            : t("settings.extensionSettings.installVerifyMissing"),
-          status: "error",
-          duration: 3600,
-        });
-        return;
-      }
-      // 后端 register_install 内已顺带写白名单，这里失败要给出后端的具体原因
-      await invoke("extension_register_install", {
-        crxPath: result.path,
-        version: cloudPackage?.version || installedVersion || "",
-      });
-      // 注册成功 ≠ 装好：回读 Secure Preferences 的 installed/enabled/version 再出文案
+      await invoke("extension_install_shared");
       const st = await refreshPolicy();
       const best = pickAuthoritativeInstall(st?.browsers);
       if (!best.installed) {
-        toast({
-          title: t("settings.extensionSettings.installNotDetected"),
-          status: "warning",
-          duration: 4200,
-        });
+        toast({ title: t("settings.extensionSettings.installNotDetected"), status: "warning", duration: 4200 });
       } else if (!best.enabled) {
-        toast({
-          title: t("settings.extensionSettings.installDisabled"),
-          status: "warning",
-          duration: 4200,
-        });
+        toast({ title: t("settings.extensionSettings.installDisabled"), status: "warning", duration: 4200 });
       } else {
-        toast({
-          title: t("settings.extensionSettings.installDone"),
-          status: "success",
-          duration: 3200,
-        });
+        toast({ title: t("settings.extensionSettings.installDone"), status: "success", duration: 3200 });
       }
       await refresh(true);
     } catch (e) {
-      // 失败要给出具体原因：后端返回的中文原因直接用，取不到才退回通用文案
-      const reason =
-        typeof e === "string" && e.trim()
-          ? e
-          : t("settings.extensionSettings.installFailed");
+      const reason = typeof e === "string" && e.trim() ? e : t("settings.extensionSettings.installFailed");
       toast({ title: reason, status: "error", duration: 3600 });
     } finally {
       setInstalling(false);
@@ -370,6 +332,10 @@ function ExtensionSettings() {
             {t("settings.extensionSettings.description")}
           </Text>
         </Box>
+        <HStack spacing={2}>
+          <LiquidGlassButton size="sm" variant="solid" borderRadius="lg" leftIcon={<LuBookOpen size={14} />} onClick={() => setGuideOpen(true)}>
+            安装教程
+          </LiquidGlassButton>
         <LiquidGlassButton
           size="sm"
           variant="solid"
@@ -388,7 +354,10 @@ function ExtensionSettings() {
             ? t("settings.extensionSettings.refreshing")
             : t("settings.extensionSettings.refresh")}
         </LiquidGlassButton>
+        </HStack>
       </HStack>
+
+      <ExtensionGuideModal isOpen={guideOpen} onClose={() => setGuideOpen(false)} />
 
       {/* 连接状态 */}
       <LiquidGlassCard p={5} boxShadow="sm" mb={4}>

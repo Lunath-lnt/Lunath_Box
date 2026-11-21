@@ -20,9 +20,7 @@ fn main() {
     #[cfg(windows)]
     ensure_elevation();
 
-    log::info!(
-        "═══════════════════════════════════════════════════════════════"
-    );
+    log::info!("═══════════════════════════════════════════════════════════════");
     log::info!(
         "[BOOT] lunathbox.exe 启动 | pid={} exe={:?} cwd={:?} args={:?}",
         std::process::id(),
@@ -146,7 +144,11 @@ fn set_packaged_aumid() {
         Ok(p) => p,
         Err(_) => return,
     };
-    if !exe.to_string_lossy().to_lowercase().contains("\\windowsapps\\") {
+    if !exe
+        .to_string_lossy()
+        .to_lowercase()
+        .contains("\\windowsapps\\")
+    {
         return; // 非 MSIX 运行：不设置，保持默认 exe 路径 AUMID
     }
     let dir_name = match exe
@@ -203,9 +205,8 @@ fn init_early_logging() {
         .append(true)
         .open(&log_path);
 
-    let mut builder = env_logger::Builder::from_env(
-        env_logger::Env::default().default_filter_or("info"),
-    );
+    let mut builder =
+        env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"));
 
     if let Ok(file) = log_file {
         builder.target(env_logger::Target::Pipe(Box::new(file)));

@@ -72,11 +72,19 @@ fn add_missing_file(missing: &mut Vec<String>, label: &str, path: PathBuf) {
 #[cfg(target_os = "windows")]
 fn has_visual_cpp_redist(architecture: &str) -> bool {
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
-    let dependency_prefix = if architecture == "x64" { "vc,redist.x64" } else { "vc,redist.x86" };
+    let dependency_prefix = if architecture == "x64" {
+        "vc,redist.x64"
+    } else {
+        "vc,redist.x86"
+    };
     let has_dependency = hklm
         .open_subkey(r"SOFTWARE\Classes\Installer\Dependencies")
         .ok()
-        .is_some_and(|key| key.enum_keys().flatten().any(|name| name.to_ascii_lowercase().starts_with(dependency_prefix)));
+        .is_some_and(|key| {
+            key.enum_keys()
+                .flatten()
+                .any(|name| name.to_ascii_lowercase().starts_with(dependency_prefix))
+        });
     if has_dependency {
         return true;
     }
@@ -88,10 +96,16 @@ fn has_visual_cpp_redist(architecture: &str) -> bool {
         hklm.open_subkey(path).ok().is_some_and(|key| {
             key.enum_keys().flatten().any(|subkey_name| {
                 key.open_subkey(&subkey_name).ok().is_some_and(|subkey| {
-                    let name = subkey.get_value::<String, _>("DisplayName").unwrap_or_default();
+                    let name = subkey
+                        .get_value::<String, _>("DisplayName")
+                        .unwrap_or_default();
                     let normalized = name.to_ascii_lowercase();
                     normalized.contains("microsoft visual c++")
-                        && (normalized.contains("v14 redistributable") || normalized.contains("2022") || normalized.contains("2015-2019") || normalized.contains("2015-2022") || normalized.contains("2015-2026"))
+                        && (normalized.contains("v14 redistributable")
+                            || normalized.contains("2022")
+                            || normalized.contains("2015-2019")
+                            || normalized.contains("2015-2022")
+                            || normalized.contains("2015-2026"))
                         && normalized.contains(architecture)
                 })
             })
@@ -117,15 +131,22 @@ fn has_legacy_visual_cpp_redist(version: &str, architecture: &str) -> bool {
             }
         }
     }
-    let names = names.into_iter().filter(|name| {
-        name.contains("microsoft visual c++")
-            && name.contains(version)
-            && (name.contains(&format!("({})", architecture)) || name.contains(&format!(" {} ", architecture)))
-    }).collect::<Vec<_>>();
+    let names = names
+        .into_iter()
+        .filter(|name| {
+            name.contains("microsoft visual c++")
+                && name.contains(version)
+                && (name.contains(&format!("({})", architecture))
+                    || name.contains(&format!(" {} ", architecture)))
+        })
+        .collect::<Vec<_>>();
 
     let has_additional = names.iter().any(|name| name.contains("additional runtime"));
     let has_minimum = names.iter().any(|name| name.contains("minimum runtime"));
-    (has_additional && has_minimum) || names.iter().any(|name| name.contains("redistributable") && !name.contains("runtime"))
+    (has_additional && has_minimum)
+        || names
+            .iter()
+            .any(|name| name.contains("redistributable") && !name.contains("runtime"))
 }
 
 #[cfg(target_os = "windows")]
@@ -139,7 +160,11 @@ fn add_v14_missing_files(missing: &mut Vec<String>, directory: &Path, directory_
         "vcomp140.dll",
         "ucrtbase.dll",
     ] {
-        add_missing_file(missing, &format!("缺少 {}\\{}", directory_label, file), directory.join(file));
+        add_missing_file(
+            missing,
+            &format!("缺少 {}\\{}", directory_label, file),
+            directory.join(file),
+        );
     }
 }
 
@@ -155,7 +180,10 @@ fn add_legacy_missing_files(
     for file in files {
         add_missing_file(
             missing,
-            &format!("缺少 Visual C++ {} {} {}\\{}", version, architecture, directory_label, file),
+            &format!(
+                "缺少 Visual C++ {} {} {}\\{}",
+                version, architecture, directory_label, file
+            ),
             directory.join(file),
         );
     }
@@ -170,10 +198,16 @@ fn has_vc2008_winsxs_file(windows: &Path, architecture: &str, file: &str) -> boo
     };
     fs::read_dir(windows.join("WinSxS"))
         .ok()
-        .is_some_and(|entries| entries.flatten().any(|entry| {
-            entry.file_name().to_string_lossy().to_ascii_lowercase().starts_with(prefix)
-                && entry.path().join(file).exists()
-        }))
+        .is_some_and(|entries| {
+            entries.flatten().any(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .to_ascii_lowercase()
+                    .starts_with(prefix)
+                    && entry.path().join(file).exists()
+            })
+        })
 }
 
 #[cfg(target_os = "windows")]
@@ -190,7 +224,15 @@ fn detect_runtime_statuses_inner() -> Vec<RuntimeStatus> {
     if !has_visual_cpp_redist("x86") {
         vc_missing.push("未检测到 Visual C++ v14 x86 注册项".to_string());
     }
-    add_v14_missing_files(&mut vc_missing, &system32, if is_64_bit { "System32 (x64)" } else { "System32 (x86)" });
+    add_v14_missing_files(
+        &mut vc_missing,
+        &system32,
+        if is_64_bit {
+            "System32 (x64)"
+        } else {
+            "System32 (x86)"
+        },
+    );
     if is_64_bit {
         add_v14_missing_files(&mut vc_missing, &syswow64, "SysWOW64 (x86)");
     }
@@ -208,16 +250,44 @@ fn detect_runtime_statuses_inner() -> Vec<RuntimeStatus> {
         ("2010", &["msvcr100.dll", "msvcp100.dll"][..]),
     ] {
         if is_64_bit {
-            add_legacy_missing_files(&mut vc_missing, version, "x64", &system32, "System32 (x64)", files);
-            add_legacy_missing_files(&mut vc_missing, version, "x86", &syswow64, "SysWOW64 (x86)", files);
+            add_legacy_missing_files(
+                &mut vc_missing,
+                version,
+                "x64",
+                &system32,
+                "System32 (x64)",
+                files,
+            );
+            add_legacy_missing_files(
+                &mut vc_missing,
+                version,
+                "x86",
+                &syswow64,
+                "SysWOW64 (x86)",
+                files,
+            );
         } else {
-            add_legacy_missing_files(&mut vc_missing, version, "x86", &system32, "System32 (x86)", files);
+            add_legacy_missing_files(
+                &mut vc_missing,
+                version,
+                "x86",
+                &system32,
+                "System32 (x86)",
+                files,
+            );
         }
     }
-    for architecture in if is_64_bit { &["x64", "x86"][..] } else { &["x86"][..] } {
+    for architecture in if is_64_bit {
+        &["x64", "x86"][..]
+    } else {
+        &["x86"][..]
+    } {
         for file in ["msvcr90.dll", "msvcp90.dll"] {
             if !has_vc2008_winsxs_file(&windows, architecture, file) {
-                vc_missing.push(format!("缺少 Visual C++ 2008 {} WinSxS\\{}", architecture, file));
+                vc_missing.push(format!(
+                    "缺少 Visual C++ 2008 {} WinSxS\\{}",
+                    architecture, file
+                ));
             }
         }
     }
@@ -235,13 +305,21 @@ fn detect_runtime_statuses_inner() -> Vec<RuntimeStatus> {
     add_missing_file(
         &mut dotnet_missing,
         "缺少 Framework\\v4.0.30319\\mscorlib.dll",
-        windows.join("Microsoft.NET").join("Framework").join("v4.0.30319").join("mscorlib.dll"),
+        windows
+            .join("Microsoft.NET")
+            .join("Framework")
+            .join("v4.0.30319")
+            .join("mscorlib.dll"),
     );
     if is_64_bit {
         add_missing_file(
             &mut dotnet_missing,
             "缺少 Framework64\\v4.0.30319\\mscorlib.dll",
-            windows.join("Microsoft.NET").join("Framework64").join("v4.0.30319").join("mscorlib.dll"),
+            windows
+                .join("Microsoft.NET")
+                .join("Framework64")
+                .join("v4.0.30319")
+                .join("mscorlib.dll"),
         );
     }
 
@@ -259,9 +337,17 @@ fn detect_runtime_statuses_inner() -> Vec<RuntimeStatus> {
     ];
     let mut directx_missing = Vec::new();
     for file in directx_dlls {
-        add_missing_file(&mut directx_missing, &format!("缺少 System32\\{}", file), system32.join(file));
+        add_missing_file(
+            &mut directx_missing,
+            &format!("缺少 System32\\{}", file),
+            system32.join(file),
+        );
         if is_64_bit {
-            add_missing_file(&mut directx_missing, &format!("缺少 SysWOW64\\{}", file), syswow64.join(file));
+            add_missing_file(
+                &mut directx_missing,
+                &format!("缺少 SysWOW64\\{}", file),
+                syswow64.join(file),
+            );
         }
     }
 
@@ -269,19 +355,34 @@ fn detect_runtime_statuses_inner() -> Vec<RuntimeStatus> {
         RuntimeStatus {
             id: "visual-cpp".to_string(),
             installed: vc_missing.is_empty(),
-            summary: if vc_missing.is_empty() { "Visual C++ 2008-2026 x86/x64 游戏运行库完整".to_string() } else { format!("检测到 {} 项缺失", vc_missing.len()) },
+            summary: if vc_missing.is_empty() {
+                "Visual C++ 2008-2026 x86/x64 游戏运行库完整".to_string()
+            } else {
+                format!("检测到 {} 项缺失", vc_missing.len())
+            },
             missing_components: vc_missing,
         },
         RuntimeStatus {
             id: "dotnet".to_string(),
             installed: dotnet_missing.is_empty(),
-            summary: if dotnet_missing.is_empty() { format!(".NET Framework 4.8.1 Runtime 已安装 (Release {})", net_release) } else { format!("检测到 {} 项缺失", dotnet_missing.len()) },
+            summary: if dotnet_missing.is_empty() {
+                format!(
+                    ".NET Framework 4.8.1 Runtime 已安装 (Release {})",
+                    net_release
+                )
+            } else {
+                format!("检测到 {} 项缺失", dotnet_missing.len())
+            },
             missing_components: dotnet_missing,
         },
         RuntimeStatus {
             id: "directx".to_string(),
             installed: directx_missing.is_empty(),
-            summary: if directx_missing.is_empty() { "DirectX 旧版游戏兼容组件完整".to_string() } else { format!("检测到 {} 个 DirectX 兼容 DLL 缺失", directx_missing.len()) },
+            summary: if directx_missing.is_empty() {
+                "DirectX 旧版游戏兼容组件完整".to_string()
+            } else {
+                format!("检测到 {} 个 DirectX 兼容 DLL 缺失", directx_missing.len())
+            },
             missing_components: directx_missing,
         },
     ]
@@ -295,50 +396,186 @@ fn detect_runtime_statuses_inner() -> Vec<RuntimeStatus> {
 #[tauri::command]
 pub fn get_runtime_statuses() -> Result<Vec<RuntimeStatus>, String> {
     #[cfg(target_os = "windows")]
-    { Ok(detect_runtime_statuses_inner()) }
+    {
+        Ok(detect_runtime_statuses_inner())
+    }
     #[cfg(not(target_os = "windows"))]
-    { Err("运行库检测仅支持 Windows 系统".to_string()) }
+    {
+        Err("运行库检测仅支持 Windows 系统".to_string())
+    }
 }
 
-fn runtime_packages(runtime_id: &str, missing_components: &[String]) -> Result<Vec<RuntimePackage>, String> {
+fn runtime_packages(
+    runtime_id: &str,
+    missing_components: &[String],
+) -> Result<Vec<RuntimePackage>, String> {
     match runtime_id {
         "visual-cpp" => {
             let needs = |version: &str, architecture: &str| {
-                missing_components.iter().any(|component| component.contains(&format!("Visual C++ {} {}", version, architecture)))
+                missing_components.iter().any(|component| {
+                    component.contains(&format!("Visual C++ {} {}", version, architecture))
+                })
             };
-            let v14_files = ["vcruntime140.dll", "msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "concrt140.dll", "vcomp140.dll", "ucrtbase.dll"];
+            let v14_files = [
+                "vcruntime140.dll",
+                "msvcp140.dll",
+                "msvcp140_1.dll",
+                "msvcp140_2.dll",
+                "concrt140.dll",
+                "vcomp140.dll",
+                "ucrtbase.dll",
+            ];
             let needs_v14_x64 = missing_components.iter().any(|component| {
                 component.contains("Visual C++ v14 x64")
-                    || v14_files.iter().any(|file| component.contains(&format!("System32 (x64)\\{}", file)))
+                    || v14_files
+                        .iter()
+                        .any(|file| component.contains(&format!("System32 (x64)\\{}", file)))
             });
             let needs_v14_x86 = missing_components.iter().any(|component| {
                 component.contains("Visual C++ v14 x86")
-                    || v14_files.iter().any(|file| component.contains(&format!("SysWOW64 (x86)\\{}", file)) || component.contains(&format!("System32 (x86)\\{}", file)))
+                    || v14_files.iter().any(|file| {
+                        component.contains(&format!("SysWOW64 (x86)\\{}", file))
+                            || component.contains(&format!("System32 (x86)\\{}", file))
+                    })
             });
             let needs_repair = |version: &str, architecture: &str| {
-                !missing_components.iter().any(|component| component == &format!("未检测到 Visual C++ {} {} 运行库", version, architecture))
+                !missing_components.iter().any(|component| {
+                    component == &format!("未检测到 Visual C++ {} {} 运行库", version, architecture)
+                })
             };
             let mut packages = Vec::new();
-            if needs("2013", "x64") { packages.push(RuntimePackage { file_name: "vc2013_x64.exe", url: VC_2013_X64_URL, args: if needs_repair("2013", "x64") { &["/repair", "/quiet", "/norestart"] } else { &["/install", "/quiet", "/norestart"] } }); }
-            if needs("2013", "x86") { packages.push(RuntimePackage { file_name: "vc2013_x86.exe", url: VC_2013_X86_URL, args: if needs_repair("2013", "x86") { &["/repair", "/quiet", "/norestart"] } else { &["/install", "/quiet", "/norestart"] } }); }
-            if needs("2012", "x64") { packages.push(RuntimePackage { file_name: "vc2012_x64.exe", url: VC_2012_X64_URL, args: if needs_repair("2012", "x64") { &["/repair", "/quiet", "/norestart"] } else { &["/install", "/quiet", "/norestart"] } }); }
-            if needs("2012", "x86") { packages.push(RuntimePackage { file_name: "vc2012_x86.exe", url: VC_2012_X86_URL, args: if needs_repair("2012", "x86") { &["/repair", "/quiet", "/norestart"] } else { &["/install", "/quiet", "/norestart"] } }); }
-            if needs("2010", "x64") { packages.push(RuntimePackage { file_name: "vc2010_x64.exe", url: VC_2010_X64_URL, args: if needs_repair("2010", "x64") { &["/repair", "/quiet", "/norestart"] } else { &["/q", "/norestart"] } }); }
-            if needs("2010", "x86") { packages.push(RuntimePackage { file_name: "vc2010_x86.exe", url: VC_2010_X86_URL, args: if needs_repair("2010", "x86") { &["/repair", "/quiet", "/norestart"] } else { &["/q", "/norestart"] } }); }
-            if needs("2008", "x64") { packages.push(RuntimePackage { file_name: "vc2008_x64.exe", url: VC_2008_X64_URL, args: if needs_repair("2008", "x64") { &["/repair", "/quiet", "/norestart"] } else { &["/q", "/norestart"] } }); }
-            if needs("2008", "x86") { packages.push(RuntimePackage { file_name: "vc2008_x86.exe", url: VC_2008_X86_URL, args: if needs_repair("2008", "x86") { &["/repair", "/quiet", "/norestart"] } else { &["/q", "/norestart"] } }); }
-            let repair_v14_x64 = missing_components.iter().any(|component| component.contains("System32 (x64)"));
-            let repair_v14_x86 = missing_components.iter().any(|component| component.contains("SysWOW64 (x86)") || component.contains("System32 (x86)"));
-            if needs_v14_x64 { packages.push(RuntimePackage { file_name: "vc14_x64.exe", url: VC_X64_URL, args: if repair_v14_x64 { &["/repair", "/quiet", "/norestart"] } else { &["/install", "/quiet", "/norestart"] } }); }
-            if needs_v14_x86 { packages.push(RuntimePackage { file_name: "vc14_x86.exe", url: VC_X86_URL, args: if repair_v14_x86 { &["/repair", "/quiet", "/norestart"] } else { &["/install", "/quiet", "/norestart"] } }); }
-            if packages.is_empty() { Err("未找到可修复的 Visual C++ 缺失项".to_string()) } else { Ok(packages) }
+            if needs("2013", "x64") {
+                packages.push(RuntimePackage {
+                    file_name: "vc2013_x64.exe",
+                    url: VC_2013_X64_URL,
+                    args: if needs_repair("2013", "x64") {
+                        &["/repair", "/quiet", "/norestart"]
+                    } else {
+                        &["/install", "/quiet", "/norestart"]
+                    },
+                });
+            }
+            if needs("2013", "x86") {
+                packages.push(RuntimePackage {
+                    file_name: "vc2013_x86.exe",
+                    url: VC_2013_X86_URL,
+                    args: if needs_repair("2013", "x86") {
+                        &["/repair", "/quiet", "/norestart"]
+                    } else {
+                        &["/install", "/quiet", "/norestart"]
+                    },
+                });
+            }
+            if needs("2012", "x64") {
+                packages.push(RuntimePackage {
+                    file_name: "vc2012_x64.exe",
+                    url: VC_2012_X64_URL,
+                    args: if needs_repair("2012", "x64") {
+                        &["/repair", "/quiet", "/norestart"]
+                    } else {
+                        &["/install", "/quiet", "/norestart"]
+                    },
+                });
+            }
+            if needs("2012", "x86") {
+                packages.push(RuntimePackage {
+                    file_name: "vc2012_x86.exe",
+                    url: VC_2012_X86_URL,
+                    args: if needs_repair("2012", "x86") {
+                        &["/repair", "/quiet", "/norestart"]
+                    } else {
+                        &["/install", "/quiet", "/norestart"]
+                    },
+                });
+            }
+            if needs("2010", "x64") {
+                packages.push(RuntimePackage {
+                    file_name: "vc2010_x64.exe",
+                    url: VC_2010_X64_URL,
+                    args: if needs_repair("2010", "x64") {
+                        &["/repair", "/quiet", "/norestart"]
+                    } else {
+                        &["/q", "/norestart"]
+                    },
+                });
+            }
+            if needs("2010", "x86") {
+                packages.push(RuntimePackage {
+                    file_name: "vc2010_x86.exe",
+                    url: VC_2010_X86_URL,
+                    args: if needs_repair("2010", "x86") {
+                        &["/repair", "/quiet", "/norestart"]
+                    } else {
+                        &["/q", "/norestart"]
+                    },
+                });
+            }
+            if needs("2008", "x64") {
+                packages.push(RuntimePackage {
+                    file_name: "vc2008_x64.exe",
+                    url: VC_2008_X64_URL,
+                    args: if needs_repair("2008", "x64") {
+                        &["/repair", "/quiet", "/norestart"]
+                    } else {
+                        &["/q", "/norestart"]
+                    },
+                });
+            }
+            if needs("2008", "x86") {
+                packages.push(RuntimePackage {
+                    file_name: "vc2008_x86.exe",
+                    url: VC_2008_X86_URL,
+                    args: if needs_repair("2008", "x86") {
+                        &["/repair", "/quiet", "/norestart"]
+                    } else {
+                        &["/q", "/norestart"]
+                    },
+                });
+            }
+            let repair_v14_x64 = missing_components
+                .iter()
+                .any(|component| component.contains("System32 (x64)"));
+            let repair_v14_x86 = missing_components.iter().any(|component| {
+                component.contains("SysWOW64 (x86)") || component.contains("System32 (x86)")
+            });
+            if needs_v14_x64 {
+                packages.push(RuntimePackage {
+                    file_name: "vc14_x64.exe",
+                    url: VC_X64_URL,
+                    args: if repair_v14_x64 {
+                        &["/repair", "/quiet", "/norestart"]
+                    } else {
+                        &["/install", "/quiet", "/norestart"]
+                    },
+                });
+            }
+            if needs_v14_x86 {
+                packages.push(RuntimePackage {
+                    file_name: "vc14_x86.exe",
+                    url: VC_X86_URL,
+                    args: if repair_v14_x86 {
+                        &["/repair", "/quiet", "/norestart"]
+                    } else {
+                        &["/install", "/quiet", "/norestart"]
+                    },
+                });
+            }
+            if packages.is_empty() {
+                Err("未找到可修复的 Visual C++ 缺失项".to_string())
+            } else {
+                Ok(packages)
+            }
         }
-        "dotnet" => Ok(vec![
-            RuntimePackage { file_name: "ndp481-x86-x64-allos-enu.exe", url: DOTNET_481_URL, args: &["/repair", "/quiet", "/norestart"] },
-        ]),
-        "directx" => Ok(vec![
-            RuntimePackage { file_name: "dxwebsetup.exe", url: DIRECTX_URL, args: &["/Q"] },
-        ]),
+        "dotnet" => Ok(vec![RuntimePackage {
+            file_name: "ndp481-x86-x64-allos-enu.exe",
+            url: DOTNET_481_URL,
+            args: &["/repair", "/quiet", "/norestart"],
+        }]),
+        "directx" => Ok(vec![RuntimePackage {
+            file_name: "dxwebsetup.exe",
+            url: DIRECTX_URL,
+            args: &["/Q"],
+        }]),
         _ => Err("不支持的运行库修复项目".to_string()),
     }
 }
@@ -353,12 +590,15 @@ fn runtime_cache_dir() -> Result<PathBuf, String> {
 }
 
 fn emit_progress(window: &Window, runtime_id: &str, phase: &str, progress: u8, detail: &str) {
-    let _ = window.emit("runtime-repair-progress", RuntimeRepairProgress {
-        runtime_id: runtime_id.to_string(),
-        phase: phase.to_string(),
-        progress,
-        detail: detail.to_string(),
-    });
+    let _ = window.emit(
+        "runtime-repair-progress",
+        RuntimeRepairProgress {
+            runtime_id: runtime_id.to_string(),
+            phase: phase.to_string(),
+            progress,
+            detail: detail.to_string(),
+        },
+    );
 }
 
 async fn download_package(
@@ -370,25 +610,35 @@ async fn download_package(
     base_progress: u8,
     span: u8,
 ) -> Result<(), String> {
-    let response = client.get(package.url)
-        .send().await
+    let response = client
+        .get(package.url)
+        .send()
+        .await
         .map_err(|error| format!("下载 {} 失败: {}", package.file_name, error))?
         .error_for_status()
         .map_err(|error| format!("下载 {} 失败: {}", package.file_name, error))?;
     let total = response.content_length().unwrap_or(0);
-    let mut file = fs::File::create(destination)
-        .map_err(|error| format!("创建安装包缓存失败: {}", error))?;
+    let mut file =
+        fs::File::create(destination).map_err(|error| format!("创建安装包缓存失败: {}", error))?;
     let mut stream = response.bytes_stream();
     let mut downloaded = 0u64;
 
     while let Some(chunk) = stream.next().await {
         let chunk = chunk.map_err(|error| format!("下载 {} 失败: {}", package.file_name, error))?;
-        file.write_all(&chunk).map_err(|error| format!("写入安装包失败: {}", error))?;
+        file.write_all(&chunk)
+            .map_err(|error| format!("写入安装包失败: {}", error))?;
         downloaded += chunk.len() as u64;
         let completed = (downloaded * span as u64).checked_div(total).unwrap_or(0) as u8;
-        emit_progress(window, runtime_id, "downloading", base_progress.saturating_add(completed), package.file_name);
+        emit_progress(
+            window,
+            runtime_id,
+            "downloading",
+            base_progress.saturating_add(completed),
+            package.file_name,
+        );
     }
-    file.flush().map_err(|error| format!("写入安装包失败: {}", error))?;
+    file.flush()
+        .map_err(|error| format!("写入安装包失败: {}", error))?;
     Ok(())
 }
 
@@ -402,7 +652,14 @@ fn verify_microsoft_signature(path: &Path) -> Result<(), String> {
         escaped_path
     );
     let output = Command::new("powershell.exe")
-        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &script])
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            &script,
+        ])
         .creation_flags(CREATE_NO_WINDOW)
         .output()
         .map_err(|error| format!("无法校验安装包签名: {}", error))?;
@@ -460,11 +717,38 @@ pub async fn repair_runtime(runtime_id: String, window: Window) -> Result<String
         let base_progress = (index as u8 * 100) / package_count;
         let span = 100 / package_count;
         let destination = cache_dir.join(package.file_name);
-        emit_progress(&window, &runtime_id, "downloading", base_progress, package.file_name);
-        download_package(&client, package, &destination, &window, &runtime_id, base_progress, span.saturating_sub(8)).await?;
-        emit_progress(&window, &runtime_id, "verifying", base_progress.saturating_add(span.saturating_sub(7)), package.file_name);
+        emit_progress(
+            &window,
+            &runtime_id,
+            "downloading",
+            base_progress,
+            package.file_name,
+        );
+        download_package(
+            &client,
+            package,
+            &destination,
+            &window,
+            &runtime_id,
+            base_progress,
+            span.saturating_sub(8),
+        )
+        .await?;
+        emit_progress(
+            &window,
+            &runtime_id,
+            "verifying",
+            base_progress.saturating_add(span.saturating_sub(7)),
+            package.file_name,
+        );
         verify_microsoft_signature(&destination)?;
-        emit_progress(&window, &runtime_id, "installing", base_progress.saturating_add(span.saturating_sub(4)), package.file_name);
+        emit_progress(
+            &window,
+            &runtime_id,
+            "installing",
+            base_progress.saturating_add(span.saturating_sub(4)),
+            package.file_name,
+        );
         restart_required |= run_installer(&destination, package.args)?;
     }
 

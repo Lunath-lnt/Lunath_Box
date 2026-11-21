@@ -35,12 +35,8 @@ mod imp {
         Win32::{
             System::Com::{CoCreateInstance, CLSCTX_ALL},
             UI::Accessibility::{
-                IUIAutomation,
-                TreeScope_Children,
-                TreeScope_Descendants,
-                UIA_TextControlTypeId,
-                UIA_ControlTypePropertyId,
-                UIA_ProcessIdPropertyId,
+                IUIAutomation, TreeScope_Children, TreeScope_Descendants,
+                UIA_ControlTypePropertyId, UIA_ProcessIdPropertyId, UIA_TextControlTypeId,
             },
         },
     };
@@ -100,7 +96,7 @@ mod imp {
         automation: IUIAutomation,
         http_client: Client,
         cached_track: Option<CachedTrackLyrics>,
-        
+
         // Track local timer to avoid calling UIA continuously and for smooth interpolation
         last_uia_progress_ms: i64,
         last_uia_update_ticks: i64,
@@ -109,14 +105,16 @@ mod imp {
     impl NeteaseLyricsCollector {
         fn new() -> Result<Self, String> {
             // Prefer CUIAutomation8 (Windows 8+) for better modern UI support
-            const CUIAUTOMATION8_CLSID: GUID = GUID::from_u128(0xe22ad333_b25f_460c_83d0_0581107395c9);
-            const CUIAUTOMATION_CLSID: GUID = GUID::from_u128(0xff48dba4_60ef_4201_aa87_54103eef594e);
-            
+            const CUIAUTOMATION8_CLSID: GUID =
+                GUID::from_u128(0xe22ad333_b25f_460c_83d0_0581107395c9);
+            const CUIAUTOMATION_CLSID: GUID =
+                GUID::from_u128(0xff48dba4_60ef_4201_aa87_54103eef594e);
+
             let session_manager = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
                 .map_err(|error| error.to_string())?
                 .get()
                 .map_err(|error| error.to_string())?;
-                
+
             let automation: IUIAutomation = unsafe {
                 CoCreateInstance(&CUIAUTOMATION8_CLSID, None, CLSCTX_ALL)
                     .or_else(|_| CoCreateInstance(&CUIAUTOMATION_CLSID, None, CLSCTX_ALL))
@@ -152,7 +150,10 @@ mod imp {
                 return Snapshot::default();
             }
 
-            let media = match session.TryGetMediaPropertiesAsync().and_then(|task| task.get()) {
+            let media = match session
+                .TryGetMediaPropertiesAsync()
+                .and_then(|task| task.get())
+            {
                 Ok(media) => media,
                 Err(error) => {
                     log::warn!("读取网易云媒体属性失败: {error}");
@@ -160,8 +161,18 @@ mod imp {
                 }
             };
 
-            let song_title = normalize_text(&media.Title().map(|value| value.to_string()).unwrap_or_default());
-            let song_artist = normalize_text(&media.Artist().map(|value| value.to_string()).unwrap_or_default());
+            let song_title = normalize_text(
+                &media
+                    .Title()
+                    .map(|value| value.to_string())
+                    .unwrap_or_default(),
+            );
+            let song_artist = normalize_text(
+                &media
+                    .Artist()
+                    .map(|value| value.to_string())
+                    .unwrap_or_default(),
+            );
 
             if song_title.is_none() && song_artist.is_none() {
                 self.cached_track = None;
@@ -229,7 +240,10 @@ mod imp {
                 .and_then(|cache| lyric_at_position(&cache.lines, position_ms))
         }
 
-        fn get_accurate_position_ms(&mut self, session: &GlobalSystemMediaTransportControlsSession) -> i64 {
+        fn get_accurate_position_ms(
+            &mut self,
+            session: &GlobalSystemMediaTransportControlsSession,
+        ) -> i64 {
             let now_ticks = current_windows_ticks();
             let mut result_ms = -1;
 
@@ -240,7 +254,7 @@ mod imp {
                     // 如果 UIA 读取的秒数变了，更新记录；否则维持平滑递增
                     let uia_sec = uia_ms / 1000;
                     let last_sec = self.last_uia_progress_ms / 1000;
-                    
+
                     if self.last_uia_progress_ms == -1 || uia_sec != last_sec {
                         self.last_uia_progress_ms = uia_ms;
                         self.last_uia_update_ticks = now_ticks;
@@ -259,9 +273,15 @@ mod imp {
 
             // 平滑插值计算当前真实的播放进度 (ms)
             if self.last_uia_progress_ms >= 0 {
-                let playback_status = session.GetPlaybackInfo().ok().and_then(|info| info.PlaybackStatus().ok());
-                if playback_status == Some(GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing) {
-                    let elapsed_ms = (now_ticks - self.last_uia_update_ticks) / WINDOWS_TICK_PER_MILLISECOND;
+                let playback_status = session
+                    .GetPlaybackInfo()
+                    .ok()
+                    .and_then(|info| info.PlaybackStatus().ok());
+                if playback_status
+                    == Some(GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing)
+                {
+                    let elapsed_ms =
+                        (now_ticks - self.last_uia_update_ticks) / WINDOWS_TICK_PER_MILLISECOND;
                     result_ms = self.last_uia_progress_ms + elapsed_ms;
                 } else {
                     result_ms = self.last_uia_progress_ms;
@@ -277,9 +297,16 @@ mod imp {
 
         fn extract_progress_from_window(&self) -> Option<i64> {
             let root = self.find_cloudmusic_window_uia()?;
-            
+
             // 网易云主窗口内的文本控件
-            let condition = unsafe { self.automation.CreatePropertyCondition(UIA_ControlTypePropertyId, &VARIANT::from(UIA_TextControlTypeId.0)).ok()? };
+            let condition = unsafe {
+                self.automation
+                    .CreatePropertyCondition(
+                        UIA_ControlTypePropertyId,
+                        &VARIANT::from(UIA_TextControlTypeId.0),
+                    )
+                    .ok()?
+            };
             let elements = unsafe { root.FindAll(TreeScope_Descendants, &condition).ok()? };
             let count = unsafe { elements.Length().ok()? };
 
@@ -303,7 +330,9 @@ mod imp {
             None
         }
 
-        fn find_cloudmusic_window_uia(&self) -> Option<windows::Win32::UI::Accessibility::IUIAutomationElement> {
+        fn find_cloudmusic_window_uia(
+            &self,
+        ) -> Option<windows::Win32::UI::Accessibility::IUIAutomationElement> {
             let mut system = System::new_all();
             system.refresh_processes();
 
@@ -327,7 +356,14 @@ mod imp {
             let desktop = unsafe { self.automation.GetRootElement().ok()? };
 
             for pid in process_ids {
-                let pid_condition = unsafe { self.automation.CreatePropertyCondition(UIA_ProcessIdPropertyId, &VARIANT::from(pid as i32)).ok()? };
+                let pid_condition = unsafe {
+                    self.automation
+                        .CreatePropertyCondition(
+                            UIA_ProcessIdPropertyId,
+                            &VARIANT::from(pid as i32),
+                        )
+                        .ok()?
+                };
                 let windows = unsafe { desktop.FindAll(TreeScope_Children, &pid_condition).ok()? };
                 let count = unsafe { windows.Length().ok().unwrap_or(0) };
 
@@ -346,7 +382,11 @@ mod imp {
             None
         }
 
-        fn fetch_track_lyrics(&self, song_title: &str, song_artist: &str) -> Result<Vec<LyricLine>, String> {
+        fn fetch_track_lyrics(
+            &self,
+            song_title: &str,
+            song_artist: &str,
+        ) -> Result<Vec<LyricLine>, String> {
             let keyword = build_keyword(song_title, song_artist);
             let song_id = self.search_best_match(&keyword, song_title, song_artist)?;
             let response = self.post_eapi(
@@ -385,7 +425,12 @@ mod imp {
             Ok(parse_lrc(lrc))
         }
 
-        fn search_best_match(&self, keyword: &str, song_title: &str, song_artist: &str) -> Result<String, String> {
+        fn search_best_match(
+            &self,
+            keyword: &str,
+            song_title: &str,
+            song_artist: &str,
+        ) -> Result<String, String> {
             let response = self.post_eapi(
                 SEARCH_API_URL,
                 SEARCH_API_PATH,
@@ -432,13 +477,21 @@ mod imp {
             }
 
             if best_score < MATCH_THRESHOLD {
-                return Err(format!("未找到足够匹配的网易云歌曲，最高匹配度为 {:.0}%", best_score * 100.0));
+                return Err(format!(
+                    "未找到足够匹配的网易云歌曲，最高匹配度为 {:.0}%",
+                    best_score * 100.0
+                ));
             }
 
             best_song_id.ok_or_else(|| "网易云搜索结果缺少歌曲 ID".to_string())
         }
 
-        fn post_eapi(&self, url: &str, api_path: &str, mut payload: Map<String, Value>) -> Result<Value, String> {
+        fn post_eapi(
+            &self,
+            url: &str,
+            api_path: &str,
+            mut payload: Map<String, Value>,
+        ) -> Result<Value, String> {
             let header_payload = build_eapi_header();
             payload.insert(
                 "header".to_string(),
@@ -447,7 +500,8 @@ mod imp {
                 ),
             );
 
-            let payload_text = serde_json::to_string(&payload).map_err(|error| error.to_string())?;
+            let payload_text =
+                serde_json::to_string(&payload).map_err(|error| error.to_string())?;
             let encrypted = encrypt_eapi_payload(api_path, &payload_text)?;
             let cookie = header_payload
                 .iter()
@@ -471,8 +525,6 @@ mod imp {
             serde_json::from_str(&response_text).map_err(|error| error.to_string())
         }
     }
-
-
 
     /// 解析进度字符串，如 "01:23 / 04:56"
     fn parse_progress_text(text: &str) -> Option<(i32, i32)> {
@@ -523,7 +575,8 @@ mod imp {
             .ok()
             .and_then(|info| info.PlaybackStatus().ok());
 
-        if playback_status == Some(GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing) {
+        if playback_status == Some(GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing)
+        {
             let now_ticks = current_windows_ticks();
             if now_ticks > last_updated_ticks {
                 position_ticks += now_ticks - last_updated_ticks;
@@ -534,7 +587,8 @@ mod imp {
     }
 
     fn current_windows_ticks() -> i64 {
-        chrono::Utc::now().timestamp_millis() * WINDOWS_TICK_PER_MILLISECOND + WINDOWS_EPOCH_OFFSET_TICKS
+        chrono::Utc::now().timestamp_millis() * WINDOWS_TICK_PER_MILLISECOND
+            + WINDOWS_EPOCH_OFFSET_TICKS
     }
 
     fn build_track_key(song_title: Option<&str>, song_artist: Option<&str>) -> String {
@@ -564,7 +618,12 @@ mod imp {
     }
 
     fn normalize_owned(value: &str) -> String {
-        value.split_whitespace().collect::<Vec<_>>().join(" ").trim().to_string()
+        value
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .trim()
+            .to_string()
     }
 
     fn is_netease_session(session: &GlobalSystemMediaTransportControlsSession) -> bool {
@@ -647,13 +706,21 @@ mod imp {
             .map(|value| value.to_string())
     }
 
-    fn score_track_match(local_title: &str, local_artist: &str, cloud_title: &str, cloud_artist: &str) -> f64 {
+    fn score_track_match(
+        local_title: &str,
+        local_artist: &str,
+        cloud_title: &str,
+        cloud_artist: &str,
+    ) -> f64 {
         let local_title = normalize_compare_text(local_title);
         let local_artist = normalize_compare_text(local_artist);
         let cloud_title = normalize_compare_text(cloud_title);
         let cloud_artist = normalize_compare_text(cloud_artist);
 
-        let title_score = similarity_score(&extract_base_title(&local_title), &extract_base_title(&cloud_title));
+        let title_score = similarity_score(
+            &extract_base_title(&local_title),
+            &extract_base_title(&cloud_title),
+        );
         if title_score < 0.45 {
             return title_score * 0.5;
         }
@@ -695,7 +762,12 @@ mod imp {
             }
         }
 
-        output.split_whitespace().collect::<Vec<_>>().join(" ").trim().to_string()
+        output
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .trim()
+            .to_string()
     }
 
     fn similarity_score(left: &str, right: &str) -> f64 {
@@ -726,9 +798,7 @@ mod imp {
             curr[0] = i + 1;
             for (j, right_char) in right_chars.iter().enumerate() {
                 let cost = usize::from(left_char != right_char);
-                curr[j + 1] = (prev[j + 1] + 1)
-                    .min(curr[j] + 1)
-                    .min(prev[j] + cost);
+                curr[j + 1] = (prev[j + 1] + 1).min(curr[j] + 1).min(prev[j] + cost);
             }
             prev.clone_from(&curr);
         }

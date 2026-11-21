@@ -39,17 +39,35 @@ pub struct PushConfig {
 
 impl Default for PushConfig {
     fn default() -> Self {
-        Self { enabled: false, kind: "telegram".into(), chat_id: String::new(), webhook_url: String::new(), token_file: String::new(), boot_summary: false, remote_enabled: false }
+        Self {
+            enabled: false,
+            kind: "telegram".into(),
+            chat_id: String::new(),
+            webhook_url: String::new(),
+            token_file: String::new(),
+            boot_summary: false,
+            remote_enabled: false,
+        }
     }
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct PushResult { pub ok: bool, pub status: i32, pub detail: String, pub at: i64 }
+pub struct PushResult {
+    pub ok: bool,
+    pub status: i32,
+    pub detail: String,
+    pub at: i64,
+}
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct PushStatus { pub configured: bool, pub last_at: Option<i64>, pub last_ok: bool, pub note: String }
+pub struct PushStatus {
+    pub configured: bool,
+    pub last_at: Option<i64>,
+    pub last_ok: bool,
+    pub note: String,
+}
 
 /// 一条本地发送记录；只写到 log.jsonl，不对外暴露，不含令牌与 Webhook 地址。
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -256,7 +274,10 @@ fn check_configured(cfg: &PushConfig) -> (bool, String) {
         if cfg.webhook_url.trim().starts_with("https://") {
             (true, String::new())
         } else {
-            (false, "未配置：Webhook 需要填写以 https:// 开头的接收地址。".to_string())
+            (
+                false,
+                "未配置：Webhook 需要填写以 https:// 开头的接收地址。".to_string(),
+            )
         }
     } else {
         match read_token(cfg) {
@@ -271,11 +292,14 @@ async fn send_telegram(cfg: &PushConfig, text: &str) -> Result<PushResult, Strin
     let token = read_token(cfg)?;
     let chat_id = cfg.chat_id.trim();
     if chat_id.is_empty() {
-        return Err("Telegram 推送需要填写 chat_id（数字 ID 或 @频道名），程序不会自动推断。".to_string());
+        return Err(
+            "Telegram 推送需要填写 chat_id（数字 ID 或 @频道名），程序不会自动推断。".to_string(),
+        );
     }
     let client = build_client()?;
     let url = format!("https://api.telegram.org/bot{}/sendMessage", token);
-    let body = serde_json::json!({ "chat_id": chat_id, "text": text, "disable_web_page_preview": true });
+    let body =
+        serde_json::json!({ "chat_id": chat_id, "text": text, "disable_web_page_preview": true });
     let at = now_ms();
 
     let resp = match client.post(&url).json(&body).send().await {
@@ -284,7 +308,10 @@ async fn send_telegram(cfg: &PushConfig, text: &str) -> Result<PushResult, Strin
             return Ok(PushResult {
                 ok: false,
                 status: 0,
-                detail: format!("连接 Telegram 失败（网络或超时）：{}", redact(&e.to_string(), &token)),
+                detail: format!(
+                    "连接 Telegram 失败（网络或超时）：{}",
+                    redact(&e.to_string(), &token)
+                ),
                 at,
             })
         }
@@ -292,7 +319,10 @@ async fn send_telegram(cfg: &PushConfig, text: &str) -> Result<PushResult, Strin
     let status = resp.status().as_u16() as i32;
     let raw = resp.text().await.unwrap_or_default();
     let parsed = serde_json::from_str::<serde_json::Value>(&raw).ok();
-    let ok_flag = parsed.as_ref().and_then(|v| v.get("ok")).and_then(|v| v.as_bool());
+    let ok_flag = parsed
+        .as_ref()
+        .and_then(|v| v.get("ok"))
+        .and_then(|v| v.as_bool());
 
     let detail = match ok_flag {
         Some(true) => "推送成功（Telegram）".to_string(),
@@ -319,7 +349,12 @@ async fn send_telegram(cfg: &PushConfig, text: &str) -> Result<PushResult, Strin
         Some(b) => b,
         None => (200..300).contains(&status),
     };
-    Ok(PushResult { ok, status, detail, at })
+    Ok(PushResult {
+        ok,
+        status,
+        detail,
+        at,
+    })
 }
 
 /// Webhook：POST JSON {"text": ...} 到用户填的 https 地址，明文 http 一律拒绝。
@@ -329,7 +364,10 @@ async fn send_webhook(cfg: &PushConfig, text: &str) -> Result<PushResult, String
         return Err("Webhook 未配置：请填写以 https:// 开头的接收地址。".to_string());
     }
     if !url.starts_with("https://") {
-        return Err("Webhook 地址必须以 https:// 开头：本模块只允许加密发送，明文 http 会被拒绝。".to_string());
+        return Err(
+            "Webhook 地址必须以 https:// 开头：本模块只允许加密发送，明文 http 会被拒绝。"
+                .to_string(),
+        );
     }
     let client = build_client()?;
     let at = now_ms();
@@ -341,7 +379,10 @@ async fn send_webhook(cfg: &PushConfig, text: &str) -> Result<PushResult, String
             return Ok(PushResult {
                 ok: false,
                 status: 0,
-                detail: format!("连接 Webhook 失败（网络或超时）：{}", redact(&e.to_string(), url)),
+                detail: format!(
+                    "连接 Webhook 失败（网络或超时）：{}",
+                    redact(&e.to_string(), url)
+                ),
                 at,
             })
         }
@@ -359,7 +400,12 @@ async fn send_webhook(cfg: &PushConfig, text: &str) -> Result<PushResult, String
             format!("Webhook 返回 HTTP {status}：{excerpt}")
         }
     };
-    Ok(PushResult { ok, status, detail, at })
+    Ok(PushResult {
+        ok,
+        status,
+        detail,
+        at,
+    })
 }
 
 /// 统一入口：按 kind 分发，并把结果追加到发送日志。
@@ -544,8 +590,16 @@ pub async fn push_status() -> Result<PushStatus, String> {
 
     if configured {
         note = match &last {
-            Some(it) if it.ok => format!("已配置（{}）；最近一次发送成功：{}", kind_label(&cfg.kind), it.detail),
-            Some(it) => format!("已配置（{}）；最近一次发送失败：{}", kind_label(&cfg.kind), it.detail),
+            Some(it) if it.ok => format!(
+                "已配置（{}）；最近一次发送成功：{}",
+                kind_label(&cfg.kind),
+                it.detail
+            ),
+            Some(it) => format!(
+                "已配置（{}）；最近一次发送失败：{}",
+                kind_label(&cfg.kind),
+                it.detail
+            ),
             None => format!(
                 "已配置（{}）；还没有发送记录；每次发送都会追加到本机日志（最多保留 {} 条）。",
                 kind_label(&cfg.kind),
@@ -560,7 +614,12 @@ pub async fn push_status() -> Result<PushStatus, String> {
         }
     }
 
-    Ok(PushStatus { configured, last_at, last_ok, note })
+    Ok(PushStatus {
+        configured,
+        last_at,
+        last_ok,
+        note,
+    })
 }
 
 // ====================== 推送配置自检 ======================
@@ -605,7 +664,10 @@ mod tests {
     /// 令牌一旦出现，日志与错误里都不许再出现它。
     #[test]
     fn redact_removes_token() {
-        let out = redact("sendMessage failed for token 123456:ABC-DEF, retry", "123456:ABC-DEF");
+        let out = redact(
+            "sendMessage failed for token 123456:ABC-DEF, retry",
+            "123456:ABC-DEF",
+        );
         assert!(!out.contains("123456:ABC-DEF"), "令牌必须被抹掉：{out}");
     }
 }
@@ -691,12 +753,24 @@ pub async fn remote_cmd_status() -> Result<serde_json::Value, String> {
 #[tauri::command]
 pub async fn remote_cmd_run(app: tauri::AppHandle, cmd: RemoteCmd) -> Result<RemoteResult, String> {
     if let Err(e) = remote_allowed(&cmd) {
-        return Ok(RemoteResult { update_id: cmd.update_id, cmd: cmd.cmd.clone(), accepted: false, output: e, at: now_ms() });
+        return Ok(RemoteResult {
+            update_id: cmd.update_id,
+            cmd: cmd.cmd.clone(),
+            accepted: false,
+            output: e,
+            at: now_ms(),
+        });
     }
     let output = remote_execute(&cmd)?;
     log::info!("[远端指令] 已执行 {}（只读）", cmd.cmd);
     let _ = &app;
-    Ok(RemoteResult { update_id: cmd.update_id, cmd: cmd.cmd.clone(), accepted: true, output, at: now_ms() })
+    Ok(RemoteResult {
+        update_id: cmd.update_id,
+        cmd: cmd.cmd.clone(),
+        accepted: true,
+        output,
+        at: now_ms(),
+    })
 }
 // ====================== 远端指令白名单自检 ======================
 
@@ -708,7 +782,11 @@ mod remote_tests {
     #[test]
     fn only_allowlisted_commands_pass() {
         for name in ["status", "perf", "brief", "netguard", "ping"] {
-            let c = RemoteCmd { cmd: name.into(), arg: String::new(), update_id: 1 };
+            let c = RemoteCmd {
+                cmd: name.into(),
+                arg: String::new(),
+                update_id: 1,
+            };
             assert!(remote_allowed(&c).is_ok(), "白名单指令 {name} 应放行");
         }
         for name in [
@@ -722,8 +800,15 @@ mod remote_tests {
             "del C:\\\\Windows",
             "status; shutdown",
         ] {
-            let c = RemoteCmd { cmd: name.into(), arg: String::new(), update_id: 2 };
-            assert!(remote_allowed(&c).is_err(), "非白名单指令 {name:?} 必须被拒绝");
+            let c = RemoteCmd {
+                cmd: name.into(),
+                arg: String::new(),
+                update_id: 2,
+            };
+            assert!(
+                remote_allowed(&c).is_err(),
+                "非白名单指令 {name:?} 必须被拒绝"
+            );
         }
     }
 
@@ -731,10 +816,25 @@ mod remote_tests {
     /// 避免借参数夹带路径、选项或命令片段。
     #[test]
     fn allowlisted_commands_take_no_argument() {
-        let empty = RemoteCmd { cmd: "status".into(), arg: String::new(), update_id: 3 };
+        let empty = RemoteCmd {
+            cmd: "status".into(),
+            arg: String::new(),
+            update_id: 3,
+        };
         assert!(remote_allowed(&empty).is_ok(), "status 不带参数应当放行");
-        for arg in ["--force", "C:\\\\Windows\\\\System32", "a b c", "&&", " -c ", "x"] {
-            let c = RemoteCmd { cmd: "status".into(), arg: arg.into(), update_id: 3 };
+        for arg in [
+            "--force",
+            "C:\\\\Windows\\\\System32",
+            "a b c",
+            "&&",
+            " -c ",
+            "x",
+        ] {
+            let c = RemoteCmd {
+                cmd: "status".into(),
+                arg: arg.into(),
+                update_id: 3,
+            };
             assert!(remote_allowed(&c).is_err(), "status 不该接受参数 {arg:?}");
         }
     }
@@ -742,14 +842,21 @@ mod remote_tests {
     /// 超长参数直接拒，长度上限本身也是防线。
     #[test]
     fn overly_long_argument_rejected() {
-        let c = RemoteCmd { cmd: "status".into(), arg: "x".repeat(64), update_id: 4 };
+        let c = RemoteCmd {
+            cmd: "status".into(),
+            arg: "x".repeat(64),
+            update_id: 4,
+        };
         assert!(remote_allowed(&c).is_err(), "超长参数必须被拒绝");
     }
 
     /// 默认配置下远端通道是关闭的。
     #[test]
     fn remote_disabled_by_default() {
-        assert!(!PushConfig::default().remote_enabled, "远端指令默认必须关闭");
+        assert!(
+            !PushConfig::default().remote_enabled,
+            "远端指令默认必须关闭"
+        );
     }
 }
 
@@ -764,11 +871,18 @@ mod remote_exec_tests {
     #[test]
     fn every_allowlisted_command_returns_text() {
         for name in ["status", "perf", "brief", "netguard", "ping"] {
-            let cmd = RemoteCmd { cmd: name.into(), arg: String::new(), update_id: 1 };
+            let cmd = RemoteCmd {
+                cmd: name.into(),
+                arg: String::new(),
+                update_id: 1,
+            };
             remote_allowed(&cmd).expect("白名单指令应先通过校验");
             match remote_execute(&cmd) {
                 Ok(text) => {
-                    assert!(!text.trim().is_empty(), "{name} 必须给出中文结论，不能是空串");
+                    assert!(
+                        !text.trim().is_empty(),
+                        "{name} 必须给出中文结论，不能是空串"
+                    );
                 }
                 Err(e) => {
                     // 网络相关指令在没有探测目标时可能报错，但必须是可读的中文错误
@@ -781,7 +895,11 @@ mod remote_exec_tests {
     /// 拒绝发生在执行之前：不合规的指令不应触达任何采集逻辑。
     #[test]
     fn rejected_command_never_executes() {
-        let bad = RemoteCmd { cmd: "shutdown".into(), arg: String::new(), update_id: 2 };
+        let bad = RemoteCmd {
+            cmd: "shutdown".into(),
+            arg: String::new(),
+            update_id: 2,
+        };
         assert!(remote_allowed(&bad).is_err());
         // 校验失败就不该走到执行；这里用「校验结果」作为拦截证据
         let err = remote_allowed(&bad).unwrap_err();
@@ -792,10 +910,20 @@ mod remote_exec_tests {
     #[test]
     fn summary_contains_no_paths_or_secrets() {
         for name in ["status", "perf", "brief", "netguard"] {
-            let cmd = RemoteCmd { cmd: name.into(), arg: String::new(), update_id: 3 };
+            let cmd = RemoteCmd {
+                cmd: name.into(),
+                arg: String::new(),
+                update_id: 3,
+            };
             if let Ok(text) = remote_execute(&cmd) {
-                assert!(!text.chars().any(|c| c as u32 == 92), "远端输出不该带反斜杠路径：{text}");
-                assert!(!text.to_lowercase().contains("token"), "远端输出不该带令牌字样：{text}");
+                assert!(
+                    !text.chars().any(|c| c as u32 == 92),
+                    "远端输出不该带反斜杠路径：{text}"
+                );
+                assert!(
+                    !text.to_lowercase().contains("token"),
+                    "远端输出不该带令牌字样：{text}"
+                );
                 assert!(!text.contains("AppData"), "远端输出不该带用户目录：{text}");
             }
         }

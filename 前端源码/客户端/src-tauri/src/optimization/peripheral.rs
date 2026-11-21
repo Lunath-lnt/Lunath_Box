@@ -126,4 +126,3 @@ pub async fn reset_peripheral_settings() -> Result<PerfTweakResult, String> {
 
 // ========== AQ_REGISTRY 模块 - 纯 Rust 注册表操作（零外部进程） ==========
 // 感谢 1U 工具箱提供系统优化支持
-

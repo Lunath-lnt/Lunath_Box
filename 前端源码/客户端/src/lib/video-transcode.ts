@@ -92,6 +92,7 @@ export async function transcodeVideoToFile(
     defaultName: safeName + "_" + opts.width + "x" + opts.height + "." + ext,
   });
 
+  try {
   const video = document.createElement("video");
   video.src = convertFileSrc(sourcePath);
   video.muted = !opts.keepAudio;
@@ -204,4 +205,8 @@ export async function transcodeVideoToFile(
   const saved = await invoke<string>("wallpaper_export_finish");
   report(100, "已导出：" + saved);
   return saved;
+  } catch (error) {
+    await invoke("wallpaper_export_abort").catch(() => {});
+    throw error;
+  }
 }

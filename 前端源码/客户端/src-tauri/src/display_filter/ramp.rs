@@ -23,10 +23,14 @@ fn get_display_hdc(idx: usize) -> Option<windows_sys::Win32::Graphics::Gdi::HDC>
     let device_name = device_names.as_ref()?.get(idx)?;
     let trimmed = device_name.trim_start_matches("\\\\.\\");
     for name in [trimmed, device_name.as_str()] {
-        if name.is_empty() { continue; }
+        if name.is_empty() {
+            continue;
+        }
         let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
         let dc = unsafe { CreateDCW(ptr::null(), wide.as_ptr(), ptr::null(), ptr::null()) };
-        if !dc.is_null() { return Some(dc); }
+        if !dc.is_null() {
+            return Some(dc);
+        }
     }
     None
 }
@@ -37,8 +41,14 @@ pub(crate) fn read_gamma_ramp(idx: usize) -> Option<[[u16; 256]; 3]> {
     let dc = get_display_hdc(idx)?;
     let mut ramp = [[0u16; 256]; 3];
     let ok = unsafe { GetDeviceGammaRamp(dc, ramp.as_mut_ptr() as *mut u16) };
-    unsafe { let _ = DeleteDC(dc); }
-    if ok != 0 { Some(ramp) } else { None }
+    unsafe {
+        let _ = DeleteDC(dc);
+    }
+    if ok != 0 {
+        Some(ramp)
+    } else {
+        None
+    }
 }
 
 /// 写入 gamma ramp（SetDeviceGammaRamp，进程内 API，不产生子进程，退出/关机时也安全）。
@@ -47,12 +57,17 @@ pub(crate) fn write_gamma_ramp(idx: usize, ramp: &[[u16; 256]; 3]) -> Result<(),
     let dc = get_display_hdc(idx)
         .ok_or_else(|| format!("write_gamma_ramp[{}]: 无法获取显示器 DC", idx))?;
     let ok = unsafe { SetDeviceGammaRamp(dc, ramp.as_ptr() as *const u16) };
-    unsafe { let _ = DeleteDC(dc); }
+    unsafe {
+        let _ = DeleteDC(dc);
+    }
     if ok != 0 {
         log::info!("write_gamma_ramp[{}]: 原始 ramp 恢复成功", idx);
         Ok(())
     } else {
-        Err(format!("write_gamma_ramp[{}]: SetDeviceGammaRamp 失败", idx))
+        Err(format!(
+            "write_gamma_ramp[{}]: SetDeviceGammaRamp 失败",
+            idx
+        ))
     }
 }
 
@@ -61,12 +76,16 @@ pub(crate) fn write_gamma_ramp(idx: usize, ramp: &[[u16; 256]; 3]) -> Result<(),
 
 #[tauri::command]
 pub async fn apply_preset(
-    display_index: Option<usize>, preset_id: String, is_active: bool,
+    display_index: Option<usize>,
+    preset_id: String,
+    is_active: bool,
 ) -> Result<FilterResult, String> {
     ensure_not_shutting_down()?;
     let idx = resolve_display_index(display_index);
     let presets = get_filter_presets().await?;
-    let preset = presets.iter().find(|p| p.id == preset_id)
+    let preset = presets
+        .iter()
+        .find(|p| p.id == preset_id)
         .ok_or_else(|| format!("未找到预设: {}", preset_id))?;
 
     // Parametric presets → try to apply the matching builtin ICC file directly.
@@ -74,7 +93,9 @@ pub async fn apply_preset(
         if let Ok(icc_path) = get_builtin_icc_path(&icc_filename) {
             log::info!(
                 "apply_preset[{}]: preset '{}' → builtin ICC '{}'",
-                idx, preset_id, icc_path.display()
+                idx,
+                preset_id,
+                icc_path.display()
             );
 
             // Parse the ICC to get ramp for CSS preview
@@ -94,10 +115,13 @@ pub async fn apply_preset(
                 state.mode = preset.mode;
                 state.icc_ramp = Some(ramp_array);
                 state.icc_active = true;
-                state.active_icc_id = Some(format!("builtin_{}", icc_filename.trim_end_matches(".icc")));
+                state.active_icc_id =
+                    Some(format!("builtin_{}", icc_filename.trim_end_matches(".icc")));
                 state.stacked = false;
                 state.stack_preset_ids.clear();
-                if is_active && !state.filter_active { state.filter_active = true; }
+                if is_active && !state.filter_active {
+                    state.filter_active = true;
+                }
                 let generation = if state.filter_active {
                     bump_operation_generation(state)
                 } else {
@@ -117,29 +141,52 @@ pub async fn apply_preset(
                     // 捕获后版本复查发现过期：以 SkippedStale 传播（不登记成功、不报完成）。
                     let task_result = tauri::async_runtime::spawn_blocking(move || {
                         let ops = global_ops();
-                        ops.run_if_current(idx_move, operation_generation, "apply_preset", false, || {
-                            // 捕获完成后复查版本：捕获期间可能被新的关闭意图推进版本，
-                            // 过期则中止写屏（避免“已关闭但滤镜随后被写回屏幕”）。
-                            if ops.capture_if_current(idx_move, operation_generation, "apply_preset")? == CaptureOutcome::Skip {
-                                log::info!("apply_preset[{}]: 捕获后版本已过期/退出，中止 ICC 写屏", idx_move);
-                                return Ok(RunResult::SkippedStale);
-                            }
-                            ops.apply_icc(idx_move, &icc_path_clone).map(RunResult::Executed)
-                        })
-                    }).await;
+                        ops.run_if_current(
+                            idx_move,
+                            operation_generation,
+                            "apply_preset",
+                            false,
+                            || {
+                                // 捕获完成后复查版本：捕获期间可能被新的关闭意图推进版本，
+                                // 过期则中止写屏（避免“已关闭但滤镜随后被写回屏幕”）。
+                                if ops.capture_if_current(
+                                    idx_move,
+                                    operation_generation,
+                                    "apply_preset",
+                                )? == CaptureOutcome::Skip
+                                {
+                                    log::info!(
+                                        "apply_preset[{}]: 捕获后版本已过期/退出，中止 ICC 写屏",
+                                        idx_move
+                                    );
+                                    return Ok(RunResult::SkippedStale);
+                                }
+                                ops.apply_icc(idx_move, &icc_path_clone)
+                                    .map(RunResult::Executed)
+                            },
+                        )
+                    })
+                    .await;
                     match task_result {
                         Ok(Ok(RunResult::SkippedStale))
                         | Ok(Ok(RunResult::Executed(RunResult::SkippedStale))) => {
                             log::info!("apply_preset[{}]: 应用已过期，未执行写屏", idx_move);
                         }
                         Ok(Ok(RunResult::Executed(RunResult::Executed(())))) => {}
-                        Ok(Err(e)) => log::error!("apply_preset[{}]: 后台应用 ICC 失败: {}", idx_move, e),
-                        Err(join_err) => log::error!("apply_preset[{}]: 后台任务 join 失败: {}", idx_move, join_err),
+                        Ok(Err(e)) => {
+                            log::error!("apply_preset[{}]: 后台应用 ICC 失败: {}", idx_move, e)
+                        }
+                        Err(join_err) => log::error!(
+                            "apply_preset[{}]: 后台任务 join 失败: {}",
+                            idx_move,
+                            join_err
+                        ),
                     }
                 });
             }
 
-            let (preview_filter, preview_tint_color, preview_tint_opacity) = compute_icc_preview(&ramp_array);
+            let (preview_filter, preview_tint_color, preview_tint_opacity) =
+                compute_icc_preview(&ramp_array);
 
             save_all_filter_states();
 
@@ -149,16 +196,37 @@ pub async fn apply_preset(
                 degraded: false,
                 message: format!("已应用预设: {}", preset.name),
                 settings: Some(FilterSettings::from_display_state(state)),
-                preview_filter: if preview_filter.is_empty() { None } else { Some(preview_filter) },
-                preview_tint_color, preview_tint_opacity,
+                preview_filter: if preview_filter.is_empty() {
+                    None
+                } else {
+                    Some(preview_filter)
+                },
+                preview_tint_color,
+                preview_tint_opacity,
             }));
         }
         // ICC file not found → fall through to parameter-based generation
-        log::warn!("apply_preset[{}]: builtin ICC '{}' not found, falling back to icc_gen", idx, icc_filename);
+        log::warn!(
+            "apply_preset[{}]: builtin ICC '{}' not found, falling back to icc_gen",
+            idx,
+            icc_filename
+        );
     }
 
     // Fallback: generate ICC from parameters (legacy / custom behavior)
-    set_filter_settings(display_index, preset.temperature, preset.brightness, preset.contrast, preset.saturation, preset.mode, is_active, None, None, None).await
+    set_filter_settings(
+        display_index,
+        preset.temperature,
+        preset.brightness,
+        preset.contrast,
+        preset.saturation,
+        preset.mode,
+        is_active,
+        None,
+        None,
+        None,
+    )
+    .await
 }
 
 /// 应用多滤镜叠加组合。`preset_ids` 按点选顺序排列（首个作用在输入层，末个作用在输出层）。
@@ -187,15 +255,29 @@ pub async fn apply_filter_stack(
                     bump_operation_generation(s)
                 });
                 let idx_move = idx;
-                let outcome = tauri::async_runtime::spawn_blocking(move || restore_display_default_if_current(idx_move, operation_generation))
-                    .await.map_err(|e| format!("清除叠加失败: {}", e))?;
+                let outcome = tauri::async_runtime::spawn_blocking(move || {
+                    restore_display_default_if_current(idx_move, operation_generation)
+                })
+                .await
+                .map_err(|e| format!("清除叠加失败: {}", e))?;
                 let (message, degraded, skipped_stale) = match outcome {
-                    Ok(RunResult::Executed(RestoreOutcome::Restored)) => ("叠加滤镜已清除".to_string(), false, false),
-                    Ok(RunResult::Executed(RestoreOutcome::DegradedCleared)) => {
-                        log::warn!("apply_filter_stack[{}]: 降级清除成功，原有校色未保证恢复", idx);
-                        ("叠加滤镜已清除（降级清除：未能恢复原有校色）".to_string(), true, false)
+                    Ok(RunResult::Executed(RestoreOutcome::Restored)) => {
+                        ("叠加滤镜已清除".to_string(), false, false)
                     }
-                    Ok(RunResult::Executed(RestoreOutcome::NothingToDo)) => ("叠加滤镜已清除".to_string(), false, false),
+                    Ok(RunResult::Executed(RestoreOutcome::DegradedCleared)) => {
+                        log::warn!(
+                            "apply_filter_stack[{}]: 降级清除成功，原有校色未保证恢复",
+                            idx
+                        );
+                        (
+                            "叠加滤镜已清除（降级清除：未能恢复原有校色）".to_string(),
+                            true,
+                            false,
+                        )
+                    }
+                    Ok(RunResult::Executed(RestoreOutcome::NothingToDo)) => {
+                        ("叠加滤镜已清除".to_string(), false, false)
+                    }
                     Ok(RunResult::SkippedStale) => {
                         log::info!("apply_filter_stack[{}]: 清除任务已过期，跳过", idx);
                         ("操作已被更新的操作取代，未执行".to_string(), false, true)
@@ -204,17 +286,26 @@ pub async fn apply_filter_stack(
                 };
                 save_all_filter_states();
                 return Ok(with_display_state(idx, |state| FilterResult {
-                    success: true, message, degraded, skipped_stale,
+                    success: true,
+                    message,
+                    degraded,
+                    skipped_stale,
                     settings: Some(FilterSettings::from_display_state(state)),
-                    preview_filter: None, preview_tint_color: None, preview_tint_opacity: None,
+                    preview_filter: None,
+                    preview_tint_color: None,
+                    preview_tint_opacity: None,
                 }));
             }
             save_all_filter_states();
             return Ok(with_display_state(idx, |state| FilterResult {
-                success: true, skipped_stale: false, degraded: false,
+                success: true,
+                skipped_stale: false,
+                degraded: false,
                 message: "叠加滤镜已清除".to_string(),
                 settings: Some(FilterSettings::from_display_state(state)),
-                preview_filter: None, preview_tint_color: None, preview_tint_opacity: None,
+                preview_filter: None,
+                preview_tint_color: None,
+                preview_tint_opacity: None,
             }));
         }
 
@@ -243,18 +334,31 @@ pub async fn apply_filter_stack(
         tauri::async_runtime::spawn(async move {
             let task_result = tauri::async_runtime::spawn_blocking(move || {
                 let ops = global_ops();
-                ops.run_if_current(idx_move, operation_generation, "apply_filter_stack", false, || {
-                    ops.apply_stack(idx_move, operation_generation, "apply_filter_stack")
-                })
-            }).await;
+                ops.run_if_current(
+                    idx_move,
+                    operation_generation,
+                    "apply_filter_stack",
+                    false,
+                    || ops.apply_stack(idx_move, operation_generation, "apply_filter_stack"),
+                )
+            })
+            .await;
             match task_result {
                 Ok(Ok(RunResult::SkippedStale))
                 | Ok(Ok(RunResult::Executed(RunResult::SkippedStale))) => {
                     log::info!("apply_filter_stack[{}]: 应用已过期，未执行写屏", idx_move);
                 }
                 Ok(Ok(RunResult::Executed(RunResult::Executed(())))) => {}
-                Ok(Err(e)) => log::error!("apply_filter_stack[{}]: 后台应用叠加滤镜失败: {}", idx_move, e),
-                Err(join_err) => log::error!("apply_filter_stack[{}]: 后台任务 join 失败: {}", idx_move, join_err),
+                Ok(Err(e)) => log::error!(
+                    "apply_filter_stack[{}]: 后台应用叠加滤镜失败: {}",
+                    idx_move,
+                    e
+                ),
+                Err(join_err) => log::error!(
+                    "apply_filter_stack[{}]: 后台任务 join 失败: {}",
+                    idx_move,
+                    join_err
+                ),
             }
         });
 
@@ -266,10 +370,13 @@ pub async fn apply_filter_stack(
             degraded: false,
             message: format!("已应用 {} 个叠加滤镜", preset_ids.len()),
             settings: Some(FilterSettings::from_display_state(state)),
-            preview_filter: None, preview_tint_color: None, preview_tint_opacity: None,
+            preview_filter: None,
+            preview_tint_color: None,
+            preview_tint_opacity: None,
         }))
     }
     #[cfg(not(target_os = "windows"))]
-    { Err("此功能仅支持 Windows 系统".to_string()) }
+    {
+        Err("此功能仅支持 Windows 系统".to_string())
+    }
 }
-

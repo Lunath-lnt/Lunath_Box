@@ -97,7 +97,10 @@ mod tests {
     /// 窗口 label 是与前端 WebviewWindow.getByLabel、capabilities/default.json 的三方契约
     #[test]
     fn music_window_label_matches_frontend_contract() {
-        assert_eq!(MUSIC_WINDOW_LABEL, "music-window", "label 改动需同步前端与 capabilities");
+        assert_eq!(
+            MUSIC_WINDOW_LABEL, "music-window",
+            "label 改动需同步前端与 capabilities"
+        );
     }
 
     /// 必须禁用 Chromium 自动媒体会话，否则与 smtc.rs 注册的「Lunath Box」会话重复
@@ -139,4 +142,3 @@ mod tests {
         }
     }
 }
-

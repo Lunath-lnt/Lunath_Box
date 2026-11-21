@@ -2146,8 +2146,15 @@ pub fn clean_mem_manufacturer(raw: Option<&str>) -> Option<&'static str> {
 
     // 2) 字符串品牌映射（统一输出“中文(English)”格式）与占位串过滤。
     match cleaned.to_ascii_uppercase().as_str() {
-        "UNKNOWN" | "TO BE FILLED BY O.E.M." | "TO BE FILLED BY OEM" | "DEFAULT STRING"
-        | "NOT SPECIFIED" | "NOT AVAILABLE" | "N/A" | "NONE" | "UNDEFINED" => None,
+        "UNKNOWN"
+        | "TO BE FILLED BY O.E.M."
+        | "TO BE FILLED BY OEM"
+        | "DEFAULT STRING"
+        | "NOT SPECIFIED"
+        | "NOT AVAILABLE"
+        | "N/A"
+        | "NONE"
+        | "UNDEFINED" => None,
         "KINGSTON" | "KINGSTON TECHNOLOGY" => Some("金士顿(Kingston)"),
         "CORSAIR" => Some("海盗船(Corsair)"),
         "CRUCIAL" | "CRUCIAL TECHNOLOGY" => Some("英睿达(Crucial)"),
@@ -2201,8 +2208,15 @@ pub fn resolve_mem_manufacturer(raw: Option<&str>) -> Option<String> {
     }
     // clean 已过滤占位串；此处仍可能剩下未收录的真实厂商名，二次排除纯占位。
     match cleaned.to_ascii_uppercase().as_str() {
-        "UNKNOWN" | "TO BE FILLED BY O.E.M." | "TO BE FILLED BY OEM" | "DEFAULT STRING"
-        | "NOT SPECIFIED" | "NOT AVAILABLE" | "N/A" | "NONE" | "UNDEFINED" => None,
+        "UNKNOWN"
+        | "TO BE FILLED BY O.E.M."
+        | "TO BE FILLED BY OEM"
+        | "DEFAULT STRING"
+        | "NOT SPECIFIED"
+        | "NOT AVAILABLE"
+        | "N/A"
+        | "NONE"
+        | "UNDEFINED" => None,
         _ => Some(cleaned.to_string()),
     }
 }
@@ -2225,11 +2239,26 @@ mod tests {
 
     #[test]
     fn string_brand_maps_to_chinese() {
-        assert_eq!(clean_mem_manufacturer(Some("KINGSTON")), Some("金士顿(Kingston)"));
-        assert_eq!(clean_mem_manufacturer(Some("Kingston Technology")), Some("金士顿(Kingston)"));
-        assert_eq!(clean_mem_manufacturer(Some("A-DATA Technology")), Some("威刚(ADATA)"));
-        assert_eq!(clean_mem_manufacturer(Some("CORSAIR")), Some("海盗船(Corsair)"));
-        assert_eq!(clean_mem_manufacturer(Some("CRUCIAL")), Some("英睿达(Crucial)"));
+        assert_eq!(
+            clean_mem_manufacturer(Some("KINGSTON")),
+            Some("金士顿(Kingston)")
+        );
+        assert_eq!(
+            clean_mem_manufacturer(Some("Kingston Technology")),
+            Some("金士顿(Kingston)")
+        );
+        assert_eq!(
+            clean_mem_manufacturer(Some("A-DATA Technology")),
+            Some("威刚(ADATA)")
+        );
+        assert_eq!(
+            clean_mem_manufacturer(Some("CORSAIR")),
+            Some("海盗船(Corsair)")
+        );
+        assert_eq!(
+            clean_mem_manufacturer(Some("CRUCIAL")),
+            Some("英睿达(Crucial)")
+        );
     }
 
     #[test]
@@ -2243,20 +2272,50 @@ mod tests {
 
     #[test]
     fn four_byte_dual_endianness_and_parity() {
-        assert_eq!(clean_mem_manufacturer(Some("0B12")), Some("金百达(Kingbank)"));
-        assert_eq!(clean_mem_manufacturer(Some("120B")), Some("金百达(Kingbank)"));
-        assert_eq!(clean_mem_manufacturer(Some("8B92")), Some("金百达(Kingbank)"));
-        assert_eq!(clean_mem_manufacturer(Some("928B")), Some("金百达(Kingbank)"));
+        assert_eq!(
+            clean_mem_manufacturer(Some("0B12")),
+            Some("金百达(Kingbank)")
+        );
+        assert_eq!(
+            clean_mem_manufacturer(Some("120B")),
+            Some("金百达(Kingbank)")
+        );
+        assert_eq!(
+            clean_mem_manufacturer(Some("8B92")),
+            Some("金百达(Kingbank)")
+        );
+        assert_eq!(
+            clean_mem_manufacturer(Some("928B")),
+            Some("金百达(Kingbank)")
+        );
         assert_eq!(clean_mem_manufacturer(Some("00CE")), Some("三星(Samsung)"));
         assert_eq!(clean_mem_manufacturer(Some("CE00")), Some("三星(Samsung)"));
-        assert_eq!(clean_mem_manufacturer(Some("0118")), Some("金士顿(Kingston)"));
-        assert_eq!(clean_mem_manufacturer(Some("0198")), Some("金士顿(Kingston)"));
-        assert_eq!(clean_mem_manufacturer(Some("051B")), Some("英睿达(Crucial)"));
+        assert_eq!(
+            clean_mem_manufacturer(Some("0118")),
+            Some("金士顿(Kingston)")
+        );
+        assert_eq!(
+            clean_mem_manufacturer(Some("0198")),
+            Some("金士顿(Kingston)")
+        );
+        assert_eq!(
+            clean_mem_manufacturer(Some("051B")),
+            Some("英睿达(Crucial)")
+        );
         assert_eq!(clean_mem_manufacturer(Some("0746")), Some("光威(Gloway)"));
         assert_eq!(clean_mem_manufacturer(Some("0813")), Some("光威(Gloway)"));
-        assert_eq!(clean_mem_manufacturer(Some("0871")), Some("阿斯加特(Asgard)"));
+        assert_eq!(
+            clean_mem_manufacturer(Some("0871")),
+            Some("阿斯加特(Asgard)")
+        );
         assert_eq!(clean_mem_manufacturer(Some("0B2E")), Some("爱国者(aigo)"));
-        assert_eq!(clean_mem_manufacturer(Some("0x120B")), Some("金百达(Kingbank)"));
-        assert_eq!(clean_mem_manufacturer(Some("1003")), Some("JoulWatt Technology Co Ltd"));
+        assert_eq!(
+            clean_mem_manufacturer(Some("0x120B")),
+            Some("金百达(Kingbank)")
+        );
+        assert_eq!(
+            clean_mem_manufacturer(Some("1003")),
+            Some("JoulWatt Technology Co Ltd")
+        );
     }
 }

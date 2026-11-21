@@ -68,7 +68,11 @@ mod imp {
     }
 
     /// WH_MOUSE_LL 回调:检测解锁区域内的左键按下,命中则吞掉消息并触发解锁事件
-    unsafe extern "system" fn low_level_mouse_proc(code: i32, wparam: usize, lparam: isize) -> isize {
+    unsafe extern "system" fn low_level_mouse_proc(
+        code: i32,
+        wparam: usize,
+        lparam: isize,
+    ) -> isize {
         if code >= 0
             && wparam as u32 == WM_LBUTTONDOWN
             && HOOK_ACTIVE.load(Ordering::SeqCst)

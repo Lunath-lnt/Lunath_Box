@@ -233,19 +233,13 @@ impl RtlFeatureConfigurationUpdate {
 // 注意：C# RotateRight32(value, -1) 的移位数按 & 31 截断，等价于循环右移 31（即左移 1）。
 
 fn obfuscate_feature_id(id: u32) -> u32 {
-    ((id ^ 0x7416_1A4E).swap_bytes() ^ 0x8FB2_3D4F)
-        .rotate_left(1)
-        ^ 0x833E_A8FF
+    ((id ^ 0x7416_1A4E).swap_bytes() ^ 0x8FB2_3D4F).rotate_left(1) ^ 0x833E_A8FF
 }
 
 /// 反混淆：供单元测试与后续注册表键展示使用
 #[allow(dead_code)]
 fn deobfuscate_feature_id(id: u32) -> u32 {
-    ((id ^ 0x833E_A8FF)
-        .rotate_right(1)
-        ^ 0x8FB2_3D4F)
-        .swap_bytes()
-        ^ 0x7416_1A4E
+    ((id ^ 0x833E_A8FF).rotate_right(1) ^ 0x8FB2_3D4F).swap_bytes() ^ 0x7416_1A4E
 }
 
 // ============ 核心操作（对照 ViVe FeatureManager.cs） ============
@@ -255,9 +249,7 @@ fn deobfuscate_feature_id(id: u32) -> u32 {
 /// 若用 i32 承接会越界写坏相邻栈变量（release 下 capacity 被清零 → 访问违例 / 死循环），
 /// 因此这里必须用 u64 承接 count。同时该版本传 null 缓冲取数量也会触发访问违例，
 /// 故采用一次性大缓冲直取，装不下时按内核返回的数量扩容重试。
-fn query_all_configurations(
-    cfg_type: u32,
-) -> Result<(Vec<RtlFeatureConfiguration>, u64), String> {
+fn query_all_configurations(cfg_type: u32) -> Result<(Vec<RtlFeatureConfiguration>, u64), String> {
     let api = get_api().ok_or_else(api_unavailable)?;
     let query_all = api.query_all.ok_or_else(api_unavailable)?;
     unsafe {
@@ -374,9 +366,11 @@ fn set_boot_configurations_in_registry(
 /// 尽力而为：BSD 文件缺失时先创建；失败只记录日志，不让主操作报错。
 fn update_lkg_status() {
     let Some(api) = get_api() else { return };
-    let (Some(get_boot_status), Some(set_boot_status), Some(create_boot_status_file)) =
-        (api.get_boot_status, api.set_boot_status, api.create_boot_status_file)
-    else {
+    let (Some(get_boot_status), Some(set_boot_status), Some(create_boot_status_file)) = (
+        api.get_boot_status,
+        api.set_boot_status,
+        api.create_boot_status_file,
+    ) else {
         return;
     };
     unsafe {
@@ -524,8 +518,7 @@ fn get_os_build() -> u32 {
     use winreg::RegKey;
 
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
-    hklm
-        .open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion")
+    hklm.open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion")
         .and_then(|key| key.get_value::<String, _>("CurrentBuildNumber"))
         .ok()
         .and_then(|s| s.trim().parse::<u32>().ok())
@@ -862,8 +855,8 @@ mod tests {
     #[test]
     #[ignore = "live 只读验证"]
     fn live_query_runtime_store() {
-        let (configs, stamp) = query_all_configurations(CFG_TYPE_RUNTIME)
-            .expect("查询 Runtime 存储失败");
+        let (configs, stamp) =
+            query_all_configurations(CFG_TYPE_RUNTIME).expect("查询 Runtime 存储失败");
         println!("change stamp = {}, 共 {} 条配置", stamp, configs.len());
         for c in configs.iter().take(5) {
             println!(
@@ -885,8 +878,7 @@ mod tests {
         use winreg::enums::HKEY_LOCAL_MACHINE;
         use winreg::RegKey;
 
-        let (configs, _) =
-            query_all_configurations(CFG_TYPE_BOOT).expect("查询 Boot 存储失败");
+        let (configs, _) = query_all_configurations(CFG_TYPE_BOOT).expect("查询 Boot 存储失败");
         let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
         let base = r"SYSTEM\CurrentControlSet\Control\FeatureManagement\Overrides";
         let mut checked = 0;
@@ -895,13 +887,21 @@ mod tests {
             if c.priority() >= 16 {
                 continue; // UserPolicy 等不落在 Overrides\<priority> 下
             }
-            let path = format!(r"{}\{}\{}", base, c.priority(), obfuscate_feature_id(c.feature_id));
+            let path = format!(
+                r"{}\{}\{}",
+                base,
+                c.priority(),
+                obfuscate_feature_id(c.feature_id)
+            );
             checked += 1;
             if hklm.open_subkey(&path).is_ok() {
                 matched += 1;
             }
         }
-        println!("Boot 存储 {} 条，其中 {} 条已验证混淆键存在", checked, matched);
+        println!(
+            "Boot 存储 {} 条，其中 {} 条已验证混淆键存在",
+            checked, matched
+        );
         // 绝大多数真实条目都应对应真实注册表键
         assert!(checked == 0 || matched as f64 / checked as f64 > 0.8);
     }

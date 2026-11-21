@@ -39,47 +39,213 @@ fn default_drivers() -> Vec<PeripheralDriver> {
         id: id.to_string(),
         name: name.to_string(),
         // 图标统一托管在 gitee 仓库 icons/ 目录，按品牌 id 命名（<id>.webp）
-        icon: format!(
-            "https://lunath.top:8445/downloads/icons/{id}.webp"
-        ),
+        icon: format!("https://lunath.top:8445/downloads/icons/{id}.webp"),
         url: url.to_string(),
         kind: kind.to_string(),
     };
     vec![
-        d("razer", "雷蛇 Razer", "https://synapse.razer.com/", "online", ""),
-        d("logitech", "罗技 Logitech", "https://www.logitechg.com/en-us/software/ghub", "download", ""),
-        d("steelseries", "赛睿 SteelSeries", "https://steelseries.com/gg", "download", ""),
-        d("corsair", "海盗船 Corsair", "https://www.corsair.com/cn/zh/s/downloads", "download", ""),
-        d("hyperx", "HyperX", "https://www.hyperx.com/zh-cn/software", "download", ""),
-        d("rog", "华硕 ROG (奥创中心)", "https://rog.asus.com.cn/content/armoury-crate/", "download", ""),
-        d("rog-se", "奥创极速版 Armoury Crate SE", "https://www.asus.com.cn/supportonly/armoury%20crate/helpdesk_download/", "download", ""),
-        d("zowie", "卓威 ZOWIE", "https://zowiegear.benq.com.cn/zh-cn/support/download-search.html", "download", ""),
+        d(
+            "razer",
+            "雷蛇 Razer",
+            "https://synapse.razer.com/",
+            "online",
+            "",
+        ),
+        d(
+            "logitech",
+            "罗技 Logitech",
+            "https://www.logitechg.com/en-us/software/ghub",
+            "download",
+            "",
+        ),
+        d(
+            "steelseries",
+            "赛睿 SteelSeries",
+            "https://steelseries.com/gg",
+            "download",
+            "",
+        ),
+        d(
+            "corsair",
+            "海盗船 Corsair",
+            "https://www.corsair.com/cn/zh/s/downloads",
+            "download",
+            "",
+        ),
+        d(
+            "hyperx",
+            "HyperX",
+            "https://www.hyperx.com/zh-cn/software",
+            "download",
+            "",
+        ),
+        d(
+            "rog",
+            "华硕 ROG (奥创中心)",
+            "https://rog.asus.com.cn/content/armoury-crate/",
+            "download",
+            "",
+        ),
+        d(
+            "rog-se",
+            "奥创极速版 Armoury Crate SE",
+            "https://www.asus.com.cn/supportonly/armoury%20crate/helpdesk_download/",
+            "download",
+            "",
+        ),
+        d(
+            "zowie",
+            "卓威 ZOWIE",
+            "https://zowiegear.benq.com.cn/zh-cn/support/download-search.html",
+            "download",
+            "",
+        ),
         d("vgn", "VGN", "https://drive.vgnlab.com.cn/", "online", ""),
-        d("mchose", "迈从 MCHOSE", "https://www.mchose.com.cn/#/home", "online", ""),
-        d("atk", "ATK", "https://www.atk.store/pages/atk-hub", "online", ""),
+        d(
+            "mchose",
+            "迈从 MCHOSE",
+            "https://www.mchose.com.cn/#/home",
+            "online",
+            "",
+        ),
+        d(
+            "atk",
+            "ATK",
+            "https://www.atk.store/pages/atk-hub",
+            "online",
+            "",
+        ),
         d("akko", "AKKO", "https://web.akkogear.com/", "online", ""),
         d("aula", "狼蛛 AULA", "https://hub.aulacn.com/", "online", ""),
-        d("rk", "RK Royal Kludge", "https://drive.rkgaming.com/", "online", ""),
-        d("dareu", "达尔优 DAREU", "https://dr.dareu.com/", "online", ""),
-        d("rapoo", "雷柏 Rapoo", "https://www.rapoo.cn/downloadcenter", "download", ""),
-        d("eyooso", "前行者 E-YOOSO", "https://www.e-yooso.com/download", "download", ""),
-        d("ajazz", "黑爵 AJAZZ", "https://www.a-jazz.com/h-col-160.html", "online", ""),
-        d("ganss", "高斯 GANSS", "https://www.ganss.cn/page/drives/", "download", ""),
-        d("bloody", "血手幽灵 Bloody", "https://www.bloody.cn/Download.php", "download", ""),
-        d("thunderobot", "雷神 THUNDEROBOT", "https://www.thunderobot.com/", "download", ""),
-        d("machenike", "机械师 MACHENIKE", "https://www.machenike.com/offline/driverUnit", "download", ""),
-        d("keychron", "Keychron", "https://launcher.keychron.com/", "online", ""),
+        d(
+            "rk",
+            "RK Royal Kludge",
+            "https://drive.rkgaming.com/",
+            "online",
+            "",
+        ),
+        d(
+            "dareu",
+            "达尔优 DAREU",
+            "https://dr.dareu.com/",
+            "online",
+            "",
+        ),
+        d(
+            "rapoo",
+            "雷柏 Rapoo",
+            "https://www.rapoo.cn/downloadcenter",
+            "download",
+            "",
+        ),
+        d(
+            "eyooso",
+            "前行者 E-YOOSO",
+            "https://www.e-yooso.com/download",
+            "download",
+            "",
+        ),
+        d(
+            "ajazz",
+            "黑爵 AJAZZ",
+            "https://www.a-jazz.com/h-col-160.html",
+            "online",
+            "",
+        ),
+        d(
+            "ganss",
+            "高斯 GANSS",
+            "https://www.ganss.cn/page/drives/",
+            "download",
+            "",
+        ),
+        d(
+            "bloody",
+            "血手幽灵 Bloody",
+            "https://www.bloody.cn/Download.php",
+            "download",
+            "",
+        ),
+        d(
+            "thunderobot",
+            "雷神 THUNDEROBOT",
+            "https://www.thunderobot.com/",
+            "download",
+            "",
+        ),
+        d(
+            "machenike",
+            "机械师 MACHENIKE",
+            "https://www.machenike.com/offline/driverUnit",
+            "download",
+            "",
+        ),
+        d(
+            "keychron",
+            "Keychron",
+            "https://launcher.keychron.com/",
+            "online",
+            "",
+        ),
         d("wooting", "Wooting", "https://wootility.io/", "online", ""),
         d("nuphy", "NuPhy", "https://www.nuphy.io/en-US", "online", ""),
-        d("iqunix", "IQUNIX", "https://docs.iqunix.com/", "download", ""),
-        d("durgod", "杜伽 DURGOD", "https://www.durgod.com/driver-download/", "download", ""),
-        d("vortex", "Vortex", "https://vortexgear.store/blogs/updates-downloads", "download", ""),
-        d("cherry", "樱桃 CHERRY XTRFY", "https://www.cherry.cn/cherry_magcrate.html", "download", ""),
-        d("gravastar", "重力星球 GravaStar", "https://hub.gravastar1.com/gravastar/connect", "online", ""),
+        d(
+            "iqunix",
+            "IQUNIX",
+            "https://docs.iqunix.com/",
+            "download",
+            "",
+        ),
+        d(
+            "durgod",
+            "杜伽 DURGOD",
+            "https://www.durgod.com/driver-download/",
+            "download",
+            "",
+        ),
+        d(
+            "vortex",
+            "Vortex",
+            "https://vortexgear.store/blogs/updates-downloads",
+            "download",
+            "",
+        ),
+        d(
+            "cherry",
+            "樱桃 CHERRY XTRFY",
+            "https://www.cherry.cn/cherry_magcrate.html",
+            "download",
+            "",
+        ),
+        d(
+            "gravastar",
+            "重力星球 GravaStar",
+            "https://hub.gravastar1.com/gravastar/connect",
+            "online",
+            "",
+        ),
         d("irok", "艾石头 IROK", "https://via.irok.cn/", "online", ""),
-        d("ninjutso", "Ninjutso", "https://ninjaforce.ninjutso.cn/", "online", ""),
-        d("lunafury", "Lunafury", "https://www.lunafury.games/", "online", ""),
-        d("madcatz", "美加狮 MADCATZ", "https://www.madcatz.com/Zh/Support/Downloads", "download", ""),
+        d(
+            "ninjutso",
+            "Ninjutso",
+            "https://ninjaforce.ninjutso.cn/",
+            "online",
+            "",
+        ),
+        d(
+            "lunafury",
+            "Lunafury",
+            "https://www.lunafury.games/",
+            "online",
+            "",
+        ),
+        d(
+            "madcatz",
+            "美加狮 MADCATZ",
+            "https://www.madcatz.com/Zh/Support/Downloads",
+            "download",
+            "",
+        ),
     ]
 }
 
@@ -120,7 +286,8 @@ fn get_memory_cache() -> Arc<RwLock<MemoryCache>> {
 }
 
 async fn fetch_peripheral_drivers() -> Result<Vec<PeripheralDriver>, String> {
-    let (text, _host) = crate::site::fetch_text("peripheral_drivers", PERIPHERAL_DRIVERS_PATH).await?;
+    let (text, _host) =
+        crate::site::fetch_text("peripheral_drivers", PERIPHERAL_DRIVERS_PATH).await?;
 
     let data: PeripheralDriverResponse =
         serde_json::from_str(&text).map_err(|e| format!("JSON parse error: {}", e))?;
@@ -160,7 +327,10 @@ pub async fn get_peripheral_drivers() -> Vec<PeripheralDriver> {
 /// 后端下载品牌图标到应用缓存，返回本地文件路径（前端用 convertFileSrc 转换成可显示地址）。
 /// WebView 通常无法直接显示 gitee raw 图，走后端下载即可正常显示，来源仍是 gitee icons/ 目录。
 #[tauri::command]
-pub async fn get_peripheral_driver_icon(app: tauri::AppHandle, url: String) -> Result<String, String> {
+pub async fn get_peripheral_driver_icon(
+    app: tauri::AppHandle,
+    url: String,
+) -> Result<String, String> {
     if url.trim().is_empty() {
         return Ok(String::new());
     }

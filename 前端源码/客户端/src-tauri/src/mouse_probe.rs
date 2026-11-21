@@ -108,17 +108,20 @@ mod imp {
     }
 
     unsafe extern "system" fn mouse_proc(code: i32, wparam: usize, lparam: isize) -> isize {
-        if code >= 0 && wparam as u32 == WM_MOUSEMOVE && RUNNING.load(Ordering::Relaxed)
-            && lparam != 0 {
-                let ts = now_us();
-                SESSION_EVENTS.fetch_add(1, Ordering::Relaxed);
-                if let Ok(mut buf) = ring().lock() {
-                    if buf.len() >= RING_CAPACITY {
-                        buf.pop_front();
-                    }
-                    buf.push_back(ts);
+        if code >= 0
+            && wparam as u32 == WM_MOUSEMOVE
+            && RUNNING.load(Ordering::Relaxed)
+            && lparam != 0
+        {
+            let ts = now_us();
+            SESSION_EVENTS.fetch_add(1, Ordering::Relaxed);
+            if let Ok(mut buf) = ring().lock() {
+                if buf.len() >= RING_CAPACITY {
+                    buf.pop_front();
                 }
+                buf.push_back(ts);
             }
+        }
         CallNextHookEx(std::ptr::null_mut(), code, wparam, lparam)
     }
 
@@ -243,9 +246,8 @@ mod imp {
 
         // 抖动：相邻间隔的标准差（总体标准差），单位 ms
         let mean = deltas.iter().sum::<f64>() / deltas.len() as f64;
-        let jitter = (deltas.iter().map(|d| (d - mean).powi(2)).sum::<f64>()
-            / deltas.len() as f64)
-            .sqrt();
+        let jitter =
+            (deltas.iter().map(|d| (d - mean).powi(2)).sum::<f64>() / deltas.len() as f64).sqrt();
 
         // 95 分位：最近秩法，直接落在已排序样本上，避免插值带来的额外误差
         let p95_idx = ((sorted.len() as f64 * 0.95).ceil() as usize)

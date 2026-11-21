@@ -8,10 +8,10 @@
 //! 在非管理员或系统键上容易抛 `os error 5`，故这里改用自研的递归复制
 //! `copy_key_recursive`，仅需对源键可读、目标键可写。
 use serde::{Deserialize, Serialize};
+use windows_sys::Win32::System::Registry::REG_SAM_FLAGS as RegAccess;
 use winreg::enums::*;
 use winreg::reg_value::RegValue;
 use winreg::RegKey;
-use windows_sys::Win32::System::Registry::REG_SAM_FLAGS as RegAccess;
 
 #[cfg(target_os = "windows")]
 use windows_sys::Win32::UI::Shell::SHDefExtractIconW;
@@ -165,19 +165,24 @@ fn copy_key_recursive(
     dst_path: &str,
 ) -> Result<(), String> {
     let src = open_source_key(src_root, src_path)?;
-    let dst = ensure_subkey(dst_root, dst_path, KEY_SET_VALUE | KEY_CREATE_SUB_KEY | KEY_READ)?;
+    let dst = ensure_subkey(
+        dst_root,
+        dst_path,
+        KEY_SET_VALUE | KEY_CREATE_SUB_KEY | KEY_READ,
+    )?;
 
     // 复制所有值（含 (Default)，类型保持一致）
     for val in src.enum_values() {
-        let (name, data): (String, RegValue) = val
-            .map_err(|e| format!("Failed to enumerate values of '{src_path}': {e}"))?;
+        let (name, data): (String, RegValue) =
+            val.map_err(|e| format!("Failed to enumerate values of '{src_path}': {e}"))?;
         dst.set_raw_value(&name, &data)
             .map_err(|e| format!("Failed to write value '{:?}' of '{dst_path}': {e}", name))?;
     }
 
     // 递归复制子键
     for sub in src.enum_keys() {
-        let sub_name = sub.map_err(|e| format!("Failed to enumerate subkeys of '{src_path}': {e}"))?;
+        let sub_name =
+            sub.map_err(|e| format!("Failed to enumerate subkeys of '{src_path}': {e}"))?;
         copy_key_recursive(
             src_root,
             &format!("{src_path}\\{sub_name}"),
@@ -201,8 +206,8 @@ fn delete_key(root: &RegKey, parent_path: &str, name: &str) -> Result<(), String
 #[cfg(target_os = "windows")]
 fn draw_hicon_to_png(hicon: *mut std::ffi::c_void, size: i32) -> Option<Vec<u8>> {
     use windows_sys::Win32::Graphics::Gdi::{
-        BITMAPINFO, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject,
-        SelectObject, ReleaseDC, GetDC,
+        CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GetDC, ReleaseDC,
+        SelectObject, BITMAPINFO,
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::DrawIconEx;
 
@@ -236,7 +241,15 @@ fn draw_hicon_to_png(hicon: *mut std::ffi::c_void, size: i32) -> Option<Vec<u8>>
 
         let old = SelectObject(hdc, hbmp);
         DrawIconEx(
-            hdc, 0, 0, hicon, size, size, 0, std::ptr::null_mut(), 0x0003,
+            hdc,
+            0,
+            0,
+            hicon,
+            size,
+            size,
+            0,
+            std::ptr::null_mut(),
+            0x0003,
         );
 
         let total = (size * size * 4) as usize;
@@ -267,10 +280,7 @@ fn draw_hicon_to_png(hicon: *mut std::ffi::c_void, size: i32) -> Option<Vec<u8>>
 fn extract_icon_by_index(file_path: &str, icon_index: i32) -> Option<String> {
     #[cfg(target_os = "windows")]
     {
-        let wide: Vec<u16> = file_path
-            .encode_utf16()
-            .chain(std::iter::once(0))
-            .collect();
+        let wide: Vec<u16> = file_path.encode_utf16().chain(std::iter::once(0)).collect();
 
         let size = 64i32;
         let mut hicon: *mut std::ffi::c_void = std::ptr::null_mut();
@@ -434,7 +444,11 @@ pub async fn hide_context_menu_item(item: ContextMenuItem) -> Result<bool, Strin
 
     let root = RegKey::predef(HKEY_CLASSES_ROOT);
     // 确保备份父键存在
-    ensure_subkey(&root, &hidden_path, KEY_SET_VALUE | KEY_CREATE_SUB_KEY | KEY_READ)?;
+    ensure_subkey(
+        &root,
+        &hidden_path,
+        KEY_SET_VALUE | KEY_CREATE_SUB_KEY | KEY_READ,
+    )?;
 
     // 复制 verb 子树到备份
     copy_key_recursive(
@@ -461,7 +475,11 @@ pub async fn restore_context_menu_item(item: ContextMenuItem) -> Result<bool, St
 
     let root = RegKey::predef(HKEY_CLASSES_ROOT);
     // 确保目标 shell 键存在
-    ensure_subkey(&root, shell_path, KEY_SET_VALUE | KEY_CREATE_SUB_KEY | KEY_READ)?;
+    ensure_subkey(
+        &root,
+        shell_path,
+        KEY_SET_VALUE | KEY_CREATE_SUB_KEY | KEY_READ,
+    )?;
 
     // 若目标已有同名 verb，清掉
     if root
@@ -523,7 +541,9 @@ pub fn cleanup_context_menu_on_uninstall() -> (usize, usize) {
     let mut fail_count = 0usize;
 
     // ① 删除本产品添加的右键菜单项
-    match RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(r"SOFTWARE\Classes", KEY_ALL_ACCESS) {
+    match RegKey::predef(HKEY_LOCAL_MACHINE)
+        .open_subkey_with_flags(r"SOFTWARE\Classes", KEY_ALL_ACCESS)
+    {
         Ok(classes) => {
             for (sub, clsid) in APP_CONTEXT_MENU_ENTRIES {
                 let (parent, leaf) = match sub.rfind('\\') {
@@ -741,7 +761,13 @@ fn is_placeholder_name(name: &str) -> bool {
     ) || lower.starts_with("clsid_")
 }
 
-fn scan_ns(root: &RegKey, ns_path: &str, hidden_path: &str, hive: &str, items: &mut Vec<ThisPcItem>) {
+fn scan_ns(
+    root: &RegKey,
+    ns_path: &str,
+    hidden_path: &str,
+    hive: &str,
+    items: &mut Vec<ThisPcItem>,
+) {
     if let Ok(ns) = root.open_subkey_with_flags(ns_path, KEY_READ) {
         for clsid in ns.enum_keys().flatten() {
             if is_system_pc_folder(&clsid) {
@@ -780,8 +806,7 @@ fn scan_ns(root: &RegKey, ns_path: &str, hidden_path: &str, hive: &str, items: &
     }
 }
 
-const NS_PATH: &str =
-    r"Software\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace";
+const NS_PATH: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace";
 const NS_HIDDEN: &str =
     r"Software\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpaceHidden";
 
@@ -796,7 +821,8 @@ pub async fn scan_this_pc_items() -> Result<Vec<ThisPcItem>, String> {
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
     scan_ns(&hklm, NS_PATH, NS_HIDDEN, "HKLM", &mut items);
 
-    let wow_path32 = r"Software\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace";
+    let wow_path32 =
+        r"Software\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace";
     let wow_hidden32 = r"Software\Wow6432Node\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpaceHidden";
     scan_ns(&hklm, wow_path32, wow_hidden32, "HKLM-WOW", &mut items);
 
@@ -806,7 +832,11 @@ pub async fn scan_this_pc_items() -> Result<Vec<ThisPcItem>, String> {
 fn move_clsid(hive: &str, current_ns: &str, target_ns: &str, clsid: &str) -> Result<bool, String> {
     let root = resolve_pc_root(hive);
     // 确保目标父键存在
-    ensure_subkey(&root, target_ns, KEY_SET_VALUE | KEY_CREATE_SUB_KEY | KEY_READ)?;
+    ensure_subkey(
+        &root,
+        target_ns,
+        KEY_SET_VALUE | KEY_CREATE_SUB_KEY | KEY_READ,
+    )?;
 
     // 若目标已有同名 clsid，清掉
     if root
@@ -891,7 +921,12 @@ fn drive_type_name(t: u32) -> String {
 }
 
 fn letter_bit(letter: &str) -> Option<u32> {
-    let c = letter.trim().trim_end_matches(':').chars().next()?.to_ascii_uppercase();
+    let c = letter
+        .trim()
+        .trim_end_matches(':')
+        .chars()
+        .next()?
+        .to_ascii_uppercase();
     if c.is_ascii_alphabetic() {
         Some((c as u32) - (b'A' as u32))
     } else {

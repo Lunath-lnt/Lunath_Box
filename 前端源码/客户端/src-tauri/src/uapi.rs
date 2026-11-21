@@ -135,10 +135,7 @@ pub async fn get_random_image(
 
     for attempt in 0..=MAX_TRANSIENT_RETRIES {
         if attempt > 0 {
-            tokio::time::sleep(Duration::from_millis(
-                RETRY_BACKOFF_MS * u64::from(attempt),
-            ))
-            .await;
+            tokio::time::sleep(Duration::from_millis(RETRY_BACKOFF_MS * u64::from(attempt))).await;
         }
 
         let mut request = client.get(RANDOM_IMAGE_URL);
@@ -172,8 +169,7 @@ pub async fn get_random_image(
             Ok(resp) if resp.status().is_server_error() && attempt < MAX_TRANSIENT_RETRIES => {
                 // 5xx 属于服务端瞬时故障，还有重试机会就再来一次；
                 // 已经用完重试次数时落到下面的 Ok 分支，交给既有的非 2xx 错误码解析。
-                last_transient_error =
-                    format!("NETWORK_ERROR|服务端返回 {}", resp.status());
+                last_transient_error = format!("NETWORK_ERROR|服务端返回 {}", resp.status());
             }
             Ok(resp) => {
                 response = Some(resp);
@@ -232,7 +228,9 @@ pub async fn get_random_image(
         (status.to_string(), msg)
     };
 
-    Err(format!("{err_code}|HTTP {status} {retry_hint}{err_message}"))
+    Err(format!(
+        "{err_code}|HTTP {status} {retry_hint}{err_message}"
+    ))
 }
 
 /// 将随机图片的 base64 数据写入磁盘（用于「下载图片」功能）。
@@ -258,8 +256,8 @@ pub fn save_random_image_bytes(base64_data: String, path: String) -> Result<(), 
         .map_err(|e| format!("DECODE_ERROR|图片数据解码失败: {e}"))?;
 
     let file_path = std::path::Path::new(path_str);
-    let mut file = std::fs::File::create(file_path)
-        .map_err(|e| format!("WRITE_ERROR|创建文件失败: {e}"))?;
+    let mut file =
+        std::fs::File::create(file_path).map_err(|e| format!("WRITE_ERROR|创建文件失败: {e}"))?;
     file.write_all(&bytes)
         .map_err(|e| format!("WRITE_ERROR|写入文件失败: {e}"))?;
 

@@ -5,7 +5,7 @@
 use md5::{Digest, Md5};
 use serde::{Deserialize, Serialize};
 use sha2::{Sha256, Sha512};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File};
 use std::io::{BufReader, Read};
 use std::path::{Path, PathBuf};
@@ -128,7 +128,9 @@ pub fn filekit_hash(path: String) -> Result<HashResult, String> {
         if cancelled() {
             return Err("已取消".to_string());
         }
-        let n = reader.read(&mut buf).map_err(|e| format!("读取失败: {}", e))?;
+        let n = reader
+            .read(&mut buf)
+            .map_err(|e| format!("读取失败: {}", e))?;
         if n == 0 {
             break;
         }
@@ -145,7 +147,14 @@ pub fn filekit_hash(path: String) -> Result<HashResult, String> {
             let secs = d.as_secs() as i64;
             let (y, m, day) = civil_from_days(secs.div_euclid(86_400));
             let rem = secs.rem_euclid(86_400);
-            format!("{:04}-{:02}-{:02} {:02}:{:02}", y, m, day, rem / 3600, (rem % 3600) / 60)
+            format!(
+                "{:04}-{:02}-{:02} {:02}:{:02}",
+                y,
+                m,
+                day,
+                rem / 3600,
+                (rem % 3600) / 60
+            )
         })
         .unwrap_or_default();
     Ok(HashResult {
@@ -236,7 +245,10 @@ pub fn filekit_duplicates(root: String, min_mb: u64, limit: usize) -> Result<Dup
         }
         scanned += 1;
         SCANNED.store(scanned as u64, Ordering::SeqCst);
-        by_size.entry(size).or_default().push(e.path().to_path_buf());
+        by_size
+            .entry(size)
+            .or_default()
+            .push(e.path().to_path_buf());
     }
     let mut groups: Vec<DupGroup> = Vec::new();
     for (size, list) in by_size {
@@ -247,7 +259,10 @@ pub fn filekit_duplicates(root: String, min_mb: u64, limit: usize) -> Result<Dup
         for p in &list {
             match hash_file(p, HashKind::Sha256) {
                 Ok(h) => {
-                    by_hash.entry(h).or_default().push(p.to_string_lossy().to_string());
+                    by_hash
+                        .entry(h)
+                        .or_default()
+                        .push(p.to_string_lossy().to_string());
                 }
                 Err(_) => continue,
             }
@@ -353,7 +368,11 @@ fn build_new_name(file_name: &str, index: u32, rule: &RenameRule) -> String {
         let pad = rule.number_pad.clamp(1, 9) as usize;
         base = format!("{:0width$}", n, width = pad);
     }
-    let ext_out = if rule.lower_ext { ext.to_lowercase() } else { ext.to_string() };
+    let ext_out = if rule.lower_ext {
+        ext.to_lowercase()
+    } else {
+        ext.to_string()
+    };
     format!("{}{}{}{}", rule.prefix, base, rule.suffix, ext_out)
 }
 
@@ -373,9 +392,21 @@ pub fn filekit_rename_preview(root: String, rule: RenameRule) -> Result<RenamePl
     let mut ops: Vec<RenameOp> = Vec::new();
     let mut skipped = 0usize;
     let mut used: Vec<String> = Vec::new();
+    let existing: HashSet<String> = entries
+        .iter()
+        .filter_map(|p| p.file_name().map(|s| s.to_string_lossy().to_string()))
+        .map(|name| name.to_lowercase())
+        .collect();
     for (i, p) in entries.iter().enumerate() {
-        let name = p.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-        if !rule.only_contains.is_empty() && !name.to_lowercase().contains(&rule.only_contains.to_lowercase()) {
+        let name = p
+            .file_name()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_default();
+        if !rule.only_contains.is_empty()
+            && !name
+                .to_lowercase()
+                .contains(&rule.only_contains.to_lowercase())
+        {
             skipped += 1;
             continue;
         }
@@ -384,13 +415,22 @@ pub fn filekit_rename_preview(root: String, rule: RenameRule) -> Result<RenamePl
             skipped += 1;
             continue;
         }
-        let clash = used.iter().any(|x| x.eq_ignore_ascii_case(&next));
+        let batch_clash = used.iter().any(|x| x.eq_ignore_ascii_case(&next));
+        let disk_clash =
+            existing.contains(&next.to_lowercase()) && !next.eq_ignore_ascii_case(&name);
+        let clash = batch_clash || disk_clash;
         used.push(next.clone());
         ops.push(RenameOp {
             from: p.to_string_lossy().to_string(),
             to: p.with_file_name(next).to_string_lossy().to_string(),
             ok: !clash,
-            reason: if clash { "同一次里有重复的目标名".to_string() } else { String::new() },
+            reason: if batch_clash {
+                "同一次里有重复的目标名".to_string()
+            } else if disk_clash {
+                "目标文件已存在".to_string()
+            } else {
+                String::new()
+            },
         });
     }
     let journal = program_dir().join(format!("rename_journal_{}.json", stamp()));
@@ -420,16 +460,26 @@ pub fn filekit_rename_apply(ops: Vec<RenameOp>, journal: String) -> Result<Strin
         let _ = fs::write(path, text);
     }
     if errs.is_empty() {
-        Ok(format!("已重命名 {} 个文件，日志在 {}", done.len(), journal))
+        Ok(format!(
+            "已重命名 {} 个文件，日志在 {}",
+            done.len(),
+            journal
+        ))
     } else {
-        Ok(format!("已重命名 {} 个，失败 {} 个：{}", done.len(), errs.len(), errs.join("；")))
+        Ok(format!(
+            "已重命名 {} 个，失败 {} 个：{}",
+            done.len(),
+            errs.len(),
+            errs.join("；")
+        ))
     }
 }
 
 #[tauri::command]
 pub fn filekit_rename_undo(journal: String) -> Result<String, String> {
     let text = fs::read_to_string(&journal).map_err(|e| format!("读不到撤销日志: {}", e))?;
-    let pairs: Vec<(String, String)> = serde_json::from_str(&text).map_err(|e| format!("日志格式不对: {}", e))?;
+    let pairs: Vec<(String, String)> =
+        serde_json::from_str(&text).map_err(|e| format!("日志格式不对: {}", e))?;
     let mut back = 0usize;
     let mut errs: Vec<String> = Vec::new();
     for (from, to) in pairs.iter().rev() {
@@ -442,7 +492,12 @@ pub fn filekit_rename_undo(journal: String) -> Result<String, String> {
         let _ = fs::remove_file(&journal);
         Ok(format!("已全部撤销 {} 个改动，目录恢复原样。", back))
     } else {
-        Ok(format!("撤销 {} 个，失败 {} 个：{}", back, errs.len(), errs.join("；")))
+        Ok(format!(
+            "撤销 {} 个，失败 {} 个：{}",
+            back,
+            errs.len(),
+            errs.join("；")
+        ))
     }
 }
 
@@ -632,7 +687,11 @@ pub fn filekit_hosts() -> Result<HostsView, String> {
     for l in lines.iter().filter(|l| l.kind == "entry") {
         *seen.entry(l.domain.to_lowercase()).or_insert(0) += 1;
     }
-    let mut dups: Vec<String> = seen.iter().filter(|(_, n)| **n > 1).map(|(d, _)| d.clone()).collect();
+    let mut dups: Vec<String> = seen
+        .iter()
+        .filter(|(_, n)| **n > 1)
+        .map(|(d, _)| d.clone())
+        .collect();
     dups.sort();
     let dir = program_dir();
     let backups: Vec<String> = fs::read_dir(&dir)
@@ -686,17 +745,30 @@ pub fn filekit_hosts_toggle(index: usize) -> Result<String, String> {
         format!("# LunathBox 停用: {}", line)
     };
     let joined = rows.join("\r\n") + "\r\n";
-    fs::write(HOSTS_PATH, joined).map_err(|e| format!("写 hosts 失败（权限或被安全软件拦）: {}", e))?;
+    fs::write(HOSTS_PATH, joined)
+        .map_err(|e| format!("写 hosts 失败（权限或被安全软件拦）: {}", e))?;
     Ok(format!("已改，备份在 {}", b.display()))
 }
 
 #[tauri::command]
 pub fn filekit_hosts_restore(backup: String) -> Result<String, String> {
-    let src = Path::new(&backup);
-    let text = fs::read_to_string(src).map_err(|e| format!("读不到备份: {}", e))?;
+    let requested = Path::new(&backup);
+    let dir = program_dir();
+    let src = if requested.is_absolute() {
+        requested.to_path_buf()
+    } else {
+        dir.join(requested)
+    };
+    if !src.starts_with(&dir) || !src.is_file() {
+        return Err("备份文件不存在或不在程序备份目录".to_string());
+    }
+    let text = fs::read_to_string(&src).map_err(|e| format!("读不到备份: {}", e))?;
     let fresh = backup_hosts()?;
     fs::write(HOSTS_PATH, text).map_err(|e| format!("还原失败: {}", e))?;
-    Ok(format!("已还原，还原前的状态又存了一份在 {}", fresh.display()))
+    Ok(format!(
+        "已还原，还原前的状态又存了一份在 {}",
+        fresh.display()
+    ))
 }
 
 #[tauri::command]
@@ -755,4 +827,3 @@ pub fn filekit_hint_bytes(n: u64) -> String {
     }
     format!("{:.1} {}", v, UNITS[i])
 }
-

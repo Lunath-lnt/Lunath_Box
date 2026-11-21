@@ -36,7 +36,10 @@ async fn post_api(
         .await
         .map_err(|e| format!("POST {api_path} failed: {e}"))?;
 
-    let text = resp.text().await.map_err(|e| format!("Failed to read response: {e}"))?;
+    let text = resp
+        .text()
+        .await
+        .map_err(|e| format!("Failed to read response: {e}"))?;
     serde_json::from_str(&text).map_err(|e| format!("Failed to parse JSON from {api_path}: {e}"))
 }
 
@@ -59,7 +62,10 @@ async fn get_api(
         .await
         .map_err(|e| format!("GET {api_path} failed: {e}"))?;
 
-    let text = resp.text().await.map_err(|e| format!("Failed to read response: {e}"))?;
+    let text = resp
+        .text()
+        .await
+        .map_err(|e| format!("Failed to read response: {e}"))?;
     serde_json::from_str(&text).map_err(|e| format!("Failed to parse JSON from {api_path}: {e}"))
 }
 
@@ -134,10 +140,13 @@ async fn post_eapi_full(
         .await
         .map_err(|e| format!("Failed to read EAPI response: {e}"))?;
 
-    let json = serde_json::from_str(&text)
-        .map_err(|e| format!("Failed to parse EAPI response: {e}"))?;
+    let json =
+        serde_json::from_str(&text).map_err(|e| format!("Failed to parse EAPI response: {e}"))?;
 
-    Ok(EapiResult { json, cookies: cookie_str })
+    Ok(EapiResult {
+        json,
+        cookies: cookie_str,
+    })
 }
 
 /// 发送 EAPI 请求 (仅返回 JSON)
@@ -183,7 +192,10 @@ async fn post_weapi(
         .header(USER_AGENT, NETEASE_WEAPI_USER_AGENT)
         .header(REFERER, "https://music.163.com/")
         .header(COOKIE, cookie)
-        .form(&[("params", params.as_str()), ("encSecKey", enc_sec_key.as_str())])
+        .form(&[
+            ("params", params.as_str()),
+            ("encSecKey", enc_sec_key.as_str()),
+        ])
         .send()
         .await
         .map_err(|e| format!("POST {api_path} failed: {e}"))?;
@@ -203,10 +215,7 @@ fn map_artists(raw: &[Value]) -> Vec<Artist> {
                 None
             } else {
                 Some(Artist {
-                    id: a
-                        .get("id")
-                        .and_then(|v| v.as_i64())
-                        .map(|n| n.to_string()),
+                    id: a.get("id").and_then(|v| v.as_i64()).map(|n| n.to_string()),
                     mid: a.get("mid").and_then(|v| v.as_str()).map(|s| s.to_string()),
                     name: name.to_string(),
                     pic_url: a
@@ -231,18 +240,30 @@ fn map_song_record(s: &Value) -> Song {
         .unwrap_or_default();
     let artists = map_artists(&artists_raw);
 
-    let album = s.get("al").or_else(|| s.get("album")).unwrap_or(&Value::Null);
+    let album = s
+        .get("al")
+        .or_else(|| s.get("album"))
+        .unwrap_or(&Value::Null);
     Song {
         provider: "netease".into(),
-        id: s.get("id")
+        id: s
+            .get("id")
             .and_then(|v| v.as_i64())
             .map(|n| n.to_string())
             .or_else(|| s.get("id").and_then(|v| v.as_str()).map(|s| s.to_string()))
             .unwrap_or_default(),
         mid: None,
         media_mid: None,
-        name: s.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-        artist: artists.iter().map(|a| a.name.clone()).collect::<Vec<_>>().join(" / "),
+        name: s
+            .get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
+        artist: artists
+            .iter()
+            .map(|a| a.name.clone())
+            .collect::<Vec<_>>()
+            .join(" / "),
         artists,
         album: album
             .get("name")
@@ -262,9 +283,17 @@ fn map_song_record(s: &Value) -> Song {
             .and_then(|v| v.as_i64())
             .map(|n| n as u64)
             .unwrap_or(0),
-        fee: s.get("fee").and_then(|v| v.as_i64()).map(|n| n as i32).unwrap_or(0),
+        fee: s
+            .get("fee")
+            .and_then(|v| v.as_i64())
+            .map(|n| n as i32)
+            .unwrap_or(0),
         playable: true,
-        language: s.get("language").and_then(|v| v.as_i64()).map(|n| n as i32).unwrap_or(0),
+        language: s
+            .get("language")
+            .and_then(|v| v.as_i64())
+            .map(|n| n as i32)
+            .unwrap_or(0),
         ..Default::default()
     }
 }
@@ -292,10 +321,17 @@ pub async fn search(keywords: &str, limit: u32, cookie: &str) -> Result<Vec<Song
         .await
         .map_err(|e| format!("Search request failed: {e}"))?;
 
-    let text = resp.text().await.map_err(|e| format!("Failed to read search response: {e}"))?;
-    let result: Value = serde_json::from_str(&text).map_err(|e| format!("Failed to parse search JSON: {e}"))?;
+    let text = resp
+        .text()
+        .await
+        .map_err(|e| format!("Failed to read search response: {e}"))?;
+    let result: Value =
+        serde_json::from_str(&text).map_err(|e| format!("Failed to parse search JSON: {e}"))?;
 
-    log::info!("[NetEase] search response code={}", result.get("code").and_then(|v| v.as_i64()).unwrap_or(-1));
+    log::info!(
+        "[NetEase] search response code={}",
+        result.get("code").and_then(|v| v.as_i64()).unwrap_or(-1)
+    );
 
     let songs = result
         .get("result")
@@ -351,7 +387,13 @@ pub async fn song_detail(
     );
     let c_str = serde_json::to_string(&c_value).unwrap_or_default();
 
-    let result = post_api(client, "/api/v3/song/detail", &[("c", &c_str), ("csrf_token", "")], cookie).await?;
+    let result = post_api(
+        client,
+        "/api/v3/song/detail",
+        &[("c", &c_str), ("csrf_token", "")],
+        cookie,
+    )
+    .await?;
 
     let songs = result
         .get("songs")
@@ -362,7 +404,11 @@ pub async fn song_detail(
 }
 
 /// 获取播放地址 (带音质降级)
-pub async fn song_url(id: &str, preferred_quality: &str, cookie: &str) -> Result<SongUrlResult, String> {
+pub async fn song_url(
+    id: &str,
+    preferred_quality: &str,
+    cookie: &str,
+) -> Result<SongUrlResult, String> {
     let client = build_client();
     let candidates = quality_candidates_from(preferred_quality);
     let mut trial_fallback: Option<SongUrlResult> = None;
@@ -466,7 +512,8 @@ pub async fn login_qr_check(key: &str, cookie: &str) -> Result<QrCheckResult, St
     payload.insert("key".into(), json!(key));
     payload.insert("csrf_token".into(), json!(""));
 
-    let eapi_result = post_eapi_full(&client, "/api/login/qrcode/client/login", payload, cookie).await?;
+    let eapi_result =
+        post_eapi_full(&client, "/api/login/qrcode/client/login", payload, cookie).await?;
     let result = &eapi_result.json;
 
     let code = result
@@ -538,8 +585,12 @@ pub async fn login_status(cookie: &str) -> Result<LoginInfo, String> {
         .await
         .map_err(|e| format!("login_status request failed: {e}"))?;
 
-    let text = resp.text().await.map_err(|e| format!("Failed to read response: {e}"))?;
-    let result: Value = serde_json::from_str(&text).map_err(|e| format!("Failed to parse JSON: {e}"))?;
+    let text = resp
+        .text()
+        .await
+        .map_err(|e| format!("Failed to read response: {e}"))?;
+    let result: Value =
+        serde_json::from_str(&text).map_err(|e| format!("Failed to parse JSON: {e}"))?;
 
     let code = result.get("code").and_then(|v| v.as_i64()).unwrap_or(-1);
     log::info!("[NetEase] login_status GET response code={code}");
@@ -628,15 +679,24 @@ pub async fn user_playlist(uid: &str, cookie: &str) -> Result<Vec<Playlist>, Str
     // 用 GET 请求, uid 作为 query 参数
     let limit_str = "100".to_string();
     let offset_str = "0".to_string();
-    let result = get_api(&client, "/api/user/playlist", &[
-        ("uid", uid),
-        ("limit", &limit_str),
-        ("offset", &offset_str),
-        ("csrf_token", ""),
-    ], cookie).await?;
+    let result = get_api(
+        &client,
+        "/api/user/playlist",
+        &[
+            ("uid", uid),
+            ("limit", &limit_str),
+            ("offset", &offset_str),
+            ("csrf_token", ""),
+        ],
+        cookie,
+    )
+    .await?;
 
     let code = result.get("code").and_then(|v| v.as_i64()).unwrap_or(-1);
-    let keys = result.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>().join(",")).unwrap_or_default();
+    let keys = result
+        .as_object()
+        .map(|o| o.keys().cloned().collect::<Vec<_>>().join(","))
+        .unwrap_or_default();
     log::info!("[NetEase] user_playlist response code={code}, keys={keys}");
 
     // 普通 API 可能返回 playlist 数组, 也可能直接是数组
@@ -650,17 +710,37 @@ pub async fn user_playlist(uid: &str, cookie: &str) -> Result<Vec<Playlist>, Str
         .iter()
         .map(|pl| Playlist {
             provider: "netease".into(),
-            id: pl.get("id").and_then(|v| v.as_i64()).map(|n| n.to_string()).unwrap_or_default(),
-            name: pl.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-            cover: pl.get("coverImgUrl").or_else(|| pl.get("picUrl")).and_then(|v| v.as_str()).unwrap_or("").to_string(),
-            track_count: pl.get("trackCount").and_then(|v| v.as_u64()).map(|n| n as u32).unwrap_or(0),
+            id: pl
+                .get("id")
+                .and_then(|v| v.as_i64())
+                .map(|n| n.to_string())
+                .unwrap_or_default(),
+            name: pl
+                .get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
+            cover: pl
+                .get("coverImgUrl")
+                .or_else(|| pl.get("picUrl"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
+            track_count: pl
+                .get("trackCount")
+                .and_then(|v| v.as_u64())
+                .map(|n| n as u32)
+                .unwrap_or(0),
             creator: pl
                 .get("creator")
                 .and_then(|c| c.get("nickname"))
                 .and_then(|v| v.as_str())
                 .unwrap_or("")
                 .to_string(),
-            subscribed: pl.get("subscribed").and_then(|v| v.as_bool()).unwrap_or(false),
+            subscribed: pl
+                .get("subscribed")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false),
         })
         .collect())
 }
@@ -670,45 +750,92 @@ pub async fn playlist_detail(id: &str, cookie: &str) -> Result<Playlist, String>
     let client = build_client();
     let n_str = "0".to_string();
     let s_str = "0".to_string();
-    let detail = post_api(&client, "/api/v6/playlist/detail", &[
-        ("id", id),
-        ("n", &n_str),
-        ("s", &s_str),
-        ("csrf_token", ""),
-    ], cookie).await?;
+    let detail = post_api(
+        &client,
+        "/api/v6/playlist/detail",
+        &[("id", id), ("n", &n_str), ("s", &s_str), ("csrf_token", "")],
+        cookie,
+    )
+    .await?;
 
     let pl = detail.get("playlist").ok_or("No playlist in result")?;
     Ok(Playlist {
         provider: "netease".into(),
-        id: pl.get("id").and_then(|v| v.as_i64()).map(|n| n.to_string()).unwrap_or_default(),
-        name: pl.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-        cover: pl.get("coverImgUrl").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-        track_count: pl.get("trackCount").and_then(|v| v.as_u64()).map(|n| n as u32).unwrap_or(0),
-        creator: pl.get("creator").and_then(|c| c.get("nickname")).and_then(|v| v.as_str()).unwrap_or("").to_string(),
+        id: pl
+            .get("id")
+            .and_then(|v| v.as_i64())
+            .map(|n| n.to_string())
+            .unwrap_or_default(),
+        name: pl
+            .get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
+        cover: pl
+            .get("coverImgUrl")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
+        track_count: pl
+            .get("trackCount")
+            .and_then(|v| v.as_u64())
+            .map(|n| n as u32)
+            .unwrap_or(0),
+        creator: pl
+            .get("creator")
+            .and_then(|c| c.get("nickname"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
         ..Default::default()
     })
 }
 
 /// 获取歌单元数据 + 全部 trackIds（不加载曲目详情，用于前端分页）
-pub async fn playlist_info_with_track_ids(id: &str, cookie: &str) -> Result<(Playlist, Vec<String>), String> {
+pub async fn playlist_info_with_track_ids(
+    id: &str,
+    cookie: &str,
+) -> Result<(Playlist, Vec<String>), String> {
     let client = build_client();
     let n_str = "1000".to_string();
     let s_str = "0".to_string();
-    let detail = post_api(&client, "/api/v6/playlist/detail", &[
-        ("id", id),
-        ("n", &n_str),
-        ("s", &s_str),
-        ("csrf_token", ""),
-    ], cookie).await?;
+    let detail = post_api(
+        &client,
+        "/api/v6/playlist/detail",
+        &[("id", id), ("n", &n_str), ("s", &s_str), ("csrf_token", "")],
+        cookie,
+    )
+    .await?;
 
     let pl = detail.get("playlist").ok_or("No playlist in result")?;
     let playlist = Playlist {
         provider: "netease".into(),
-        id: pl.get("id").and_then(|v| v.as_i64()).map(|n| n.to_string()).unwrap_or_default(),
-        name: pl.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-        cover: pl.get("coverImgUrl").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-        track_count: pl.get("trackCount").and_then(|v| v.as_u64()).map(|n| n as u32).unwrap_or(0),
-        creator: pl.get("creator").and_then(|c| c.get("nickname")).and_then(|v| v.as_str()).unwrap_or("").to_string(),
+        id: pl
+            .get("id")
+            .and_then(|v| v.as_i64())
+            .map(|n| n.to_string())
+            .unwrap_or_default(),
+        name: pl
+            .get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
+        cover: pl
+            .get("coverImgUrl")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
+        track_count: pl
+            .get("trackCount")
+            .and_then(|v| v.as_u64())
+            .map(|n| n as u32)
+            .unwrap_or(0),
+        creator: pl
+            .get("creator")
+            .and_then(|c| c.get("nickname"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
         ..Default::default()
     };
 
@@ -718,7 +845,11 @@ pub async fn playlist_info_with_track_ids(id: &str, cookie: &str) -> Result<(Pla
         .cloned()
         .unwrap_or_default()
         .iter()
-        .filter_map(|v| v.get("id").and_then(|id| id.as_i64()).map(|n| n.to_string()))
+        .filter_map(|v| {
+            v.get("id")
+                .and_then(|id| id.as_i64())
+                .map(|n| n.to_string())
+        })
         .collect();
 
     Ok((playlist, track_ids))
@@ -732,12 +863,19 @@ pub async fn playlist_tracks(id: &str, cookie: &str) -> Result<(Playlist, Vec<So
     }
     let end = 50.min(track_ids.len());
     let client = build_client();
-    let songs = song_detail(&client, &track_ids[..end], cookie).await.unwrap_or_default();
+    let songs = song_detail(&client, &track_ids[..end], cookie)
+        .await
+        .unwrap_or_default();
     Ok((pl, songs))
 }
 
 /// 加载歌单后继续加更多曲目（指定 range）
-pub async fn playlist_tracks_range(id: &str, start: usize, count: usize, cookie: &str) -> Result<Vec<Song>, String> {
+pub async fn playlist_tracks_range(
+    id: &str,
+    start: usize,
+    count: usize,
+    cookie: &str,
+) -> Result<Vec<Song>, String> {
     let (_, track_ids) = playlist_info_with_track_ids(id, cookie).await?;
     if track_ids.is_empty() || start >= track_ids.len() {
         return Ok(vec![]);
@@ -745,7 +883,9 @@ pub async fn playlist_tracks_range(id: &str, start: usize, count: usize, cookie:
     let client = build_client();
     let end = (start + count).min(track_ids.len());
     let range_ids: Vec<String> = track_ids[start..end].to_vec();
-    let songs = song_detail(&client, &range_ids, cookie).await.unwrap_or_default();
+    let songs = song_detail(&client, &range_ids, cookie)
+        .await
+        .unwrap_or_default();
     Ok(songs)
 }
 
@@ -756,12 +896,18 @@ pub async fn likelist(uid: &str, cookie: &str) -> Result<Vec<String>, String> {
     // 1. 获取用户歌单，找到"我喜欢的音乐"（特殊歌单，id 格式为 uid）
     let limit_str = "200".to_string();
     let offset_str = "0".to_string();
-    let pl_result = get_api(&client, "/api/user/playlist", &[
-        ("uid", uid),
-        ("limit", &limit_str),
-        ("offset", &offset_str),
-        ("csrf_token", ""),
-    ], cookie).await?;
+    let pl_result = get_api(
+        &client,
+        "/api/user/playlist",
+        &[
+            ("uid", uid),
+            ("limit", &limit_str),
+            ("offset", &offset_str),
+            ("csrf_token", ""),
+        ],
+        cookie,
+    )
+    .await?;
 
     let playlists = pl_result
         .get("playlist")
@@ -769,23 +915,33 @@ pub async fn likelist(uid: &str, cookie: &str) -> Result<Vec<String>, String> {
         .ok_or("No playlists in result")?;
 
     // 找到"我喜欢的音乐"歌单（网易云特殊歌单，specialType=5 或名称匹配）
-    let liked_pl = playlists.iter().find(|pl| {
-        let special = pl.get("specialType").and_then(|v| v.as_i64()).unwrap_or(0);
-        special == 5
-    }).or_else(|| {
-        playlists.iter().find(|pl| {
-            let name = pl.get("name").and_then(|v| v.as_str()).unwrap_or("");
-            name == "我喜欢的音乐" || name.contains("喜欢")
+    let liked_pl = playlists
+        .iter()
+        .find(|pl| {
+            let special = pl.get("specialType").and_then(|v| v.as_i64()).unwrap_or(0);
+            special == 5
         })
-    }).or_else(|| {
-        // 兜底：用 uid 作为歌单 id
-        playlists.iter().find(|pl| {
-            pl.get("id").and_then(|v| v.as_i64()).map(|n| n.to_string() == uid).unwrap_or(false)
+        .or_else(|| {
+            playlists.iter().find(|pl| {
+                let name = pl.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                name == "我喜欢的音乐" || name.contains("喜欢")
+            })
         })
-    });
+        .or_else(|| {
+            // 兜底：用 uid 作为歌单 id
+            playlists.iter().find(|pl| {
+                pl.get("id")
+                    .and_then(|v| v.as_i64())
+                    .map(|n| n.to_string() == uid)
+                    .unwrap_or(false)
+            })
+        });
 
     let liked_id = if let Some(pl) = liked_pl {
-        pl.get("id").and_then(|v| v.as_i64()).map(|n| n.to_string()).unwrap_or_default()
+        pl.get("id")
+            .and_then(|v| v.as_i64())
+            .map(|n| n.to_string())
+            .unwrap_or_default()
     } else {
         uid.to_string()
     };
@@ -793,12 +949,18 @@ pub async fn likelist(uid: &str, cookie: &str) -> Result<Vec<String>, String> {
     log::info!("[NetEase] liked playlist id: {liked_id}");
 
     // 2. 获取歌单详情取 trackIds（仅元数据，不加载曲目详情）
-    let detail = post_api(&client, "/api/v6/playlist/detail", &[
-        ("id", &liked_id),
-        ("n", "0"),
-        ("s", "0"),
-        ("csrf_token", ""),
-    ], cookie).await?;
+    let detail = post_api(
+        &client,
+        "/api/v6/playlist/detail",
+        &[
+            ("id", &liked_id),
+            ("n", "0"),
+            ("s", "0"),
+            ("csrf_token", ""),
+        ],
+        cookie,
+    )
+    .await?;
 
     let pl = detail.get("playlist").ok_or("No playlist in detail")?;
     let ids: Vec<String> = pl
@@ -808,11 +970,16 @@ pub async fn likelist(uid: &str, cookie: &str) -> Result<Vec<String>, String> {
         .unwrap_or_default()
         .iter()
         .filter_map(|v| {
-            v.get("id").and_then(|id| id.as_i64()).map(|n| n.to_string())
+            v.get("id")
+                .and_then(|id| id.as_i64())
+                .map(|n| n.to_string())
         })
         .collect();
 
-    log::info!("[NetEase] likelist loaded {} songs from playlist", ids.len());
+    log::info!(
+        "[NetEase] likelist loaded {} songs from playlist",
+        ids.len()
+    );
     Ok(ids)
 }
 
@@ -820,11 +987,13 @@ pub async fn likelist(uid: &str, cookie: &str) -> Result<Vec<String>, String> {
 pub async fn like(id: &str, like: bool, cookie: &str) -> Result<(), String> {
     let client = build_client();
     let like_str = if like { "true" } else { "false" };
-    let result = post_api(&client, "/api/song/like", &[
-        ("trackId", id),
-        ("like", like_str),
-        ("csrf_token", ""),
-    ], cookie).await?;
+    let result = post_api(
+        &client,
+        "/api/song/like",
+        &[("trackId", id), ("like", like_str), ("csrf_token", "")],
+        cookie,
+    )
+    .await?;
     let code = result.get("code").and_then(|v| v.as_i64()).unwrap_or(0);
     if code == 200 {
         Ok(())
@@ -840,11 +1009,12 @@ pub async fn playlist_subscribe(id: &str, subscribe: bool, cookie: &str) -> Resu
         .get("__csrf")
         .cloned()
         .unwrap_or_default();
-    let api = if subscribe { "/api/playlist/subscribe" } else { "/api/playlist/unsubscribe" };
-    let result = post_api(&client, api, &[
-        ("id", id),
-        ("csrf_token", &csrf),
-    ], cookie).await?;
+    let api = if subscribe {
+        "/api/playlist/subscribe"
+    } else {
+        "/api/playlist/unsubscribe"
+    };
+    let result = post_api(&client, api, &[("id", id), ("csrf_token", &csrf)], cookie).await?;
     let code = result.get("code").and_then(|v| v.as_i64()).unwrap_or(0);
     if code == 200 {
         Ok(())
@@ -856,20 +1026,26 @@ pub async fn playlist_subscribe(id: &str, subscribe: bool, cookie: &str) -> Resu
 /// 获取歌词
 pub async fn lyric(id: &str, cookie: &str) -> Result<Lyrics, String> {
     let client = build_client();
-    let result = post_api(&client, "/api/song/lyric/v1", &[
-        ("id", id),
-        ("cp", "false"),
-        ("lv", "0"),
-        ("kv", "0"),
-        ("tv", "0"),
-        ("rv", "0"),
-        // yv 必须为 1 才会返回逐字歌词 yrc：原来写 0，接口不回 yrc，
-        // 前端 parseYrc 拿到的永远是空串 → 桌面歌词退化成整行高亮
-        ("yv", "1"),
-        ("ytv", "0"),
-        ("yrv", "0"),
-        ("csrf_token", ""),
-    ], cookie).await?;
+    let result = post_api(
+        &client,
+        "/api/song/lyric/v1",
+        &[
+            ("id", id),
+            ("cp", "false"),
+            ("lv", "0"),
+            ("kv", "0"),
+            ("tv", "0"),
+            ("rv", "0"),
+            // yv 必须为 1 才会返回逐字歌词 yrc：原来写 0，接口不回 yrc，
+            // 前端 parseYrc 拿到的永远是空串 → 桌面歌词退化成整行高亮
+            ("yv", "1"),
+            ("ytv", "0"),
+            ("yrv", "0"),
+            ("csrf_token", ""),
+        ],
+        cookie,
+    )
+    .await?;
 
     let lyric = result
         .get("lrc")
@@ -911,26 +1087,54 @@ pub async fn lyric(id: &str, cookie: &str) -> Result<Lyrics, String> {
 pub async fn personalized(cookie: &str) -> Result<Vec<Playlist>, String> {
     let client = build_client();
     let limit_str = "30".to_string();
-    let result = post_api(&client, "/api/personalized/playlist", &[
-        ("limit", &limit_str),
-        ("csrf_token", ""),
-    ], cookie).await?;
+    let result = post_api(
+        &client,
+        "/api/personalized/playlist",
+        &[("limit", &limit_str), ("csrf_token", "")],
+        cookie,
+    )
+    .await?;
 
-    let playlists = result.get("result").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    let playlists = result
+        .get("result")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
     Ok(playlists
         .iter()
         .map(|pl| Playlist {
             provider: "netease".into(),
-            id: pl.get("id").and_then(|v| v.as_i64()).map(|n| n.to_string()).unwrap_or_default(),
-            name: pl.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-            cover: pl.get("picUrl").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-            track_count: pl.get("trackCount")
-                .and_then(|v| v.as_u64().or_else(|| v.as_i64().map(|n| n as u64)).or_else(|| v.as_f64().map(|n| n as u64)))
+            id: pl
+                .get("id")
+                .and_then(|v| v.as_i64())
+                .map(|n| n.to_string())
+                .unwrap_or_default(),
+            name: pl
+                .get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
+            cover: pl
+                .get("picUrl")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
+            track_count: pl
+                .get("trackCount")
+                .and_then(|v| {
+                    v.as_u64()
+                        .or_else(|| v.as_i64().map(|n| n as u64))
+                        .or_else(|| v.as_f64().map(|n| n as u64))
+                })
                 .map(|n| n as u32)
                 .unwrap_or(0),
-            creator: pl.get("creator").and_then(|c| c.get("nickname")).and_then(|v| v.as_str())
+            creator: pl
+                .get("creator")
+                .and_then(|c| c.get("nickname"))
+                .and_then(|v| v.as_str())
                 .or_else(|| pl.get("copywriter").and_then(|v| v.as_str()))
-                .unwrap_or("").to_string(),
+                .unwrap_or("")
+                .to_string(),
             ..Default::default()
         })
         .collect())
@@ -939,9 +1143,13 @@ pub async fn personalized(cookie: &str) -> Result<Vec<Playlist>, String> {
 /// 每日推荐歌曲
 pub async fn recommend_songs(cookie: &str) -> Result<Vec<Song>, String> {
     let client = build_client();
-    let result = get_api(&client, "/api/v3/discovery/recommend/songs", &[
-        ("csrf_token", ""),
-    ], cookie).await?;
+    let result = get_api(
+        &client,
+        "/api/v3/discovery/recommend/songs",
+        &[("csrf_token", "")],
+        cookie,
+    )
+    .await?;
 
     let songs = result
         .get("data")
@@ -962,16 +1170,22 @@ pub async fn recommend_resource(cookie: &str) -> Result<Vec<Playlist>, String> {
         "/api/v1/discovery/recommend/resource",
         serde_json::Map::new(),
         cookie,
-    ).await?;
+    )
+    .await?;
 
-    let playlists = result.get("recommend").and_then(|v| v.as_array()).cloned()
+    let playlists = result
+        .get("recommend")
+        .and_then(|v| v.as_array())
+        .cloned()
         .or_else(|| result.get("data").and_then(|v| v.as_array()).cloned())
         .unwrap_or_default();
 
     Ok(playlists
         .iter()
         .filter_map(|pl| {
-            let id = pl.get("id").and_then(|v| v.as_i64())
+            let id = pl
+                .get("id")
+                .and_then(|v| v.as_i64())
                 .or_else(|| pl.get("resourceId").and_then(|v| v.as_i64()))
                 .map(|n| n.to_string())
                 .unwrap_or_default();
@@ -979,26 +1193,41 @@ pub async fn recommend_resource(cookie: &str) -> Result<Vec<Playlist>, String> {
                 return None;
             }
             // creator 可能是字符串，也可能是 { nickname } 对象
-            let creator = pl.get("creator").map(|c| {
-                if let Some(s) = c.as_str() {
-                    s.to_string()
-                } else if let Some(nick) = c.get("nickname").and_then(|v| v.as_str()) {
-                    nick.to_string()
-                } else if let Some(copy) = c.get("copywriter").and_then(|v| v.as_str()) {
-                    copy.to_string()
-                } else {
-                    String::new()
-                }
-            }).unwrap_or_default();
+            let creator = pl
+                .get("creator")
+                .map(|c| {
+                    if let Some(s) = c.as_str() {
+                        s.to_string()
+                    } else if let Some(nick) = c.get("nickname").and_then(|v| v.as_str()) {
+                        nick.to_string()
+                    } else if let Some(copy) = c.get("copywriter").and_then(|v| v.as_str()) {
+                        copy.to_string()
+                    } else {
+                        String::new()
+                    }
+                })
+                .unwrap_or_default();
             Some(Playlist {
                 provider: "netease".into(),
                 id,
-                name: pl.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-                cover: pl.get("picUrl").and_then(|v| v.as_str())
+                name: pl
+                    .get("name")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string(),
+                cover: pl
+                    .get("picUrl")
+                    .and_then(|v| v.as_str())
                     .or_else(|| pl.get("coverImgUrl").and_then(|v| v.as_str()))
-                    .unwrap_or("").to_string(),
-                track_count: pl.get("trackCount")
-                    .and_then(|v| v.as_u64().or_else(|| v.as_i64().map(|n| n as u64)).or_else(|| v.as_f64().map(|n| n as u64)))
+                    .unwrap_or("")
+                    .to_string(),
+                track_count: pl
+                    .get("trackCount")
+                    .and_then(|v| {
+                        v.as_u64()
+                            .or_else(|| v.as_i64().map(|n| n as u64))
+                            .or_else(|| v.as_f64().map(|n| n as u64))
+                    })
                     .map(|n| n as u32)
                     .unwrap_or(0),
                 creator,
@@ -1033,7 +1262,11 @@ pub async fn simi_song(id: &str, limit: u32, cookie: &str) -> Result<Vec<Song>, 
 }
 
 /// 搜索歌单 (使用 cloudsearch type=1000)
-pub async fn playlist_search(keywords: &str, limit: u32, cookie: &str) -> Result<Vec<Playlist>, String> {
+pub async fn playlist_search(
+    keywords: &str,
+    limit: u32,
+    cookie: &str,
+) -> Result<Vec<Playlist>, String> {
     let client = build_client();
     let url = "https://music.163.com/api/cloudsearch/get/web";
     let body = format!(
@@ -1053,10 +1286,17 @@ pub async fn playlist_search(keywords: &str, limit: u32, cookie: &str) -> Result
         .await
         .map_err(|e| format!("Playlist search request failed: {e}"))?;
 
-    let text = resp.text().await.map_err(|e| format!("Failed to read playlist search response: {e}"))?;
-    let result: Value = serde_json::from_str(&text).map_err(|e| format!("Failed to parse playlist search JSON: {e}"))?;
+    let text = resp
+        .text()
+        .await
+        .map_err(|e| format!("Failed to read playlist search response: {e}"))?;
+    let result: Value = serde_json::from_str(&text)
+        .map_err(|e| format!("Failed to parse playlist search JSON: {e}"))?;
 
-    log::info!("[NetEase] playlist_search response code={}", result.get("code").and_then(|v| v.as_i64()).unwrap_or(-1));
+    log::info!(
+        "[NetEase] playlist_search response code={}",
+        result.get("code").and_then(|v| v.as_i64()).unwrap_or(-1)
+    );
 
     let playlists_raw = result
         .get("result")
@@ -1068,11 +1308,29 @@ pub async fn playlist_search(keywords: &str, limit: u32, cookie: &str) -> Result
         .iter()
         .map(|pl| Playlist {
             provider: "netease".into(),
-            id: pl.get("id").and_then(|v| v.as_i64()).map(|n| n.to_string()).unwrap_or_default(),
-            name: pl.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-            cover: pl.get("coverImgUrl").or_else(|| pl.get("picUrl")).and_then(|v| v.as_str()).unwrap_or("").to_string(),
-            track_count: pl.get("trackCount")
-                .and_then(|v| v.as_u64().or_else(|| v.as_i64().map(|n| n as u64)).or_else(|| v.as_f64().map(|n| n as u64)))
+            id: pl
+                .get("id")
+                .and_then(|v| v.as_i64())
+                .map(|n| n.to_string())
+                .unwrap_or_default(),
+            name: pl
+                .get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
+            cover: pl
+                .get("coverImgUrl")
+                .or_else(|| pl.get("picUrl"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
+            track_count: pl
+                .get("trackCount")
+                .and_then(|v| {
+                    v.as_u64()
+                        .or_else(|| v.as_i64().map(|n| n as u64))
+                        .or_else(|| v.as_f64().map(|n| n as u64))
+                })
                 .map(|n| n as u32)
                 .unwrap_or(0),
             creator: pl
@@ -1089,7 +1347,11 @@ pub async fn playlist_search(keywords: &str, limit: u32, cookie: &str) -> Result
 }
 
 /// 搜索歌手 (使用 cloudsearch type=100)
-pub async fn artist_search(keywords: &str, limit: u32, cookie: &str) -> Result<Vec<Artist>, String> {
+pub async fn artist_search(
+    keywords: &str,
+    limit: u32,
+    cookie: &str,
+) -> Result<Vec<Artist>, String> {
     let client = build_client();
     let url = "https://music.163.com/api/cloudsearch/get/web";
     let body = format!(
@@ -1109,10 +1371,17 @@ pub async fn artist_search(keywords: &str, limit: u32, cookie: &str) -> Result<V
         .await
         .map_err(|e| format!("Artist search request failed: {e}"))?;
 
-    let text = resp.text().await.map_err(|e| format!("Failed to read artist search response: {e}"))?;
-    let result: Value = serde_json::from_str(&text).map_err(|e| format!("Failed to parse artist search JSON: {e}"))?;
+    let text = resp
+        .text()
+        .await
+        .map_err(|e| format!("Failed to read artist search response: {e}"))?;
+    let result: Value = serde_json::from_str(&text)
+        .map_err(|e| format!("Failed to parse artist search JSON: {e}"))?;
 
-    log::info!("[NetEase] artist_search response code={}", result.get("code").and_then(|v| v.as_i64()).unwrap_or(-1));
+    log::info!(
+        "[NetEase] artist_search response code={}",
+        result.get("code").and_then(|v| v.as_i64()).unwrap_or(-1)
+    );
 
     let artists_raw = result
         .get("result")
@@ -1142,7 +1411,10 @@ pub async fn artist_songs(
     payload.insert("order".into(), json!("hot"));
 
     let result = post_eapi(&client, "/api/artist/songs", payload, cookie).await?;
-    log::info!("[NetEase] artist_songs EAPI response code={}", result.get("code").and_then(|v| v.as_i64()).unwrap_or(-1));
+    log::info!(
+        "[NetEase] artist_songs EAPI response code={}",
+        result.get("code").and_then(|v| v.as_i64()).unwrap_or(-1)
+    );
 
     let songs_raw = result
         .get("songs")
@@ -1160,7 +1432,10 @@ pub async fn artist_songs(
 
         match post_eapi(&client, "/api/artist/top/song", fallback_payload, cookie).await {
             Ok(fb) => {
-                log::info!("[NetEase] artist/top/song response code={}", fb.get("code").and_then(|v| v.as_i64()).unwrap_or(-1));
+                log::info!(
+                    "[NetEase] artist/top/song response code={}",
+                    fb.get("code").and_then(|v| v.as_i64()).unwrap_or(-1)
+                );
                 fb.get("songs")
                     .or_else(|| fb.get("data").and_then(|d| d.get("songs")))
                     .and_then(|s| s.as_array())
@@ -1221,7 +1496,11 @@ pub async fn artist_songs(
 /// 解析单条评论（含 beReplied 回复拼接）
 fn map_comment(c: &Value) -> Comment {
     let user = c.get("user").unwrap_or(&Value::Null);
-    let content = c.get("content").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let content = c
+        .get("content")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
     let reply = c
         .get("beReplied")
         .and_then(|b| b.as_array())
@@ -1230,7 +1509,11 @@ fn map_comment(c: &Value) -> Comment {
         .and_then(|v| v.as_str())
         .map(|s| s.to_string())
         .unwrap_or_default();
-    let final_content = if reply.is_empty() { content } else { format!("{content} // 回复: {reply}") };
+    let final_content = if reply.is_empty() {
+        content
+    } else {
+        format!("{content} // 回复: {reply}")
+    };
 
     Comment {
         comment_id: c.get("commentId").and_then(|v| v.as_i64()).unwrap_or(0),
@@ -1239,13 +1522,27 @@ fn map_comment(c: &Value) -> Comment {
         liked_count: c.get("likedCount").and_then(|v| v.as_i64()).unwrap_or(0),
         liked: c.get("liked").and_then(|v| v.as_bool()).unwrap_or(false),
         user_id: user.get("userId").and_then(|v| v.as_i64()).unwrap_or(0),
-        nickname: user.get("nickname").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-        avatar: user.get("avatarUrl").or_else(|| user.get("avatar")).and_then(|v| v.as_str()).unwrap_or("").to_string(),
+        nickname: user
+            .get("nickname")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
+        avatar: user
+            .get("avatarUrl")
+            .or_else(|| user.get("avatar"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
     }
 }
 
 /// 获取歌曲评论（分页，需登录获取完整列表）
-pub async fn song_comments(id: &str, page: u32, page_size: u32, cookie: &str) -> Result<CommentPage, String> {
+pub async fn song_comments(
+    id: &str,
+    page: u32,
+    page_size: u32,
+    cookie: &str,
+) -> Result<CommentPage, String> {
     let client = build_client();
     let offset = page.saturating_sub(1) * page_size;
 
@@ -1258,9 +1555,15 @@ pub async fn song_comments(id: &str, page: u32, page_size: u32, cookie: &str) ->
     let result = post_weapi(&client, &api_path, payload, cookie).await?;
 
     let code = result.get("code").and_then(|v| v.as_i64()).unwrap_or(-1);
-    log::info!("[NetEase] song_comments id={id} code={code} total={}", result.get("total").and_then(|v| v.as_i64()).unwrap_or(-1));
+    log::info!(
+        "[NetEase] song_comments id={id} code={code} total={}",
+        result.get("total").and_then(|v| v.as_i64()).unwrap_or(-1)
+    );
     if code != 200 {
-        return Err(format!("song_comments failed: code={code}, msg={}", result.get("message").and_then(|v| v.as_str()).unwrap_or("")));
+        return Err(format!(
+            "song_comments failed: code={code}, msg={}",
+            result.get("message").and_then(|v| v.as_str()).unwrap_or("")
+        ));
     }
 
     let total = result.get("total").and_then(|v| v.as_i64()).unwrap_or(0);
@@ -1304,7 +1607,10 @@ pub async fn send_comment(id: &str, content: &str, cookie: &str) -> Result<(), S
     if code == 200 {
         Ok(())
     } else {
-        let msg = result.get("message").and_then(|v| v.as_str()).unwrap_or("unknown error");
+        let msg = result
+            .get("message")
+            .and_then(|v| v.as_str())
+            .unwrap_or("unknown error");
         Err(format!("send_comment failed: code={code}, msg={msg}"))
     }
 }
@@ -1328,7 +1634,11 @@ pub async fn artist_detail(id: &str, cookie: &str) -> Result<ArtistDetail, Strin
     let artist = result.get("artist").unwrap_or(&Value::Null);
     Ok(ArtistDetail {
         id: id.to_string(),
-        name: artist.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+        name: artist
+            .get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
         brief_desc: artist
             .get("briefDesc")
             .or_else(|| result.get("briefDesc"))
@@ -1339,7 +1649,12 @@ pub async fn artist_detail(id: &str, cookie: &str) -> Result<ArtistDetail, Strin
 }
 
 /// 获取歌手专辑列表 (参考 NeteaseCloudMusicApi artist_album: /api/artist/albums/{id})
-pub async fn artist_albums(id: &str, limit: u32, offset: u32, cookie: &str) -> Result<Vec<Album>, String> {
+pub async fn artist_albums(
+    id: &str,
+    limit: u32,
+    offset: u32,
+    cookie: &str,
+) -> Result<Vec<Album>, String> {
     let client = build_client();
     let mut payload = serde_json::Map::new();
     payload.insert("limit".into(), json!(limit));
@@ -1362,11 +1677,28 @@ pub async fn artist_albums(id: &str, limit: u32, offset: u32, cookie: &str) -> R
     Ok(albums_raw
         .iter()
         .map(|a| Album {
-            id: a.get("id").and_then(|v| v.as_i64()).map(|n| n.to_string()).unwrap_or_default(),
-            name: a.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-            cover: a.get("picUrl").or_else(|| a.get("cover")).and_then(|v| v.as_str()).unwrap_or("").to_string(),
+            id: a
+                .get("id")
+                .and_then(|v| v.as_i64())
+                .map(|n| n.to_string())
+                .unwrap_or_default(),
+            name: a
+                .get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
+            cover: a
+                .get("picUrl")
+                .or_else(|| a.get("cover"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
             publish_time: a.get("publishTime").and_then(|v| v.as_i64()).unwrap_or(0),
-            song_count: a.get("size").and_then(|v| v.as_u64()).map(|n| n as u32).unwrap_or(0),
+            song_count: a
+                .get("size")
+                .and_then(|v| v.as_u64())
+                .map(|n| n as u32)
+                .unwrap_or(0),
             artist_name: a
                 .get("artist")
                 .and_then(|ar| ar.get("name"))
@@ -1378,7 +1710,12 @@ pub async fn artist_albums(id: &str, limit: u32, offset: u32, cookie: &str) -> R
 }
 
 /// 获取歌手 MV 列表 (参考 NeteaseCloudMusicApi artist_mv: /api/artist/mvs)
-pub async fn artist_mvs(id: &str, limit: u32, offset: u32, cookie: &str) -> Result<Vec<Mv>, String> {
+pub async fn artist_mvs(
+    id: &str,
+    limit: u32,
+    offset: u32,
+    cookie: &str,
+) -> Result<Vec<Mv>, String> {
     let client = build_client();
     let mut payload = serde_json::Map::new();
     payload.insert("artistId".into(), json!(id));
@@ -1401,10 +1738,28 @@ pub async fn artist_mvs(id: &str, limit: u32, offset: u32, cookie: &str) -> Resu
     Ok(mvs_raw
         .iter()
         .map(|m| Mv {
-            id: m.get("id").and_then(|v| v.as_i64()).map(|n| n.to_string()).unwrap_or_default(),
-            name: m.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-            cover: m.get("coverUrl").or_else(|| m.get("imgurl")).or_else(|| m.get("imgUrl")).and_then(|v| v.as_str()).unwrap_or("").to_string(),
-            duration: m.get("duration").and_then(|v| v.as_i64()).map(|n| n as u64).unwrap_or(0),
+            id: m
+                .get("id")
+                .and_then(|v| v.as_i64())
+                .map(|n| n.to_string())
+                .unwrap_or_default(),
+            name: m
+                .get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
+            cover: m
+                .get("coverUrl")
+                .or_else(|| m.get("imgurl"))
+                .or_else(|| m.get("imgUrl"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
+            duration: m
+                .get("duration")
+                .and_then(|v| v.as_i64())
+                .map(|n| n as u64)
+                .unwrap_or(0),
             play_count: m.get("playCount").and_then(|v| v.as_i64()).unwrap_or(0),
             artist_name: m
                 .get("artist")
@@ -1429,10 +1784,26 @@ pub async fn album_detail(id: &str, cookie: &str) -> Result<(Album, Vec<Song>), 
     let album_raw = result.get("album").unwrap_or(&Value::Null);
     let album = Album {
         id: id.to_string(),
-        name: album_raw.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-        cover: album_raw.get("picUrl").or_else(|| album_raw.get("cover")).and_then(|v| v.as_str()).unwrap_or("").to_string(),
-        publish_time: album_raw.get("publishTime").and_then(|v| v.as_i64()).unwrap_or(0),
-        song_count: album_raw.get("size").and_then(|v| v.as_u64()).map(|n| n as u32).unwrap_or(0),
+        name: album_raw
+            .get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
+        cover: album_raw
+            .get("picUrl")
+            .or_else(|| album_raw.get("cover"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
+        publish_time: album_raw
+            .get("publishTime")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0),
+        song_count: album_raw
+            .get("size")
+            .and_then(|v| v.as_u64())
+            .map(|n| n as u32)
+            .unwrap_or(0),
         artist_name: album_raw
             .get("artist")
             .and_then(|ar| ar.get("name"))
@@ -1477,4 +1848,3 @@ pub async fn mv_url(id: &str, resolution: u32, cookie: &str) -> Result<String, S
         Ok(url)
     }
 }
-

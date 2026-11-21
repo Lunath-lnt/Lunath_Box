@@ -28,10 +28,15 @@ monitor/*.config
 # 本地生成的图标源（可选用仓库内其他资源重新执行 `npx tauri icon`）
 icon-src.png
 
-# 环境
+# 环境与凭据
 .env
 .env.local
 .env.*.local
+.env.demo
+*.pem
+*.key
+secret.yml
+credentials.json
 
 # 日志与编辑器
 npm-debug.log

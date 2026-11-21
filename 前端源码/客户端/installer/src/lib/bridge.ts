@@ -100,6 +100,11 @@ export async function getAppVersion(): Promise<string> {
   }
 }
 
+export async function openExtensionGuide(targetDir: string): Promise<void> {
+  if (demoMode()) return;
+  await invoke("open_extension_guide", { targetDir });
+}
+
 export async function launchInstalledApp(targetDir: string): Promise<void> {
   if (demoMode()) {
     await wait(120);

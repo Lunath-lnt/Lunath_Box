@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Badge,
   Box,
@@ -6,7 +6,6 @@ import {
   HStack,
   Heading,
   Progress,
-  Select,
   SimpleGrid,
   Slider,
   SliderFilledTrack,
@@ -33,11 +32,11 @@ import {
   Zap,
 } from "lucide-react";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
+import { CustomSelect } from "@/components/special/custom-select";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import {
   DEFAULT_WALLPAPER_SETTINGS,
   closeWallpaperEngine,
-  effectiveFpsCap,
   getWallpaperSettings,
   isWallpaperEngineRunning,
   openWallpaperEngine,
@@ -58,6 +57,25 @@ const RESOLUTION_PRESETS = [
   { label: "3440 × 1440 (带鱼屏)", value: "3440x1440" },
 ];
 
+const FIT_OPTIONS = [
+  { value: "cover", label: "铺满裁切（推荐）" },
+  { value: "contain", label: "完整显示（留黑边）" },
+  { value: "fill", label: "拉伸填满" },
+];
+const FPS_OPTIONS = [
+  { value: "0", label: "跟随原始帧率" },
+  { value: "24", label: "24 帧" },
+  { value: "30", label: "30 帧" },
+  { value: "60", label: "60 帧" },
+];
+const EXPORT_FPS_OPTIONS = FPS_OPTIONS.filter((option) => option.value !== "0");
+const BITRATE_OPTIONS = [
+  { value: "4", label: "4 Mbps（小）" },
+  { value: "8", label: "8 Mbps（推荐）" },
+  { value: "16", label: "16 Mbps（高）" },
+  { value: "30", label: "30 Mbps（极高）" },
+];
+
 const ACTION_LABEL: Record<PolicyAction, string> = {
   keep: "保持运行",
   pause: "暂停",
@@ -68,31 +86,26 @@ const ACTION_LABEL: Record<PolicyAction, string> = {
 const POLICY_ROWS: Array<{
   key: "policyBattery" | "policyLocked" | "policyFullscreen" | "policyAudio";
   label: string;
-  desc: string;
   icon: React.ReactNode;
 }> = [
   {
     key: "policyBattery",
     label: "使用电池时",
-    desc: "笔记本拔掉电源后按此策略执行，省电优先",
     icon: <BatteryCharging size={16} />,
   },
   {
     key: "policyLocked",
     label: "电脑熄屏 / 锁屏时",
-    desc: "屏幕没人看的时候没必要继续解码",
     icon: <Moon size={16} />,
   },
   {
     key: "policyFullscreen",
     label: "有应用全屏时",
-    desc: "全屏游戏或播放器在前台时让出资源",
     icon: <Maximize size={16} />,
   },
   {
     key: "policyAudio",
     label: "系统播放声音时",
-    desc: "其他应用正在出声（默认输出设备有音量峰值）",
     icon: <Volume2 size={16} />,
   },
 ];
@@ -115,6 +128,7 @@ export default function WallpaperEnginePage() {
   const [exporting, setExporting] = useState(false);
   const [exportPct, setExportPct] = useState(0);
   const [exportMsg, setExportMsg] = useState("");
+  const [pageError, setPageError] = useState("");
   const saveTimer = useRef(0);
 
   useEffect(() => {
@@ -123,7 +137,10 @@ export default function WallpaperEnginePage() {
       setSettings(s);
       setRunning(await isWallpaperEngineRunning());
       setLoaded(true);
-    })().catch(() => setLoaded(true));
+    })().catch(() => {
+      setPageError("壁纸设置暂时无法读取，请重新打开此页重试。");
+      setLoaded(true);
+    });
   }, []);
 
   /** 改设置：本地即时生效 + 400ms 防抖落盘（避免拖音量条时疯狂写盘） */
@@ -132,7 +149,7 @@ export default function WallpaperEnginePage() {
       const merged = { ...prev, ...next };
       window.clearTimeout(saveTimer.current);
       saveTimer.current = window.setTimeout(() => {
-        void saveWallpaperSettings(merged).catch(() => {});
+        void saveWallpaperSettings(merged).catch(() => setPageError("设置未能保存，请重试。"));
       }, 400);
       return merged;
     });
@@ -163,15 +180,20 @@ export default function WallpaperEnginePage() {
 
   const handlePick = useCallback(async () => {
     setBusy("pick");
+    setPageError("");
     try {
       const path = await pickWallpaperVideo();
+      if (!path) return;
       const next: Partial<WallpaperSettings> = { videoPath: path, enabled: true };
       patch(next);
       await saveWallpaperSettings({ ...settings, ...next });
       await openWallpaperEngine();
       setRunning(true);
-    } catch {
-      // 用户取消选择：不需要提示
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!message.includes("未选择") && !message.includes("已取消")) {
+        setPageError("视频未能导入：" + message);
+      }
     } finally {
       setBusy("");
     }
@@ -179,7 +201,12 @@ export default function WallpaperEnginePage() {
 
   const handleToggleEngine = useCallback(async () => {
     setBusy("engine");
+    setPageError("");
     try {
+      if (!running && !settings.videoPath) {
+        setPageError("请先导入一段视频。");
+        return;
+      }
       if (running) {
         await closeWallpaperEngine();
         const next: Partial<WallpaperSettings> = { enabled: false };
@@ -191,6 +218,8 @@ export default function WallpaperEnginePage() {
         await openWallpaperEngine();
         setRunning(true);
       }
+    } catch (error) {
+      setPageError("壁纸状态未能切换：" + (error instanceof Error ? error.message : String(error)));
     } finally {
       setBusy("");
     }
@@ -216,17 +245,12 @@ export default function WallpaperEnginePage() {
       });
       setExportMsg("已导出到 " + out);
     } catch (e) {
-      setExportMsg("转码失败：" + (e instanceof Error ? e.message : String(e)));
+      const message = e instanceof Error ? e.message : String(e);
+      setExportMsg(message === "已取消" ? "已取消导出" : "转码失败：" + message);
     } finally {
       setExporting(false);
     }
   }, [exportBitrate, exportFps, exportResolution, exporting, settings.muted, settings.videoPath]);
-
-  const fpsText = useMemo(() => {
-    const cap = effectiveFpsCap(settings);
-    if (settings.lowPower) return cap > 0 ? "低功耗档 · 上限 " + cap + " 帧" : "低功耗档 · 上限 30 帧";
-    return cap > 0 ? "上限 " + cap + " 帧（canvas 抽帧）" : "跟随原始帧率（video 直出，最省）";
-  }, [settings]);
 
   if (!loaded) {
     return (
@@ -239,13 +263,14 @@ export default function WallpaperEnginePage() {
   return (
     <Box p={6} overflowY="auto" h="full">
       <VStack align="stretch" spacing={5} maxW="min(70rem, 100%)" mx="auto">
+        {pageError && <Box role="alert" p={3} borderRadius="lg" bg="red.500" color="white" fontSize="sm">{pageError}</Box>}
         <HStack justify="space-between" align="flex-start" flexWrap="wrap" gap={3}>
           <Box>
             <Heading size="md" color={labelColor}>
               桌面动态壁纸
             </Heading>
             <Text color={subColor} fontSize="sm" mt={1}>
-              独立组件播放，不占主程序内存；常驻桌面图标层之下，不遮挡、不抢焦点。
+              把喜欢的视频铺到桌面，不遮挡图标。
             </Text>
           </Box>
           <HStack spacing={3}>
@@ -292,7 +317,7 @@ export default function WallpaperEnginePage() {
                 导入视频
               </Button>
               <Text fontSize="sm" color={settings.videoPath ? labelColor : subColor} wordBreak="break-all">
-                {settings.videoPath || "未选择视频（支持 mp4 / webm / mkv / mov）"}
+                {settings.videoPath || "选择常见格式的视频，不兼容时自动转换。"}
               </Text>
             </HStack>
             {meta && (
@@ -301,7 +326,7 @@ export default function WallpaperEnginePage() {
                   原始分辨率 {meta.w} × {meta.h}
                 </Text>
                 <Text>时长 {meta.duration.toFixed(1)} 秒</Text>
-                <Text>{fpsText}</Text>
+
               </HStack>
             )}
             <SimpleGrid columns={{ base: 1, md: 3 }} spacing={4}>
@@ -309,30 +334,13 @@ export default function WallpaperEnginePage() {
                 <Text fontSize="sm" color={labelColor} mb={1}>
                   填充方式
                 </Text>
-                <Select
-                  size="sm"
-                  value={settings.fitMode}
-                  onChange={(e) => patch({ fitMode: e.target.value as WallpaperSettings["fitMode"] })}
-                >
-                  <option value="cover">铺满裁切（推荐）</option>
-                  <option value="contain">完整显示（留黑边）</option>
-                  <option value="fill">拉伸填满</option>
-                </Select>
+                <CustomSelect aria-label="填充方式" width="100%" value={settings.fitMode} onChange={(value) => patch({ fitMode: value as WallpaperSettings["fitMode"] })} options={FIT_OPTIONS} />
               </Box>
               <Box>
                 <Text fontSize="sm" color={labelColor} mb={1}>
                   播放帧率
                 </Text>
-                <Select
-                  size="sm"
-                  value={String(settings.fpsCap)}
-                  onChange={(e) => patch({ fpsCap: Number(e.target.value) })}
-                >
-                  <option value="0">跟随原始帧率</option>
-                  <option value="24">24 帧</option>
-                  <option value="30">30 帧</option>
-                  <option value="60">60 帧</option>
-                </Select>
+                <CustomSelect aria-label="播放帧率" width="100%" value={String(settings.fpsCap)} onChange={(value) => patch({ fpsCap: Number(value) })} options={FPS_OPTIONS} />
               </Box>
               <Box>
                 <Text fontSize="sm" color={labelColor} mb={1}>
@@ -347,7 +355,7 @@ export default function WallpaperEnginePage() {
               </Box>
             </SimpleGrid>
             {!settings.muted && (
-              <HStack spacing={3}>
+              <HStack spacing={3} className="lunathbox-panel">
                 <Text fontSize="sm" color={subColor} minW="2.5rem">
                   音量
                 </Text>
@@ -372,43 +380,26 @@ export default function WallpaperEnginePage() {
               <Text fontWeight="medium" color={labelColor}>
                 分辨率转码导出
               </Text>
-              <Text fontSize="xs" color={subColor}>
-                （按目标分辨率重新编码并保存为另一个文件，不覆盖原视频）
-              </Text>
+
             </HStack>
             <SimpleGrid columns={{ base: 1, md: 3 }} spacing={4}>
               <Box>
                 <Text fontSize="sm" color={labelColor} mb={1}>
                   目标分辨率
                 </Text>
-                <Select size="sm" value={exportResolution} onChange={(e) => setExportResolution(e.target.value)}>
-                  {RESOLUTION_PRESETS.map((r) => (
-                    <option key={r.value} value={r.value}>
-                      {r.label}
-                    </option>
-                  ))}
-                </Select>
+                <CustomSelect aria-label="目标分辨率" width="100%" value={exportResolution} onChange={setExportResolution} options={RESOLUTION_PRESETS} />
               </Box>
               <Box>
                 <Text fontSize="sm" color={labelColor} mb={1}>
                   导出帧率
                 </Text>
-                <Select size="sm" value={exportFps} onChange={(e) => setExportFps(e.target.value)}>
-                  <option value="24">24 帧</option>
-                  <option value="30">30 帧</option>
-                  <option value="60">60 帧</option>
-                </Select>
+                <CustomSelect aria-label="导出帧率" width="100%" value={exportFps} onChange={setExportFps} options={EXPORT_FPS_OPTIONS} />
               </Box>
               <Box>
                 <Text fontSize="sm" color={labelColor} mb={1}>
                   视频码率
                 </Text>
-                <Select size="sm" value={exportBitrate} onChange={(e) => setExportBitrate(e.target.value)}>
-                  <option value="4">4 Mbps（小）</option>
-                  <option value="8">8 Mbps（推荐）</option>
-                  <option value="16">16 Mbps（高）</option>
-                  <option value="30">30 Mbps（极高）</option>
-                </Select>
+                <CustomSelect aria-label="视频码率" width="100%" value={exportBitrate} onChange={setExportBitrate} options={BITRATE_OPTIONS} />
               </Box>
             </SimpleGrid>
             {exporting && <Progress value={exportPct} size="xs" borderRadius="full" colorScheme="teal" />}
@@ -428,9 +419,7 @@ export default function WallpaperEnginePage() {
               >
                 导出为新文件
               </Button>
-              <Text fontSize="xs" color={subColor}>
-                转码按视频真实时长进行（例如 30 秒视频约需 30 秒），期间请不要关闭程序。
-              </Text>
+              {exporting && <Text fontSize="sm" color={subColor}>导出时会另存新文件，不会覆盖原视频。</Text>}
             </HStack>
           </VStack>
         </LiquidGlassCard>
@@ -442,9 +431,7 @@ export default function WallpaperEnginePage() {
               <Text fontWeight="medium" color={labelColor}>
                 性能策略
               </Text>
-              <Text fontSize="xs" color={subColor}>
-                （满足条件时执行的动作用户自选，条件同时成立按 熄屏 → 全屏 → 电池 → 声音 取一个）
-              </Text>
+
             </HStack>
             {POLICY_ROWS.map((row) => (
               <HStack
@@ -462,9 +449,7 @@ export default function WallpaperEnginePage() {
                     <Text fontSize="sm" fontWeight="medium">
                       {row.label}
                     </Text>
-                    <Text fontSize="xs" color={subColor}>
-                      {row.desc}
-                    </Text>
+
                   </VStack>
                 </HStack>
                 <HStack spacing={1}>
@@ -498,9 +483,6 @@ export default function WallpaperEnginePage() {
                 <Text fontSize="sm" color={labelColor}>
                   低功耗档（极致优化）
                 </Text>
-                <Text fontSize="xs" color={subColor}>
-                  强制帧率上限 30 帧并优先 video 直出，笔记本电池模式下最省
-                </Text>
               </Box>
               <Switch isChecked={settings.lowPower} onChange={(e) => patch({ lowPower: e.target.checked })} />
             </HStack>
@@ -508,9 +490,6 @@ export default function WallpaperEnginePage() {
               <Box>
                 <Text fontSize="sm" color={labelColor}>
                   允许硬件加速解码
-                </Text>
-                <Text fontSize="xs" color={subColor}>
-                  默认开启；关闭后显存占用更低，但 CPU 占用会上升
                 </Text>
               </Box>
               <Switch
@@ -523,9 +502,6 @@ export default function WallpaperEnginePage() {
                 <Text fontSize="sm" color={labelColor}>
                   启动程序时同时启动动态壁纸
                 </Text>
-                <Text fontSize="xs" color={subColor}>
-                  开机自启/手动打开程序时自动把壁纸挂到桌面
-                </Text>
               </Box>
               <Switch
                 isChecked={settings.autostartWithApp}
@@ -536,9 +512,6 @@ export default function WallpaperEnginePage() {
               <Box>
                 <Text fontSize="sm" color={labelColor}>
                   退出主程序时保留动态壁纸运行
-                </Text>
-                <Text fontSize="xs" color={subColor}>
-                  关掉主窗口后程序留在托盘，壁纸继续播放；从托盘退出才会真正结束
                 </Text>
               </Box>
               <Switch
@@ -554,14 +527,12 @@ export default function WallpaperEnginePage() {
                 onClick={() => {
                   const next = { ...DEFAULT_WALLPAPER_SETTINGS, videoPath: settings.videoPath };
                   setSettings(next);
-                  void saveWallpaperSettings(next).catch(() => {});
+                  void saveWallpaperSettings(next).catch(() => setPageError("默认设置未能保存，请重试。"));
                 }}
               >
                 恢复默认策略
               </Button>
-              <Text fontSize="xs" color={subColor}>
-                不会删除已导入的视频文件
-              </Text>
+
             </HStack>
           </VStack>
         </LiquidGlassCard>

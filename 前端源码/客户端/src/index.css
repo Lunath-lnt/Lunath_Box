@@ -341,6 +341,16 @@ body.jelly-bounce-enabled .jelly-bounce-sidebar-top.jelly-bouncing {
   overflow: hidden;
   color: #fff;
 }
+/* 演示站的精简启动页：只铺 UI 底色 + 居中转圈，必须与预挂载层（#fafafa / #0a0a0a）
+   同一套颜色。上面 .lunathbox-splash 的深蓝黑是主程序启动页专用，
+   不覆盖的话浅色官网上会「浅色转圈 → 一屏近黑 → 界面」，看起来就是两段加载。 */
+.lunathbox-splash.lunathbox-splash-plain {
+  background: #fafafa;
+  color: inherit;
+}
+.chakra-ui-dark .lunathbox-splash.lunathbox-splash-plain {
+  background: #0a0a0a;
+}
 
 /* 渐变斜光 + 细网格线 + 呼吸（对应 Mineradio #splash::before） */
 .lunathbox-splash-grid {
@@ -509,7 +519,22 @@ input.lyrics-vol-slider::-webkit-slider-thumb {
 }
 .lunathbox-pop {
   animation: lunathbox-pop-in 0.16s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  transform-origin: top center;
 }
+.lunathbox-pop.opens-up { transform-origin: bottom center; }
+.lunathbox-pop.is-closing,
+.lunathbox-pop.is-closing-up { animation: lunathbox-pop-out 0.14s ease-in both; pointer-events: none; }
+.lunathbox-pop.is-closing-up { animation-name: lunathbox-pop-out-up; }
+@keyframes lunathbox-pop-out {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(0, -3px, 0) scale(0.985); }
+}
+@keyframes lunathbox-pop-out-up {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(0, 3px, 0) scale(0.985); }
+}
+.lunathbox-select-trigger { font: inherit; }
+.lunathbox-select-menu { isolation: isolate; }
 
 /* 长文字轮播：位移量 --marquee-x 由组件测量后写入，动画跑在合成器线程上。
    两端各留 8% 停留，节奏与旧版逐帧 JS 实现一致，但不占主线程。 */
@@ -640,23 +665,8 @@ input.lyrics-vol-slider::-webkit-slider-thumb {
 
 /* 次元玻璃下的页面卡片：透出壁纸 + 毛玻璃（底色由 useCardFrost 给成半透明） */
 
-/* ── 棱镜晶体（prism）风格：斜切棱柱导航、菱形节点、顶部色散光带 ──
-   与次元玻璃共用导航骨架，这里只做晶体化差异，全部走 data-ui-style="prism" 作用域。 */
-:root[data-ui-style="prism"] .lunath-prism-aura {
-  background: linear-gradient(
-    90deg,
-    rgba(34, 211, 238, 0.55),
-    rgba(139, 92, 246, 0.55),
-    rgba(243, 117, 181, 0.55),
-    rgba(34, 211, 238, 0.55)
-  );
-  /* 修复"蓝线"（2026-11-18）：原 2px+blur1px+0.9 会渲染成贴在顶部的一条硬线；
-     改为 8px 柔光带——大模糊＋羽化两端＋降透明度，观感是色散光带而非边线。 */
-  filter: blur(6px);
-  opacity: 0.5;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
-}
+/* ── 棱镜晶体（prism）风格：斜切棱柱导航、菱形节点 ──
+   顶部不渲染光带，避免 WebView2 在非整数缩放时把模糊边缘光栅化为横贯蓝线。 */
 
 :root[data-ui-style="prism"] .lunath-glass-pill {
   clip-path: polygon(10% 0, 100% 0, 90% 100%, 0 100%);
@@ -1234,4 +1244,25 @@ input.lyrics-vol-slider::-webkit-slider-thumb {
 :root[data-grid-columns="3"] .lunath-grid-card-title {
   font-size: 1rem !important;
   line-height: 1.4 !important;
+}
+/* 全局唯一的原生加载转圈：与 index.html 预挂载层、官网演示加载层逐像素一致
+   （34px 圈 / 3px 边 / 上方缺口 / .8s 一圈；浅色浅底黑圈，深色黑底白圈）。 */
+.lunathbox-native-loader {
+  position: fixed; inset: 0;
+  display: grid; place-items: center;
+  background: #fafafa;
+}
+.chakra-ui-dark .lunathbox-native-loader { background: #0a0a0a; }
+.lunathbox-native-spinner {
+  box-sizing: border-box;
+  width: 34px; height: 34px; border-radius: 50%;
+  border: 3px solid #111827; border-top-color: transparent;
+  animation: lunathbox-native-spin .8s linear infinite;
+}
+.chakra-ui-dark .lunathbox-native-spinner {
+  border-color: #f5f5f7; border-top-color: transparent;
+}
+@keyframes lunathbox-native-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .lunathbox-native-spinner { animation-duration: .001ms; animation-iteration-count: 1; }
 }

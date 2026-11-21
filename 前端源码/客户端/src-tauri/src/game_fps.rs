@@ -143,15 +143,46 @@ mod win32_fg {
 /// 排除系统/桌面进程（文件名去 .exe 后缀后大小写不敏感比较，移植自图吧工具箱 Excluded 名单）
 fn is_excluded_process(name: &str) -> bool {
     const EXCLUDED: &[&str] = &[
-        "dwm", "explorer", "searchhost", "shellexperiencehost",
-        "startmenuexperiencehost", "runtimebroker", "applicationframehost",
-        "sihost", "taskhostw", "ctfmon", "msedgewebview2", "microsoftedge",
-        "searchapp", "svchost", "csrss", "smss", "lsass", "wininit",
-        "services", "winlogon", "fontdrvhost", "dllhost", "conhost",
-        "taskmgr", "systemsettings", "windowsterminal", "cmd", "powershell",
-        "catpawai", "textinputhost", "shell", "memory compression",
-        "registry", "memcompression", "idle", "system", "ntoskrnl",
-        "interrupt", "dpcs", "lunathbox",
+        "dwm",
+        "explorer",
+        "searchhost",
+        "shellexperiencehost",
+        "startmenuexperiencehost",
+        "runtimebroker",
+        "applicationframehost",
+        "sihost",
+        "taskhostw",
+        "ctfmon",
+        "msedgewebview2",
+        "microsoftedge",
+        "searchapp",
+        "svchost",
+        "csrss",
+        "smss",
+        "lsass",
+        "wininit",
+        "services",
+        "winlogon",
+        "fontdrvhost",
+        "dllhost",
+        "conhost",
+        "taskmgr",
+        "systemsettings",
+        "windowsterminal",
+        "cmd",
+        "powershell",
+        "catpawai",
+        "textinputhost",
+        "shell",
+        "memory compression",
+        "registry",
+        "memcompression",
+        "idle",
+        "system",
+        "ntoskrnl",
+        "interrupt",
+        "dpcs",
+        "lunathbox",
     ];
     let stem = strip_exe_suffix(name);
     EXCLUDED.iter().any(|e| stem.eq_ignore_ascii_case(e))
@@ -160,14 +191,29 @@ fn is_excluded_process(name: &str) -> bool {
 /// 判断进程是否为非游戏进程（大小写不敏感，避免 to_lowercase 堆分配）
 fn is_non_game_process(name: &str) -> bool {
     const NON_GAME_PROCESSES: &[&str] = &[
-        "explorer.exe", "dwm.exe", "windowsterminal.exe", "cmd.exe",
-        "powershell.exe", "conhost.exe", "catpawai.exe", "lunathbox.exe",
-        "msedgewebview2.exe", "searchhost.exe", "shellexperiencehost.exe",
-        "sihost.exe", "ctfmon.exe", "textinputhost.exe",
-        "applicationframehost.exe", "winlogon.exe", "fontdrvhost.exe",
-        "systemsettings.exe", "taskmgr.exe",
+        "explorer.exe",
+        "dwm.exe",
+        "windowsterminal.exe",
+        "cmd.exe",
+        "powershell.exe",
+        "conhost.exe",
+        "catpawai.exe",
+        "lunathbox.exe",
+        "msedgewebview2.exe",
+        "searchhost.exe",
+        "shellexperiencehost.exe",
+        "sihost.exe",
+        "ctfmon.exe",
+        "textinputhost.exe",
+        "applicationframehost.exe",
+        "winlogon.exe",
+        "fontdrvhost.exe",
+        "systemsettings.exe",
+        "taskmgr.exe",
     ];
-    NON_GAME_PROCESSES.iter().any(|p| name.eq_ignore_ascii_case(p))
+    NON_GAME_PROCESSES
+        .iter()
+        .any(|p| name.eq_ignore_ascii_case(p))
 }
 
 /// 去除 .exe 后缀（大小写不敏感）
@@ -199,10 +245,10 @@ fn process_name_matches(app: &str, target: &str) -> bool {
         return true;
     }
     // java ↔ javaw 互通（Minecraft Java 版可能用 javaw.exe）
-    let app_is_java = app_no_exe.eq_ignore_ascii_case("java")
-        || app_no_exe.eq_ignore_ascii_case("javaw");
-    let target_is_java = target_no_exe.eq_ignore_ascii_case("java")
-        || target_no_exe.eq_ignore_ascii_case("javaw");
+    let app_is_java =
+        app_no_exe.eq_ignore_ascii_case("java") || app_no_exe.eq_ignore_ascii_case("javaw");
+    let target_is_java =
+        target_no_exe.eq_ignore_ascii_case("java") || target_no_exe.eq_ignore_ascii_case("javaw");
     app_is_java && target_is_java
 }
 
@@ -451,8 +497,6 @@ mod etw {
         last_win32k_ticks: i64,
     }
 
-    
-
     /// ETW 回调运行时状态（全部由 ProcessTrace 回调线程独占，无需锁）
     struct EtwRuntime {
         /// 每进程 Present 去重状态
@@ -602,11 +646,7 @@ mod etw {
                 return None;
             }
             let path = String::from_utf16_lossy(&buf[..size as usize]);
-            let fname = path
-                .rsplit(['\\', '/'])
-                .next()
-                .unwrap_or("")
-                .to_string();
+            let fname = path.rsplit(['\\', '/']).next().unwrap_or("").to_string();
             if fname.is_empty() {
                 return None;
             }
@@ -900,14 +940,8 @@ mod etw {
         PROCESS_HANDLE.store(process_handle.Value, Ordering::SeqCst);
 
         let handles = [process_handle];
-        let status = unsafe {
-            ProcessTrace(
-                handles.as_ptr(),
-                1,
-                std::ptr::null(),
-                std::ptr::null(),
-            )
-        };
+        let status =
+            unsafe { ProcessTrace(handles.as_ptr(), 1, std::ptr::null(), std::ptr::null()) };
         unsafe {
             CloseTrace(process_handle);
         }
@@ -1025,14 +1059,13 @@ fn process_tracker_loop() {
         // 2. 检测 FPS 过期（无匹配数据超过 3 秒 → 归零显示）
         let now = now_unix_ms();
         let last_frame = LAST_FRAME_TIME.load(Ordering::Relaxed);
-        if last_frame > 0 && now > last_frame + 3000
-            && SMOOTHED_FPS.load(Ordering::Relaxed) != 0 {
-                log::info!(
-                    "FPS监控: 帧率数据已过期 ({}ms 无匹配)，FPS 归零",
-                    now - last_frame
-                );
-                SMOOTHED_FPS.store(0, Ordering::Relaxed);
-            }
+        if last_frame > 0 && now > last_frame + 3000 && SMOOTHED_FPS.load(Ordering::Relaxed) != 0 {
+            log::info!(
+                "FPS监控: 帧率数据已过期 ({}ms 无匹配)，FPS 归零",
+                now - last_frame
+            );
+            SMOOTHED_FPS.store(0, Ordering::Relaxed);
+        }
 
         // 3. 查询进程名（耗时操作放在后台线程）
         let pid = CURRENT_FG_PID.load(Ordering::Relaxed);
@@ -1068,7 +1101,11 @@ fn process_tracker_loop() {
 
                         {
                             let mut target = TARGET_PROCESS.write();
-                            *target = if is_game { pending.clone() } else { String::new() };
+                            *target = if is_game {
+                                pending.clone()
+                            } else {
+                                String::new()
+                            };
                         }
 
                         if !is_game {

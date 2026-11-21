@@ -362,7 +362,9 @@ pub async fn accel_start_impl(
     // 占位文件名：调用方指定 > URL 末段。探测成功后如发现真实文件名不同（Content-Disposition
     // 或重定向路径），异步段里重注册任务。占位名必须先过引擎清洗。
     let url_last = url
-        .split(['?', '#']).next().unwrap_or("")
+        .split(['?', '#'])
+        .next()
+        .unwrap_or("")
         .rsplit('/')
         .next()
         .unwrap_or("")
@@ -370,7 +372,11 @@ pub async fn accel_start_impl(
         .to_string();
     let placeholder_name = Some(file_name.clone().filter(|s| !s.trim().is_empty()))
         .flatten()
-        .or(if url_last.is_empty() { None } else { Some(url_last) })
+        .or(if url_last.is_empty() {
+            None
+        } else {
+            Some(url_last)
+        })
         .unwrap_or_else(|| "download.bin".to_string());
     let placeholder_name = nx_dl_engine::downloader::sanitize_filename(&placeholder_name);
     let avoid_ids: HashSet<String> = tasks()
@@ -401,7 +407,10 @@ pub async fn accel_start_impl(
         explicit_cancel: AtomicBool::new(false),
         cancel: Mutex::new(CancellationToken::new()),
     });
-    tasks().lock().unwrap().insert(entry.id.clone(), entry.clone());
+    tasks()
+        .lock()
+        .unwrap()
+        .insert(entry.id.clone(), entry.clone());
 
     // 下载开始即弹独立下载窗（NDM 式）：占位任务一注册就弹，转圈时间不再挡住弹窗
     crate::dl_popup::show_task_popup(&app, &entry.id, &entry.file_name, source);
@@ -414,7 +423,12 @@ pub async fn accel_start_impl(
     let spawn_segments = max_segments.unwrap_or(0);
     tokio::spawn(async move {
         if let Err(e) = prepare_and_launch(
-            spawn_app, spawn_entry, spawn_url, spawn_source, spawn_segments, file_name,
+            spawn_app,
+            spawn_entry,
+            spawn_url,
+            spawn_source,
+            spawn_segments,
+            file_name,
         )
         .await
         {
@@ -517,7 +531,14 @@ async fn prepare_and_launch(
         .map(|k| k.to_lowercase())
         .collect();
     // 磁盘上已存在的同名文件也避开（finalize 直接改名时才允许覆盖语义由引擎管）
-    let name = dedup_filename(&placeholder.save_dir, &raw_name, &HashSet::new(), &avoid_ids, false).await;
+    let name = dedup_filename(
+        &placeholder.save_dir,
+        &raw_name,
+        &HashSet::new(),
+        &avoid_ids,
+        false,
+    )
+    .await;
     let _ = avoid_ids;
 
     let final_path = placeholder.save_dir.join(&name);
@@ -526,7 +547,9 @@ async fn prepare_and_launch(
     let db = Db::open(&engine_dir()).await.map_err(|e| e.to_string())?;
     load_domain_conn_caps(&db).await;
     if !info.etag.is_empty() || !info.last_modified.is_empty() {
-        let _ = db.set_task_validator(&name, &info.etag, &info.last_modified).await;
+        let _ = db
+            .set_task_validator(&name, &info.etag, &info.last_modified)
+            .await;
     }
     let _ = db.set_task_range_verified(&name, info.supports_range).await;
     let _ = db
@@ -536,7 +559,9 @@ async fn prepare_and_launch(
     // 重注册：探测出的真实名与占位名不同时，换 id/路径重建 entry；
     // 相同时复用占位 entry（沿用同一 cancel 令牌与 explicit_cancel 状态）。
     let entry = if name == placeholder.id {
-        placeholder.total_bytes.store(info.total_bytes as i64, Ordering::Relaxed);
+        placeholder
+            .total_bytes
+            .store(info.total_bytes as i64, Ordering::Relaxed);
         placeholder.clone()
     } else {
         let removed = tasks().lock().unwrap().remove(&placeholder.id);
@@ -567,7 +592,10 @@ async fn prepare_and_launch(
         if cancelled {
             fresh.token().cancel();
         }
-        tasks().lock().unwrap().insert(fresh.id.clone(), fresh.clone());
+        tasks()
+            .lock()
+            .unwrap()
+            .insert(fresh.id.clone(), fresh.clone());
         // 占位弹窗的 id 已失效：发移除事件让旧弹窗自关，新 id 会再弹一个
         crate::dl_popup::emit_task_removed(&app, &placeholder.id);
         fresh
@@ -643,7 +671,10 @@ pub async fn accel_resume(app: AppHandle, id: String) -> Result<(), String> {
                 explicit_cancel: AtomicBool::new(false),
                 cancel: Mutex::new(CancellationToken::new()),
             });
-            tasks().lock().unwrap().insert(entry.id.clone(), entry.clone());
+            tasks()
+                .lock()
+                .unwrap()
+                .insert(entry.id.clone(), entry.clone());
             entry
         }
     };
@@ -706,9 +737,7 @@ pub async fn accel_cancel(app: AppHandle, id: String) -> Result<(), String> {
 #[tauri::command]
 pub async fn accel_list() -> Vec<AccelTaskSnapshot> {
     let map = tasks().lock().unwrap();
-    map.values()
-        .map(|t| snapshot(t, 0, Vec::new()))
-        .collect()
+    map.values().map(|t| snapshot(t, 0, Vec::new())).collect()
 }
 
 /// 清除域名连接策略学习缓存（正面 hint + 负面 cap，24h TTL）。
@@ -873,7 +902,15 @@ async fn run_task(
     let sink_dyn: Arc<dyn EventSink> = sink.clone();
     let mut result = if use_segments {
         download_multi(
-            &app, &entry, &client, &info, &spec, &db, &sink_dyn, &cancel, max_segments,
+            &app,
+            &entry,
+            &client,
+            &info,
+            &spec,
+            &db,
+            &sink_dyn,
+            &cancel,
+            max_segments,
         )
         .await
     } else {
@@ -887,11 +924,23 @@ async fn run_task(
             break;
         }
         let delay = Duration::from_secs(2u64.saturating_pow(attempt));
-        log::info!("[accel] task {} transient error, retry {attempt}/3 in {delay:?}: {:?}", entry.id, result.as_ref().err());
+        log::info!(
+            "[accel] task {} transient error, retry {attempt}/3 in {delay:?}: {:?}",
+            entry.id,
+            result.as_ref().err()
+        );
         tokio::time::sleep(delay).await;
         result = if use_segments {
             download_multi(
-                &app, &entry, &client, &info, &spec, &db, &sink_dyn, &cancel, max_segments,
+                &app,
+                &entry,
+                &client,
+                &info,
+                &spec,
+                &db,
+                &sink_dyn,
+                &cancel,
+                max_segments,
             )
             .await
         } else {
@@ -916,20 +965,24 @@ async fn run_task(
             }
             entry.status.store(STATUS_COMPLETED, Ordering::Relaxed);
             let done = entry.total_bytes.load(Ordering::Relaxed);
-            entry.downloaded_bytes.store(done.max(bytes as i64), Ordering::Relaxed);
+            entry
+                .downloaded_bytes
+                .store(done.max(bytes as i64), Ordering::Relaxed);
             // 服务器时间写入（上游 use_server_time 语义：保留服务器 mtime）
             if !info.last_modified.is_empty() {
                 apply_server_mtime(&entry.final_path, &info.last_modified);
             }
             // 写一条「已完成」历史（写盘失败不影响下载结果）
-            record_history(&entry, HISTORY_STATUS_COMPLETED, entry.downloaded_bytes.load(Ordering::Relaxed));
+            record_history(
+                &entry,
+                HISTORY_STATUS_COMPLETED,
+                entry.downloaded_bytes.load(Ordering::Relaxed),
+            );
             emit_snapshot(&app, &entry, 0, full_segments(done));
             prune_finished_tasks();
         }
         Err(err) => {
-            if err_is_cancel(&err)
-                || cancel.is_cancelled()
-            {
+            if err_is_cancel(&err) || cancel.is_cancelled() {
                 // 暂停：从持久层读回真实分段布局推送前端。
                 // 推空数组会让 UI 回退成"整文件单块"，视觉上所有线程合并成一个。
                 // 用户主动取消时历史已在 accel_cancel 里写过，这里不重复写；
@@ -972,7 +1025,9 @@ async fn run_task(
                             return;
                         }
                         entry.status.store(STATUS_COMPLETED, Ordering::Relaxed);
-                        entry.downloaded_bytes.store(bytes as i64, Ordering::Relaxed);
+                        entry
+                            .downloaded_bytes
+                            .store(bytes as i64, Ordering::Relaxed);
                         // 写一条「已完成」历史
                         record_history(&entry, HISTORY_STATUS_COMPLETED, bytes as i64);
                         emit_snapshot(&app, &entry, 0, Vec::new());
@@ -1071,12 +1126,7 @@ async fn download_multi(
                         downloaded_bytes: s.downloaded_bytes,
                     })
                     .collect();
-                emit_snapshot(
-                    &pump_app,
-                    &pump_entry,
-                    speed_ema as i64,
-                    segs,
-                );
+                emit_snapshot(&pump_app, &pump_entry, speed_ema as i64, segs);
             }
             if pump_cancel.is_cancelled() {
                 break;
@@ -1121,9 +1171,10 @@ async fn single_stream(
     spec: &RequestSpec,
     cancel: &CancellationToken,
 ) -> Result<u64, DownloadError> {
-    let resp = nx_dl_engine::downloader::build_request(client, &entry.url, spec.method.clone(), spec)
-        .send()
-        .await?;
+    let resp =
+        nx_dl_engine::downloader::build_request(client, &entry.url, spec.method.clone(), spec)
+            .send()
+            .await?;
     if !resp.status().is_success() {
         return Err(DownloadError::Other(format!("HTTP {}", resp.status())));
     }
@@ -1151,13 +1202,19 @@ async fn single_stream(
         let chunk = chunk?;
         file.write_all(&chunk).await?;
         downloaded += chunk.len() as u64;
-        entry.downloaded_bytes.store(downloaded as i64, Ordering::Relaxed);
+        entry
+            .downloaded_bytes
+            .store(downloaded as i64, Ordering::Relaxed);
 
         let now = Instant::now();
         let dt = now.duration_since(last_time).as_secs_f64();
         if dt > 0.05 {
             let inst = (downloaded - last_bytes) as f64 / dt;
-            speed_ema = if speed_ema == 0.0 { inst } else { speed_ema * 0.7 + inst * 0.3 };
+            speed_ema = if speed_ema == 0.0 {
+                inst
+            } else {
+                speed_ema * 0.7 + inst * 0.3
+            };
             last_bytes = downloaded;
             last_time = now;
         }
@@ -1203,9 +1260,18 @@ fn free_disk_bytes(path: &std::path::Path) -> Option<u64> {
         .collect();
     let mut free: u64 = 0;
     let ok = unsafe {
-        GetDiskFreeSpaceExW(wide.as_ptr(), std::ptr::null_mut(), std::ptr::null_mut(), &mut free)
+        GetDiskFreeSpaceExW(
+            wide.as_ptr(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            &mut free,
+        )
     };
-    if ok != 0 { Some(free) } else { None }
+    if ok != 0 {
+        Some(free)
+    } else {
+        None
+    }
 }
 
 #[cfg(not(windows))]
@@ -1306,7 +1372,12 @@ fn full_segments(total: i64) -> Vec<SegmentDto> {
     }]
 }
 
-fn emit_snapshot(app: &AppHandle, entry: &Arc<TaskEntry>, speed_bps: i64, segments: Vec<SegmentDto>) {
+fn emit_snapshot(
+    app: &AppHandle,
+    entry: &Arc<TaskEntry>,
+    speed_bps: i64,
+    segments: Vec<SegmentDto>,
+) {
     let snap = snapshot(entry, speed_bps, segments);
     let _ = app.emit(PROGRESS_EVENT, &snap);
 }

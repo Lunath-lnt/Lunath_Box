@@ -61,7 +61,7 @@ export const UI_STYLES: UiStyleMeta[] = [
   {
     id: "prism",
     name: "棱镜晶体",
-    desc: "斜切棱柱导航 + 菱形导航节点 + 顶部色散光带，晶体切面质感",
+    desc: "斜切棱柱导航 + 菱形导航节点，晶体切面质感",
     swatch: ["#22D3EE", "#C4B5FD", "#F0FDFA"],
   },
 ];

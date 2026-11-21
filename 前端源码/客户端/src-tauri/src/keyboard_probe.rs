@@ -63,8 +63,8 @@ mod imp {
     use super::{KeyCount, KeyboardProbeStats};
     use windows_sys::Win32::System::Threading::GetCurrentThreadId;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CallNextHookEx, DispatchMessageW, GetMessageW, KBDLLHOOKSTRUCT, PostThreadMessageW,
-        SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx, HHOOK, MSG, WH_KEYBOARD_LL,
+        CallNextHookEx, DispatchMessageW, GetMessageW, PostThreadMessageW, SetWindowsHookExW,
+        TranslateMessage, UnhookWindowsHookEx, HHOOK, KBDLLHOOKSTRUCT, MSG, WH_KEYBOARD_LL,
         WM_KEYDOWN, WM_KEYUP, WM_QUIT, WM_SYSKEYDOWN, WM_SYSKEYUP,
     };
 
@@ -208,7 +208,10 @@ mod imp {
             .lock()
             .map(|g| {
                 g.iter()
-                    .map(|(vk, count)| KeyCount { vk: *vk, count: *count })
+                    .map(|(vk, count)| KeyCount {
+                        vk: *vk,
+                        count: *count,
+                    })
                     .collect()
             })
             .unwrap_or_default();

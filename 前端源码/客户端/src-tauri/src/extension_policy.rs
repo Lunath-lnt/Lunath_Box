@@ -16,7 +16,7 @@
 //!    "来源不明"禁用；非域机上不能覆盖 DISABLE_EXTERNAL_EXTENSION。
 //!
 //! 根本解（静默免点击）：Edge Add-ons 商店上架后走商店分发 —— 商店安装
-//! 自动启用、自动更新、无需私钥。提审包见 浏览器扩展\商店提审包\。
+//! 自动启用、自动更新、无需私钥。提审包见 扩展源码\商店提审包\。
 //!
 //! 扩展 ID 是稳定值：manifest.json 里写死了公钥（key 字段），无论在
 //! 哪台机器、哪个路径加载，ID 都不变 —— 白名单才有效。
@@ -186,7 +186,11 @@ fn forcelist_ensure_one(policy_root: &str) -> Result<bool, String> {
         if key.get_value::<String, _>(&name).is_err() {
             key.set_value(&name, &want)
                 .map_err(|e| format!("写入 {} 失败: {}", full_path, e))?;
-            log::info!("[ext-policy] {} 已加入强制安装 ({})", EXTENSION_ID, full_path);
+            log::info!(
+                "[ext-policy] {} 已加入强制安装 ({})",
+                EXTENSION_ID,
+                full_path
+            );
             return Ok(true);
         }
     }
@@ -232,7 +236,11 @@ fn external_register_one(root: &str, crx_path: &str, version: &str) -> Result<()
         .map_err(|e| format!("写入 path 失败: {}", e))?;
     key.set_value("version", &version)
         .map_err(|e| format!("写入 version 失败: {}", e))?;
-    log::info!("[ext-policy] {} 已注册外部安装 -> {}", EXTENSION_ID, full_path);
+    log::info!(
+        "[ext-policy] {} 已注册外部安装 -> {}",
+        EXTENSION_ID,
+        full_path
+    );
     Ok(())
 }
 
@@ -368,9 +376,7 @@ pub fn policy_fix() -> Result<Vec<String>, String> {
         let mut errors = Vec::new();
         for (name, root) in POLICY_ROOTS.iter() {
             // 只处理装了的浏览器：给没装的浏览器写策略属于无谓改动
-            let installed = browser_user_data_dirs()
-                .iter()
-                .any(|(b, _)| b == name)
+            let installed = browser_user_data_dirs().iter().any(|(b, _)| b == name)
                 || (name == &"Edge" || name == &"Chrome");
             if !installed {
                 continue;
@@ -435,7 +441,11 @@ fn stable_crx_copy(src: &std::path::Path) -> Result<std::path::PathBuf, String> 
 #[cfg(windows)]
 pub fn shared_extension_present() -> bool {
     if std::env::var("LOCALAPPDATA")
-        .map(|p| std::path::PathBuf::from(p).join("LunathDownloadTool").exists())
+        .map(|p| {
+            std::path::PathBuf::from(p)
+                .join("LunathDownloadTool")
+                .exists()
+        })
         .unwrap_or(false)
     {
         return true;
@@ -443,8 +453,14 @@ pub fn shared_extension_present() -> bool {
     let all_roots: [(&str, &str); 4] = [
         ("HKCU-Edge", r"Software\Microsoft\Edge\Extensions"),
         ("HKCU-Chrome", r"Software\Google\Chrome\Extensions"),
-        ("HKLM-Edge", r"SOFTWARE\WOW6432Node\Microsoft\Edge\Extensions"),
-        ("HKLM-Chrome", r"SOFTWARE\WOW6432Node\Google\Chrome\Extensions"),
+        (
+            "HKLM-Edge",
+            r"SOFTWARE\WOW6432Node\Microsoft\Edge\Extensions",
+        ),
+        (
+            "HKLM-Chrome",
+            r"SOFTWARE\WOW6432Node\Google\Chrome\Extensions",
+        ),
     ];
     for (label, root) in all_roots {
         let hive = if label.starts_with("HKCU") {
@@ -452,9 +468,13 @@ pub fn shared_extension_present() -> bool {
         } else {
             winreg::RegKey::predef(winreg::enums::HKEY_LOCAL_MACHINE)
         };
-        let Ok(key) = hive.open_subkey(root) else { continue };
+        let Ok(key) = hive.open_subkey(root) else {
+            continue;
+        };
         for name in key.enum_keys().flatten() {
-            let Ok(sub) = key.open_subkey(&name) else { continue };
+            let Ok(sub) = key.open_subkey(&name) else {
+                continue;
+            };
             let path: String = sub.get_value("path").unwrap_or_default();
             let low = path.to_ascii_lowercase();
             if low.contains("lunath_download_expand") || low.contains("lunathdownloadtool") {
@@ -480,7 +500,9 @@ pub fn register_install(crx_path: &str, version: &str) -> Result<Vec<String>, St
         // 同一下载不得被两份扩展接管两次（协作约定：下载器侧优先）
         if shared_extension_present() {
             log::info!("[ext-policy] 检测到共享扩展 Lunath_Download_Expand（下载器侧）已就位，跳过旧 ID 注册");
-            return Ok(vec!["skipped: shared Lunath_Download_Expand present".to_string()]);
+            return Ok(vec![
+                "skipped: shared Lunath_Download_Expand present".to_string()
+            ]);
         }
         let path = std::path::Path::new(crx_path);
         if !path.is_file() {
@@ -552,7 +574,10 @@ pub fn extension_policy_fix() -> Result<Vec<String>, String> {
 }
 
 #[tauri::command]
-pub fn extension_register_install(crx_path: String, version: String) -> Result<Vec<String>, String> {
+pub fn extension_register_install(
+    crx_path: String,
+    version: String,
+) -> Result<Vec<String>, String> {
     register_install(&crx_path, &version)
 }
 
@@ -582,20 +607,31 @@ mod tests {
     fn forcelist_matches_recognizes_own_entry_and_repairs_stale_url() {
         assert!(forcelist_matches(&forcelist_entry()));
         // ID 对但更新地址是旧的：判为本扩展条目，交由 ensure 原位修复
-        assert!(forcelist_matches(&format!("{};https://旧地址/x.xml", EXTENSION_ID)));
+        assert!(forcelist_matches(&format!(
+            "{};https://旧地址/x.xml",
+            EXTENSION_ID
+        )));
     }
 
     #[test]
     fn forcelist_matches_rejects_foreign_or_malformed_values() {
-        assert!(!forcelist_matches("otherextensionid0123456789abcd;https://x/y.xml"));
-        assert!(!forcelist_matches(EXTENSION_ID), "没有 ; 的裸 ID 不是 Forcelist 条目");
+        assert!(!forcelist_matches(
+            "otherextensionid0123456789abcd;https://x/y.xml"
+        ));
+        assert!(
+            !forcelist_matches(EXTENSION_ID),
+            "没有 ; 的裸 ID 不是 Forcelist 条目"
+        );
         assert!(!forcelist_matches(""));
         assert!(!forcelist_matches(&format!("xx{}", forcelist_entry())));
     }
 
     #[test]
     fn forcelist_matches_is_case_insensitive_on_id() {
-        let upper = format!("{};https://lunath.top:8445/extension.xml", EXTENSION_ID.to_ascii_uppercase());
+        let upper = format!(
+            "{};https://lunath.top:8445/extension.xml",
+            EXTENSION_ID.to_ascii_uppercase()
+        );
         assert!(forcelist_matches(&upper));
     }
 }

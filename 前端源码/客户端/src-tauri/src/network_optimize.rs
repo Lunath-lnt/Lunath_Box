@@ -1,14 +1,17 @@
+use crate::optimization::{run_simple_feature, PerfTweakResult, CREATE_NO_WINDOW};
+use encoding_rs::GBK;
 use std::os::windows::process::CommandExt;
 use std::process::Command;
 use std::{env, path::Path};
-use crate::optimization::{run_simple_feature, PerfTweakResult, CREATE_NO_WINDOW};
-use encoding_rs::GBK;
 use winreg::enums::{HKEY_LOCAL_MACHINE, KEY_READ, KEY_SET_VALUE};
 use winreg::RegKey;
 
 fn get_powershell_path() -> String {
     if let Ok(sysroot) = env::var("SystemRoot") {
-        let ps_path = format!(r"{}\System32\WindowsPowerShell\v1.0\powershell.exe", sysroot);
+        let ps_path = format!(
+            r"{}\System32\WindowsPowerShell\v1.0\powershell.exe",
+            sysroot
+        );
         if Path::new(&ps_path).exists() {
             return ps_path;
         }
@@ -32,7 +35,11 @@ fn run_netsh_result(args: &[&str]) -> Result<String, String> {
         Ok(text)
     } else {
         let lower = text.to_lowercase();
-        if lower.contains("access denied") || lower.contains("denied") || lower.contains("拒绝访问") || lower.contains("权限不足") {
+        if lower.contains("access denied")
+            || lower.contains("denied")
+            || lower.contains("拒绝访问")
+            || lower.contains("权限不足")
+        {
             Err("需要管理员权限，请以管理员身份运行 LunathBox".to_string())
         } else {
             Err(format!("命令执行失败: {}", text.trim()))
@@ -41,19 +48,26 @@ fn run_netsh_result(args: &[&str]) -> Result<String, String> {
 }
 
 /// 网卡设备注册表类键（用于禁用/恢复网卡省电）
-const NIC_CLASS_KEY: &str = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}";
+const NIC_CLASS_KEY: &str =
+    r"SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}";
 
 /// Nagle：原生注册表写入，对每个有 IP 的接口设置低延迟参数
 fn set_nagle_native() -> Result<(), String> {
     let params = RegKey::predef(HKEY_LOCAL_MACHINE)
-        .open_subkey_with_flags(r"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters", KEY_SET_VALUE)
+        .open_subkey_with_flags(
+            r"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters",
+            KEY_SET_VALUE,
+        )
         .map_err(|e| format!("打开 Tcpip 参数键失败: {}", e))?;
     params
         .set_value("TcpAckFrequency", &1u32)
         .map_err(|e| format!("写入 TcpAckFrequency 失败: {}", e))?;
 
     let ifaces = RegKey::predef(HKEY_LOCAL_MACHINE)
-        .open_subkey_with_flags(r"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces", KEY_READ)
+        .open_subkey_with_flags(
+            r"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces",
+            KEY_READ,
+        )
         .map_err(|e| format!("打开 Tcpip 接口键失败: {}", e))?;
     for name in ifaces.enum_keys().flatten() {
         if let Ok(key) = ifaces.open_subkey_with_flags(&name, KEY_SET_VALUE) {
@@ -72,12 +86,18 @@ fn set_nagle_native() -> Result<(), String> {
 /// Nagle：原生删除低延迟参数，恢复默认
 fn restore_nagle_native() -> Result<(), String> {
     let params = RegKey::predef(HKEY_LOCAL_MACHINE)
-        .open_subkey_with_flags(r"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters", KEY_SET_VALUE)
+        .open_subkey_with_flags(
+            r"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters",
+            KEY_SET_VALUE,
+        )
         .map_err(|e| format!("打开 Tcpip 参数键失败: {}", e))?;
     let _ = params.delete_value("TcpAckFrequency");
 
     let ifaces = RegKey::predef(HKEY_LOCAL_MACHINE)
-        .open_subkey_with_flags(r"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces", KEY_READ)
+        .open_subkey_with_flags(
+            r"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces",
+            KEY_READ,
+        )
         .map_err(|e| format!("打开 Tcpip 接口键失败: {}", e))?;
     for name in ifaces.enum_keys().flatten() {
         if let Ok(key) = ifaces.open_subkey_with_flags(&name, KEY_SET_VALUE) {
@@ -118,40 +138,54 @@ fn set_power_saving_native(off: bool) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn set_tcp_congestion() -> Result<PerfTweakResult, String> {
-    run_netsh_result(&["int", "tcp", "set", "supplemental", "Internet", "congestionprovider=ctcp"])
-        .map(|_| PerfTweakResult {
-            success: true,
-            message: "TCP 拥塞控制已优化".to_string(),
-        })
+    run_netsh_result(&[
+        "int",
+        "tcp",
+        "set",
+        "supplemental",
+        "Internet",
+        "congestionprovider=ctcp",
+    ])
+    .map(|_| PerfTweakResult {
+        success: true,
+        message: "TCP 拥塞控制已优化".to_string(),
+    })
 }
 
 #[tauri::command]
 pub async fn restore_tcp_congestion() -> Result<PerfTweakResult, String> {
-    run_netsh_result(&["int", "tcp", "set", "supplemental", "Internet", "congestionprovider=newreno"])
-        .map(|_| PerfTweakResult {
-            success: true,
-            message: "TCP 拥塞控制已恢复".to_string(),
-        })
+    run_netsh_result(&[
+        "int",
+        "tcp",
+        "set",
+        "supplemental",
+        "Internet",
+        "congestionprovider=newreno",
+    ])
+    .map(|_| PerfTweakResult {
+        success: true,
+        message: "TCP 拥塞控制已恢复".to_string(),
+    })
 }
 
 // === 2. TCP Chimney Offload ===
 
 #[tauri::command]
 pub async fn set_tcp_chimney_off() -> Result<PerfTweakResult, String> {
-    run_netsh_result(&["int", "tcp", "set", "global", "chimney=disabled"])
-        .map(|_| PerfTweakResult {
+    run_netsh_result(&["int", "tcp", "set", "global", "chimney=disabled"]).map(|_| {
+        PerfTweakResult {
             success: true,
             message: "TCP Chimney Offload 已禁用".to_string(),
-        })
+        }
+    })
 }
 
 #[tauri::command]
 pub async fn restore_tcp_chimney() -> Result<PerfTweakResult, String> {
-    run_netsh_result(&["int", "tcp", "set", "global", "chimney=enabled"])
-        .map(|_| PerfTweakResult {
-            success: true,
-            message: "TCP Chimney Offload 已恢复".to_string(),
-        })
+    run_netsh_result(&["int", "tcp", "set", "global", "chimney=enabled"]).map(|_| PerfTweakResult {
+        success: true,
+        message: "TCP Chimney Offload 已恢复".to_string(),
+    })
 }
 
 // === 3. Nagle 算法低延迟策略 ===
@@ -255,7 +289,9 @@ pub(crate) fn route_interface_name(ip: std::net::Ipv4Addr) -> Option<String> {
                     len += 1;
                 }
             }
-            return Some(unsafe { String::from_utf16_lossy(std::slice::from_raw_parts(name, len)) });
+            return Some(unsafe {
+                String::from_utf16_lossy(std::slice::from_raw_parts(name, len))
+            });
         }
         node = adapter.Next;
     }
@@ -287,8 +323,13 @@ pub async fn test_dns_latency(ip: String) -> Result<DnsProbeResult, String> {
             IpAddr::V4(v4) => route_interface_name(v4),
             IpAddr::V6(_) => None,
         };
-        let bind_addr = if addr.is_ipv4() { "0.0.0.0:0" } else { "[::]:0" };
-        let socket = UdpSocket::bind(bind_addr).map_err(|e| format!("创建 UDP 套接字失败: {}", e))?;
+        let bind_addr = if addr.is_ipv4() {
+            "0.0.0.0:0"
+        } else {
+            "[::]:0"
+        };
+        let socket =
+            UdpSocket::bind(bind_addr).map_err(|e| format!("创建 UDP 套接字失败: {}", e))?;
         socket
             .set_read_timeout(Some(timeout))
             .map_err(|e| format!("设置读取超时失败: {}", e))?;
@@ -333,7 +374,10 @@ pub async fn test_dns_latency(ip: String) -> Result<DnsProbeResult, String> {
 // === 6. DNS 优化 ===
 
 #[tauri::command]
-pub async fn set_dns_servers(dns_primary: String, dns_secondary: String) -> Result<PerfTweakResult, String> {
+pub async fn set_dns_servers(
+    dns_primary: String,
+    dns_secondary: String,
+) -> Result<PerfTweakResult, String> {
     if !cfg!(target_os = "windows") {
         return Err("此功能仅支持 Windows 系统".to_string());
     }
@@ -352,19 +396,36 @@ Write-Output 'OK'
 
     let ps_path = get_powershell_path();
     let result = Command::new(&ps_path)
-        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &script])
+        .args([
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            &script,
+        ])
         .creation_flags(CREATE_NO_WINDOW)
         .output()
         .map_err(|e| format!("执行命令失败: {}", e))?;
 
     if result.status.success() {
-        Ok(PerfTweakResult { success: true, message: format!("DNS 已切换到 {} / {}", dns_primary, dns_secondary) })
+        Ok(PerfTweakResult {
+            success: true,
+            message: format!("DNS 已切换到 {} / {}", dns_primary, dns_secondary),
+        })
     } else {
         let stderr = String::from_utf8_lossy(&result.stderr).to_string();
         let stdout = String::from_utf8_lossy(&result.stdout).to_string();
-        let err_msg = if !stderr.trim().is_empty() { stderr.trim().to_string() } else { stdout.trim().to_string() };
+        let err_msg = if !stderr.trim().is_empty() {
+            stderr.trim().to_string()
+        } else {
+            stdout.trim().to_string()
+        };
         let lower = err_msg.to_lowercase();
-        if lower.contains("access denied") || lower.contains("denied") || lower.contains("拒绝访问") || lower.contains("权限不足") {
+        if lower.contains("access denied")
+            || lower.contains("denied")
+            || lower.contains("拒绝访问")
+            || lower.contains("权限不足")
+        {
             Err("需要管理员权限，请以管理员身份运行 LunathBox".to_string())
         } else {
             Err(format!("DNS 设置失败: {}", err_msg))
@@ -374,14 +435,16 @@ Write-Output 'OK'
 
 #[tauri::command]
 pub async fn restore_dns_servers() -> Result<PerfTweakResult, String> {
-    run_simple_feature(r#"
+    run_simple_feature(
+        r#"
 $ErrorActionPreference = 'SilentlyContinue'
 $adapters = Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq "Up" }
 foreach ($adapter in $adapters) {
     Set-DnsClientServerAddress -InterfaceIndex $adapter.ifIndex -ResetServerAddresses -ErrorAction SilentlyContinue | Out-Null
 }
 Write-Output 'OK'
-"#)
+"#,
+    )
 }
 
 /// 清理 DNS 解析缓存（ipconfig /flushdns，无需 PowerShell）
@@ -394,13 +457,24 @@ pub async fn clear_dns_cache() -> Result<PerfTweakResult, String> {
         .map_err(|e| format!("执行清理 DNS 缓存失败: {}", e))?;
 
     if result.status.success() {
-        Ok(PerfTweakResult { success: true, message: "DNS 缓存已清理".to_string() })
+        Ok(PerfTweakResult {
+            success: true,
+            message: "DNS 缓存已清理".to_string(),
+        })
     } else {
         let stderr = decode_console(result.stderr);
         let stdout = decode_console(result.stdout);
-        let err_msg = if !stderr.trim().is_empty() { stderr.trim().to_string() } else { stdout.trim().to_string() };
+        let err_msg = if !stderr.trim().is_empty() {
+            stderr.trim().to_string()
+        } else {
+            stdout.trim().to_string()
+        };
         let lower = err_msg.to_lowercase();
-        if lower.contains("access denied") || lower.contains("denied") || lower.contains("拒绝访问") || lower.contains("权限不足") {
+        if lower.contains("access denied")
+            || lower.contains("denied")
+            || lower.contains("拒绝访问")
+            || lower.contains("权限不足")
+        {
             Err("需要管理员权限，请以管理员身份运行 LunathBox".to_string())
         } else {
             Err(format!("清理 DNS 缓存失败: {}", err_msg))
@@ -435,7 +509,11 @@ pub async fn reset_network() -> Result<PerfTweakResult, String> {
     }
 
     let lower = combined.to_lowercase();
-    if lower.contains("access denied") || lower.contains("denied") || lower.contains("拒绝访问") || lower.contains("权限不足") {
+    if lower.contains("access denied")
+        || lower.contains("denied")
+        || lower.contains("拒绝访问")
+        || lower.contains("权限不足")
+    {
         return Err("需要管理员权限，请以管理员身份运行 LunathBox".to_string());
     }
 
@@ -453,11 +531,13 @@ pub async fn fix_dhcp() -> Result<PerfTweakResult, String> {
     //    注意：DHCP 动态网卡在 Tcpip\Interfaces 下可能没有 IPAddress 值，
     //    因此不能用 IPAddress 过滤，改用设备类键的 NetCfgInstanceId 定位物理网卡
     let mut physical: Vec<String> = Vec::new();
-    if let Ok(class) = RegKey::predef(HKEY_LOCAL_MACHINE)
-        .open_subkey_with_flags(NIC_CLASS_KEY, KEY_READ)
+    if let Ok(class) =
+        RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(NIC_CLASS_KEY, KEY_READ)
     {
         for name in class.enum_keys().flatten() {
-            let Ok(k) = class.open_subkey(&name) else { continue };
+            let Ok(k) = class.open_subkey(&name) else {
+                continue;
+            };
             if let Ok(id) = k.get_value::<String, _>("NetCfgInstanceId") {
                 if !id.trim().is_empty() {
                     physical.push(id);
@@ -475,12 +555,32 @@ pub async fn fix_dhcp() -> Result<PerfTweakResult, String> {
     //    仅当出现权限类错误时中断提示管理员权限
     for guid in &physical {
         for r in [
-            run_netsh_result(&["interface", "ipv4", "set", "address", "name", guid, "source=dhcp"]),
-            run_netsh_result(&["interface", "ipv4", "set", "dnsservers", "name", guid, "source=dhcp"]),
+            run_netsh_result(&[
+                "interface",
+                "ipv4",
+                "set",
+                "address",
+                "name",
+                guid,
+                "source=dhcp",
+            ]),
+            run_netsh_result(&[
+                "interface",
+                "ipv4",
+                "set",
+                "dnsservers",
+                "name",
+                guid,
+                "source=dhcp",
+            ]),
         ] {
             if let Err(e) = r {
                 let lower = e.to_lowercase();
-                if lower.contains("拒绝访问") || lower.contains("denied") || lower.contains("权限不足") || lower.contains("access denied") {
+                if lower.contains("拒绝访问")
+                    || lower.contains("denied")
+                    || lower.contains("权限不足")
+                    || lower.contains("access denied")
+                {
                     return Err("需要管理员权限，请以管理员身份运行 LunathBox".to_string());
                 }
             }
@@ -505,7 +605,11 @@ pub async fn fix_dhcp() -> Result<PerfTweakResult, String> {
             stdout.trim().to_string()
         };
         let lower = err_msg.to_lowercase();
-        if lower.contains("access denied") || lower.contains("denied") || lower.contains("拒绝访问") || lower.contains("权限不足") {
+        if lower.contains("access denied")
+            || lower.contains("denied")
+            || lower.contains("拒绝访问")
+            || lower.contains("权限不足")
+        {
             return Err("需要管理员权限，请以管理员身份运行 LunathBox".to_string());
         }
         return Err(format!("ipconfig /flushdns: {}", err_msg));
@@ -554,7 +658,8 @@ fn run_netsh(args: &[&str]) -> String {
 }
 
 fn is_chimney_disabled(output: &str) -> bool {
-    let has_chimney = output.contains("Chimney Offload State") || output.contains("Chimney 卸载状态");
+    let has_chimney =
+        output.contains("Chimney Offload State") || output.contains("Chimney 卸载状态");
     has_chimney && (output.to_lowercase().contains("disabled") || output.contains("禁用"))
 }
 
@@ -566,7 +671,9 @@ fn check_nagle() -> bool {
         return false;
     };
     for name in interfaces.enum_keys().flatten() {
-        let Ok(key) = interfaces.open_subkey(&name) else { continue };
+        let Ok(key) = interfaces.open_subkey(&name) else {
+            continue;
+        };
         let has_ip = key.get_value::<Vec<String>, _>("IPAddress").is_ok()
             || key.get_value::<String, _>("IPAddress").is_ok();
         if !has_ip {
@@ -587,7 +694,9 @@ fn check_power_saving() -> bool {
         return false;
     };
     for name in adapters.enum_keys().flatten() {
-        let Ok(key) = adapters.open_subkey(&name) else { continue };
+        let Ok(key) = adapters.open_subkey(&name) else {
+            continue;
+        };
         if key
             .get_value::<u32, _>("PnPCapabilities")
             .ok()
@@ -607,7 +716,9 @@ fn read_dns() -> (String, String) {
         return (String::new(), String::new());
     };
     for name in interfaces.enum_keys().flatten() {
-        let Ok(key) = interfaces.open_subkey(&name) else { continue };
+        let Ok(key) = interfaces.open_subkey(&name) else {
+            continue;
+        };
         let has_ip = key.get_value::<Vec<String>, _>("IPAddress").is_ok()
             || key.get_value::<String, _>("IPAddress").is_ok();
         if !has_ip {
@@ -668,7 +779,14 @@ pub async fn check_network_tweak_states() -> Result<NetworkTweakState, String> {
 #[tauri::command]
 pub async fn batch_network_enable() -> Result<PerfTweakResult, String> {
     let mut errors = Vec::new();
-    if let Err(e) = run_netsh_result(&["int", "tcp", "set", "supplemental", "Internet", "congestionprovider=ctcp"]) {
+    if let Err(e) = run_netsh_result(&[
+        "int",
+        "tcp",
+        "set",
+        "supplemental",
+        "Internet",
+        "congestionprovider=ctcp",
+    ]) {
         errors.push(format!("TCP 拥塞控制: {}", e));
     }
     if let Err(e) = run_netsh_result(&["int", "tcp", "set", "global", "chimney=disabled"]) {
@@ -693,7 +811,14 @@ pub async fn batch_network_enable() -> Result<PerfTweakResult, String> {
 #[tauri::command]
 pub async fn batch_network_disable() -> Result<PerfTweakResult, String> {
     let mut errors = Vec::new();
-    if let Err(e) = run_netsh_result(&["int", "tcp", "set", "supplemental", "Internet", "congestionprovider=newreno"]) {
+    if let Err(e) = run_netsh_result(&[
+        "int",
+        "tcp",
+        "set",
+        "supplemental",
+        "Internet",
+        "congestionprovider=newreno",
+    ]) {
         errors.push(format!("TCP 拥塞控制: {}", e));
     }
     if let Err(e) = run_netsh_result(&["int", "tcp", "set", "global", "chimney=enabled"]) {
@@ -732,7 +857,10 @@ const PUBLIC_IP_PROVIDERS: &[(&str, PublicIpProvider)] = &[
     ("https://myip.ipip.net", PublicIpProvider::Plain),
     ("https://api.ip.sb/ip", PublicIpProvider::Plain),
     ("https://api.ipify.org", PublicIpProvider::Plain),
-    ("https://cloudflare.com/cdn-cgi/trace", PublicIpProvider::Trace),
+    (
+        "https://cloudflare.com/cdn-cgi/trace",
+        PublicIpProvider::Trace,
+    ),
 ];
 
 /// 校验是否为合法的 IPv4 地址

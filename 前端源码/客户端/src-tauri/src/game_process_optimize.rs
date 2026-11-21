@@ -183,7 +183,10 @@ async fn save_persisted_configs(app: &tauri::AppHandle, configs: &[GameOptimizeC
             }
         }
         Err(e) => {
-            log::error!("Failed to open game_process_optimize store for saving: {}", e);
+            log::error!(
+                "Failed to open game_process_optimize store for saving: {}",
+                e
+            );
         }
     }
 }
@@ -349,7 +352,8 @@ fn apply_game_ifeo_registry(process_name: &str, level: PriorityLevel) -> Result<
 fn remove_game_ifeo_registry(process_name: &str) -> Result<(), String> {
     let path = ifeo_perf_options_path(process_name);
     // 同上：只读句柄删不掉值。用 KEY_SET_VALUE 打开，删除失败要冒出来，不能假装清干净了。
-    let key = match RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(&path, KEY_SET_VALUE) {
+    let key = match RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(&path, KEY_SET_VALUE)
+    {
         Ok(key) => key,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()), // 键不存在视为已清除
         Err(e) => return Err(format!("打开 IFEO 注册表键失败 ({}): {}", process_name, e)),
@@ -380,10 +384,7 @@ fn ifeo_is_applied(process_name: &str) -> bool {
 
 /// 同步 IFEO 注册表与配置：为「已开启 IFEO 且优先级有变化/新增」的进程写入，
 /// 为「已关闭或已删除」的进程清除。需要管理员权限；无权限时仅记录日志不报错。
-fn sync_ifeo_registry(
-    new_configs: &[GameOptimizeConfig],
-    old_configs: &[GameOptimizeConfig],
-) {
+fn sync_ifeo_registry(new_configs: &[GameOptimizeConfig], old_configs: &[GameOptimizeConfig]) {
     if !optimization::is_admin() {
         log::info!("[游戏进程优化] 非管理员，跳过 IFEO 注册表同步");
         return;
@@ -477,19 +478,26 @@ fn auto_optimize_loop(generation: u64) {
                 let mut priority_applied = false;
                 let mut affinity_applied = false;
                 for pid in &pids {
-                    if game.auto_optimize_priority
-                        && set_process_priority(*pid, game.priority)
-                    {
+                    if game.auto_optimize_priority && set_process_priority(*pid, game.priority) {
                         priority_applied = true;
                     }
                     if game.auto_optimize_affinity
-                        && optimization::set_process_affinity(*pid, resolve_affinity_mask(game.affinity_mask))
+                        && optimization::set_process_affinity(
+                            *pid,
+                            resolve_affinity_mask(game.affinity_mask),
+                        )
                     {
                         affinity_applied = true;
                     }
                 }
                 let optimized = priority_applied || affinity_applied;
-                update_game_status(&game.id, true, optimized, priority_applied, affinity_applied);
+                update_game_status(
+                    &game.id,
+                    true,
+                    optimized,
+                    priority_applied,
+                    affinity_applied,
+                );
                 log::info!(
                     "[游戏进程优化] {} 已自动应用优化（进程: {}, 核心: {}）",
                     game.name,
@@ -562,7 +570,9 @@ pub async fn init(app: tauri::AppHandle) -> Result<(), String> {
 
 /// 获取全部游戏优化配置（首次未初始化时返回预置三角洲）
 #[tauri::command]
-pub async fn get_game_optimize_configs(_app: tauri::AppHandle) -> Result<Vec<GameOptimizeConfig>, String> {
+pub async fn get_game_optimize_configs(
+    _app: tauri::AppHandle,
+) -> Result<Vec<GameOptimizeConfig>, String> {
     Ok(get_configs())
 }
 
@@ -581,7 +591,12 @@ pub async fn save_game_optimize_configs(
             c.process_names = c
                 .process_names
                 .iter()
-                .map(|s| s.trim().trim_end_matches(".exe").trim_end_matches(".EXE").to_string())
+                .map(|s| {
+                    s.trim()
+                        .trim_end_matches(".exe")
+                        .trim_end_matches(".EXE")
+                        .to_string()
+                })
                 .filter(|s| !s.is_empty())
                 .collect();
             c
@@ -680,7 +695,10 @@ pub async fn apply_game_ifeo(
     Ok(GameOptimizeResult {
         success: modified > 0,
         message: if modified > 0 {
-            format!("已为「{}」写入 {} 个进程的 IFEO 强制优先级（进程重启后生效）", game.name, modified)
+            format!(
+                "已为「{}」写入 {} 个进程的 IFEO 强制优先级（进程重启后生效）",
+                game.name, modified
+            )
         } else {
             format!("「{}」IFEO 写入失败（{} 个进程）", game.name, failed)
         },
@@ -720,7 +738,10 @@ pub async fn restore_game_ifeo(
     Ok(GameOptimizeResult {
         success: modified > 0,
         message: if modified > 0 {
-            format!("已为「{}」清除 {} 个进程的 IFEO 强制优先级", game.name, modified)
+            format!(
+                "已为「{}」清除 {} 个进程的 IFEO 强制优先级",
+                game.name, modified
+            )
         } else {
             format!("「{}」IFEO 恢复失败（{} 个进程）", game.name, failed)
         },
@@ -840,10 +861,7 @@ pub async fn get_game_auto_optimize_status(
                 .unwrap_or_default();
             // IFEO 是注册表持久状态，与进程是否运行无关，直接按注册表实际值报告
             if c.auto_optimize_ifeo {
-                status.ifeo_applied = c
-                    .process_names
-                    .iter()
-                    .any(|n| ifeo_is_applied(n));
+                status.ifeo_applied = c.process_names.iter().any(|n| ifeo_is_applied(n));
             } else {
                 status.ifeo_applied = false;
             }
@@ -985,7 +1003,8 @@ pub fn select_game_executable() -> Option<GameExecutableInfo> {
         .unwrap_or_default();
 
     // 快捷方式：解析到目标 exe，用目标名作为进程名（游戏名保留快捷方式名更友好）
-    let is_lnk = file_name.len() >= 4 && file_name[file_name.len() - 4..].eq_ignore_ascii_case(".lnk");
+    let is_lnk =
+        file_name.len() >= 4 && file_name[file_name.len() - 4..].eq_ignore_ascii_case(".lnk");
     if is_lnk {
         if let Some(target) = resolve_shortcut_target(&path) {
             let target_name = std::path::Path::new(&target)

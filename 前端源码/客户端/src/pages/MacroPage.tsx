@@ -8,7 +8,6 @@ import {
   Input,
   NumberInput,
   NumberInputField,
-  Select,
   Switch,
   Text,
   Textarea,
@@ -21,6 +20,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowLeft, ChevronDown, ChevronUp, Circle, Crosshair, MousePointerClick, Play, Plus, Square, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
+import { CustomSelect } from "@/components/special/custom-select";
 import { useBackground } from "@/contexts/background-context";
 
 interface MacroStep {
@@ -295,11 +295,17 @@ function StepEditor({
       )}
       {(step.kind === "click" || step.kind === "drag") && (
         <Row label="键位">
-          <Select size="sm" w="6.875rem" value={step.button} onChange={(e) => onChange({ button: e.target.value })}>
-            <option value="left">左键</option>
-            <option value="right">右键</option>
-            <option value="middle">中键</option>
-          </Select>
+          <CustomSelect
+            width="6.875rem"
+            value={step.button}
+            onChange={(value) => onChange({ button: value })}
+            options={[
+              { value: "left", label: "左键" },
+              { value: "right", label: "右键" },
+              { value: "middle", label: "中键" },
+            ]}
+            aria-label="鼠标键位"
+          />
           {step.kind === "click" && <Num value={step.clicks} set={(v) => onChange({ clicks: v })} w="5.625rem" min={1} />}
           {step.kind === "click" && (
             <Text fontSize="sm" color={subText}>
@@ -873,23 +879,18 @@ export default function MacroPage() {
             <BlockCard>
               <HStack justify="space-between">
                 <Text fontWeight="semibold">{t("macro.stepsTitle")}</Text>
-                <Select
-                  size="sm"
-                  w="min(11.875rem, 100%)"
+                <CustomSelect
+                  width="min(11.875rem, 100%)"
                   value=""
-                  onChange={(e) => {
-                    if (e.target.value) {
-                      addStep(e.target.value);
+                  onChange={(value) => {
+                    if (value) {
+                      addStep(value);
                     }
                   }}
-                >
-                  <option value="">{t("macro.addStep")}</option>
-                  {STEP_KINDS.map((k) => (
-                    <option key={k} value={k}>
-                      {t("macro.kind." + k)}
-                    </option>
-                  ))}
-                </Select>
+                  options={STEP_KINDS.map((k) => ({ value: k, label: t("macro.kind." + k) }))}
+                  placeholder={t("macro.addStep")}
+                  aria-label={t("macro.addStep")}
+                />
               </HStack>
 
               <VStack align="stretch" spacing={1}>

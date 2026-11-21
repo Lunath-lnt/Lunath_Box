@@ -160,8 +160,11 @@ mod tests {
         assert!(info.total > 0, "物理内存总量应大于 0");
         assert_eq!(info.used + info.available, info.total);
         let expect = (info.used as f32 / info.total as f32) * 100.0;
-        assert!((info.usage_percent - expect).abs() < 1e-4, "实际: {}", info.usage_percent);
+        assert!(
+            (info.usage_percent - expect).abs() < 1e-4,
+            "实际: {}",
+            info.usage_percent
+        );
         assert!((0.0..=100.0).contains(&info.usage_percent));
     }
 }
-

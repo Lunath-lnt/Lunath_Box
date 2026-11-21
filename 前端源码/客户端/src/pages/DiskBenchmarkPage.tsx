@@ -2,12 +2,13 @@
  * 磁盘测速：后端在选定分区写一个临时文件，跑顺序写/顺序读/4K 随机读/4K 随机写，
  * 前端每 300ms 拉一次进度快照，结束后展示四项成绩。
  */
-import { Box, Text, Heading, VStack, HStack, IconButton, Button, Badge, Tooltip, Select, Switch, SimpleGrid, useColorModeValue, Wrap, WrapItem } from "@chakra-ui/react";
+import { Box, Text, Heading, VStack, HStack, IconButton, Button, Badge, Tooltip, Switch, SimpleGrid, useColorModeValue, useToast, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, ModalOverlay, Wrap, WrapItem } from "@chakra-ui/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, HardDrive, RotateCcw, Square, Zap } from "lucide-react";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
+import { CustomSelect } from "@/components/special/custom-select";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import { useNavigate } from "react-router-dom";
 import { useAdaptiveTextColor } from "@/hooks/use-adaptive-text-color";
@@ -100,6 +101,7 @@ function fmt(n: number, digits = 1): string {
 
 export default function DiskBenchmarkPage() {
   const { t } = useTranslation();
+  const toast = useToast();
   const navigate = useNavigate();
   const { getActiveColor } = useThemeColor();
 
@@ -118,6 +120,8 @@ export default function DiskBenchmarkPage() {
   const [sweep, setSweep] = useState<boolean>(false);
   const [slcOn, setSlcOn] = useState<boolean>(true);
   const pollingRef = useRef<number | null>(null);
+  const runningRef = useRef(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const adaptiveTitle = useAdaptiveTextColor();
   const navPosition = useNavPosition();
@@ -189,6 +193,18 @@ export default function DiskBenchmarkPage() {
   useEffect(() => stopPolling, [stopPolling]);
 
   const running = snap?.state === "running";
+  useEffect(() => { runningRef.current = running; }, [running]);
+  useEffect(() => () => {
+    if (runningRef.current) {
+      toast({
+        title: "测速仍在后台运行",
+        description: "离开此页不会中断任务，完成后可回来查看结果。",
+        status: "info",
+        duration: 4500,
+        isClosable: true,
+      });
+    }
+  }, [toast]);
   const stateBadge =
     snap?.state === "done"
       ? { text: t("diskBench.done"), scheme: "green" }
@@ -237,7 +253,7 @@ export default function DiskBenchmarkPage() {
                 leftIcon={<Zap size={13} />}
                 colorScheme="blue"
                 isDisabled={!selected || partitions.length === 0}
-                onClick={start}
+                onClick={() => setConfirmOpen(true)}
               >
                 {results ? t("diskBench.retest") : t("diskBench.start")}
               </Button>
@@ -298,39 +314,27 @@ export default function DiskBenchmarkPage() {
               <Text fontSize="xs" color={subColor}>
                 {t("diskBench.blockSize")}
               </Text>
-              <Select
-                size="sm"
-                w="min(6.875rem, 100%)"
-                borderRadius="lg"
+              <CustomSelect
+                width="min(6.875rem, 100%)"
                 value={String(blockSize)}
-                isDisabled={running}
-                onChange={(e) => setBlockSize(Number(e.target.value))}
-              >
-                {BLOCK_CHOICES.map((b) => (
-                  <option key={b} value={b}>
-                    {fmtBlock(b)}
-                  </option>
-                ))}
-              </Select>
+                disabled={running}
+                onChange={(value) => setBlockSize(Number(value))}
+                options={BLOCK_CHOICES.map((b) => ({ value: String(b), label: fmtBlock(b) }))}
+                aria-label={t("diskBench.blockSize")}
+              />
             </HStack>
             <HStack spacing={2}>
               <Text fontSize="xs" color={subColor}>
                 {t("diskBench.threads")}
               </Text>
-              <Select
-                size="sm"
-                w="min(6.25rem, 100%)"
-                borderRadius="lg"
+              <CustomSelect
+                width="min(6.25rem, 100%)"
                 value={String(threads)}
-                isDisabled={running}
-                onChange={(e) => setThreads(Number(e.target.value))}
-              >
-                {THREAD_CHOICES.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </Select>
+                disabled={running}
+                onChange={(value) => setThreads(Number(value))}
+                options={THREAD_CHOICES.map((n) => ({ value: String(n), label: String(n) }))}
+                aria-label={t("diskBench.threads")}
+              />
             </HStack>
             <HStack spacing={2}>
               <Text fontSize="xs" color={subColor}>
@@ -365,6 +369,11 @@ export default function DiskBenchmarkPage() {
         {error && (
           <Text fontSize="sm" color="#E53E3E">
             {error}
+          </Text>
+        )}
+        {running && (
+          <Text fontSize="xs" color={subColor}>
+            测速仍在后台运行，离开此页不会中断任务。
           </Text>
         )}
 
@@ -555,6 +564,21 @@ export default function DiskBenchmarkPage() {
           </Text>
         </HStack>
       </VStack>
+
+      <Modal isOpen={confirmOpen} onClose={() => setConfirmOpen(false)} isCentered size="md">
+        <ModalOverlay />
+        <ModalContent>
+          <ModalHeader>{t("diskBench.start")}</ModalHeader>
+          <ModalBody>
+            <Text fontSize="sm" color={subColor}>{t("diskBench.note")}</Text>
+            <Text fontSize="sm" color={subColor} mt={3}>{t("diskBench.advancedHint")}</Text>
+          </ModalBody>
+          <ModalFooter>
+            <Button size="sm" variant="ghost" mr={3} onClick={() => setConfirmOpen(false)}>{t("diskBench.cancel")}</Button>
+            <Button size="sm" colorScheme="blue" onClick={() => { setConfirmOpen(false); void start(); }}>{t("diskBench.start")}</Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
     </Box>
   );
 }

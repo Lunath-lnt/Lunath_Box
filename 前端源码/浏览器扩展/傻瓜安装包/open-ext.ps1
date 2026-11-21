@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'SilentlyContinue'
+﻿$ErrorActionPreference = 'SilentlyContinue'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $w = Get-Process msedge, chrome | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
 if (-not $w) { exit 3 }

@@ -184,7 +184,10 @@ fn load_disk_data() -> Vec<HardwareSnapshot> {
 }
 
 /// 将磁盘数据与当前会话数据合并、去重、采样
-fn merge_data(mut disk: Vec<HardwareSnapshot>, session: Vec<HardwareSnapshot>) -> Vec<HardwareSnapshot> {
+fn merge_data(
+    mut disk: Vec<HardwareSnapshot>,
+    session: Vec<HardwareSnapshot>,
+) -> Vec<HardwareSnapshot> {
     // 合并
     disk.extend(session);
 
@@ -246,9 +249,7 @@ pub async fn export_hardware_report(path: String) -> Result<String, String> {
         let session_data = {
             let guard = RECORDER.lock().unwrap();
             match guard.as_ref() {
-                Some(recorder) => {
-                    recorder.samples.iter().cloned().collect::<Vec<_>>()
-                }
+                Some(recorder) => recorder.samples.iter().cloned().collect::<Vec<_>>(),
                 None => return Err("记录器未启动".to_string()),
             }
         };
@@ -257,36 +258,35 @@ pub async fn export_hardware_report(path: String) -> Result<String, String> {
         let all_data = merge_data(disk_data, session_data);
 
         // 用数据中第一条的时间戳作为报告起始时间
-        let start_ts = all_data.first()
+        let start_ts = all_data
+            .first()
             .map(|s| s.timestamp.clone())
             .unwrap_or_else(|| chrono::Local::now().to_rfc3339());
 
         // 5. 获取静态硬件信息
-        let hardware = crate::hardware::get_hardware_info()
-            .map_err(|e| format!("获取硬件信息失败: {}", e))?;
+        let hardware =
+            crate::hardware::get_hardware_info().map_err(|e| format!("获取硬件信息失败: {}", e))?;
 
         // 6. 获取操作系统版本
-        let os_version = crate::hardware::long_os_version()
-            .unwrap_or_else(|| "Unknown".to_string());
+        let os_version =
+            crate::hardware::long_os_version().unwrap_or_else(|| "Unknown".to_string());
 
         // 7. 生成 HTML
         let html = generate_html_report(&all_data, &start_ts, &hardware, &os_version);
 
         // 8. 写入文件
-        std::fs::write(&path, html)
-            .map_err(|e| format!("写入文件失败: {}", e))?;
+        std::fs::write(&path, html).map_err(|e| format!("写入文件失败: {}", e))?;
 
         log::info!(
             "[HardwareReport] 报告已导出: {} ({} 条数据, {:.1} KB)",
             path,
             all_data.len(),
-            std::fs::metadata(&path).map(|m| m.len() as f64 / 1024.0).unwrap_or(0.0)
+            std::fs::metadata(&path)
+                .map(|m| m.len() as f64 / 1024.0)
+                .unwrap_or(0.0)
         );
 
-        Ok(format!(
-            "报告已导出 ({} 条数据)",
-            all_data.len()
-        ))
+        Ok(format!("报告已导出 ({} 条数据)", all_data.len()))
     })
     .await
     .map_err(|e| format!("导出任务失败: {}", e))?
@@ -703,22 +703,30 @@ body {
 <div class="footer">
     报告生成时间: "#);
     html.push_str(&now);
-    html.push_str(r#" · 数据持久记录于本地
+    html.push_str(
+        r#" · 数据持久记录于本地
 </div>
-<script>"#);
+<script>"#,
+    );
     // 内联 Chart.js
     html.push_str(&chart_js_safe);
-    html.push_str(r#"</script>
+    html.push_str(
+        r#"</script>
 <script>
 // ─── 原始全量数据 ────────────────────────────
-const RAW_DATA = "#);
+const RAW_DATA = "#,
+    );
     html.push_str(&data_json_safe);
-    html.push_str(r#";
-const HARDWARE_INFO = "#);
+    html.push_str(
+        r#";
+const HARDWARE_INFO = "#,
+    );
     html.push_str(&hardware_json_safe);
-    html.push_str(r#";
+    html.push_str(
+        r#";
 const REPORT_META = {
-    osVersion: ""#);
+    osVersion: ""#,
+    );
     html.push_str(&os_version_safe);
     html.push_str(r#""};
 const NOW_TS = Date.now();

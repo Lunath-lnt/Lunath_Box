@@ -51,11 +51,7 @@ impl CrispFont {
         let wide = to_wide(family_name);
 
         let mut family: *mut GpFontFamily = ptr::null_mut();
-        if GdipCreateFontFamilyFromName(
-            wide.as_ptr() as PCWSTR,
-            ptr::null_mut(),
-            &mut family,
-        ) != 0
+        if GdipCreateFontFamilyFromName(wide.as_ptr() as PCWSTR, ptr::null_mut(), &mut family) != 0
             || family.is_null()
         {
             return None;
@@ -63,13 +59,7 @@ impl CrispFont {
 
         // FontStyleRegular = 0；UnitPixel = 2（比 UnitPoint 更直观：直接给像素值）
         let mut font: *mut GpFont = ptr::null_mut();
-        if GdipCreateFont(
-            family,
-            size_px,
-            FontStyleRegular,
-            UnitPixel,
-            &mut font,
-        ) != 0
+        if GdipCreateFont(family, size_px, FontStyleRegular, UnitPixel, &mut font) != 0
             || font.is_null()
         {
             GdipDeleteFontFamily(family);

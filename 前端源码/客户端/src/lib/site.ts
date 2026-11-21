@@ -87,8 +87,8 @@ export function boxUrl(path: string): string {
   return BOX_BASES[0] + path;
 }
 
-/** 带超时的单基址请求 */
-async function tryBase(
+/** 桌面端用 Tauri 原生 HTTP，绕开 WebView CORS；浏览器/测试环境仍用 fetch。 */
+async function requestWithTimeout(
   base: string,
   path: string,
   init: RequestInit | undefined,
@@ -97,10 +97,25 @@ async function tryBase(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(base + path, { ...init, signal: controller.signal });
+    const url = base + path;
+    if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+      const { fetch: tauriFetch } = await import("@tauri-apps/plugin-http");
+      return await tauriFetch(url, { ...init, signal: controller.signal });
+    }
+    return await fetch(url, { ...init, signal: controller.signal });
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** 带超时的单基址请求 */
+async function tryBase(
+  base: string,
+  path: string,
+  init: RequestInit | undefined,
+  timeoutMs: number
+): Promise<Response> {
+  return requestWithTimeout(base, path, init, timeoutMs);
 }
 
 /**

@@ -6,7 +6,7 @@
 //! 不引入任何新依赖（axum / tokio / rand / serde_json 均已存在）。
 
 use std::net::UdpSocket;
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU8, Ordering};
 use std::sync::Mutex;
 
 use axum::extract::Query;
@@ -238,7 +238,8 @@ async fn handle_stats(Query(q): Query<StatsQuery>) -> Response {
     }
 
     // collect_hardware_data 为同步且可能拉起监控进程，放到 blocking 线程执行避免卡住 runtime
-    let data = match tokio::task::spawn_blocking(crate::overlay_panel::collect_hardware_data).await {
+    let data = match tokio::task::spawn_blocking(crate::overlay_panel::collect_hardware_data).await
+    {
         Ok(d) => d,
         Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, format!("{e}")).into_response(),
     };
@@ -263,9 +264,18 @@ async fn handle_stats(Query(q): Query<StatsQuery>) -> Response {
     }
 
     let mut headers = axum::http::HeaderMap::new();
-    headers.insert("Content-Type", axum::http::HeaderValue::from_static("application/json"));
-    headers.insert("Access-Control-Allow-Origin", axum::http::HeaderValue::from_static("*"));
-    headers.insert("Cache-Control", axum::http::HeaderValue::from_static("no-store"));
+    headers.insert(
+        "Content-Type",
+        axum::http::HeaderValue::from_static("application/json"),
+    );
+    headers.insert(
+        "Access-Control-Allow-Origin",
+        axum::http::HeaderValue::from_static("*"),
+    );
+    headers.insert(
+        "Cache-Control",
+        axum::http::HeaderValue::from_static("no-store"),
+    );
     (StatusCode::OK, headers, value.to_string()).into_response()
 }
 

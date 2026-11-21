@@ -4413,6 +4413,7 @@
     "notApplied": "Inactive",
     "appliedCount": "{{n}} revertable",
     "needAdmin": "No administrator rights, revert buttons are disabled",
+    "unknownState": "State unavailable",
     "confirmBody": "Revert {{name}} to the system default?",
     "confirmAllBody": "{{n}} active tweaks will be reverted in order without further prompts. Continue?",
     "done": "Reverted",

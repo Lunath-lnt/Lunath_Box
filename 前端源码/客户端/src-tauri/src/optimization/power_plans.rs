@@ -71,9 +71,7 @@ fn run_reg_add_elevated() -> Result<(), String> {
     use windows::core::PCWSTR;
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject};
-    use windows::Win32::UI::Shell::{
-        ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
-    };
+    use windows::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW};
     use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
 
     let system_root = env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".to_string());
@@ -178,12 +176,30 @@ fn get_builtin_plan_filename(id: &str) -> String {
 
 fn get_builtin_plan_metadata(id: &str) -> (String, String) {
     match id {
-        "ACMEPCAMD" => ("ACMEPCAMD".to_string(), "AMD平台极致性能优化，最大化CPU/GPU频率与响应".to_string()),
-        "AMD电源计划" => ("AMD电源计划".to_string(), "AMD官方推荐高性能电源方案，适合Ryzen平台".to_string()),
-        "ggOSDesktopGaming" => ("ggOS Desktop Gaming".to_string(), "桌面游戏场景深度优化，降低延迟提升帧率".to_string()),
-        "Intel大核心电源计划" => ("Intel大核心电源计划".to_string(), "Intel大小核调度优化，优先使用大核心运行游戏".to_string()),
-        "PowerX-v2" => ("PowerX v2".to_string(), "极致性能电源方案，最大化系统响应与游戏帧率".to_string()),
-        "卓越性能" => ("卓越性能".to_string(), "Windows 卓越性能电源计划，解锁最高性能模式".to_string()),
+        "ACMEPCAMD" => (
+            "ACMEPCAMD".to_string(),
+            "AMD平台极致性能优化，最大化CPU/GPU频率与响应".to_string(),
+        ),
+        "AMD电源计划" => (
+            "AMD电源计划".to_string(),
+            "AMD官方推荐高性能电源方案，适合Ryzen平台".to_string(),
+        ),
+        "ggOSDesktopGaming" => (
+            "ggOS Desktop Gaming".to_string(),
+            "桌面游戏场景深度优化，降低延迟提升帧率".to_string(),
+        ),
+        "Intel大核心电源计划" => (
+            "Intel大核心电源计划".to_string(),
+            "Intel大小核调度优化，优先使用大核心运行游戏".to_string(),
+        ),
+        "PowerX-v2" => (
+            "PowerX v2".to_string(),
+            "极致性能电源方案，最大化系统响应与游戏帧率".to_string(),
+        ),
+        "卓越性能" => (
+            "卓越性能".to_string(),
+            "Windows 卓越性能电源计划，解锁最高性能模式".to_string(),
+        ),
         _ => (id.to_string(), String::new()),
     }
 }
@@ -250,7 +266,9 @@ fn extract_guid_from_line(line: &str) -> Option<String> {
             && segs[2].len() == 4
             && segs[3].len() == 4
             && segs[4].len() == 12
-            && segs.iter().all(|s| s.chars().all(|c| c.is_ascii_hexdigit()))
+            && segs
+                .iter()
+                .all(|s| s.chars().all(|c| c.is_ascii_hexdigit()))
         {
             return Some(part.to_string());
         }
@@ -267,7 +285,10 @@ fn parse_powercfg_list(output: &str) -> Vec<(String, String, bool)> {
         }
         if let Some(guid) = extract_guid_from_line(trimmed) {
             let is_active = trimmed.contains('*');
-            let after_guid = trimmed.find(&guid).map(|pos| &trimmed[pos + guid.len()..]).unwrap_or("");
+            let after_guid = trimmed
+                .find(&guid)
+                .map(|pos| &trimmed[pos + guid.len()..])
+                .unwrap_or("");
             let name = after_guid
                 .trim()
                 .trim_start_matches('(')
@@ -315,7 +336,10 @@ pub(crate) fn get_active_plan_internal() -> Option<(String, String)> {
             let stdout = String::from_utf8_lossy(&output.stdout).to_string();
             let trimmed = stdout.trim();
             if let Some(guid) = extract_guid_from_line(trimmed) {
-                let after_guid = trimmed.find(&guid).map(|pos| &trimmed[pos + guid.len()..]).unwrap_or("");
+                let after_guid = trimmed
+                    .find(&guid)
+                    .map(|pos| &trimmed[pos + guid.len()..])
+                    .unwrap_or("");
                 let name = after_guid
                     .trim()
                     .trim_start_matches('(')
@@ -331,7 +355,10 @@ pub(crate) fn get_active_plan_internal() -> Option<(String, String)> {
     }
 }
 
-fn find_plan_guid_by_name(system_plans: &[(String, String, bool)], plan_name: &str) -> Option<String> {
+fn find_plan_guid_by_name(
+    system_plans: &[(String, String, bool)],
+    plan_name: &str,
+) -> Option<String> {
     for (guid, name, _) in system_plans {
         if name.contains(plan_name) {
             return Some(guid.clone());
@@ -379,7 +406,9 @@ fn resolve_power_plans_dir(app: &tauri::AppHandle) -> Option<std::path::PathBuf>
 }
 
 #[tauri::command]
-pub async fn get_builtin_power_plans(app: tauri::AppHandle) -> Result<Vec<BuiltinPowerPlan>, String> {
+pub async fn get_builtin_power_plans(
+    app: tauri::AppHandle,
+) -> Result<Vec<BuiltinPowerPlan>, String> {
     let power_plans_dir = resolve_power_plans_dir(&app)
         .ok_or("未找到电源计划文件目录，请确保 power-plans 文件夹存在")?;
 
@@ -387,7 +416,14 @@ pub async fn get_builtin_power_plans(app: tauri::AppHandle) -> Result<Vec<Builti
     let active_plan = get_active_plan_internal();
     let active_guid = active_plan.as_ref().map(|(g, _)| g.as_str()).unwrap_or("");
 
-    let builtin_ids = ["ACMEPCAMD", "AMD电源计划", "ggOSDesktopGaming", "Intel大核心电源计划", "PowerX-v2", "卓越性能"];
+    let builtin_ids = [
+        "ACMEPCAMD",
+        "AMD电源计划",
+        "ggOSDesktopGaming",
+        "Intel大核心电源计划",
+        "PowerX-v2",
+        "卓越性能",
+    ];
 
     let mut plans = Vec::new();
 
@@ -399,7 +435,10 @@ pub async fn get_builtin_power_plans(app: tauri::AppHandle) -> Result<Vec<Builti
 
         let (is_imported, guid, is_active) = if file_exists {
             let matched_guid = find_plan_guid_by_name(&system_plans, &display_name);
-            let active = matched_guid.as_ref().map(|g| g == active_guid).unwrap_or(false);
+            let active = matched_guid
+                .as_ref()
+                .map(|g| g == active_guid)
+                .unwrap_or(false);
             (matched_guid.is_some(), matched_guid, active)
         } else {
             (false, None, false)
@@ -426,7 +465,14 @@ pub async fn get_system_power_plans() -> Result<Vec<SystemPowerPlan>, String> {
     }
 
     let plans = get_system_plans_internal();
-    Ok(plans.into_iter().map(|(guid, name, is_active)| SystemPowerPlan { guid, name, is_active }).collect())
+    Ok(plans
+        .into_iter()
+        .map(|(guid, name, is_active)| SystemPowerPlan {
+            guid,
+            name,
+            is_active,
+        })
+        .collect())
 }
 
 #[tauri::command]
@@ -442,7 +488,10 @@ pub async fn get_active_power_plan() -> Result<ActivePowerPlan, String> {
 }
 
 #[tauri::command]
-pub async fn import_power_plan(app: tauri::AppHandle, plan_id: String) -> Result<PowerPlanOperationResult, String> {
+pub async fn import_power_plan(
+    app: tauri::AppHandle,
+    plan_id: String,
+) -> Result<PowerPlanOperationResult, String> {
     if !cfg!(target_os = "windows") {
         return Err("此功能仅支持 Windows 系统".to_string());
     }
@@ -450,7 +499,10 @@ pub async fn import_power_plan(app: tauri::AppHandle, plan_id: String) -> Result
     let (display_name, _) = get_builtin_plan_metadata(&plan_id);
 
     let system_plans_before = get_system_plans_internal();
-    let guids_before: Vec<String> = system_plans_before.iter().map(|(g, _, _)| g.clone()).collect();
+    let guids_before: Vec<String> = system_plans_before
+        .iter()
+        .map(|(g, _, _)| g.clone())
+        .collect();
 
     if let Some(existing_guid) = find_plan_guid_by_name(&system_plans_before, &display_name) {
         return Ok(PowerPlanOperationResult {
@@ -460,8 +512,7 @@ pub async fn import_power_plan(app: tauri::AppHandle, plan_id: String) -> Result
         });
     }
 
-    let power_plans_dir = resolve_power_plans_dir(&app)
-        .ok_or("未找到电源计划文件目录")?;
+    let power_plans_dir = resolve_power_plans_dir(&app).ok_or("未找到电源计划文件目录")?;
     let file_path = power_plans_dir.join(get_builtin_plan_filename(&plan_id));
 
     if !file_path.exists() {
@@ -479,14 +530,20 @@ pub async fn import_power_plan(app: tauri::AppHandle, plan_id: String) -> Result
             if !output.status.success() {
                 let stderr = String::from_utf8_lossy(&output.stderr).to_string();
                 let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-                let err_msg = if !stderr.trim().is_empty() { stderr.trim().to_string() } else if !stdout.trim().is_empty() { stdout.trim().to_string() } else { "未知错误".to_string() };
+                let err_msg = if !stderr.trim().is_empty() {
+                    stderr.trim().to_string()
+                } else if !stdout.trim().is_empty() {
+                    stdout.trim().to_string()
+                } else {
+                    "未知错误".to_string()
+                };
                 return Err(format!("导入电源计划失败: {}\n如果您是笔记本，请先点击「笔记本电源计划解锁」，然后重启电脑重试", err_msg));
             }
 
             std::thread::sleep(std::time::Duration::from_millis(800));
 
             let system_plans_after = get_system_plans_internal();
-            
+
             let mut new_guid: Option<String> = None;
             for (guid, _, _) in &system_plans_after {
                 if !guids_before.contains(guid) {
@@ -556,7 +613,13 @@ pub async fn activate_power_plan(guid: String) -> Result<PowerPlanOperationResul
             } else {
                 let stderr = String::from_utf8_lossy(&output.stderr).to_string();
                 let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-                let err_msg = if !stderr.trim().is_empty() { stderr.trim().to_string() } else if !stdout.trim().is_empty() { stdout.trim().to_string() } else { "未知错误".to_string() };
+                let err_msg = if !stderr.trim().is_empty() {
+                    stderr.trim().to_string()
+                } else if !stdout.trim().is_empty() {
+                    stdout.trim().to_string()
+                } else {
+                    "未知错误".to_string()
+                };
                 Err(format!("电源计划激活失败: {}\n如果您是笔记本，请先点击「笔记本电源计划解锁」，然后重启电脑重试", err_msg))
             }
         }
@@ -565,7 +628,10 @@ pub async fn activate_power_plan(guid: String) -> Result<PowerPlanOperationResul
 }
 
 #[tauri::command]
-pub async fn import_and_activate_power_plan(app: tauri::AppHandle, plan_id: String) -> Result<PowerPlanOperationResult, String> {
+pub async fn import_and_activate_power_plan(
+    app: tauri::AppHandle,
+    plan_id: String,
+) -> Result<PowerPlanOperationResult, String> {
     if !cfg!(target_os = "windows") {
         return Err("此功能仅支持 Windows 系统".to_string());
     }
@@ -573,14 +639,16 @@ pub async fn import_and_activate_power_plan(app: tauri::AppHandle, plan_id: Stri
     let (display_name, _) = get_builtin_plan_metadata(&plan_id);
 
     let system_plans_before = get_system_plans_internal();
-    let guids_before: Vec<String> = system_plans_before.iter().map(|(g, _, _)| g.clone()).collect();
+    let guids_before: Vec<String> = system_plans_before
+        .iter()
+        .map(|(g, _, _)| g.clone())
+        .collect();
     let existing_guid = find_plan_guid_by_name(&system_plans_before, &display_name);
 
     let (guid, was_existing) = match existing_guid {
         Some(g) => (g, true),
         None => {
-            let power_plans_dir = resolve_power_plans_dir(&app)
-                .ok_or("未找到电源计划文件目录")?;
+            let power_plans_dir = resolve_power_plans_dir(&app).ok_or("未找到电源计划文件目录")?;
             let file_path = power_plans_dir.join(get_builtin_plan_filename(&plan_id));
 
             if !file_path.exists() {
@@ -598,12 +666,18 @@ pub async fn import_and_activate_power_plan(app: tauri::AppHandle, plan_id: Stri
                     if !output.status.success() {
                         let stderr = String::from_utf8_lossy(&output.stderr).to_string();
                         let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-                        let err_msg = if !stderr.trim().is_empty() { stderr.trim().to_string() } else if !stdout.trim().is_empty() { stdout.trim().to_string() } else { "未知错误".to_string() };
+                        let err_msg = if !stderr.trim().is_empty() {
+                            stderr.trim().to_string()
+                        } else if !stdout.trim().is_empty() {
+                            stdout.trim().to_string()
+                        } else {
+                            "未知错误".to_string()
+                        };
                         return Err(format!("导入失败: {}\n如果您是笔记本，请先点击「笔记本电源计划解锁」，然后重启电脑重试", err_msg));
                     }
                     std::thread::sleep(std::time::Duration::from_millis(800));
                     let system_plans_after = get_system_plans_internal();
-                    
+
                     let mut new_guid: Option<String> = None;
                     for (guid, _, _) in &system_plans_after {
                         if !guids_before.contains(guid) {
@@ -614,7 +688,9 @@ pub async fn import_and_activate_power_plan(app: tauri::AppHandle, plan_id: Stri
 
                     if let Some(g) = new_guid {
                         g
-                    } else if let Some(g) = find_plan_guid_by_name(&system_plans_after, &display_name) {
+                    } else if let Some(g) =
+                        find_plan_guid_by_name(&system_plans_after, &display_name)
+                    {
                         g
                     } else {
                         return Err(format!("电源计划 '{}' 导入后未在系统中找到，可能导入失败。\n如果您是笔记本，请先点击「笔记本电源计划解锁」，然后重启电脑重试", display_name));
@@ -630,7 +706,10 @@ pub async fn import_and_activate_power_plan(app: tauri::AppHandle, plan_id: Stri
     Ok(PowerPlanOperationResult {
         success: true,
         message: if was_existing {
-            format!("电源计划 '{}' 已存在，{}", display_name, activate_result.message)
+            format!(
+                "电源计划 '{}' 已存在，{}",
+                display_name, activate_result.message
+            )
         } else {
             format!("电源计划 '{}' 导入并激活成功", display_name)
         },
@@ -660,9 +739,15 @@ mod tests {
     #[test]
     fn extract_guid_rejects_bad_segments() {
         // 末段只有 11 位
-        assert_eq!(extract_guid_from_line("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeee"), None);
+        assert_eq!(
+            extract_guid_from_line("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeee"),
+            None
+        );
         // 含非十六进制字符
-        assert_eq!(extract_guid_from_line("gggggggg-bbbb-cccc-dddd-eeeeeeeeeeee"), None);
+        assert_eq!(
+            extract_guid_from_line("gggggggg-bbbb-cccc-dddd-eeeeeeeeeeee"),
+            None
+        );
         // 段数不对
         assert_eq!(extract_guid_from_line("aaaaaaaa-bbbb-cccc-dddd"), None);
         // 纯文本 / 空行
@@ -680,7 +765,11 @@ mod tests {
         assert_eq!(plans[0].0, "11111111-1111-1111-1111-111111111111");
         assert!(plans[0].2, "带 * 的行应识别为激活计划");
         // 回归：此前先剥 ')' 后剥 '*'，激活行名称会残留成「平衡)」
-        assert_eq!(plans[0].1, "平衡", "激活行名称应精确为计划名，实际 {:?}", plans[0].1);
+        assert_eq!(
+            plans[0].1, "平衡",
+            "激活行名称应精确为计划名，实际 {:?}",
+            plans[0].1
+        );
         assert_eq!(plans[1].0, "22222222-2222-2222-2222-222222222222");
         assert!(!plans[1].2, "无 * 的行不应识别为激活");
         assert_eq!(plans[1].1, "高性能");
@@ -696,28 +785,50 @@ mod tests {
     fn find_plan_guid_by_name_direct_paren_and_reverse() {
         let plans = vec![
             ("g1".to_string(), "平衡".to_string(), false),
-            ("g2".to_string(), "英特尔-KF系列提升平均帧计划(毒药制作".to_string(), false),
+            (
+                "g2".to_string(),
+                "英特尔-KF系列提升平均帧计划(毒药制作".to_string(),
+                false,
+            ),
             ("g3".to_string(), "超级性能(测试)".to_string(), false),
         ];
         // 直接包含
-        assert_eq!(find_plan_guid_by_name(&plans, "平衡").as_deref(), Some("g1"));
+        assert_eq!(
+            find_plan_guid_by_name(&plans, "平衡").as_deref(),
+            Some("g1")
+        );
         // 基础名（去括号前缀）匹配
         assert_eq!(
             find_plan_guid_by_name(&plans, "英特尔-KF系列提升平均帧计划").as_deref(),
             Some("g2")
         );
         // 反向包含：查询名包含去掉括号后的基础名
-        assert_eq!(find_plan_guid_by_name(&plans, "超级性能完整版").as_deref(), Some("g3"));
+        assert_eq!(
+            find_plan_guid_by_name(&plans, "超级性能完整版").as_deref(),
+            Some("g3")
+        );
         assert_eq!(find_plan_guid_by_name(&plans, "不存在的方案"), None);
         assert_eq!(find_plan_guid_by_name(&[], "平衡"), None);
     }
 
     #[test]
     fn get_builtin_plan_filename_mappings() {
-        assert_eq!(get_builtin_plan_filename("ggOSDesktopGaming"), "ggOS Desktop Gaming.pow");
-        assert_eq!(get_builtin_plan_filename("AMD电源计划"), "AMD_PowerPlan.pow");
-        assert_eq!(get_builtin_plan_filename("Intel大核心电源计划"), "Intel_BigCore_PowerPlan.pow");
-        assert_eq!(get_builtin_plan_filename("卓越性能"), "Ultimate_Performance.pow");
+        assert_eq!(
+            get_builtin_plan_filename("ggOSDesktopGaming"),
+            "ggOS Desktop Gaming.pow"
+        );
+        assert_eq!(
+            get_builtin_plan_filename("AMD电源计划"),
+            "AMD_PowerPlan.pow"
+        );
+        assert_eq!(
+            get_builtin_plan_filename("Intel大核心电源计划"),
+            "Intel_BigCore_PowerPlan.pow"
+        );
+        assert_eq!(
+            get_builtin_plan_filename("卓越性能"),
+            "Ultimate_Performance.pow"
+        );
         // 未显式映射的 id 回退为 "<id>.pow"
         assert_eq!(get_builtin_plan_filename("ACMEPCAMD"), "ACMEPCAMD.pow");
         assert_eq!(get_builtin_plan_filename("custom"), "custom.pow");
@@ -726,11 +837,16 @@ mod tests {
     #[test]
     fn get_builtin_plan_metadata_mappings() {
         assert_eq!(get_builtin_plan_metadata("PowerX-v2").0, "PowerX v2");
-        assert!(!get_builtin_plan_metadata("PowerX-v2").1.is_empty(), "内置方案应有描述");
+        assert!(
+            !get_builtin_plan_metadata("PowerX-v2").1.is_empty(),
+            "内置方案应有描述"
+        );
         assert_eq!(get_builtin_plan_metadata("卓越性能").0, "卓越性能");
         assert!(get_builtin_plan_metadata("卓越性能").1.contains("卓越"));
         // 未知 id：名称回退为 id 本身，描述为空
-        assert_eq!(get_builtin_plan_metadata("unknown_id"), ("unknown_id".to_string(), String::new()));
+        assert_eq!(
+            get_builtin_plan_metadata("unknown_id"),
+            ("unknown_id".to_string(), String::new())
+        );
     }
 }
-

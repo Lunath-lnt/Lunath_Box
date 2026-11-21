@@ -31,18 +31,40 @@ pub struct GeneratedScript {
     pub warnings: Vec<String>,
 }
 
-fn mk(key: &str, label: &str, placeholder: &str, kind: &str, required: bool, def: &str) -> ScriptParam {
-    ScriptParam { key: key.into(), label: label.into(), placeholder: placeholder.into(), required, kind: kind.into(), default_value: def.into() }
+fn mk(
+    key: &str,
+    label: &str,
+    placeholder: &str,
+    kind: &str,
+    required: bool,
+    def: &str,
+) -> ScriptParam {
+    ScriptParam {
+        key: key.into(),
+        label: label.into(),
+        placeholder: placeholder.into(),
+        required,
+        kind: kind.into(),
+        default_value: def.into(),
+    }
 }
 
 /// 数字参数：只接受 0-9，超范围夹紧
-fn num(params: &HashMap<String, String>, key: &str, def: i64, min: i64, max: i64) -> Result<i64, String> {
+fn num(
+    params: &HashMap<String, String>,
+    key: &str,
+    def: i64,
+    min: i64,
+    max: i64,
+) -> Result<i64, String> {
     match params.get(key) {
         None => Ok(def),
         Some(raw) if raw.trim().is_empty() => Ok(def),
         Some(raw) => {
             let t = raw.trim();
-            if !t.chars().all(|c| c.is_ascii_digit()) { return Err(format!("{key} 只能是数字")); }
+            if !t.chars().all(|c| c.is_ascii_digit()) {
+                return Err(format!("{key} 只能是数字"));
+            }
             let v: i64 = t.parse().map_err(|_| format!("{key} 解析失败"))?;
             Ok(v.clamp(min, max))
         }
@@ -53,8 +75,13 @@ fn num(params: &HashMap<String, String>, key: &str, def: i64, min: i64, max: i64
 fn ident(params: &HashMap<String, String>, key: &str) -> Result<String, String> {
     let raw = params.get(key).cloned().unwrap_or_default();
     let t = raw.trim().to_string();
-    if t.is_empty() { return Err(format!("{key} 不能为空")); }
-    if !t.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-')) {
+    if t.is_empty() {
+        return Err(format!("{key} 不能为空"));
+    }
+    if !t
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+    {
         return Err(format!("{key} 只能包含字母、数字、点、下划线与连字符"));
     }
     Ok(t)
@@ -64,14 +91,17 @@ fn ident(params: &HashMap<String, String>, key: &str) -> Result<String, String> 
 fn path(params: &HashMap<String, String>, key: &str) -> Result<String, String> {
     let raw = params.get(key).cloned().unwrap_or_default();
     let t = raw.trim().to_string();
-    if t.is_empty() { return Err(format!("{key} 不能为空")); }
+    if t.is_empty() {
+        return Err(format!("{key} 不能为空"));
+    }
     if t.contains(['"', '`', '$', ';', '|', '&', '\n', '\r', '<', '>']) {
         return Err(format!("{key} 含有不该出现的字符"));
     }
     Ok(t.replace('\'', "''"))
 }
 
-const HEADER: &str = "# 由 Lunath Box 脚本生成器生成\n# 执行前请逐行确认，确认无误再以管理员身份运行 PowerShell\n\n";
+const HEADER: &str =
+    "# 由 Lunath Box 脚本生成器生成\n# 执行前请逐行确认，确认无误再以管理员身份运行 PowerShell\n\n";
 
 #[tauri::command]
 pub fn script_gen_templates() -> Vec<ScriptTemplate> {
@@ -81,21 +111,33 @@ pub fn script_gen_templates() -> Vec<ScriptTemplate> {
             title: "清理临时文件（按天数）".into(),
             desc: "先列出将删除的文件，确认后再删除用户临时目录里超过指定天数的文件。".into(),
             params: vec![mk("days", "保留天数", "7", "number", true, "7")],
-            warnings: vec!["删除不可恢复，脚本先列清单再删，建议先把删除那行留成注释跑一遍".into(), "正在被占用的文件会跳过，这是正常的".into()],
+            warnings: vec![
+                "删除不可恢复，脚本先列清单再删，建议先把删除那行留成注释跑一遍".into(),
+                "正在被占用的文件会跳过，这是正常的".into(),
+            ],
         },
         ScriptTemplate {
             id: "backup_folder".into(),
             title: "备份一个目录".into(),
             desc: "用 robocopy 把一个目录复制到目标目录，带日志，失败项单独列出。".into(),
-            params: vec![mk("src", "源目录", "D:\\要备份的目录", "path", true, ""), mk("dst", "目标目录", "E:\\备份\\目标目录", "path", true, "")],
-            warnings: vec!["这是追加式复制，不会删除目标目录里的旧文件；要镜像模式请自己把 /E 改成 /MIR".into()],
+            params: vec![
+                mk("src", "源目录", "D:\\要备份的目录", "path", true, ""),
+                mk("dst", "目标目录", "E:\\备份\\目标目录", "path", true, ""),
+            ],
+            warnings: vec![
+                "这是追加式复制，不会删除目标目录里的旧文件；要镜像模式请自己把 /E 改成 /MIR"
+                    .into(),
+            ],
         },
         ScriptTemplate {
             id: "stop_process".into(),
             title: "结束指定进程".into(),
             desc: "按进程名列出匹配的进程并结束。".into(),
             params: vec![mk("name", "进程名", "game", "text", true, "")],
-            warnings: vec!["未保存的数据会丢失".into(), "系统关键进程不要用这个脚本处理".into()],
+            warnings: vec![
+                "未保存的数据会丢失".into(),
+                "系统关键进程不要用这个脚本处理".into(),
+            ],
         },
         ScriptTemplate {
             id: "shutdown_timer".into(),
@@ -122,9 +164,16 @@ pub fn script_gen_templates() -> Vec<ScriptTemplate> {
 }
 
 #[tauri::command]
-pub fn script_gen_make(id: String, params: HashMap<String, String>) -> Result<GeneratedScript, String> {
+pub fn script_gen_make(
+    id: String,
+    params: HashMap<String, String>,
+) -> Result<GeneratedScript, String> {
     let templates = script_gen_templates();
-    let tpl = templates.iter().find(|t| t.id == id).ok_or_else(|| format!("未知模板：{id}"))?.clone();
+    let tpl = templates
+        .iter()
+        .find(|t| t.id == id)
+        .ok_or_else(|| format!("未知模板：{id}"))?
+        .clone();
     let body: String = match id.as_str() {
         "clean_temp" => {
             let days = num(&params, "days", 7, 1, 3650)?;
@@ -148,7 +197,10 @@ pub fn script_gen_make(id: String, params: HashMap<String, String>) -> Result<Ge
             v.push(format!("$src = '{src}'"));
             v.push(format!("$dst = '{dst}'"));
             v.push("$log = Join-Path $env:TEMP (\"robocopy-\" + (Get-Date -Format yyyyMMdd-HHmmss) + \".log\")".into());
-            v.push("if (-not (Test-Path -LiteralPath $src)) { Write-Host '源目录不存在'; exit 1 }".into());
+            v.push(
+                "if (-not (Test-Path -LiteralPath $src)) { Write-Host '源目录不存在'; exit 1 }"
+                    .into(),
+            );
             v.push("robocopy $src $dst /E /R:2 /W:2 /NP /TEE /LOG:$log".into());
             v.push("Write-Host (\"robocopy 退出码 $LASTEXITCODE，日志：$log\")".into());
             v.push("Write-Host '退出码小于 8 表示成功，8 以上要去看日志里的失败项'".into());
@@ -173,7 +225,12 @@ pub fn script_gen_make(id: String, params: HashMap<String, String>) -> Result<Ge
             v.push("shutdown /s /t ($minutes * 60)".into());
             v.join("\n")
         }
-        "flush_dns" => ["ipconfig /flushdns".to_string(), "Clear-DnsClientCache -ErrorAction SilentlyContinue".to_string(), "Write-Host 'DNS 缓存已清空'".to_string()].join("\n"),
+        "flush_dns" => [
+            "ipconfig /flushdns".to_string(),
+            "Clear-DnsClientCache -ErrorAction SilentlyContinue".to_string(),
+            "Write-Host 'DNS 缓存已清空'".to_string(),
+        ]
+        .join("\n"),
         "export_sysinfo" => {
             let outdir = path(&params, "outdir")?;
             let mut v: Vec<String> = Vec::new();
@@ -188,14 +245,22 @@ pub fn script_gen_make(id: String, params: HashMap<String, String>) -> Result<Ge
         }
         other => return Err(format!("模板 {other} 还没有实现")),
     };
-    Ok(GeneratedScript { id: tpl.id.clone(), title: tpl.title.clone(), script: format!("{HEADER}{body}\n"), warnings: tpl.warnings.clone() })
+    Ok(GeneratedScript {
+        id: tpl.id.clone(),
+        title: tpl.title.clone(),
+        script: format!("{HEADER}{body}\n"),
+        warnings: tpl.warnings.clone(),
+    })
 }
 
 /// 保存脚本到用户选定的路径。只允许脚本与文本后缀。
 #[tauri::command]
 pub fn script_gen_save(path: String, content: String) -> Result<String, String> {
     let p = std::path::PathBuf::from(path.trim());
-    let ext = p.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+    let ext = p
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
     if !matches!(ext.as_str(), "ps1" | "cmd" | "bat" | "txt") {
         return Err("只允许保存为 .ps1 / .cmd / .bat / .txt".into());
     }

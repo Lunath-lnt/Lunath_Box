@@ -2,8 +2,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
-use tokio::sync::oneshot;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow};
+use tokio::sync::oneshot;
 
 use super::cookie;
 use super::models::{Artist, LoginInfo, Lyrics, Playlist, Song};
@@ -216,7 +216,12 @@ impl QishuiAuthRuntime {
     }
 
     /// 对指定窗口执行一次 eval_with_callback，返回 JSON 序列化结果
-    async fn eval_oneshot(&self, win: &WebviewWindow, js: &str, timeout_secs: u64) -> Result<String, String> {
+    async fn eval_oneshot(
+        &self,
+        win: &WebviewWindow,
+        js: &str,
+        timeout_secs: u64,
+    ) -> Result<String, String> {
         let (tx, rx) = oneshot::channel::<String>();
         let tx = std::sync::Arc::new(std::sync::Mutex::new(Some(tx)));
         let js_owned = js.to_string();
@@ -235,7 +240,11 @@ impl QishuiAuthRuntime {
     }
 
     /// 执行一个 kick（同步返回 seq），然后轮询 __qishuiResults[seq] 直到就绪
-    async fn kick_and_poll(&self, kick_js: &str, timeout_secs: u64) -> Result<serde_json::Value, String> {
+    async fn kick_and_poll(
+        &self,
+        kick_js: &str,
+        timeout_secs: u64,
+    ) -> Result<serde_json::Value, String> {
         log::info!("[Qishui] kick: {}", clip(kick_js, 150));
         // 1. 执行 kick，同步拿到 seq（数字）
         let seq_raw = self.eval_sync(kick_js).await?;
@@ -309,7 +318,10 @@ pub async fn qishui_qr_get(app: AppHandle) -> Result<serde_json::Value, String> 
     let rt = runtime(&app);
     rt.init().await?;
     let val = rt
-        .kick_and_poll("window.__qishuiQrGetKick ? window.__qishuiQrGetKick() : (function(){return 0})()", 40)
+        .kick_and_poll(
+            "window.__qishuiQrGetKick ? window.__qishuiQrGetKick() : (function(){return 0})()",
+            40,
+        )
         .await?;
     let ok = val.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
     if !ok {
@@ -336,7 +348,11 @@ pub async fn qishui_qr_get(app: AppHandle) -> Result<serde_json::Value, String> 
     }
     // 保存当前 token 供 check 使用
     *rt.qr_token.lock().unwrap() = token.clone();
-    log::info!("[Qishui] QR created, token.len={} expire={}", token.len(), expire_time);
+    log::info!(
+        "[Qishui] QR created, token.len={} expire={}",
+        token.len(),
+        expire_time
+    );
     Ok(serde_json::json!({
         "token": token,
         "qrcode_url": scan_url,
@@ -393,7 +409,10 @@ pub async fn qishui_qr_check(app: AppHandle, token: String) -> Result<serde_json
     }
     let val = val?;
 
-    let confirmed = val.get("confirmed").and_then(|v| v.as_bool()).unwrap_or(false);
+    let confirmed = val
+        .get("confirmed")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
     let error_code = val.get("errorCode").and_then(|v| v.as_i64()).unwrap_or(0);
     let status = val
         .get("status")
@@ -412,7 +431,11 @@ pub async fn qishui_qr_check(app: AppHandle, token: String) -> Result<serde_json
             let _ = win.hide();
             match win.cookies() {
                 Ok(cookies) => {
-                    let cookie_str = build_cookie_from_webview(&cookies, QISHUI_COOKIE_PRIORITY, is_qishui_domain);
+                    let cookie_str = build_cookie_from_webview(
+                        &cookies,
+                        QISHUI_COOKIE_PRIORITY,
+                        is_qishui_domain,
+                    );
                     let has_login = qishui_cookie_has_login(&cookie_str);
                     log::info!(
                         "[Qishui] login confirmed, cookie len={} has_login={}",
@@ -444,7 +467,8 @@ pub async fn qishui_qr_check(app: AppHandle, token: String) -> Result<serde_json
                             };
                             if qishui_cookie_has_login(&merged) {
                                 let _ = cookie::save_cookie(&app, "qishui", &merged);
-                                crate::music_api::set_provider_cookie("qishui", merged.clone()).await;
+                                crate::music_api::set_provider_cookie("qishui", merged.clone())
+                                    .await;
                                 let info = qishui_fetch_profile(&merged)
                                     .await
                                     .unwrap_or_else(|| qishui_status_info(&merged));
@@ -629,9 +653,14 @@ async fn qishui_luna_get(
     let status = resp.status();
     let text = resp.text().await.map_err(|e| e.to_string())?;
     if !status.is_success() {
-        return Err(format!("汽水接口 HTTP {}: {}", status.as_u16(), clip(&text, 200)));
+        return Err(format!(
+            "汽水接口 HTTP {}: {}",
+            status.as_u16(),
+            clip(&text, 200)
+        ));
     }
-    serde_json::from_str(&text).map_err(|e| format!("汽水接口返回无效 JSON: {e} | {}", clip(&text, 200)))
+    serde_json::from_str(&text)
+        .map_err(|e| format!("汽水接口返回无效 JSON: {e} | {}", clip(&text, 200)))
 }
 
 fn json_str(v: &serde_json::Value, keys: &[&str]) -> String {
@@ -727,7 +756,10 @@ fn qishui_image_url(value: &serde_json::Value, suffix: &str) -> String {
     // 模板后缀要用图片自带的 template_prefix：歌单封面（tos-cn-i-b829550vbb/…）配
     // ~c5_300x300.jpg 会被 CDN 判 403，而 ~<template_prefix>-image.jpeg 全部 200
     // （歌曲封面的 tos-cn-v-* 两种都行，所以不会回退坏）。
-    let tpl = value.get("template_prefix").and_then(|v| v.as_str()).unwrap_or("");
+    let tpl = value
+        .get("template_prefix")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
     if !tpl.is_empty() {
         out.push('~');
         out.push_str(tpl);
@@ -754,8 +786,19 @@ fn qishui_pick_image(obj: &serde_json::Value, keys: &[&str], suffix: &str) -> St
 fn qishui_extract_media(json: &serde_json::Value) -> Vec<serde_json::Value> {
     let data = json.get("data").unwrap_or(json);
     for key in [
-        "media_resources", "media_list", "related_media", "medias", "media", "tracks",
-        "track_list", "songs", "items", "list", "result", "song_list", "recommend_media_list",
+        "media_resources",
+        "media_list",
+        "related_media",
+        "medias",
+        "media",
+        "tracks",
+        "track_list",
+        "songs",
+        "items",
+        "list",
+        "result",
+        "song_list",
+        "recommend_media_list",
     ] {
         if let Some(arr) = data.get(key).and_then(|v| v.as_array()) {
             if !arr.is_empty() {
@@ -780,7 +823,10 @@ fn qishui_extract_media(json: &serde_json::Value) -> Vec<serde_json::Value> {
 /// 把一条 luna 媒体项映射成统一 Song（对照 Mineradio mapQishuiMedia，取常用字段）
 fn qishui_map_media(raw: &serde_json::Value) -> Option<Song> {
     let entity = raw.get("entity").or_else(|| raw.get("data")).unwrap_or(raw);
-    let media = entity.get("media").or_else(|| raw.get("media")).unwrap_or(entity);
+    let media = entity
+        .get("media")
+        .or_else(|| raw.get("media"))
+        .unwrap_or(entity);
     let wrapper = entity
         .get("track_wrapper")
         .or_else(|| media.get("track_wrapper"))
@@ -839,7 +885,16 @@ fn qishui_map_media(raw: &serde_json::Value) -> Option<Song> {
         .or_else(|| media.get("artists").and_then(|v| v.as_array()));
     if let Some(links) = artist_links {
         for item in links {
-            let an = json_str(item, &["name", "display_name", "simple_display_name", "title", "artist_name"]);
+            let an = json_str(
+                item,
+                &[
+                    "name",
+                    "display_name",
+                    "simple_display_name",
+                    "title",
+                    "artist_name",
+                ],
+            );
             if an.is_empty() || artists.iter().any(|a| a.name == an) {
                 continue;
             }
@@ -857,7 +912,11 @@ fn qishui_map_media(raw: &serde_json::Value) -> Option<Song> {
     let artist = if artists.is_empty() {
         json_str(base, &["author"])
     } else {
-        artists.iter().map(|a| a.name.clone()).collect::<Vec<_>>().join(" / ")
+        artists
+            .iter()
+            .map(|a| a.name.clone())
+            .collect::<Vec<_>>()
+            .join(" / ")
     };
 
     let album_link = related
@@ -866,10 +925,22 @@ fn qishui_map_media(raw: &serde_json::Value) -> Option<Song> {
         .or_else(|| display.and_then(|d| d.get("album")))
         .or_else(|| track.get("album"))
         .or_else(|| media.get("album"));
-    let album = album_link.map(|a| json_str(a, &["name", "title"])).unwrap_or_default();
+    let album = album_link
+        .map(|a| json_str(a, &["name", "title"]))
+        .unwrap_or_default();
 
     let mut cover = String::new();
-    for s in [display, Some(base), album_link, Some(track), Some(media), Some(raw)].into_iter().flatten() {
+    for s in [
+        display,
+        Some(base),
+        album_link,
+        Some(track),
+        Some(media),
+        Some(raw),
+    ]
+    .into_iter()
+    .flatten()
+    {
         cover = qishui_pick_image(s, &["cover_url", "url_cover", "cover"], "~c5_375x375.jpg");
         if !cover.is_empty() {
             break;
@@ -951,7 +1022,16 @@ pub async fn qishui_fetch_profile(cookie: &str) -> Option<LoginInfo> {
     if nickname.is_empty() {
         nickname = json_str(&me, &["public_name"]);
     }
-    let avatar = qishui_pick_image(&me, &["larger_avatar_url", "medium_avatar_url", "avatar_url", "avatar"], "");
+    let avatar = qishui_pick_image(
+        &me,
+        &[
+            "larger_avatar_url",
+            "medium_avatar_url",
+            "avatar_url",
+            "avatar",
+        ],
+        "",
+    );
 
     // VIP 字段在不同账号/版本下形态不一：可能是 bool、数字、字符串，也可能挂在
     // vip_info / vip / vip_status 子对象里，这里统一做容错判断。
@@ -967,7 +1047,13 @@ pub async fn qishui_fetch_profile(cookie: &str) -> Option<LoginInfo> {
     let mut is_svip = false;
     let mut vip_level = String::new();
     for container in containers {
-        for key in ["is_svip", "is_super_vip", "is_luxury_vip", "svip", "is_svip_valid"] {
+        for key in [
+            "is_svip",
+            "is_super_vip",
+            "is_luxury_vip",
+            "svip",
+            "is_svip_valid",
+        ] {
             if json_truthy(container.get(key)) {
                 is_svip = true;
             }
@@ -1060,9 +1146,21 @@ fn qishui_map_playlist_node(node: &serde_json::Value) -> Option<Playlist> {
     if name.is_empty() {
         name = "未命名歌单".to_string();
     }
-    let cover = qishui_pick_image(node, &["url_cover", "cover_url", "cover"], "~c5_300x300.jpg");
-    let mut track_count =
-        json_u64(node, &["count_tracks", "count_media", "song_count", "count", "total"]) as u32;
+    let cover = qishui_pick_image(
+        node,
+        &["url_cover", "cover_url", "cover"],
+        "~c5_300x300.jpg",
+    );
+    let mut track_count = json_u64(
+        node,
+        &[
+            "count_tracks",
+            "count_media",
+            "song_count",
+            "count",
+            "total",
+        ],
+    ) as u32;
     if track_count == 0 {
         track_count = node
             .get("stats")
@@ -1127,7 +1225,8 @@ pub async fn qishui_user_playlists(app: AppHandle) -> Result<Vec<Playlist>, Stri
                 if name.is_empty() {
                     name = "未命名歌单".to_string();
                 }
-                let cover = qishui_pick_image(pl, &["url_cover", "cover_url", "cover"], "~c5_300x300.jpg");
+                let cover =
+                    qishui_pick_image(pl, &["url_cover", "cover_url", "cover"], "~c5_300x300.jpg");
                 let mut track_count = json_u64(pl, &["count_tracks"]) as u32;
                 if track_count == 0 {
                     track_count = pl
@@ -1162,10 +1261,8 @@ pub async fn qishui_user_playlists(app: AppHandle) -> Result<Vec<Playlist>, Stri
             Ok(json) => {
                 let body = json.get("data").unwrap_or(&json);
                 let cards = qishui_collection_cards(body);
-                let collected: Vec<Playlist> = cards
-                    .iter()
-                    .filter_map(qishui_map_playlist_node)
-                    .collect();
+                let collected: Vec<Playlist> =
+                    cards.iter().filter_map(qishui_map_playlist_node).collect();
                 log::info!("[Qishui] collection: {} 歌单", collected.len());
                 for pl in collected {
                     if seen_ids.insert(pl.id.clone()) {
@@ -1191,7 +1288,11 @@ pub async fn qishui_user_playlists(app: AppHandle) -> Result<Vec<Playlist>, Stri
         if let Ok(detail) = qishui_luna_get(
             &cookie,
             "/luna/pc/playlist/detail",
-            &[("playlist_id", pid), ("cursor", String::new()), ("count", "1".to_string())],
+            &[
+                ("playlist_id", pid),
+                ("cursor", String::new()),
+                ("count", "1".to_string()),
+            ],
         )
         .await
         {
@@ -1236,7 +1337,11 @@ pub async fn qishui_playlist_tracks(
     if name.is_empty() {
         name = "汽水歌单".to_string();
     }
-    let cover = qishui_pick_image(data, &["url_cover", "cover_url", "cover"], "~c5_300x300.jpg");
+    let cover = qishui_pick_image(
+        data,
+        &["url_cover", "cover_url", "cover"],
+        "~c5_300x300.jpg",
+    );
     let meta = Playlist {
         provider: "qishui".into(),
         id,
@@ -1257,7 +1362,9 @@ async fn qishui_signed_post(
     path: &str,
     body: serde_json::Value,
 ) -> Result<serde_json::Value, String> {
-    let (bdms, node) = qishui_find_signer(app).await.ok_or_else(qishui_deps_missing_err)?;
+    let (bdms, node) = qishui_find_signer(app)
+        .await
+        .ok_or_else(qishui_deps_missing_err)?;
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis())
@@ -1307,7 +1414,8 @@ async fn qishui_signed_post(
         "body": body.to_string(),
     });
     let script_path = std::env::temp_dir().join("qishui-signer.cjs");
-    let payload_path = std::env::temp_dir().join(format!("qishui-sign-payload-{}.json", std::process::id()));
+    let payload_path =
+        std::env::temp_dir().join(format!("qishui-sign-payload-{}.json", std::process::id()));
     std::fs::write(&script_path, QISHUI_SIGNER_JS).map_err(|e| e.to_string())?;
     std::fs::write(&payload_path, payload.to_string()).map_err(|e| e.to_string())?;
 
@@ -1336,7 +1444,10 @@ async fn qishui_signed_post(
     if status != 200 {
         return Err(format!(
             "汽水接口 HTTP {status}: {}",
-            clip(parsed.get("body").and_then(|v| v.as_str()).unwrap_or(""), 160)
+            clip(
+                parsed.get("body").and_then(|v| v.as_str()).unwrap_or(""),
+                160
+            )
         ));
     }
     let body_text = parsed.get("body").and_then(|v| v.as_str()).unwrap_or("");
@@ -1351,7 +1462,8 @@ pub async fn qishui_feed_modes(app: AppHandle) -> Result<Vec<serde_json::Value>,
     if !qishui_cookie_has_login(&cookie) {
         return Err("汽水音乐未登录".into());
     }
-    let json = qishui_signed_post(&app, &cookie, "/luna/pc/feed/mode", serde_json::json!({})).await?;
+    let json =
+        qishui_signed_post(&app, &cookie, "/luna/pc/feed/mode", serde_json::json!({})).await?;
     let mut out: Vec<serde_json::Value> = Vec::new();
     if let Some(blocks) = json.get("feed_mode_block").and_then(|v| v.as_array()) {
         for block in blocks {
@@ -1367,7 +1479,10 @@ pub async fn qishui_feed_modes(app: AppHandle) -> Result<Vec<serde_json::Value>,
                     if name.is_empty() {
                         continue;
                     }
-                    let scene_mode_id = entity.get("scene_mode_id").and_then(|v| v.as_i64()).unwrap_or(-1);
+                    let scene_mode_id = entity
+                        .get("scene_mode_id")
+                        .and_then(|v| v.as_i64())
+                        .unwrap_or(-1);
                     let sub = json_str(&entity, &["sub_queue_type"]);
                     let cover = qishui_pick_image(m, &["url_info"], "~c5_300x300.jpg");
                     out.push(serde_json::json!({
@@ -1452,7 +1567,11 @@ pub async fn qishui_search(
             let raw = qishui_extract_media(&json);
             let songs: Vec<Song> = raw.iter().filter_map(qishui_map_media).collect();
             if !songs.is_empty() {
-                log::info!("[Qishui] search(luna) '{}': {} songs", keywords, songs.len());
+                log::info!(
+                    "[Qishui] search(luna) '{}': {} songs",
+                    keywords,
+                    songs.len()
+                );
                 return Ok(songs);
             }
         }
@@ -1460,7 +1579,11 @@ pub async fn qishui_search(
 
     // 2) 公开目录搜索（无需登录，Mineradio 的主搜索路径）
     let songs = qishui_public_search(&keywords, limit).await?;
-    log::info!("[Qishui] search(public) '{}': {} songs", keywords, songs.len());
+    log::info!(
+        "[Qishui] search(public) '{}': {} songs",
+        keywords,
+        songs.len()
+    );
     Ok(songs)
 }
 
@@ -1569,7 +1692,10 @@ async fn qishui_public_search(keywords: &str, limit: u32) -> Result<Vec<Song>, S
             ("search_source", "qishui".to_string()),
         ])
         .header("Accept", "application/json,text/plain,*/*")
-        .header("User-Agent", "Mineradio/2.1.0 (Qishui public catalog bridge)")
+        .header(
+            "User-Agent",
+            "Mineradio/2.1.0 (Qishui public catalog bridge)",
+        )
         .timeout(Duration::from_secs(8))
         .send()
         .await
@@ -1607,10 +1733,16 @@ fn qishui_map_public_item(raw: &serde_json::Value) -> Option<Song> {
         .or_else(|| raw.get("artist"));
     let artist = author.map(|a| json_str(a, &["name"])).unwrap_or_default();
     let album_obj = raw.get("album_info").or_else(|| raw.get("album"));
-    let album = album_obj.map(|a| json_str(a, &["name"])).unwrap_or_default();
+    let album = album_obj
+        .map(|a| json_str(a, &["name"]))
+        .unwrap_or_default();
     let cover = json_str(raw, &["cover_url", "cover", "artwork"]);
     let duration_raw = json_u64(raw, &["duration", "duration_ms"]);
-    let duration = if duration_raw > 10_000 { duration_raw / 1000 } else { duration_raw };
+    let duration = if duration_raw > 10_000 {
+        duration_raw / 1000
+    } else {
+        duration_raw
+    };
     let vip = raw
         .get("qishui_label_info")
         .and_then(|l| l.get("only_vip_playable"))
@@ -1651,8 +1783,7 @@ const QISHUI_SIGNER_JS: &str = include_str!("../../resources/qishui-auth/qishui-
 // ============================================================
 
 /// 依赖包下载地址（zip 根目录含 node.exe / bdms.node / metasecml.dll），由维护者上传至 lunath.top 后端
-const QISHUI_DEPS_URL: &str =
-    "https://lunath.top:8445/downloads/qishui/node-v22.15.1-win-x64.zip";
+const QISHUI_DEPS_URL: &str = "https://lunath.top:8445/downloads/qishui/node-v22.15.1-win-x64.zip";
 /// 依赖包内允许提取的文件白名单（只按文件名提取，避免 zip 路径穿越）
 const QISHUI_DEPS_FILES: [&str; 3] = ["node.exe", "bdms.node", "metasecml.dll"];
 /// 依赖缺失的统一错误前缀，前端据此识别并弹出下载提示框
@@ -1678,7 +1809,11 @@ fn qishui_deps_missing_err() -> String {
     format!("{QISHUI_DEPS_MISSING}: 需下载 Node 包（node.exe + bdms.node + metasecml.dll）")
 }
 
-fn find_file_recursive(root: &std::path::Path, name: &str, depth: u32) -> Option<std::path::PathBuf> {
+fn find_file_recursive(
+    root: &std::path::Path,
+    name: &str,
+    depth: u32,
+) -> Option<std::path::PathBuf> {
     if depth == 0 || !root.is_dir() {
         return None;
     }
@@ -1731,7 +1866,10 @@ fn qishui_resource_paths(app: &AppHandle, name: &str) -> Vec<std::path::PathBuf>
 /// 确保汽水签名所需的 Node 运行时（resources 内置 → 本地缓存 → 系统 Node），不触发任何下载。
 /// 返回 (node.exe 路径, 来源标记)
 fn locate_qishui_node(app: &AppHandle) -> Option<(std::path::PathBuf, &'static str)> {
-    if let Some(p) = qishui_resource_paths(app, "node.exe").into_iter().find(|p| p.is_file()) {
+    if let Some(p) = qishui_resource_paths(app, "node.exe")
+        .into_iter()
+        .find(|p| p.is_file())
+    {
         return Some((qishui_clean_path(p), "resources"));
     }
     let cached = qishui_deps_cache_dir().join("node.exe");
@@ -1744,7 +1882,10 @@ fn locate_qishui_node(app: &AppHandle) -> Option<(std::path::PathBuf, &'static s
 /// 定位汽水签名模块 bdms.node（resources 内置 → 本地缓存 → 本机汽水客户端），不触发任何下载。
 /// 返回 (bdms.node 路径, 来源标记)
 fn locate_qishui_bdms(app: &AppHandle) -> Option<(std::path::PathBuf, &'static str)> {
-    if let Some(p) = qishui_resource_paths(app, "bdms.node").into_iter().find(|p| p.is_file()) {
+    if let Some(p) = qishui_resource_paths(app, "bdms.node")
+        .into_iter()
+        .find(|p| p.is_file())
+    {
         return Some((qishui_clean_path(p), "resources"));
     }
     let cached = qishui_deps_cache_dir().join("bdms.node");
@@ -1801,9 +1942,16 @@ async fn install_qishui_deps(app: &AppHandle) -> Result<(), String> {
     // （真正缺的往往只剩签名模块，而它随安装包 resources 走，不在这个包里）
     let cached_node = cache_dir.join("node.exe");
     if matches!(locate_qishui_node(app), Some((_, "cache")))
-        && std::fs::metadata(&cached_node).map(|m| m.len() > 1024 * 1024).unwrap_or(false)
+        && std::fs::metadata(&cached_node)
+            .map(|m| m.len() > 1024 * 1024)
+            .unwrap_or(false)
     {
-        log::info!("[Qishui] 缓存已有 node.exe（{} 字节），跳过重复下载", std::fs::metadata(&cached_node).map(|m| m.len()).unwrap_or(0));
+        log::info!(
+            "[Qishui] 缓存已有 node.exe（{} 字节），跳过重复下载",
+            std::fs::metadata(&cached_node)
+                .map(|m| m.len())
+                .unwrap_or(0)
+        );
         return Ok(());
     }
 
@@ -1827,9 +1975,11 @@ async fn install_qishui_deps(app: &AppHandle) -> Result<(), String> {
     let mut received: u64 = 0;
     let mut last_emit = std::time::Instant::now();
     {
-        let mut tmp_file = std::fs::File::create(&tmp_zip).map_err(|e| format!("写入临时包失败: {e}"))?;
+        let mut tmp_file =
+            std::fs::File::create(&tmp_zip).map_err(|e| format!("写入临时包失败: {e}"))?;
         while let Some(chunk) = resp.chunk().await.map_err(|e| format!("下载中断: {e}"))? {
-            std::io::Write::write_all(&mut tmp_file, &chunk).map_err(|e| format!("写入临时包失败: {e}"))?;
+            std::io::Write::write_all(&mut tmp_file, &chunk)
+                .map_err(|e| format!("写入临时包失败: {e}"))?;
             received += chunk.len() as u64;
             // 每个 chunk 都 emit 会刷出几千次事件（每次还要序列化 JSON 投给 webview），
             // 直接把下载循环拖成瓶颈；按 200ms 节流，进度条够用
@@ -1929,7 +2079,11 @@ fn find_sodamusic() -> Option<(std::path::PathBuf, std::path::PathBuf)> {
         std::path::PathBuf::from("C:\\Program Files (x86)\\Soda Music"),
     ];
     if let Ok(local) = std::env::var("LOCALAPPDATA") {
-        roots.push(std::path::Path::new(&local).join("Programs").join("SodaMusic"));
+        roots.push(
+            std::path::Path::new(&local)
+                .join("Programs")
+                .join("SodaMusic"),
+        );
         roots.push(std::path::Path::new(&local).join("SodaMusic"));
     }
     for root in roots {
@@ -1954,10 +2108,22 @@ fn find_node() -> Option<std::path::PathBuf> {
         std::path::PathBuf::from("C:\\Program Files (x86)\\nodejs\\node.exe"),
     ];
     if let Ok(local) = std::env::var("LOCALAPPDATA") {
-        cands.push(std::path::Path::new(&local).join("Programs").join("nodejs").join("node.exe"));
+        cands.push(
+            std::path::Path::new(&local)
+                .join("Programs")
+                .join("nodejs")
+                .join("node.exe"),
+        );
     }
     if let Ok(profile) = std::env::var("USERPROFILE") {
-        cands.push(std::path::Path::new(&profile).join("scoop").join("apps").join("nodejs").join("current").join("node.exe"));
+        cands.push(
+            std::path::Path::new(&profile)
+                .join("scoop")
+                .join("apps")
+                .join("nodejs")
+                .join("current")
+                .join("node.exe"),
+        );
     }
     for c in &cands {
         if c.is_file() {
@@ -2037,7 +2203,9 @@ async fn qishui_decrypt_track(
     track_id: &str,
     quality: &str,
 ) -> Result<(String, String, u64), String> {
-    let (bdms, node) = qishui_find_signer(app).await.ok_or_else(qishui_deps_missing_err)?;
+    let (bdms, node) = qishui_find_signer(app)
+        .await
+        .ok_or_else(qishui_deps_missing_err)?;
     let out_dir = crate::app_paths::sub("qishui-temp");
     let _ = std::fs::create_dir_all(&out_dir);
     let (url, headers, body) = qishui_track_v2_parts(cookie, track_id);
@@ -2056,7 +2224,10 @@ async fn qishui_decrypt_track(
         "outDir": out_dir.to_string_lossy(),
     });
     let script_path = std::env::temp_dir().join("qishui-decrypt.cjs");
-    let payload_path = std::env::temp_dir().join(format!("qishui-decrypt-payload-{}.json", std::process::id()));
+    let payload_path = std::env::temp_dir().join(format!(
+        "qishui-decrypt-payload-{}.json",
+        std::process::id()
+    ));
     std::fs::write(&script_path, QISHUI_DECRYPT_JS).map_err(|e| e.to_string())?;
     std::fs::write(&payload_path, payload.to_string()).map_err(|e| e.to_string())?;
 
@@ -2088,11 +2259,19 @@ async fn qishui_decrypt_track(
             .unwrap_or("解密失败")
             .to_string());
     }
-    let path = parsed.get("path").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let path = parsed
+        .get("path")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
     if path.is_empty() {
         return Err("解密未返回文件路径".into());
     }
-    let level = parsed.get("level").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let level = parsed
+        .get("level")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
     let duration = parsed.get("duration").and_then(|v| v.as_u64()).unwrap_or(0);
     Ok((path, level, duration))
 }
@@ -2182,7 +2361,11 @@ pub async fn qishui_song_url(
         })
     };
     let want = quality.unwrap_or_default().to_lowercase();
-    let chosen = if want.contains("lossless") || want.contains("hires") || want.contains("highest") || want.contains("jymaster") {
+    let chosen = if want.contains("lossless")
+        || want.contains("hires")
+        || want.contains("highest")
+        || want.contains("jymaster")
+    {
         pick("highest")
     } else if want.contains("higher") || want.contains("exhigh") {
         pick("higher")
@@ -2206,7 +2389,10 @@ pub async fn qishui_song_url(
 
     let url = json_str(chosen, &["main_url"]);
     let backup = json_str(chosen, &["backup_url"]);
-    let meta = chosen.get("video_meta").cloned().unwrap_or(serde_json::Value::Null);
+    let meta = chosen
+        .get("video_meta")
+        .cloned()
+        .unwrap_or(serde_json::Value::Null);
     let level = json_str(&meta, &["quality"]);
     let br = json_u64(&meta, &["bitrate"]);
 
@@ -2259,7 +2445,12 @@ pub async fn qishui_song_url(
 
 fn qishui_lrc_ts(ms: i64) -> String {
     let ms = ms.max(0);
-    format!("[{:02}:{:02}.{:02}]", ms / 60000, (ms % 60000) / 1000, (ms % 1000) / 10)
+    format!(
+        "[{:02}:{:02}.{:02}]",
+        ms / 60000,
+        (ms % 60000) / 1000,
+        (ms % 1000) / 10
+    )
 }
 
 /// KRC（字节逐字歌词）→ LRC + YRC。对照 Mineradio qishuiConvertLyric
@@ -2342,7 +2533,10 @@ pub async fn qishui_lyric(app: AppHandle, id: String) -> Result<Lyrics, String> 
     let json: serde_json::Value = serde_json::from_str(&text)
         .map_err(|e| format!("汽水歌词接口返回无效 JSON: {e} | {}", clip(&text, 200)))?;
 
-    let lyric_node = json.get("lyric").cloned().unwrap_or(serde_json::Value::Null);
+    let lyric_node = json
+        .get("lyric")
+        .cloned()
+        .unwrap_or(serde_json::Value::Null);
     let content = json_str(&lyric_node, &["content"]);
     let translation_raw = json_str(&lyric_node, &["translation", "tlyric", "translated_lyric"]);
     let (lyric, yrc) = qishui_krc_to_lrc(&content);
@@ -2350,7 +2544,11 @@ pub async fn qishui_lyric(app: AppHandle, id: String) -> Result<Lyrics, String> 
         None
     } else {
         let (t, _) = qishui_krc_to_lrc(&translation_raw);
-        if t.is_empty() { None } else { Some(t) }
+        if t.is_empty() {
+            None
+        } else {
+            Some(t)
+        }
     };
     log::info!("[Qishui] lyric id={} lyric.len={}", id, lyric.len());
     Ok(Lyrics {

@@ -3,7 +3,7 @@
  * 后端只读采集为主；写操作限于自己的数据目录与用户明确确认的处置动作。
  */
 import {
-  Badge, Box, Button, Checkbox, HStack, Heading, Input, Select, Spinner, Switch, Tab, TabList,
+  Badge, Box, Button, Checkbox, HStack, Heading, Input, Spinner, Switch, Tab, TabList,
   Spacer,
   TabPanel, TabPanels, Table, Tabs, Tbody, Td, Text, Th, Thead, Tr, VStack,
   useColorModeValue, useToast, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, ModalOverlay,
@@ -13,6 +13,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Bot, FileCheck2, ListChecks, Network, Send, ShieldAlert } from "lucide-react";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
+import { CustomSelect } from "@/components/special/custom-select";
 import { useNavigate } from "react-router-dom";
 import { useAdaptiveTextColor } from "@/hooks/use-adaptive-text-color";
 import { useNavPosition } from "@/components/ui/main-layout";
@@ -275,6 +276,10 @@ export default function OpsCenterPage() {
 
 
   const runRemote = async (cmd: string) => {
+    if (cmd === "ping") {
+      toast({ title: "本版未开放", description: "网络 ping 检测尚未开放，请使用内置网络延迟监测。", status: "warning", duration: 3500, isClosable: true });
+      return;
+    }
     setBusy(true);
     try {
       const r = await invoke<RemoteResult>("remote_cmd_run", { cmd: { cmd: cmd, arg: "", updateId: Date.now() } });
@@ -416,12 +421,17 @@ export default function OpsCenterPage() {
                   <VStack align="stretch" spacing={3}>
                     <Text color={subText} fontSize="sm">{t("opsCenter.backupHint")}</Text>
                     <HStack spacing={3}>
-                      <Select size="sm" maxW="min(9.375rem, 100%)" value={backupCfg?.mode || "auto"}
-                        onChange={(e) => saveBackupCfg({ mode: e.target.value })}>
-                        <option value="auto">{t("opsCenter.modeAuto")}</option>
-                        <option value="full">{t("opsCenter.modeFull")}</option>
-                        <option value="incremental">{t("opsCenter.modeIncremental")}</option>
-                      </Select>
+                      <CustomSelect
+                        width="min(9.375rem, 100%)"
+                        value={backupCfg?.mode || "auto"}
+                        onChange={(value) => saveBackupCfg({ mode: value })}
+                        options={[
+                          { value: "auto", label: t("opsCenter.modeAuto") },
+                          { value: "full", label: t("opsCenter.modeFull") },
+                          { value: "incremental", label: t("opsCenter.modeIncremental") },
+                        ]}
+                        aria-label={t("opsCenter.tabBackup")}
+                      />
                       <HStack><Text fontSize="sm">{t("opsCenter.maxTotal")}</Text>
                         <Input size="sm" w="5.625rem" value={backupCfg?.maxTotalMb ?? 2048}
                           onChange={(e) => setBackupCfg(backupCfg ? { ...backupCfg, maxTotalMb: Number(e.target.value) || 0 } : null)}
@@ -571,10 +581,16 @@ export default function OpsCenterPage() {
                     <HStack spacing={3}>
                       <HStack><Text fontSize="sm">{t("opsCenter.aiEnabled")}</Text>
                         <Switch isChecked={!!pushCfg?.enabled} onChange={(e) => savePushCfg({ enabled: e.target.checked })} /></HStack>
-                      <Select size="sm" maxW="min(9.375rem, 100%)" value={pushCfg?.kind || "telegram"} onChange={(e) => savePushCfg({ kind: e.target.value })}>
-                        <option value="telegram">Telegram</option>
-                        <option value="webhook">Webhook</option>
-                      </Select>
+                      <CustomSelect
+                        width="min(9.375rem, 100%)"
+                        value={pushCfg?.kind || "telegram"}
+                        onChange={(value) => savePushCfg({ kind: value })}
+                        options={[
+                          { value: "telegram", label: "Telegram" },
+                          { value: "webhook", label: "Webhook" },
+                        ]}
+                        aria-label="远程推送渠道"
+                      />
                       <Input size="sm" w="min(12.5rem, 100%)" placeholder="chat id" value={pushCfg?.chatId || ""}
                         onChange={(e) => setPushCfg(pushCfg ? { ...pushCfg, chatId: e.target.value } : null)} onBlur={() => savePushCfg({})} />
                       <Input size="sm" w="min(16.25rem, 100%)" placeholder="webhook https 地址" value={pushCfg?.webhookUrl || ""}
@@ -617,7 +633,7 @@ export default function OpsCenterPage() {
                     )}
                     <HStack spacing={2} flexWrap="wrap">
                       {remote !== null && remote.allowed.map((a: string) => (
-                        <Button key={a} size="sm" variant="outline" onClick={() => runRemote(a)} isDisabled={busy || !remote?.enabled}>
+                        <Button key={a} size="sm" variant="outline" onClick={() => runRemote(a)} isDisabled={busy || !remote?.enabled || a === "ping"} title={a === "ping" ? "本版未开放" : undefined}>
                           {a}
                         </Button>
                       ))}

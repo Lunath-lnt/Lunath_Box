@@ -244,11 +244,9 @@ pub fn scan(
                                     return None;
                                 }
                                 if name == "winsxs" {
-                                    let parent = entry
-                                        .parent_path
-                                        .to_string_lossy()
-                                        .to_lowercase();
-                                    if parent.ends_with("\\windows") || parent.ends_with("/windows") {
+                                    let parent = entry.parent_path.to_string_lossy().to_lowercase();
+                                    if parent.ends_with("\\windows") || parent.ends_with("/windows")
+                                    {
                                         return None;
                                     }
                                 }

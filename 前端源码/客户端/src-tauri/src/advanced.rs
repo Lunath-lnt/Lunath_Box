@@ -80,7 +80,8 @@ fn clear_dir_contents(path: &Path) -> Result<u64, String> {
     if !path.exists() {
         return Ok(0);
     }
-    let read_dir = fs::read_dir(path).map_err(|e| format!("无法读取目录 {}: {}", path.display(), e))?;
+    let read_dir =
+        fs::read_dir(path).map_err(|e| format!("无法读取目录 {}: {}", path.display(), e))?;
     let mut freed: u64 = 0;
     for entry in read_dir.flatten() {
         let p = entry.path();
@@ -136,21 +137,29 @@ pub async fn clear_cache(app: tauri::AppHandle) -> Result<u64, String> {
     // 删掉 music-cookies.json 等于把用户登出（表现为"登录态不保存"），
     // 删掉 music_profiles.json 还会断掉冷启动断网时的「已登录（离线）」兜底。
     let protected_files: Vec<std::path::PathBuf> = {
-        let mut files = vec![root.join("music_profiles.json"), root.join("music-cookies.json")];
+        let mut files = vec![
+            root.join("music_profiles.json"),
+            root.join("music-cookies.json"),
+        ];
         // Cookie store 实际落在 Roaming 的 app_data_dir；这里一并登记，避免以后改动路径后失守
         if let Ok(app_data) = app.path().app_data_dir() {
             files.push(app_data.join("music-cookies.json"));
         }
         files
     };
-    let read_dir = fs::read_dir(&root).map_err(|e| format!("无法读取缓存目录 {}: {}", root.display(), e))?;
+    let read_dir =
+        fs::read_dir(&root).map_err(|e| format!("无法读取缓存目录 {}: {}", root.display(), e))?;
     let mut freed: u64 = 0;
     for entry in read_dir.flatten() {
         let p = entry.path();
         if is_webview_dir(&p) {
             continue; // 跳过 WebView2 数据，不纳入应用缓存
         }
-        if covers_dir.as_deref().map(|c| p.starts_with(c)).unwrap_or(false) {
+        if covers_dir
+            .as_deref()
+            .map(|c| p.starts_with(c))
+            .unwrap_or(false)
+        {
             continue; // 跳过受保护的封面缓存
         }
         if protected_files.contains(&p) {
@@ -253,7 +262,10 @@ pub fn restart_app(app: tauri::AppHandle) -> Result<(), String> {
         .spawn()
         .map_err(|e| format!("启动清理重启脚本失败: {}", e))?;
 
-    log::info!("清除数据后重启：等待进程 {} 退出后清理 Local 数据目录", old_pid);
+    log::info!(
+        "清除数据后重启：等待进程 {} 退出后清理 Local 数据目录",
+        old_pid
+    );
     app.exit(0);
     Ok(())
 }

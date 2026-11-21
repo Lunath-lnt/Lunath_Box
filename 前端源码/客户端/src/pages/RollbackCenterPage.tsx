@@ -83,6 +83,7 @@ interface Item {
   id: string;
   icon: typeof Cpu;
   applied: boolean;
+  known?: boolean;
   detail: string;
   run: () => Promise<unknown>;
 }
@@ -114,7 +115,7 @@ export default function RollbackCenterPage() {
   const fillMinH = navPosition === "top" ? "calc(100vh - 152px)" : "calc(100vh - 88px)";
 
   const [st, setSt] = useState<States>({});
-  const [admin, setAdmin] = useState(true);
+  const [admin, setAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -128,9 +129,9 @@ export default function RollbackCenterPage() {
       invoke<GameModeStatus>("game_mode_get_status").catch(() => undefined),
       invoke<DriveItem[]>("scan_drives").catch(() => undefined),
       invoke<WUState>("check_windows_update_state").catch(() => undefined),
-      invoke<boolean>("is_app_admin").catch(() => true),
+      invoke<boolean>("is_app_admin").catch(() => false),
     ]);
-    setAdmin(isAdmin !== false);
+    setAdmin(isAdmin === true);
     setSt({ net, limit, gpu, isolation, game, drives, wu });
     setLoading(false);
   }, []);
@@ -141,6 +142,14 @@ export default function RollbackCenterPage() {
 
   const items = useMemo<Item[]>(() => {
     const list: Item[] = [];
+    const pushUnknown = (id: string, icon: Item["icon"]) => list.push({
+      id,
+      icon,
+      applied: false,
+      known: false,
+      detail: t("rollbackCenter.unknownState"),
+      run: async () => false,
+    });
     const net = st.net;
     if (net) {
       list.push({
@@ -180,6 +189,19 @@ export default function RollbackCenterPage() {
         run: () => invoke("restore_dns_servers"),
       });
     }
+    if (!st.net) {
+      pushUnknown("tcp", Network);
+      pushUnknown("chimney", Network);
+      pushUnknown("nagle", Network);
+      pushUnknown("adapter", Power);
+      pushUnknown("dns", Globe);
+    }
+    if (!st.limit) pushUnknown("memlimit", MemoryStick);
+    if (st.isolation === undefined) pushUnknown("isolation", Cpu);
+    if (!st.game) pushUnknown("gamemode", Gauge);
+    if (!st.gpu) pushUnknown("gpu", MonitorSmartphone);
+    if (!st.drives) pushUnknown("drives", HardDrive);
+    if (!st.wu) pushUnknown("wupdate", ShieldCheck);
     if (st.limit) {
       const mb = st.limit.current_limit_mb;
       list.push({
@@ -247,7 +269,7 @@ export default function RollbackCenterPage() {
     return list;
   }, [st, t]);
 
-  const applied = items.filter((i) => i.applied);
+  const applied = items.filter((i) => i.applied && i.known !== false);
 
   const runOne = useCallback(
     async (item: Item) => {
@@ -358,8 +380,8 @@ export default function RollbackCenterPage() {
                   <Text fontSize="sm" fontWeight="semibold" color={mainTextColor} noOfLines={1} flex={1}>
                     {t(`rollbackCenter.items.${item.id}`)}
                   </Text>
-                  <Badge size="sm" colorScheme={item.applied ? "orange" : "gray"} variant="subtle">
-                    {item.applied ? t("rollbackCenter.applied") : t("rollbackCenter.notApplied")}
+                  <Badge size="sm" colorScheme={item.known === false ? "gray" : item.applied ? "orange" : "gray"} variant="subtle">
+                    {item.known === false ? t("rollbackCenter.unknownState") : item.applied ? t("rollbackCenter.applied") : t("rollbackCenter.notApplied")}
                   </Badge>
                 </HStack>
                 <Text fontSize="xs" color={subColor} noOfLines={2} title={item.detail}>
@@ -370,7 +392,7 @@ export default function RollbackCenterPage() {
                   variant={item.applied ? "outline" : "ghost"}
                   colorScheme={item.applied ? "red" : "gray"}
                   leftIcon={<Undo2 size={12} />}
-                  isDisabled={!item.applied || busy !== null || !admin}
+                  isDisabled={!item.applied || item.known === false || busy !== null || !admin}
                   isLoading={busy === item.id}
                   onClick={() => runOne(item)}
                 >

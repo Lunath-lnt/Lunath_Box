@@ -75,7 +75,11 @@ fn json_str(body: &str, key: &str) -> Option<String> {
     let value = &trimmed[1..];
     let end = value.find('"')?;
     let out = value[..end].trim().to_string();
-    if out.is_empty() { None } else { Some(out) }
+    if out.is_empty() {
+        None
+    } else {
+        Some(out)
+    }
 }
 
 /// 归一化 ASN：ip-api 给 "AS4134 Chinanet"，ipinfo 给 "AS4134"，统一成 AS 号
@@ -99,20 +103,62 @@ fn classify_line(asn: Option<&str>, org: Option<&str>) -> (String, String) {
 
     // 常见 IDC / 云厂商关键词
     const DC_KEYS: &[&str] = &[
-        "cloud", "datacenter", "data center", "hosting", "server", "idc",
-        "amazon", "aws", "google", "microsoft", "azure", "alibaba", "aliyun",
-        "tencent", "huawei", "oracle", "digitalocean", "linode", "vultr",
-        "ovh", "hetzner", "contabo", "choopa", "m247", "leaseweb",
+        "cloud",
+        "datacenter",
+        "data center",
+        "hosting",
+        "server",
+        "idc",
+        "amazon",
+        "aws",
+        "google",
+        "microsoft",
+        "azure",
+        "alibaba",
+        "aliyun",
+        "tencent",
+        "huawei",
+        "oracle",
+        "digitalocean",
+        "linode",
+        "vultr",
+        "ovh",
+        "hetzner",
+        "contabo",
+        "choopa",
+        "m247",
+        "leaseweb",
     ];
     // 移动网络关键词
     const MOBILE_KEYS: &[&str] = &[
-        "mobile", "cellular", "wireless", "cmcc", "chinamobile", "unicom",
-        "telecom", "4g", "5g", "lte", "tethering", "hotspot",
+        "mobile",
+        "cellular",
+        "wireless",
+        "cmcc",
+        "chinamobile",
+        "unicom",
+        "telecom",
+        "4g",
+        "5g",
+        "lte",
+        "tethering",
+        "hotspot",
     ];
     // 家宽/固定宽带关键词
     const HOME_KEYS: &[&str] = &[
-        "broadband", "chinanet", "telecom", "unicom", "cmcc", "cable",
-        "fibre", "fiber", "dsl", "adsl", "pppoe", "residential", "homenet",
+        "broadband",
+        "chinanet",
+        "telecom",
+        "unicom",
+        "cmcc",
+        "cable",
+        "fibre",
+        "fiber",
+        "dsl",
+        "adsl",
+        "pppoe",
+        "residential",
+        "homenet",
     ];
 
     let hits = |keys: &[&str]| keys.iter().any(|k| org.contains(k));
@@ -138,7 +184,10 @@ fn classify_line(asn: Option<&str>, org: Option<&str>) -> (String, String) {
         || asn.starts_with("AS9808")
         || asn.starts_with("AS17676")
     {
-        return ("home".to_string(), "家庭宽带（固网，按 ASN 推断）".to_string());
+        return (
+            "home".to_string(),
+            "家庭宽带（固网，按 ASN 推断）".to_string(),
+        );
     }
     ("unknown".to_string(), "未能识别".to_string())
 }
@@ -369,7 +418,11 @@ pub async fn probe_dns_batch(entries: Vec<String>) -> Vec<DnsProbeReport> {
                 Err(_) => {
                     return DnsProbeReport {
                         ip,
-                        name: if name.is_empty() { "无效地址".to_string() } else { name },
+                        name: if name.is_empty() {
+                            "无效地址".to_string()
+                        } else {
+                            name
+                        },
                         error: Some("不是有效的 IP 地址".to_string()),
                         total_rounds: PROBE_ROUNDS,
                         ..Default::default()
@@ -513,7 +566,11 @@ fn isp_from_org(org: &str) -> Option<&'static str> {
     if o.contains("unicom") || o.contains("chinaunicom") {
         return Some("联通");
     }
-    if o.contains("mobile") || o.contains("chinamobile") || o.contains("cmcc") || o.contains("tietong") {
+    if o.contains("mobile")
+        || o.contains("chinamobile")
+        || o.contains("cmcc")
+        || o.contains("tietong")
+    {
         return Some("移动");
     }
     None
@@ -673,12 +730,7 @@ mod tests {
     #[tokio::test]
     async fn batch_probe_dedupes_and_truncates() {
         // 同一个 IP 贴两遍只测一次
-        let out = probe_dns_batch(vec![
-            "127.0.0.1".into(),
-            "127.0.0.1".into(),
-            "".into(),
-        ])
-        .await;
+        let out = probe_dns_batch(vec!["127.0.0.1".into(), "127.0.0.1".into(), "".into()]).await;
         let probed = out.iter().filter(|r| !r.ip.is_empty()).count();
         assert_eq!(probed, 1);
 
@@ -692,4 +744,3 @@ mod tests {
         assert!(out.iter().any(|r| r.name.contains("一次最多测")));
     }
 }
-

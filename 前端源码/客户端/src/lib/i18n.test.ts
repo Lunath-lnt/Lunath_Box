@@ -54,13 +54,15 @@ vi.mock("@tauri-apps/api/core", () => ({
 let mem: Map<string, string>;
 
 /** 重新加载 i18n 模块（模块在求值时就会启动 initI18n），等 init 被调用后再断言 */
-async function load(opts: { systemLocale?: string; stored?: string } = {}) {
+async function load(opts: { systemLocale?: string; stored?: string; pendingInvoke?: boolean } = {}) {
   vi.resetModules();
   h.state.initCalls.length = 0;
   h.state.onEvents.length = 0;
   h.state.onHandlers = {};
   h.state.invoke.mockReset();
-  if (opts.systemLocale !== undefined) {
+  if (opts.pendingInvoke) {
+    h.state.invoke.mockImplementation(() => new Promise(() => {}));
+  } else if (opts.systemLocale !== undefined) {
     h.state.invoke.mockResolvedValue(opts.systemLocale);
   } else {
     h.state.invoke.mockRejectedValue(new Error("no tauri"));
@@ -74,7 +76,7 @@ async function load(opts: { systemLocale?: string; stored?: string } = {}) {
     },
   });
   const mod = await import("./i18n");
-  await vi.waitFor(() => expect(h.state.initCalls.length).toBe(1));
+  await vi.waitFor(() => expect(h.state.initCalls.length).toBe(1), { timeout: 3000 });
   return mod;
 }
 
@@ -124,6 +126,12 @@ describe("系统语言 → 应用语言映射", () => {
     expect(h.state.initCalls[0].lng).toBe("ja");
     expect(h.state.invoke).not.toHaveBeenCalled();
     expect(mem.get(STORAGE_KEY)).toBe("ja");
+  });
+
+  it("系统语言 IPC 永不返回时，仍在有限时间内用中文放行启动", async () => {
+    await load({ pendingInvoke: true });
+    expect(h.state.initCalls[0].lng).toBe("zh");
+    expect(h.state.invoke).toHaveBeenCalledWith("get_system_locale");
   });
 });
 

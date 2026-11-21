@@ -27,10 +27,7 @@ pub struct ScreenSnapshot {
 #[tauri::command]
 pub async fn capture_screen(window: tauri::Window) -> Result<ScreenSnapshot, String> {
     let scale = window.scale_factor().unwrap_or(1.0);
-    let hwnd = window
-        .hwnd()
-        .map_err(|e| format!("取窗口句柄失败: {e}"))?
-        .0 as usize;
+    let hwnd = window.hwnd().map_err(|e| format!("取窗口句柄失败: {e}"))?.0 as usize;
 
     // 截屏前先藏起本窗口，否则取色器截到的是自己。
     // 延时放在 Rust 侧：窗口隐藏后 WebView2 的 JS 定时器会被降频/冻结，前端等不准。
@@ -72,13 +69,22 @@ fn capture_blocking(hwnd: usize, scale_factor: f64) -> Result<ScreenSnapshot, St
         }
         let target = monitors
             .iter()
-            .find(|(rc, _)| center.x >= rc.left && center.x < rc.right && center.y >= rc.top && center.y < rc.bottom)
+            .find(|(rc, _)| {
+                center.x >= rc.left
+                    && center.x < rc.right
+                    && center.y >= rc.top
+                    && center.y < rc.bottom
+            })
             .cloned()
             .unwrap_or_else(|| {
                 // 窗口在虚拟屏幕外（拔线/改分辨率）时，退回中心最近的一块
                 let nearest = monitors
                     .iter()
-                    .min_by(|a, b| distance(&a.0, &center).partial_cmp(&distance(&b.0, &center)).unwrap())
+                    .min_by(|a, b| {
+                        distance(&a.0, &center)
+                            .partial_cmp(&distance(&b.0, &center))
+                            .unwrap()
+                    })
                     .expect("monitors not empty");
                 *nearest
             });
@@ -181,10 +187,7 @@ pub(crate) fn grab_rect_rgba(
             }
             Ok((rgba, width as u32, height as u32))
         } else {
-            Err(format!(
-                "屏幕拷贝失败（Windows 错误码 {}）",
-                last_error()
-            ))
+            Err(format!("屏幕拷贝失败（Windows 错误码 {}）", last_error()))
         };
 
         DeleteObject(hbmp);
@@ -229,7 +232,10 @@ pub(crate) fn cursor_monitor_rect() -> Result<windows_sys::Win32::Foundation::RE
 }
 
 #[cfg(windows)]
-fn distance(rc: &windows_sys::Win32::Foundation::RECT, p: &windows_sys::Win32::Foundation::POINT) -> f64 {
+fn distance(
+    rc: &windows_sys::Win32::Foundation::RECT,
+    p: &windows_sys::Win32::Foundation::POINT,
+) -> f64 {
     let cx = (rc.left + rc.right) as f64 / 2.0;
     let cy = (rc.top + rc.bottom) as f64 / 2.0;
     ((p.x as f64 - cx).powi(2) + (p.y as f64 - cy).powi(2)).sqrt()
@@ -250,7 +256,10 @@ fn list_monitors() -> Vec<(windows_sys::Win32::Foundation::RECT, bool)> {
         let mut info: MONITORINFOEXW = std::mem::zeroed();
         info.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
         if GetMonitorInfoW(hmonitor, &mut info as *mut _ as *mut _) != 0 {
-            out.push((info.monitorInfo.rcMonitor, info.monitorInfo.dwFlags & 1 != 0));
+            out.push((
+                info.monitorInfo.rcMonitor,
+                info.monitorInfo.dwFlags & 1 != 0,
+            ));
         }
         1
     }
@@ -271,7 +280,8 @@ fn list_monitors() -> Vec<(windows_sys::Win32::Foundation::RECT, bool)> {
 #[cfg(windows)]
 fn encode_png(rgba: Vec<u8>, width: u32, height: u32) -> Result<String, String> {
     use base64::Engine as _;
-    let img = image::RgbaImage::from_raw(width, height, rgba).ok_or("像素数据长度异常".to_string())?;
+    let img =
+        image::RgbaImage::from_raw(width, height, rgba).ok_or("像素数据长度异常".to_string())?;
     let mut out = std::io::Cursor::new(Vec::new());
     image::DynamicImage::ImageRgba8(img)
         .write_to(&mut out, image::ImageFormat::Png)

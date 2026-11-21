@@ -23,19 +23,37 @@ fn run_ps_json(script: &str, tag: &str) -> Result<String, String> {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos();
-    let tmp = std::env::temp_dir().join(format!("lunathbox_{}_{}_{}.json", tag, std::process::id(), stamp));
+    let tmp = std::env::temp_dir().join(format!(
+        "lunathbox_{}_{}_{}.json",
+        tag,
+        std::process::id(),
+        stamp
+    ));
     let tmp_str = tmp.to_string_lossy().to_string();
 
     let mut cmd = Command::new("powershell");
-    cmd.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script])
-        .env("LB_OUT", &tmp_str)
-        .current_dir("C:\\")
-        .creation_flags(CREATE_NO_WINDOW);
+    cmd.args([
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        script,
+    ])
+    .env("LB_OUT", &tmp_str)
+    .current_dir("C:\\")
+    .creation_flags(CREATE_NO_WINDOW);
 
-    let output = cmd.output().map_err(|e| format!("启动 PowerShell 失败: {}", e))?;
+    let output = cmd
+        .output()
+        .map_err(|e| format!("启动 PowerShell 失败: {}", e))?;
     if !tmp.exists() && !output.status.success() {
         let err = String::from_utf8_lossy(&output.stderr);
-        return Err(format!("PowerShell 退出码 {:?}：{}", output.status.code(), err.trim()));
+        return Err(format!(
+            "PowerShell 退出码 {:?}：{}",
+            output.status.code(),
+            err.trim()
+        ));
     }
     let start = std::time::Instant::now();
     loop {
@@ -55,7 +73,14 @@ fn run_ps_json(script: &str, tag: &str) -> Result<String, String> {
 }
 
 fn parse_json<T: serde::de::DeserializeOwned>(text: &str, tag: &str) -> Result<T, String> {
-    serde_json::from_str::<T>(text).map_err(|e| format!("{} 解析失败: {} | head={}", tag, e, text.chars().take(120).collect::<String>()))
+    serde_json::from_str::<T>(text).map_err(|e| {
+        format!(
+            "{} 解析失败: {} | head={}",
+            tag,
+            e,
+            text.chars().take(120).collect::<String>()
+        )
+    })
 }
 
 fn hklm() -> RegKey {
@@ -188,25 +213,40 @@ pub fn syscheck_boot() -> Result<BootReport, String> {
             if !row.is_object() {
                 continue;
             }
-            let map: HashMap<String, serde_json::Value> = serde_json::from_value(row.clone()).unwrap_or_default();
+            let map: HashMap<String, serde_json::Value> =
+                serde_json::from_value(row.clone()).unwrap_or_default();
             runs.push(BootRun {
-                at: map.get("at").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+                at: map
+                    .get("at")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string(),
                 total_ms: pick_u64(&map, &["total_ms"]),
                 loader_ms: pick_u64(&map, &["loader_ms"]),
                 services_ms: pick_u64(&map, &["services_ms"]),
                 usershell_ms: pick_u64(&map, &["usershell_ms"]),
                 app_init_ms: pick_u64(&map, &["app_init_ms"]),
-                slowest: map.get("slowest").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+                slowest: map
+                    .get("slowest")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string(),
             });
         }
     }
     runs.retain(|r| r.total_ms > 0);
     if runs.is_empty() {
         return Ok(BootReport {
-            verdict: verdict("info", "读不到开机耗时记录", "系统的启动诊断日志被关闭或不写这些事件，本项无法给出结论；不影响其他体检。", false),
+            verdict: verdict(
+                "info",
+                "读不到开机耗时记录",
+                "系统的启动诊断日志被关闭或不写这些事件，本项无法给出结论；不影响其他体检。",
+                false,
+            ),
             runs: Vec::new(),
             avg_ms: 0,
-            note: "来源：Microsoft-Windows-Diagnostics-Performance/Operational 事件 100".to_string(),
+            note: "来源：Microsoft-Windows-Diagnostics-Performance/Operational 事件 100"
+                .to_string(),
         });
     }
     let last = &runs[0];
@@ -231,7 +271,12 @@ pub fn syscheck_boot() -> Result<BootReport, String> {
         advice.push_str(&format!("最慢的一段是 {}。", last.slowest));
     }
     Ok(BootReport {
-        verdict: verdict(level, &format!("开机耗时 {}", secs(last.total_ms)), &advice, false),
+        verdict: verdict(
+            level,
+            &format!("开机耗时 {}", secs(last.total_ms)),
+            &advice,
+            false,
+        ),
         runs,
         avg_ms: avg,
         note: "来源：系统自己的启动诊断日志（事件 100），只读不改任何东西。".to_string(),
@@ -268,11 +313,21 @@ pub fn syscheck_memory() -> Result<MemoryCheck, String> {
         let rated = get("Speed");
         let configured = {
             let c = get("ConfiguredClockSpeed");
-            if c > 0 { c } else { rated }
+            if c > 0 {
+                c
+            } else {
+                rated
+            }
         };
         sticks.push(MemStick {
-            slot: row.get("DeviceLocator").and_then(wmi_query::v_str).unwrap_or_else(|| "未知插槽".to_string()),
-            maker: row.get("Manufacturer").and_then(wmi_query::v_str).unwrap_or_default(),
+            slot: row
+                .get("DeviceLocator")
+                .and_then(wmi_query::v_str)
+                .unwrap_or_else(|| "未知插槽".to_string()),
+            maker: row
+                .get("Manufacturer")
+                .and_then(wmi_query::v_str)
+                .unwrap_or_default(),
             capacity_gb: get("Capacity") / 1024 / 1024 / 1024,
             rated_mts: rated,
             running_mts: configured,
@@ -300,7 +355,10 @@ pub fn syscheck_memory() -> Result<MemoryCheck, String> {
         "bad"
     };
     let advice = if level == "ok" {
-        format!("内存按标称频率 {} MT/s 在跑，超频档（XMP / EXPO / DOCP）已经生效。", rated_max)
+        format!(
+            "内存按标称频率 {} MT/s 在跑，超频档（XMP / EXPO / DOCP）已经生效。",
+            rated_max
+        )
     } else if rated_max == 0 {
         "系统没报出标称频率，无法判断超频档状态。".to_string()
     } else {
@@ -312,7 +370,12 @@ pub fn syscheck_memory() -> Result<MemoryCheck, String> {
         )
     };
     Ok(MemoryCheck {
-        verdict: verdict(level, &format!("内存实际 {} MT/s · 标称 {} MT/s", run_min, rated_max), &advice, false),
+        verdict: verdict(
+            level,
+            &format!("内存实际 {} MT/s · 标称 {} MT/s", run_min, rated_max),
+            &advice,
+            false,
+        ),
         sticks,
         running_mts: run_min,
         rated_mts: rated_max,
@@ -366,7 +429,8 @@ pub fn syscheck_gpu_link() -> Result<GpuLinkReport, String> {
     let mut cards: Vec<PciLink> = Vec::new();
     if let Some(arr) = v.as_array() {
         for row in arr {
-            let map: HashMap<String, String> = serde_json::from_value(row.clone()).unwrap_or_default();
+            let map: HashMap<String, String> =
+                serde_json::from_value(row.clone()).unwrap_or_default();
             let g = map.get("name").cloned().unwrap_or_default();
             if g.is_empty() {
                 continue;
@@ -383,14 +447,26 @@ pub fn syscheck_gpu_link() -> Result<GpuLinkReport, String> {
     }
     if cards.is_empty() {
         return Ok(GpuLinkReport {
-            verdict: verdict("info", "读不到显卡的 PCIe 链路信息", "系统未提供该属性或权限不足；不影响其他体检。", false),
+            verdict: verdict(
+                "info",
+                "读不到显卡的 PCIe 链路信息",
+                "系统未提供该属性或权限不足；不影响其他体检。",
+                false,
+            ),
             cards: Vec::new(),
             note: "来源：即插即用设备属性里的 PCIe 链路协商结果".to_string(),
         });
     }
     // 链路协商值形如 "8.0 GT/s" 与 "x16"，只要当前低于最大就是降速
-    let parse_gen = |s: &str| -> f64 { s.split_whitespace().next().unwrap_or("0").parse::<f64>().unwrap_or(0.0) };
-    let parse_width = |s: &str| -> u32 { s.trim().trim_start_matches('x').parse::<u32>().unwrap_or(0) };
+    let parse_gen = |s: &str| -> f64 {
+        s.split_whitespace()
+            .next()
+            .unwrap_or("0")
+            .parse::<f64>()
+            .unwrap_or(0.0)
+    };
+    let parse_width =
+        |s: &str| -> u32 { s.trim().trim_start_matches('x').parse::<u32>().unwrap_or(0) };
     let degraded: Vec<&PciLink> = cards
         .iter()
         .filter(|c| {
@@ -405,9 +481,19 @@ pub fn syscheck_gpu_link() -> Result<GpuLinkReport, String> {
             "显卡的 PCIe 链路跑在协商到的最高档位，插槽、金手指与bios 设置都没问题。".to_string(),
         )
     } else {
-        let mut names = degraded.iter().map(|c| c.name.clone()).collect::<Vec<_>>().join("、");
+        let mut names = degraded
+            .iter()
+            .map(|c| c.name.clone())
+            .collect::<Vec<_>>()
+            .join("、");
         if names.len() > 60 {
-            names.truncate(names.char_indices().nth(56).map(|(i, _)| i).unwrap_or(names.len()));
+            names.truncate(
+                names
+                    .char_indices()
+                    .nth(56)
+                    .map(|(i, _)| i)
+                    .unwrap_or(names.len()),
+            );
         }
         (
             "bad",
@@ -422,7 +508,12 @@ pub fn syscheck_gpu_link() -> Result<GpuLinkReport, String> {
         )
     };
     Ok(GpuLinkReport {
-        verdict: verdict(level, &format!("{} 张显示卡的链路已检查", cards.len()), &advice, false),
+        verdict: verdict(
+            level,
+            &format!("{} 张显示卡的链路已检查", cards.len()),
+            &advice,
+            false,
+        ),
         cards,
         note: "只读设备属性，不改任何设置。".to_string(),
     })
@@ -455,8 +546,23 @@ pub fn syscheck_hags() -> Result<HagsState, String> {
     };
     Ok(HagsState {
         verdict: verdict(
-            if state == "unknown" { "info" } else if state == "on" { "ok" } else { "warn" },
-            &format!("硬件加速 GPU 调度：{}", if state == "on" { "已开启" } else if state == "off" { "未开启" } else { "不适用" }),
+            if state == "unknown" {
+                "info"
+            } else if state == "on" {
+                "ok"
+            } else {
+                "warn"
+            },
+            &format!(
+                "硬件加速 GPU 调度：{}",
+                if state == "on" {
+                    "已开启"
+                } else if state == "off" {
+                    "未开启"
+                } else {
+                    "不适用"
+                }
+            ),
             &advice,
             state != "unknown",
         ),
@@ -476,8 +582,9 @@ pub fn syscheck_set_hags(enable: bool) -> Result<String, String> {
     Ok(if enable {
         "已设为开启，重启后生效。"
     } else {
-        "已设为关闭，重启后生效。" }
-        .to_string())
+        "已设为关闭，重启后生效。"
+    }
+    .to_string())
 }
 
 // ---------- 5 MPO（多平面覆盖）开关 ----------
@@ -503,7 +610,14 @@ pub fn syscheck_mpo() -> Result<MpoState, String> {
     Ok(MpoState {
         verdict: verdict(
             if off { "warn" } else { "info" },
-            &format!("多平面覆盖 MPO：{}", if off { "已关闭" } else { "系统默认开启" }),
+            &format!(
+                "多平面覆盖 MPO：{}",
+                if off {
+                    "已关闭"
+                } else {
+                    "系统默认开启"
+                }
+            ),
             &advice,
             true,
         ),
@@ -553,7 +667,8 @@ pub struct UsbReport {
 #[tauri::command]
 pub fn syscheck_usb() -> Result<UsbReport, String> {
     let disabled = read_dword(&hklm(), USB_SVC_PATH, "DisableSelectiveSuspend") == Some(1);
-    let rows = wmi_query::wmi_query("SELECT Name FROM Win32_PnPEntity WHERE PNPClass='USB'").unwrap_or_default();
+    let rows = wmi_query::wmi_query("SELECT Name FROM Win32_PnPEntity WHERE PNPClass='USB'")
+        .unwrap_or_default();
     let mut devices: Vec<String> = rows
         .iter()
         .filter_map(|r| r.get("Name").and_then(wmi_query::v_str))
@@ -570,7 +685,16 @@ pub fn syscheck_usb() -> Result<UsbReport, String> {
         )
     };
     Ok(UsbReport {
-        verdict: verdict(if disabled { "ok" } else { "info" }, if disabled { "选择性挂起已禁止" } else { "选择性挂起生效中" }, &advice, true),
+        verdict: verdict(
+            if disabled { "ok" } else { "info" },
+            if disabled {
+                "选择性挂起已禁止"
+            } else {
+                "选择性挂起生效中"
+            },
+            &advice,
+            true,
+        ),
         suspended_disabled: disabled,
         device_count: devices.len(),
         devices: shown,
@@ -579,14 +703,25 @@ pub fn syscheck_usb() -> Result<UsbReport, String> {
 
 #[tauri::command]
 pub fn syscheck_set_usb(disable: bool) -> Result<String, String> {
-    write_dword(&hklm(), USB_SVC_PATH, "DisableSelectiveSuspend", if disable { 1 } else { 0 })?;
+    write_dword(
+        &hklm(),
+        USB_SVC_PATH,
+        "DisableSelectiveSuspend",
+        if disable { 1 } else { 0 },
+    )?;
     // 集线器电源策略跟随同一步调，两处一起改才不会看着改了没效果
-    let _ = write_dword(&hklm(), USB_HUB_PATH, "SelectiveSuspendEnabled", if disable { 0 } else { 1 });
+    let _ = write_dword(
+        &hklm(),
+        USB_HUB_PATH,
+        "SelectiveSuspendEnabled",
+        if disable { 0 } else { 1 },
+    );
     Ok(if disable {
         "已禁止 USB 选择性挂起，拔掉再插一次设备即可生效，不必重启。"
     } else {
-        "已恢复 USB 选择性挂起的默认行为。" }
-        .to_string())
+        "已恢复 USB 选择性挂起的默认行为。"
+    }
+    .to_string())
 }
 
 // ---------- 7 电池磨损与供电 ----------
@@ -608,7 +743,9 @@ pub struct BatteryReport {
 
 #[tauri::command]
 pub fn syscheck_battery() -> Result<BatteryReport, String> {
-    let laptop = !wmi_query::wmi_query("SELECT Name FROM Win32_Battery").unwrap_or_default().is_empty();
+    let laptop = !wmi_query::wmi_query("SELECT Name FROM Win32_Battery")
+        .unwrap_or_default()
+        .is_empty();
     let mut out = BatteryReport {
         verdict: verdict("info", "没有检测到电池", "这是台式机，本项不适用。", false),
         laptop,
@@ -625,25 +762,36 @@ pub fn syscheck_battery() -> Result<BatteryReport, String> {
     if !laptop {
         return Ok(out);
     }
-    let stat = wmi_query::wmi_query_ns("root\\wmi", "SELECT * FROM BatteryStatus").unwrap_or_default();
+    let stat =
+        wmi_query::wmi_query_ns("root\\wmi", "SELECT * FROM BatteryStatus").unwrap_or_default();
     let rows0 = stat.first();
     out.present = rows0.is_some();
     if let Some(r) = rows0 {
-        out.charge_pct = r.get("ChargePercent").and_then(wmi_query::v_u32).unwrap_or(0);
-        out.ac_connected = r.get("PowerOnline").map(|v| wmi_query::v_u32(v).unwrap_or(0) != 0).unwrap_or(false);
+        out.charge_pct = r
+            .get("ChargePercent")
+            .and_then(wmi_query::v_u32)
+            .unwrap_or(0);
+        out.ac_connected = r
+            .get("PowerOnline")
+            .map(|v| wmi_query::v_u32(v).unwrap_or(0) != 0)
+            .unwrap_or(false);
         out.voltage = r.get("Voltage").and_then(wmi_query::v_u32).unwrap_or(0) as f64;
         out.name = r.get("Name").and_then(wmi_query::v_str).unwrap_or_default();
     }
-    let design = wmi_query::wmi_query_ns("root\\wmi", "SELECT DesignCapacity FROM BatteryStaticData")
-        .unwrap_or_default()
-        .first()
-        .and_then(|r| r.get("DesignCapacity").and_then(wmi_query::v_u32))
-        .unwrap_or(0);
-    let full = wmi_query::wmi_query_ns("root\\wmi", "SELECT FullChargedCapacity FROM BatteryFullChargedCapacity")
-        .unwrap_or_default()
-        .first()
-        .and_then(|r| r.get("FullChargedCapacity").and_then(wmi_query::v_u32))
-        .unwrap_or(0);
+    let design =
+        wmi_query::wmi_query_ns("root\\wmi", "SELECT DesignCapacity FROM BatteryStaticData")
+            .unwrap_or_default()
+            .first()
+            .and_then(|r| r.get("DesignCapacity").and_then(wmi_query::v_u32))
+            .unwrap_or(0);
+    let full = wmi_query::wmi_query_ns(
+        "root\\wmi",
+        "SELECT FullChargedCapacity FROM BatteryFullChargedCapacity",
+    )
+    .unwrap_or_default()
+    .first()
+    .and_then(|r| r.get("FullChargedCapacity").and_then(wmi_query::v_u32))
+    .unwrap_or(0);
     if design == 0 {
         let _ = write_dword(&hkcu(), r"Software\LunathBox", "battery_probe", 0);
     }
@@ -651,7 +799,9 @@ pub fn syscheck_battery() -> Result<BatteryReport, String> {
         // mWh 由 mAh × 11.1V 估算，只做趋势判断，不当真值用
         out.design_wh = design as f64 * 11.1 / 1000.0;
         out.full_wh = full as f64 * 11.1 / 1000.0;
-        out.wear_pct = (100.0 - (full as f64 / design as f64) * 100.0).round().max(0.0) as u32;
+        out.wear_pct = (100.0 - (full as f64 / design as f64) * 100.0)
+            .round()
+            .max(0.0) as u32;
     }
     if full > 0 {
         let level = if out.wear_pct >= 35 {
@@ -672,15 +822,26 @@ pub fn syscheck_battery() -> Result<BatteryReport, String> {
         } else if out.wear_pct >= 20 {
             "属于正常老化区间，可以进 BIOS 或厂商控制中心开启充电上限（80% 左右）延缓继续衰减。"
         } else {
-            "电池状态良好。长期插电玩的话建议开充电上限，别让它天天满电。" });
+            "电池状态良好。长期插电玩的话建议开充电上限，别让它天天满电。"
+        });
         if out.ac_connected {
             advice.push_str("当前接电源。");
         } else {
             advice.push_str("当前用电池，性能档可能被系统压低。");
         }
-        out.verdict = verdict(level, &format!("电池损耗 {}%", out.wear_pct), &advice, false);
+        out.verdict = verdict(
+            level,
+            &format!("电池损耗 {}%", out.wear_pct),
+            &advice,
+            false,
+        );
     } else {
-        out.verdict = verdict("info", "读不到充满容量", "这块电池的 WMI 接口没给出满充容量（部分机型不开放），无法计算损耗。", false);
+        out.verdict = verdict(
+            "info",
+            "读不到充满容量",
+            "这块电池的 WMI 接口没给出满充容量（部分机型不开放），无法计算损耗。",
+            false,
+        );
     }
     Ok(out)
 }
@@ -712,10 +873,18 @@ pub struct DnsPreset {
 pub const DNS_PRESETS: &[(&str, &str, &[&str])] = &[
     ("auto", "自动（恢复给运营商）", &[]),
     ("ali", "阿里 223.5.5.5", &["223.5.5.5", "223.6.6.6"]),
-    ("dnspod", "腾讯 119.29.29.29", &["119.29.29.29", "182.254.116.116"]),
+    (
+        "dnspod",
+        "腾讯 119.29.29.29",
+        &["119.29.29.29", "182.254.116.116"],
+    ),
     ("google", "Google 8.8.8.8", &["8.8.8.8", "8.8.4.4"]),
     ("cloudflare", "Cloudflare 1.1.1.1", &["1.1.1.1", "1.0.0.1"]),
-    ("114", "114 防劫持备份", &["114.114.114.114", "114.114.115.115"]),
+    (
+        "114",
+        "114 防劫持备份",
+        &["114.114.114.114", "114.114.115.115"],
+    ),
 ];
 
 const DNS_PS: &str = r#"
@@ -738,7 +907,8 @@ pub fn syscheck_dns() -> Result<DnsReport, String> {
     let mut rows: Vec<DnsRow> = Vec::new();
     if let Some(arr) = v.as_array() {
         for item in arr {
-            let map: HashMap<String, serde_json::Value> = serde_json::from_value(item.clone()).unwrap_or_default();
+            let map: HashMap<String, serde_json::Value> =
+                serde_json::from_value(item.clone()).unwrap_or_default();
             let servers = map
                 .get("servers")
                 .and_then(|x| x.as_str())
@@ -748,8 +918,16 @@ pub fn syscheck_dns() -> Result<DnsReport, String> {
                 .filter(|s| !s.is_empty())
                 .collect();
             rows.push(DnsRow {
-                alias: map.get("alias").and_then(|x| x.as_str()).unwrap_or("").to_string(),
-                status: map.get("status").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+                alias: map
+                    .get("alias")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string(),
+                status: map
+                    .get("status")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string(),
                 servers,
             });
         }
@@ -764,7 +942,12 @@ pub fn syscheck_dns() -> Result<DnsReport, String> {
         .collect();
     if rows.is_empty() {
         return Ok(DnsReport {
-            verdict: verdict("info", "没读到活动网卡的 DNS", "可能没有连接的网络适配器，或权限不足。", false),
+            verdict: verdict(
+                "info",
+                "没读到活动网卡的 DNS",
+                "可能没有连接的网络适配器，或权限不足。",
+                false,
+            ),
             rows,
             presets,
             note: "只读当前生效的 DNS 设置。".to_string(),
@@ -819,7 +1002,11 @@ pub fn syscheck_set_dns(iface: String, servers: Vec<String>) -> Result<String, S
     Ok(if servers.is_empty() {
         "已恢复自动获取 DNS。".to_string()
     } else {
-        format!("已把 {} 的 DNS 设为 {}，并清掉了解析缓存。", iface, servers.join("、"))
+        format!(
+            "已把 {} 的 DNS 设为 {}，并清掉了解析缓存。",
+            iface,
+            servers.join("、")
+        )
     })
 }
 
@@ -827,7 +1014,11 @@ pub fn syscheck_set_dns(iface: String, servers: Vec<String>) -> Result<String, S
 pub fn syscheck_flush_dns() -> Result<String, String> {
     let script = "try { Clear-DnsClientCache -ErrorAction Stop; 'ok' | Set-Content -LiteralPath $env:LB_OUT -Encoding UTF8 } catch { 'fail' | Set-Content -LiteralPath $env:LB_OUT -Encoding UTF8 }";
     let out = run_ps_json(script, "flush")?;
-    Ok(if out.contains("fail") { "清缓存失败（权限不足）".to_string() } else { "DNS 解析缓存已清空。".to_string() })
+    Ok(if out.contains("fail") {
+        "清缓存失败（权限不足）".to_string()
+    } else {
+        "DNS 解析缓存已清空。".to_string()
+    })
 }
 
 // ---------- 9 网卡高级属性（巨型帧 / 节能以太网 / 中断调制） ----------
@@ -888,16 +1079,32 @@ pub fn syscheck_nic() -> Result<NicReport, String> {
     let keys: Vec<&str> = NIC_KEYS.iter().map(|(k, _)| *k).collect();
     let script = NIC_PS.replace("$env:LB_KEYS.Split('|')", "(@($env:LB_KEYS)) -split '\\|'");
     let text = {
-        let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
-        let tmp = std::env::temp_dir().join(format!("lunathbox_nic_{}_{}.json", std::process::id(), stamp));
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let tmp = std::env::temp_dir().join(format!(
+            "lunathbox_nic_{}_{}.json",
+            std::process::id(),
+            stamp
+        ));
         let tmp_str = tmp.to_string_lossy().to_string();
         let mut cmd = Command::new("powershell");
-        cmd.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &script])
-            .env("LB_OUT", &tmp_str)
-            .env("LB_KEYS", keys.join("|"))
-            .current_dir("C:\\")
-            .creation_flags(CREATE_NO_WINDOW);
-        let output = cmd.output().map_err(|e| format!("启动 PowerShell 失败: {}", e))?;
+        cmd.args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            &script,
+        ])
+        .env("LB_OUT", &tmp_str)
+        .env("LB_KEYS", keys.join("|"))
+        .current_dir("C:\\")
+        .creation_flags(CREATE_NO_WINDOW);
+        let output = cmd
+            .output()
+            .map_err(|e| format!("启动 PowerShell 失败: {}", e))?;
         let _ = output;
         let start = std::time::Instant::now();
         loop {
@@ -918,7 +1125,8 @@ pub fn syscheck_nic() -> Result<NicReport, String> {
     let mut settings: Vec<NicSetting> = Vec::new();
     if let Some(arr) = v.as_array() {
         for item in arr {
-            let map: HashMap<String, serde_json::Value> = serde_json::from_value(item.clone()).unwrap_or_default();
+            let map: HashMap<String, serde_json::Value> =
+                serde_json::from_value(item.clone()).unwrap_or_default();
             let label = |k: &str| -> String {
                 NIC_KEYS
                     .iter()
@@ -926,11 +1134,27 @@ pub fn syscheck_nic() -> Result<NicReport, String> {
                     .map(|(_, l)| l.to_string())
                     .unwrap_or_default()
             };
-            let key = map.get("key").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            let key = map
+                .get("key")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string();
             settings.push(NicSetting {
-                alias: map.get("alias").and_then(|x| x.as_str()).unwrap_or("").to_string(),
-                display_name: map.get("display_name").and_then(|x| x.as_str()).unwrap_or("").to_string(),
-                current: map.get("current").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+                alias: map
+                    .get("alias")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string(),
+                display_name: map
+                    .get("display_name")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string(),
+                current: map
+                    .get("current")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string(),
                 valid: map
                     .get("valid")
                     .and_then(|x| x.as_str())
@@ -946,7 +1170,12 @@ pub fn syscheck_nic() -> Result<NicReport, String> {
     }
     if settings.is_empty() {
         return Ok(NicReport {
-            verdict: verdict("info", "网卡没暴露这些可调项", "部分网卡驱动（尤其笔记本）不提供高级属性，只能在设备管理器里看。", false),
+            verdict: verdict(
+                "info",
+                "网卡没暴露这些可调项",
+                "部分网卡驱动（尤其笔记本）不提供高级属性，只能在设备管理器里看。",
+                false,
+            ),
             settings,
             note: "只读取当前活动网卡。".to_string(),
         });
@@ -965,14 +1194,23 @@ pub fn syscheck_nic() -> Result<NicReport, String> {
         )
     };
     Ok(NicReport {
-        verdict: verdict(if eee_on.is_empty() { "ok" } else { "warn" }, &format!("{} 个可调网卡属性", settings.len()), &advice, true),
+        verdict: verdict(
+            if eee_on.is_empty() { "ok" } else { "warn" },
+            &format!("{} 个可调网卡属性", settings.len()),
+            &advice,
+            true,
+        ),
         settings,
         note: "改动只作用于选定网卡，值可以随时按上面的原值改回。".to_string(),
     })
 }
 
 #[tauri::command]
-pub fn syscheck_set_nic(iface: String, display_name: String, display_value: String) -> Result<String, String> {
+pub fn syscheck_set_nic(
+    iface: String,
+    display_name: String,
+    display_value: String,
+) -> Result<String, String> {
     if iface.is_empty() || display_name.is_empty() {
         return Err("参数不完整".to_string());
     }
@@ -987,7 +1225,10 @@ pub fn syscheck_set_nic(iface: String, display_name: String, display_value: Stri
     if out.contains("fail") {
         return Err("这项被驱动或权限挡住了，改不动".to_string());
     }
-    Ok(format!("已把 {} 的 {} 设为 {}。", iface, display_name, display_value))
+    Ok(format!(
+        "已把 {} 的 {} 设为 {}。",
+        iface, display_name, display_value
+    ))
 }
 
 // ---------- 10 刷新率一键切换 ----------
@@ -1015,7 +1256,12 @@ pub fn syscheck_refresh() -> Result<RefreshReport, String> {
     let modes = enumerate_modes()?;
     if modes.is_empty() {
         return Ok(RefreshReport {
-            verdict: verdict("info", "读不到显示模式", "系统没返回可用的分辨率列表。", false),
+            verdict: verdict(
+                "info",
+                "读不到显示模式",
+                "系统没返回可用的分辨率列表。",
+                false,
+            ),
             modes,
             current: String::new(),
         });
@@ -1055,7 +1301,8 @@ pub fn syscheck_set_refresh(device: String, hz: u32) -> Result<String, String> {
 // ---------- 下面的显示模式枚举与切换走 GDI ----------
 
 use windows_sys::Win32::Graphics::Gdi::{
-    ChangeDisplaySettingsExW, EnumDisplaySettingsExW, DEVMODEW, DISP_CHANGE_SUCCESSFUL, ENUM_CURRENT_SETTINGS,
+    ChangeDisplaySettingsExW, EnumDisplaySettingsExW, DEVMODEW, DISP_CHANGE_SUCCESSFUL,
+    ENUM_CURRENT_SETTINGS,
 };
 
 fn wide_z(s: &str) -> Vec<u16> {
@@ -1080,7 +1327,10 @@ fn enumerate_modes() -> Result<Vec<DisplayModeInfo>, String> {
         }
         let device = devmode_name(&dm);
         out.push(DisplayModeInfo {
-            friendly: format!("{}×{} @{} Hz", dm.dmPelsWidth, dm.dmPelsHeight, dm.dmDisplayFrequency),
+            friendly: format!(
+                "{}×{} @{} Hz",
+                dm.dmPelsWidth, dm.dmPelsHeight, dm.dmDisplayFrequency
+            ),
             device: device.clone(),
             width: dm.dmPelsWidth,
             height: dm.dmPelsHeight,
@@ -1095,7 +1345,8 @@ fn enumerate_modes() -> Result<Vec<DisplayModeInfo>, String> {
     // 把"当前正在用的那条"放到最前，前端据此判断当前档
     let mut cur: DEVMODEW = unsafe { std::mem::zeroed() };
     cur.dmSize = std::mem::size_of::<DEVMODEW>() as u16;
-    if unsafe { EnumDisplaySettingsExW(std::ptr::null(), ENUM_CURRENT_SETTINGS, &mut cur, 0) } != 0 {
+    if unsafe { EnumDisplaySettingsExW(std::ptr::null(), ENUM_CURRENT_SETTINGS, &mut cur, 0) } != 0
+    {
         let key = (cur.dmPelsWidth, cur.dmPelsHeight, cur.dmDisplayFrequency);
         if let Some(at) = out.iter().position(|m| (m.width, m.height, m.hz) == key) {
             let item = out.remove(at);
@@ -1119,12 +1370,30 @@ fn apply_refresh(device: &str, hz: u32) -> Result<String, String> {
     }
     cur.dmDisplayFrequency = hz;
     cur.dmFields |= 0x00000040; // DM_DISPLAYFREQUENCY
-    let target = if device.is_empty() { std::ptr::null() } else { dev.as_ptr() };
-    let code = unsafe { ChangeDisplaySettingsExW(target, &cur, std::ptr::null_mut(), 0x00000001, std::ptr::null()) };
-    if code == DISP_CHANGE_SUCCESSFUL {
-        Ok(format!("已切到 {} Hz。系统会在几秒内应用，若画面异常会自动回退。", hz))
+    let target = if device.is_empty() {
+        std::ptr::null()
     } else {
-        Err(format!("切换失败（系统返回码 {}），可能被显卡驱动或 HDR 限制", code))
+        dev.as_ptr()
+    };
+    let code = unsafe {
+        ChangeDisplaySettingsExW(
+            target,
+            &cur,
+            std::ptr::null_mut(),
+            0x00000001,
+            std::ptr::null(),
+        )
+    };
+    if code == DISP_CHANGE_SUCCESSFUL {
+        Ok(format!(
+            "已切到 {} Hz。系统会在几秒内应用，若画面异常会自动回退。",
+            hz
+        ))
+    } else {
+        Err(format!(
+            "切换失败（系统返回码 {}），可能被显卡驱动或 HDR 限制",
+            code
+        ))
     }
 }
 
@@ -1290,7 +1559,9 @@ fn startup_risk_tags(haystack: &str) -> Vec<String> {
     if low.contains("%temp%") || low.contains("\\temp\\") || low.contains("appdata\\local\\temp") {
         hits.push("要跑的东西放在临时文件夹里".to_string());
     }
-    if (low.contains("powershell") || low.contains("pwsh")) && (low.contains("-enc") || low.contains("-encodedcommand")) {
+    if (low.contains("powershell") || low.contains("pwsh"))
+        && (low.contains("-enc") || low.contains("-encodedcommand"))
+    {
         hits.push("powershell 后面跟了 -enc（一段编码过的命令）".to_string());
     }
     if low.contains("rundll32") && (low.contains("http://") || low.contains("https://")) {
@@ -1308,7 +1579,13 @@ fn startup_risk_tags(haystack: &str) -> Vec<String> {
     hits
 }
 
-fn startup_entry(source: &str, hive: &str, reg_path: &str, name: &str, command: &str) -> StartupEntry {
+fn startup_entry(
+    source: &str,
+    hive: &str,
+    reg_path: &str,
+    name: &str,
+    command: &str,
+) -> StartupEntry {
     let (target, resolved, target_exists) = probe_command(command);
     let hits = startup_risk_tags(&format!("{} {}", command, target));
     StartupEntry {
@@ -1340,7 +1617,9 @@ fn scan_run_values(root: &RegKey, hive: &str, sub: &str, out: &mut Vec<StartupEn
         }
         let raw = match String::from_reg_value(&value) {
             Ok(s) => s,
-            Err(_) => Vec::<String>::from_reg_value(&value).unwrap_or_default().join(" "),
+            Err(_) => Vec::<String>::from_reg_value(&value)
+                .unwrap_or_default()
+                .join(" "),
         };
         if raw.trim().is_empty() {
             continue;
@@ -1355,11 +1634,17 @@ fn scan_startup_folder(dir: std::path::PathBuf, source: &str, out: &mut Vec<Star
     };
     for item in readme.flatten() {
         let path = item.path();
-        let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let ext = path
+            .extension()
+            .map(|e| e.to_string_lossy().to_lowercase())
+            .unwrap_or_default();
         if ext != "lnk" && ext != "bat" && ext != "vbs" {
             continue;
         }
-        let name = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        let name = path
+            .file_stem()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_default();
         let file = path.to_string_lossy().to_string();
         let linked = if ext == "lnk" {
             crate::startup_manager::resolve_shortcut_target(&file).unwrap_or_default()
@@ -1399,7 +1684,8 @@ pub fn syscheck_startup() -> Result<StartupReport, String> {
     }
     if let Some(appdata) = std::env::var_os("APPDATA") {
         scan_startup_folder(
-            std::path::PathBuf::from(appdata).join(r"Microsoft\Windows\Start Menu\Programs\Startup"),
+            std::path::PathBuf::from(appdata)
+                .join(r"Microsoft\Windows\Start Menu\Programs\Startup"),
             "启动文件夹（当前用户）",
             &mut entries,
         );
@@ -1418,15 +1704,25 @@ pub fn syscheck_startup() -> Result<StartupReport, String> {
     });
     for e in entries.iter_mut() {
         if e.reveal_path.is_empty() {
-            e.reveal_path = if !e.target.is_empty() { e.target.clone() } else { e.command.clone() };
+            e.reveal_path = if !e.target.is_empty() {
+                e.target.clone()
+            } else {
+                e.command.clone()
+            };
         }
     }
 
     let total = entries.len();
     let suspicious_count = entries.iter().filter(|e| e.suspicious).count();
-    let gone = entries.iter().filter(|e| e.resolved && !e.target_exists).count();
+    let gone = entries
+        .iter()
+        .filter(|e| e.resolved && !e.target_exists)
+        .count();
     let (level, advice) = if total == 0 {
-        ("info", "两个注册表位置和两个启动文件夹都翻过了，全是空的，开机路上没人排队。".to_string())
+        (
+            "info",
+            "两个注册表位置和两个启动文件夹都翻过了，全是空的，开机路上没人排队。".to_string(),
+        )
     } else if suspicious_count > 0 {
         let who = entries
             .iter()
@@ -1450,7 +1746,10 @@ pub fn syscheck_startup() -> Result<StartupReport, String> {
             total
         );
         if gone > 0 {
-            s.push_str(&format!("另有 {} 项的目标文件已经不在了，开机纯属白等，可以顺手清掉。", gone));
+            s.push_str(&format!(
+                "另有 {} 项的目标文件已经不在了，开机纯属白等，可以顺手清掉。",
+                gone
+            ));
         }
         ("ok", s)
     };
@@ -1475,9 +1774,14 @@ pub struct BrightnessState {
 
 #[tauri::command]
 pub fn syscheck_brightness() -> Result<BrightnessState, String> {
-    let rows = wmi_query::wmi_query_ns("root\\wmi", "SELECT Active, CurrentBrightness, InstanceName FROM WmiMonitorBrightness")
-        .unwrap_or_default();
-    let current = rows.iter().find_map(|r| r.get("CurrentBrightness").and_then(wmi_query::v_u32));
+    let rows = wmi_query::wmi_query_ns(
+        "root\\wmi",
+        "SELECT Active, CurrentBrightness, InstanceName FROM WmiMonitorBrightness",
+    )
+    .unwrap_or_default();
+    let current = rows
+        .iter()
+        .find_map(|r| r.get("CurrentBrightness").and_then(wmi_query::v_u32));
     let screen = rows
         .iter()
         .find_map(|r| r.get("InstanceName").and_then(wmi_query::v_str))
@@ -1485,7 +1789,10 @@ pub fn syscheck_brightness() -> Result<BrightnessState, String> {
     let note = if screen.is_empty() {
         "来源：root\\wmi 的 WmiMonitorBrightness，只是读一下，不动任何设置。".to_string()
     } else {
-        format!("来源：root\\wmi 的 WmiMonitorBrightness（{}），只是读一下，不动任何设置。", screen)
+        format!(
+            "来源：root\\wmi 的 WmiMonitorBrightness（{}），只是读一下，不动任何设置。",
+            screen
+        )
     };
     match current {
         None => Ok(BrightnessState {
@@ -1532,7 +1839,10 @@ pub fn set_brightness(brightness: u32) -> Result<String, String> {
     let out = run_ps_capped(BRIGHTNESS_PS, "bright", &[("LB_BRIGHT", v.as_str())])?;
     let text = out.trim().to_string();
     if text.eq_ignore_ascii_case("ok") {
-        Ok(format!("已把亮度设到 {}%，滑块上回填的是系统读回来的值。", v))
+        Ok(format!(
+            "已把亮度设到 {}%，滑块上回填的是系统读回来的值。",
+            v
+        ))
     } else {
         Err(format!("这次调亮度没成：{}", text))
     }
@@ -1577,7 +1887,10 @@ const DX_FILES: [&str; 3] = ["d3d12.dll", "D3DCOMPILER_47.dll", "dxgi.dll"];
 const PS_WAIT_SECS: u64 = 8;
 
 fn net_name(release: u32) -> Option<&'static str> {
-    NET_RELEASES.iter().find(|(min, _)| release >= *min).map(|(_, n)| *n)
+    NET_RELEASES
+        .iter()
+        .find(|(min, _)| release >= *min)
+        .map(|(_, n)| *n)
 }
 
 /// "v14.38.33130.00" 这种串拆成数字段
@@ -1595,13 +1908,25 @@ fn run_ps_capped(script: &str, tag: &str, envs: &[(&str, &str)]) -> Result<Strin
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos();
-    let tmp = std::env::temp_dir().join(format!("lunathbox_{}_{}_{}.json", tag, std::process::id(), stamp));
+    let tmp = std::env::temp_dir().join(format!(
+        "lunathbox_{}_{}_{}.json",
+        tag,
+        std::process::id(),
+        stamp
+    ));
     let tmp_str = tmp.to_string_lossy().to_string();
     let mut cmd = Command::new("powershell");
-    cmd.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script])
-        .env("LB_OUT", &tmp_str)
-        .current_dir("C:\\")
-        .creation_flags(CREATE_NO_WINDOW);
+    cmd.args([
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        script,
+    ])
+    .env("LB_OUT", &tmp_str)
+    .current_dir("C:\\")
+    .creation_flags(CREATE_NO_WINDOW);
     for (k, v) in envs {
         cmd.env(k, v);
     }
@@ -1619,7 +1944,10 @@ fn run_ps_capped(script: &str, tag: &str, envs: &[(&str, &str)]) -> Result<Strin
                     let _ = child.kill();
                     let _ = child.wait();
                     let _ = fs::remove_file(&tmp);
-                    return Err(format!("系统 {} 秒内没回话，这项先当读不出来", PS_WAIT_SECS));
+                    return Err(format!(
+                        "系统 {} 秒内没回话，这项先当读不出来",
+                        PS_WAIT_SECS
+                    ));
                 }
                 std::thread::sleep(Duration::from_millis(60));
             }
@@ -1640,7 +1968,11 @@ fn run_ps_capped(script: &str, tag: &str, envs: &[(&str, &str)]) -> Result<Strin
 
 /// 一次问完所有 DLL 的文件版本；超时或读不到就退回「只看文件在不在」
 fn file_versions(paths: &[String]) -> Vec<(String, bool, String)> {
-    let list = paths.iter().map(|p| quote_ps(p)).collect::<Vec<_>>().join(", ");
+    let list = paths
+        .iter()
+        .map(|p| quote_ps(p))
+        .collect::<Vec<_>>()
+        .join(", ");
     let script = format!(
         r#"
 $rows = @()
@@ -1675,13 +2007,25 @@ $rows | ConvertTo-Json -Depth 3 -Compress | Set-Content -LiteralPath $env:LB_OUT
     let mut out: Vec<(String, bool, String)> = Vec::new();
     for row in arr {
         out.push((
-            row.get("path").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
-            row.get("present").and_then(|x| x.as_bool()).unwrap_or(false),
-            row.get("version").and_then(|x| x.as_str()).unwrap_or_default().trim().to_string(),
+            row.get("path")
+                .and_then(|x| x.as_str())
+                .unwrap_or_default()
+                .to_string(),
+            row.get("present")
+                .and_then(|x| x.as_bool())
+                .unwrap_or(false),
+            row.get("version")
+                .and_then(|x| x.as_str())
+                .unwrap_or_default()
+                .trim()
+                .to_string(),
         ));
     }
     if out.is_empty() {
-        return paths.iter().map(|p| (p.clone(), std::path::Path::new(p).exists(), String::new())).collect();
+        return paths
+            .iter()
+            .map(|p| (p.clone(), std::path::Path::new(p).exists(), String::new()))
+            .collect();
     }
     out
 }
@@ -1699,12 +2043,19 @@ fn find_ver(got: &[(String, bool, String)], path: &str) -> (bool, String) {
 fn vc_registry_of(arch: &str) -> (bool, String, Vec<u32>) {
     let paths = [
         format!(r"SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\{}", arch),
-        format!(r"SOFTWARE\WOW6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\{}", arch),
+        format!(
+            r"SOFTWARE\WOW6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\{}",
+            arch
+        ),
     ];
     let lm = hklm();
     for p in paths.iter() {
         if let Ok(key) = lm.open_subkey_with_flags(p, KEY_READ) {
-            let version = key.get_value::<String, _>("Version").unwrap_or_default().trim().to_string();
+            let version = key
+                .get_value::<String, _>("Version")
+                .unwrap_or_default()
+                .trim()
+                .to_string();
             let major = read_dword(&lm, p, "Major").unwrap_or(0);
             let minor = read_dword(&lm, p, "Minor").unwrap_or(0);
             let bld = read_dword(&lm, p, "Bld").unwrap_or(0);
@@ -1731,7 +2082,8 @@ fn vc_registry_of(arch: &str) -> (bool, String, Vec<u32>) {
 fn vc_installer_deps() -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let lm = hklm();
-    if let Ok(key) = lm.open_subkey_with_flags(r"SOFTWARE\Classes\Installer\Dependencies", KEY_READ) {
+    if let Ok(key) = lm.open_subkey_with_flags(r"SOFTWARE\Classes\Installer\Dependencies", KEY_READ)
+    {
         for name in key.enum_keys().flatten() {
             let low = name.to_lowercase();
             let wanted = low.starts_with("vc") && (low.contains(",") || low.contains("red"));
@@ -1743,7 +2095,11 @@ fn vc_installer_deps() -> Vec<String> {
                 .ok()
                 .and_then(|k| k.get_value::<String, _>("Version").ok())
                 .unwrap_or_default();
-            out.push(if ver.is_empty() { name } else { format!("{} = {}", name, ver) });
+            out.push(if ver.is_empty() {
+                name
+            } else {
+                format!("{} = {}", name, ver)
+            });
         }
     }
     out.sort();
@@ -1808,7 +2164,8 @@ pub fn syscheck_runtimes() -> Result<RuntimeReport, String> {
         let parts = ver_parts(&fv);
         let major_clash = parts.len() >= 2 && x64_parts.len() >= 2 && parts[0] != x64_parts[0];
         let older_than_reg = parts.len() >= 3 && x64_parts.len() >= 3 && parts[2] < x64_parts[2];
-        let mismatch = present && !fv.is_empty() && !x64_parts.is_empty() && (major_clash || older_than_reg);
+        let mismatch =
+            present && !fv.is_empty() && !x64_parts.is_empty() && (major_clash || older_than_reg);
         let remark = if !present {
             format!("System32 里没有 {}，用到它的程序会直接报「找不到 DLL」", f)
         } else if fv.is_empty() {
@@ -1818,7 +2175,10 @@ pub fn syscheck_runtimes() -> Result<RuntimeReport, String> {
         } else if major_clash {
             format!("文件是 {}，注册表说的是 {}，主版本就对不上", fv, x64_text)
         } else if older_than_reg {
-            format!("文件版本 {} 比注册表写的 {} 还旧，多半是被别的安装包盖了一遍", fv, x64_text)
+            format!(
+                "文件版本 {} 比注册表写的 {} 还旧，多半是被别的安装包盖了一遍",
+                fv, x64_text
+            )
         } else {
             format!("文件版本 {}，不低于注册表写的 {}", fv, x64_text)
         };
@@ -1833,11 +2193,20 @@ pub fn syscheck_runtimes() -> Result<RuntimeReport, String> {
         });
     }
 
-    let release = read_dword(&hklm(), r"SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full", "Release").unwrap_or(0);
+    let release = read_dword(
+        &hklm(),
+        r"SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full",
+        "Release",
+    )
+    .unwrap_or(0);
     rows.push(RuntimeRow {
         group: "dotnet".to_string(),
         label: ".NET Framework 4.x".to_string(),
-        registry: if release > 0 { format!("Release {}", release) } else { String::new() },
+        registry: if release > 0 {
+            format!("Release {}", release)
+        } else {
+            String::new()
+        },
         file_version: String::new(),
         present: release > 0,
         mismatch: false,
@@ -1845,7 +2214,10 @@ pub fn syscheck_runtimes() -> Result<RuntimeReport, String> {
             "没读到 NDP\\v4\\Full 的 Release，这台机器上大概没有 4.x".to_string()
         } else {
             match net_name(release) {
-                Some(n) => format!("按对照表这是 {}。哪个游戏要 4.8 而这里比它低，就得自己补一次。", n),
+                Some(n) => format!(
+                    "按对照表这是 {}。哪个游戏要 4.8 而这里比它低，就得自己补一次。",
+                    n
+                ),
                 None => format!("这个号我们没收录，按注册表原值显示：Release {}。", release),
             }
         },
@@ -1871,7 +2243,10 @@ pub fn syscheck_runtimes() -> Result<RuntimeReport, String> {
         });
     }
 
-    let missing_count = rows.iter().filter(|r| r.label.contains(".dll") && !r.present).count();
+    let missing_count = rows
+        .iter()
+        .filter(|r| r.label.contains(".dll") && !r.present)
+        .count();
     let mismatch_count = rows.iter().filter(|r| r.mismatch).count();
     let missing_names = rows
         .iter()

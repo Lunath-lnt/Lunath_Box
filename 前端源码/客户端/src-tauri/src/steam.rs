@@ -300,7 +300,9 @@ fn is_steam_running() -> bool {
 #[cfg(windows)]
 fn get_active_steam_user_from_registry() -> Option<String> {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    let key = hkcu.open_subkey("Software\\Valve\\Steam\\ActiveProcess").ok()?;
+    let key = hkcu
+        .open_subkey("Software\\Valve\\Steam\\ActiveProcess")
+        .ok()?;
     let active_user: u32 = key.get_value("ActiveUser").ok()?;
     if active_user == 0 {
         return None;
@@ -423,13 +425,19 @@ fn parse_library_folders(steam_dir: &str) -> Vec<SteamLibrary> {
             c
         }
         Err(e) => {
-            log::warn!("[Steam] Failed to read config/libraryfolders.vdf: {}, trying steamapps/", e);
+            log::warn!(
+                "[Steam] Failed to read config/libraryfolders.vdf: {}, trying steamapps/",
+                e
+            );
             // 旧格式: {SteamDir}/steamapps/libraryfolders.vdf
             let old_path = format!("{}\\steamapps\\libraryfolders.vdf", steam_dir);
             match fs::read_to_string(&old_path) {
                 Ok(c) => c,
                 Err(e2) => {
-                    log::warn!("[Steam] Failed to read steamapps/libraryfolders.vdf: {}", e2);
+                    log::warn!(
+                        "[Steam] Failed to read steamapps/libraryfolders.vdf: {}",
+                        e2
+                    );
                     return vec![];
                 }
             }
@@ -474,7 +482,10 @@ fn parse_library_folders(steam_dir: &str) -> Vec<SteamLibrary> {
                     }
                 }
             }
-            log::info!("[Steam] Parsed {} libraries (fallback path)", libraries.len());
+            log::info!(
+                "[Steam] Parsed {} libraries (fallback path)",
+                libraries.len()
+            );
             return libraries;
         }
     };
@@ -509,11 +520,20 @@ fn parse_single_library(index_str: &str, folder_data: &VdfValue) -> Option<Steam
 
     let clean_path = path.replace('/', "\\");
     // 优先使用 VDF 中的 totalsize（用户不需要实时获取磁盘容量）
-    let vdf_total: u64 = folder_data.get_str("totalsize").and_then(|s| s.parse().ok()).unwrap_or(0);
+    let vdf_total: u64 = folder_data
+        .get_str("totalsize")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
     let (disk_total, disk_free) = get_disk_space(&clean_path).unwrap_or((0, 0));
-    let total_size = if vdf_total > 0 { vdf_total } else if disk_total > 0 { disk_total } else { 0 };
+    let total_size = if vdf_total > 0 {
+        vdf_total
+    } else if disk_total > 0 {
+        disk_total
+    } else {
+        0
+    };
 
-       Some(SteamLibrary {
+    Some(SteamLibrary {
         index,
         path: clean_path,
         label: folder_data.get_str("label").unwrap_or("").to_string(),
@@ -540,8 +560,8 @@ fn parse_local_config_playtimes(steam_dir: &str) -> std::collections::HashMap<u3
     let mut user_dirs: Vec<String> = vec![];
     #[cfg(target_os = "windows")]
     {
-        if let Ok(hkcu) = RegKey::predef(HKEY_CURRENT_USER)
-            .open_subkey("Software\\Valve\\Steam\\ActiveProcess")
+        if let Ok(hkcu) =
+            RegKey::predef(HKEY_CURRENT_USER).open_subkey("Software\\Valve\\Steam\\ActiveProcess")
         {
             if let Ok(active_user) = hkcu.get_value::<u32, _>("ActiveUser") {
                 if active_user != 0 {
@@ -574,12 +594,24 @@ fn parse_local_config_playtimes(steam_dir: &str) -> std::collections::HashMap<u3
             Err(_) => continue,
         };
 
-        let Some(store) = root.get_obj("UserLocalConfigStore") else { continue };
-        let Some(software) = store.get_obj("Software") else { continue };
-        let Some(valve) = software.get_obj("Valve") else { continue };
-        let Some(steam) = valve.get_obj("Steam") else { continue };
-        let Some(apps) = steam.get_obj("apps") else { continue };
-        let Some(entries) = apps.get_obj_entries() else { continue };
+        let Some(store) = root.get_obj("UserLocalConfigStore") else {
+            continue;
+        };
+        let Some(software) = store.get_obj("Software") else {
+            continue;
+        };
+        let Some(valve) = software.get_obj("Valve") else {
+            continue;
+        };
+        let Some(steam) = valve.get_obj("Steam") else {
+            continue;
+        };
+        let Some(apps) = steam.get_obj("apps") else {
+            continue;
+        };
+        let Some(entries) = apps.get_obj_entries() else {
+            continue;
+        };
 
         for (appid_str, app_data) in entries {
             let appid: u32 = match appid_str.parse() {
@@ -637,7 +669,10 @@ fn scan_installed_games(libraries: &[SteamLibrary]) -> Vec<SteamGame> {
     for lib in libraries {
         let lib_steamapps = format!("{}\\steamapps", lib.path);
         // 避免重复扫描主目录
-        if !scan_dirs.iter().any(|(p, _)| p.eq_ignore_ascii_case(&lib_steamapps)) {
+        if !scan_dirs
+            .iter()
+            .any(|(p, _)| p.eq_ignore_ascii_case(&lib_steamapps))
+        {
             scan_dirs.push((lib_steamapps, lib.path.clone()));
         }
     }
@@ -678,11 +713,7 @@ fn scan_installed_games(libraries: &[SteamLibrary]) -> Vec<SteamGame> {
             let root = match parser.parse() {
                 Ok(v) => v,
                 Err(e) => {
-                    log::warn!(
-                        "[Steam] VDF parse error in {}: {}",
-                        file_name,
-                        e
-                    );
+                    log::warn!("[Steam] VDF parse error in {}: {}", file_name, e);
                     continue;
                 }
             };
@@ -692,17 +723,12 @@ fn scan_installed_games(libraries: &[SteamLibrary]) -> Vec<SteamGame> {
                     .get_str("appid")
                     .and_then(|s| s.parse().ok())
                     .unwrap_or(0);
-                let (playtime_minutes, last_played) = playtimes
-                    .get(&app_id)
-                    .copied()
-                    .unwrap_or((0, 0));
+                let (playtime_minutes, last_played) =
+                    playtimes.get(&app_id).copied().unwrap_or((0, 0));
                 let game = SteamGame {
                     app_id,
                     name: app_state.get_str("name").unwrap_or("").to_string(),
-                    install_dir: app_state
-                        .get_str("installdir")
-                        .unwrap_or("")
-                        .to_string(),
+                    install_dir: app_state.get_str("installdir").unwrap_or("").to_string(),
                     library_path: lib_path.clone(),
                     size_on_disk: app_state
                         .get_str("SizeOnDisk")
@@ -716,10 +742,7 @@ fn scan_installed_games(libraries: &[SteamLibrary]) -> Vec<SteamGame> {
                         .get_str("LastUpdated")
                         .and_then(|s| s.parse().ok())
                         .unwrap_or(0),
-                    last_owner: app_state
-                        .get_str("LastOwner")
-                        .unwrap_or("")
-                        .to_string(),
+                    last_owner: app_state.get_str("LastOwner").unwrap_or("").to_string(),
                     build_id: app_state
                         .get_str("buildid")
                         .and_then(|s| s.parse().ok())
@@ -782,10 +805,7 @@ pub struct SteamAvatarInfo {
 }
 
 async fn fetch_one_avatar(client: &Client, steam_id64: &str) -> Option<(String, String, String)> {
-    let url = format!(
-        "https://steamcommunity.com/profiles/{}/?xml=1",
-        steam_id64
-    );
+    let url = format!("https://steamcommunity.com/profiles/{}/?xml=1", steam_id64);
     let resp = match client
         .get(&url)
         .header(
@@ -960,11 +980,7 @@ pub async fn get_steam_user_avatars() -> Vec<SteamAvatarInfo> {
 pub async fn get_steam_install_info() -> SteamInstallInfo {
     let install_path = get_steam_path();
     let installed = install_path.is_some();
-    let is_running = if installed {
-        is_steam_running()
-    } else {
-        false
-    };
+    let is_running = if installed { is_steam_running() } else { false };
 
     SteamInstallInfo {
         installed,
@@ -1280,9 +1296,13 @@ pub async fn open_game_folder(library_path: String, install_dir: String) -> Resu
 }
 
 /// 手动重建 loginusers.vdf，确保指定账户的 MostRecent=1、RememberPassword=1（其余账户两者为 0）
-fn rebuild_loginusers_vdf(vdf_path: &str, target_account: &str, users: &[SteamUser]) -> Result<(), String> {
-    let content = fs::read_to_string(vdf_path)
-        .map_err(|e| format!("读取 loginusers.vdf 失败: {}", e))?;
+fn rebuild_loginusers_vdf(
+    vdf_path: &str,
+    target_account: &str,
+    users: &[SteamUser],
+) -> Result<(), String> {
+    let content =
+        fs::read_to_string(vdf_path).map_err(|e| format!("读取 loginusers.vdf 失败: {}", e))?;
 
     let mut result = String::new();
     let mut in_users_block = false;
@@ -1326,18 +1346,31 @@ fn rebuild_loginusers_vdf(vdf_path: &str, target_account: &str, users: &[SteamUs
         }
 
         // 在用户块内，检查 MostRecent / RememberPassword 行
-        let is_target_user = users.iter().any(|u|
-            u.steam_id64 == current_steam_id &&
-            u.account_name.eq_ignore_ascii_case(target_account)
-        );
+        let is_target_user = users.iter().any(|u| {
+            u.steam_id64 == current_steam_id && u.account_name.eq_ignore_ascii_case(target_account)
+        });
         if in_users_block && depth > 1 && trimmed.starts_with("\"MostRecent\"") {
-            let indent = line.chars().take_while(|c| c.is_whitespace()).collect::<String>();
-            result.push_str(&format!("{}\"MostRecent\"\t\t\"{}\"\n", indent, if is_target_user { "1" } else { "0" }));
+            let indent = line
+                .chars()
+                .take_while(|c| c.is_whitespace())
+                .collect::<String>();
+            result.push_str(&format!(
+                "{}\"MostRecent\"\t\t\"{}\"\n",
+                indent,
+                if is_target_user { "1" } else { "0" }
+            ));
             continue;
         }
         if in_users_block && depth > 1 && trimmed.starts_with("\"RememberPassword\"") {
-            let indent = line.chars().take_while(|c| c.is_whitespace()).collect::<String>();
-            result.push_str(&format!("{}\"RememberPassword\"\t\t\"{}\"\n", indent, if is_target_user { "1" } else { "0" }));
+            let indent = line
+                .chars()
+                .take_while(|c| c.is_whitespace())
+                .collect::<String>();
+            result.push_str(&format!(
+                "{}\"RememberPassword\"\t\t\"{}\"\n",
+                indent,
+                if is_target_user { "1" } else { "0" }
+            ));
             continue;
         }
 
@@ -1345,10 +1378,12 @@ fn rebuild_loginusers_vdf(vdf_path: &str, target_account: &str, users: &[SteamUs
         result.push('\n');
     }
 
-    fs::write(vdf_path, &result)
-        .map_err(|e| format!("写入 loginusers.vdf 失败: {}", e))?;
+    fs::write(vdf_path, &result).map_err(|e| format!("写入 loginusers.vdf 失败: {}", e))?;
 
-    log::info!("[Steam] Rebuilt loginusers.vdf, MostRecent set for: {}", target_account);
+    log::info!(
+        "[Steam] Rebuilt loginusers.vdf, MostRecent set for: {}",
+        target_account
+    );
     Ok(())
 }
 
@@ -1387,9 +1422,11 @@ pub async fn switch_steam_account(account_name: String) -> Result<(), String> {
             let vdf_path = format!("{}\\config\\loginusers.vdf", steam_path);
             let users = parse_login_users(&steam_path, false);
             // 如果目标账户还不是 most_recent / 未记住密码，重建 vdf
-            let needs_rebuild = !users.iter().any(|u|
-                u.account_name.eq_ignore_ascii_case(&account_name) && u.most_recent && u.remember_password
-            );
+            let needs_rebuild = !users.iter().any(|u| {
+                u.account_name.eq_ignore_ascii_case(&account_name)
+                    && u.most_recent
+                    && u.remember_password
+            });
             if needs_rebuild {
                 let _ = rebuild_loginusers_vdf(&vdf_path, &account_name, &users);
             }
@@ -1432,8 +1469,8 @@ pub async fn switch_steam_account(account_name: String) -> Result<(), String> {
 
 /// 从 loginusers.vdf 中删除指定账户的用户块（按行重建，保留其他内容）
 fn remove_user_from_vdf(vdf_path: &str, steam_id64: &str) -> Result<(), String> {
-    let content = fs::read_to_string(vdf_path)
-        .map_err(|e| format!("读取 loginusers.vdf 失败: {}", e))?;
+    let content =
+        fs::read_to_string(vdf_path).map_err(|e| format!("读取 loginusers.vdf 失败: {}", e))?;
 
     let mut result = String::new();
     let mut in_users_block = false;
@@ -1501,8 +1538,7 @@ fn remove_user_from_vdf(vdf_path: &str, steam_id64: &str) -> Result<(), String> 
         return Err(format!("未在 loginusers.vdf 中找到账户: {}", steam_id64));
     }
 
-    fs::write(vdf_path, &result)
-        .map_err(|e| format!("写入 loginusers.vdf 失败: {}", e))?;
+    fs::write(vdf_path, &result).map_err(|e| format!("写入 loginusers.vdf 失败: {}", e))?;
 
     log::info!("[Steam] Removed user {} from loginusers.vdf", steam_id64);
     Ok(())
@@ -1637,8 +1673,6 @@ pub async fn get_steam_stats() -> SteamStats {
         user_count: data.users.len(),
     }
 }
-
-
 
 /// 获取路径所在磁盘的实际容量和可用空间
 #[cfg(windows)]
@@ -1808,7 +1842,11 @@ struct BvdfReader<'a> {
 
 impl<'a> BvdfReader<'a> {
     fn new(data: &'a [u8], strtab: Option<&'a [String]>) -> Self {
-        Self { data, pos: 0, strtab }
+        Self {
+            data,
+            pos: 0,
+            strtab,
+        }
     }
 
     fn read_u32(&mut self) -> u32 {
@@ -1963,7 +2001,11 @@ fn parse_appinfo_file(path: &str) -> std::collections::HashMap<u32, (String, Str
         // 仅支持 v40/v41
         return result;
     }
-    let strtab: Option<&[String]> = if magic == 0x0756_4429 { Some(&st) } else { None };
+    let strtab: Option<&[String]> = if magic == 0x0756_4429 {
+        Some(&st)
+    } else {
+        None
+    };
 
     loop {
         // 条目结构：appid(u32), size(u32), infostate(u32), last_updated(u32),
@@ -2008,11 +2050,19 @@ fn extract_appinfo_fields(
     // 名称/类型可能在根级（2026 客户端扁平布局），也可能在 common 子节点（旧布局）
     let name = bvdf_find(v, "name")
         .and_then(bvdf_str)
-        .or_else(|| bvdf_find(v, "common").and_then(|c| bvdf_find(c, "name")).and_then(bvdf_str))
+        .or_else(|| {
+            bvdf_find(v, "common")
+                .and_then(|c| bvdf_find(c, "name"))
+                .and_then(bvdf_str)
+        })
         .unwrap_or_default();
     let typ = bvdf_find(v, "type")
         .and_then(bvdf_str)
-        .or_else(|| bvdf_find(v, "common").and_then(|c| bvdf_find(c, "type")).and_then(bvdf_str))
+        .or_else(|| {
+            bvdf_find(v, "common")
+                .and_then(|c| bvdf_find(c, "type"))
+                .and_then(bvdf_str)
+        })
         .unwrap_or_default();
     if !name.is_empty() || !typ.is_empty() {
         result.insert(appid, (name, typ));
@@ -2020,16 +2070,17 @@ fn extract_appinfo_fields(
 }
 
 /// appinfo 解析结果缓存（按文件修改时间失效）
-type AppInfoCacheState =
-    Option<(std::time::SystemTime, std::collections::HashMap<u32, (String, String)>)>;
-static APPINFO_CACHE: std::sync::OnceLock<std::sync::Mutex<AppInfoCacheState>> = std::sync::OnceLock::new();
+type AppInfoCacheState = Option<(
+    std::time::SystemTime,
+    std::collections::HashMap<u32, (String, String)>,
+)>;
+static APPINFO_CACHE: std::sync::OnceLock<std::sync::Mutex<AppInfoCacheState>> =
+    std::sync::OnceLock::new();
 
 /// 获取 appinfo 应用目录（带进程内缓存）
 fn load_appinfo_names(steam_dir: &str) -> std::collections::HashMap<u32, (String, String)> {
     let path = format!("{steam_dir}\\appcache\\appinfo.vdf");
-    let mtime = std::fs::metadata(&path)
-        .and_then(|m| m.modified())
-        .ok();
+    let mtime = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
     let mut lock = APPINFO_CACHE
         .get_or_init(|| std::sync::Mutex::new(None))
         .lock()
@@ -2152,16 +2203,16 @@ pub async fn get_steam_inventory() -> SteamInventoryData {
 
     // 统计与排序（最近游玩优先）
     let total = merged.len();
-    let (installed, not_installed, total_playtime) = merged.values().fold(
-        (0usize, 0usize, 0u64),
-        |(i, ni, pt), g| {
-            (
-                i + if g.installed { 1 } else { 0 },
-                ni + if g.installed { 0 } else { 1 },
-                pt + g.playtime_minutes,
-            )
-        },
-    );
+    let (installed, not_installed, total_playtime) =
+        merged
+            .values()
+            .fold((0usize, 0usize, 0u64), |(i, ni, pt), g| {
+                (
+                    i + if g.installed { 1 } else { 0 },
+                    ni + if g.installed { 0 } else { 1 },
+                    pt + g.playtime_minutes,
+                )
+            });
 
     // 排序：已安装优先，其次最近游玩，再次游玩时长，最后按名称
     let mut games: Vec<SteamInventoryGame> = merged.into_values().collect();

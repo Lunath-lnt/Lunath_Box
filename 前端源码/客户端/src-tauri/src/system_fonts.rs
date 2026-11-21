@@ -55,9 +55,8 @@ unsafe fn localized_name(names: &IDWriteLocalizedStrings, locale: &str) -> Strin
 /// 枚举系统字体
 pub fn list_system_fonts() -> Result<Vec<SystemFontInfo>, String> {
     unsafe {
-        let factory: IDWriteFactory =
-            DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)
-                .map_err(|e| format!("DWriteCreateFactory failed: {e}"))?;
+        let factory: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)
+            .map_err(|e| format!("DWriteCreateFactory failed: {e}"))?;
 
         let mut collection: Option<IDWriteFontCollection> = None;
         factory

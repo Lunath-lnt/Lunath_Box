@@ -77,8 +77,8 @@ mod win_hook {
     use winapi::shared::minwindef::{HINSTANCE, LPARAM, LRESULT, WPARAM};
     use winapi::shared::windef::HHOOK;
     use winapi::um::winuser::{
-        CallNextHookEx, PeekMessageW, SetWindowsHookExW, UnhookWindowsHookEx, KBDLLHOOKSTRUCT,
-        MSG, PM_REMOVE, VK_LWIN, VK_RWIN, WH_KEYBOARD_LL,
+        CallNextHookEx, PeekMessageW, SetWindowsHookExW, UnhookWindowsHookEx, KBDLLHOOKSTRUCT, MSG,
+        PM_REMOVE, VK_LWIN, VK_RWIN, WH_KEYBOARD_LL,
     };
 
     /// 钩子线程退出标志（功能关闭 / 应用退出时置 true）

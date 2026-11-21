@@ -34,14 +34,29 @@ pub struct AcGroupDef {
 }
 
 const GROUP_ACE: &[&str] = &[
-    "SGuard64", "SGuardSvc64", "ACE-Tray", "ACE-BASE", "ACE-BASE64", "ACE-PC",
-    "ACE-Helper", "SGuard", "SGuardSvc", "AntiCheatExpert", "AntiCheatExpert.Service",
+    "SGuard64",
+    "SGuardSvc64",
+    "ACE-Tray",
+    "ACE-BASE",
+    "ACE-BASE64",
+    "ACE-PC",
+    "ACE-Helper",
+    "SGuard",
+    "SGuardSvc",
+    "AntiCheatExpert",
+    "AntiCheatExpert.Service",
 ];
 const GROUP_EAC: &[&str] = &["EasyAntiCheat", "EasyAntiCheat_EOS"];
 const GROUP_BATTEYE: &[&str] = &["BEService", "BEService_x64"];
 const GROUP_VANGUARD: &[&str] = &["vgc", "vgtray"];
 const GROUP_GAMEGUARD: &[&str] = &[
-    "GameMon", "GameMon.des", "GameMon64", "GameMon64.des", "npggNT", "npggNT.des", "GameGuard",
+    "GameMon",
+    "GameMon.des",
+    "GameMon64",
+    "GameMon64.des",
+    "npggNT",
+    "npggNT.des",
+    "GameGuard",
 ];
 const GROUP_EA: &[&str] = &["EAAntiCheat.GameService", "EAAntiCheat.GameServiceLauncher"];
 const GROUP_NEAC: &[&str] = &["NeacSafe64", "NeacSafe", "nac"];
@@ -290,7 +305,10 @@ fn apply_registry_impl(group: &AcGroupDef) -> Result<PerfTweakResult, String> {
     }
     Ok(PerfTweakResult {
         success: true,
-        message: format!("已为 {} 应用注册表强制限制（相关进程重启后生效）", group.name),
+        message: format!(
+            "已为 {} 应用注册表强制限制（相关进程重启后生效）",
+            group.name
+        ),
     })
 }
 
@@ -299,7 +317,9 @@ fn restore_registry_impl(group: &AcGroupDef) -> Result<PerfTweakResult, String> 
         let path = ifeo_perf_options_path(proc_name);
         // 注意：open_subkey 只申请 KEY_READ，拿这种句柄 delete_value 必然 ACCESS_DENIED，
         // 表现就是「恢复」按下去什么也没发生、限制一直留着。这里必须用写权限句柄。
-        let Ok(key) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(&path, KEY_SET_VALUE) else {
+        let Ok(key) =
+            RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(&path, KEY_SET_VALUE)
+        else {
             continue; // 键本来就不存在，等同于已经恢复
         };
         for value in ["CpuPriorityClass", "IoPriority"] {
@@ -312,7 +332,10 @@ fn restore_registry_impl(group: &AcGroupDef) -> Result<PerfTweakResult, String> 
     }
     Ok(PerfTweakResult {
         success: true,
-        message: format!("已恢复 {} 的注册表强制限制（相关进程重启后生效）", group.name),
+        message: format!(
+            "已恢复 {} 的注册表强制限制（相关进程重启后生效）",
+            group.name
+        ),
     })
 }
 
@@ -354,10 +377,7 @@ fn store_key(group_key: &str) -> String {
 }
 
 fn load_persisted_config(app: &tauri::AppHandle, group_key: &str) -> AcAutoDetectConfig {
-    match app.store(format!(
-        "anticheat_auto_detect_{}.json",
-        group_key
-    )) {
+    match app.store(format!("anticheat_auto_detect_{}.json", group_key)) {
         Ok(store) => {
             if let Some(v) = store.get("config") {
                 if let Ok(c) = serde_json::from_value::<AcAutoDetectConfig>(v) {
@@ -370,7 +390,11 @@ fn load_persisted_config(app: &tauri::AppHandle, group_key: &str) -> AcAutoDetec
     AcAutoDetectConfig::default()
 }
 
-async fn save_persisted_config(app: &tauri::AppHandle, group_key: &str, config: &AcAutoDetectConfig) {
+async fn save_persisted_config(
+    app: &tauri::AppHandle,
+    group_key: &str,
+    config: &AcAutoDetectConfig,
+) {
     if let Ok(store) = app.store(store_key(group_key)) {
         store.set("config", serde_json::to_value(config).unwrap());
         let _ = store.save();
@@ -471,7 +495,9 @@ pub async fn anticheat_limit_priority(group_key: String) -> Result<AntiCheatPart
 }
 
 #[tauri::command]
-pub async fn anticheat_restrict_affinity(group_key: String) -> Result<AntiCheatPartialResult, String> {
+pub async fn anticheat_restrict_affinity(
+    group_key: String,
+) -> Result<AntiCheatPartialResult, String> {
     let group = group_by_key(&group_key).ok_or_else(|| format!("未知分组: {}", group_key))?;
     if !optimization::is_admin() {
         return Err("修改反作弊进程需要管理员权限。当前 LunathBox 未以管理员身份运行，请右键「以管理员身份运行」后重试".to_string());

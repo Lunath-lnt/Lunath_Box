@@ -20,11 +20,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 /// 同时服务器 nginx 站点 server_name 加上新域名并重签证书；客户端全部请求
 /// （fetch_text / primary / 桥接白名单 url_allowed）都从这里取值，改这一处即可。
 /// 注意：数组必须至少 1 项；域名不带尾斜杠；只允许 https。
-pub const BASES: [&str; 2] = [
-    "https://lunath.top:8445",
-    "https://lunath.top:2053",
-];
-
+pub const BASES: [&str; 2] = ["https://lunath.top:8445", "https://lunath.top:2053"];
 
 #[derive(Debug, Clone, Serialize)]
 pub struct SourceStatus {
@@ -127,6 +123,94 @@ pub async fn fetch_text(name: &str, path: &str) -> Result<(String, String), Stri
     Err(last_err)
 }
 
+/// 更新接口专用链路：非 www 是源站直连 DNS，www 经 CDN。
+/// 用非 www 解析出源站地址，再以 www 的 SNI/证书请求，避免 301 到不可达 CDN。
+/// 不硬编码服务器 IP、不关闭证书校验，也不修改用户 DNS。
+async fn fetch_update_text(path: &str) -> Result<(String, String), String> {
+    let mut last_err = String::from("未尝试任何更新地址");
+    for port in [8445, 2053] {
+        let addrs = match tokio::net::lookup_host(("lunath.top", port)).await {
+            Ok(iter) => iter.collect::<Vec<_>>(),
+            Err(error) => {
+                last_err = format!("解析更新源站失败: {error}");
+                continue;
+            }
+        };
+        for addr in addrs {
+            let client = match reqwest::Client::builder()
+                .connect_timeout(Duration::from_secs(CONNECT_TIMEOUT_SECS))
+                .timeout(Duration::from_secs(REQUEST_TIMEOUT_SECS))
+                .pool_idle_timeout(Duration::from_secs(POOL_IDLE_TIMEOUT_SECS))
+                .tcp_nodelay(true)
+                .user_agent("LunathBox/13.0.2 update-check")
+                .resolve("www.lunath.top", addr)
+                .build()
+            {
+                Ok(client) => client,
+                Err(error) => {
+                    last_err = format!("创建更新客户端失败: {error}");
+                    continue;
+                }
+            };
+            let base = format!("https://www.lunath.top:{port}");
+            let url = format!("{base}{path}");
+            let resp = match client.get(&url).send().await {
+                Ok(resp) => resp,
+                Err(error) => {
+                    last_err = format!("{error}");
+                    continue;
+                }
+            };
+            if !resp.status().is_success() {
+                last_err = format!("HTTP {}", resp.status().as_u16());
+                continue;
+            }
+            match resp.text().await {
+                Ok(text) => {
+                    record("update", true, &base, "");
+                    return Ok((text, base));
+                }
+                Err(error) => last_err = format!("读取更新响应失败: {error}"),
+            }
+        }
+    }
+    record("update", false, "", &last_err);
+    Err(last_err)
+}
+
+fn valid_update_path(path: &str) -> bool {
+    if matches!(path, "/api/releases/latest" | "/api/releases") {
+        return true;
+    }
+    let Some(tag) = path.strip_prefix("/api/releases/tags/") else {
+        return false;
+    };
+    !tag.is_empty()
+        && tag.len() <= 160
+        && tag
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-._~%".contains(c))
+}
+
+/// 桌面端更新接口：固定本站域名，由 Rust 原生 HTTP 栈处理超时、TLS 与重定向。
+/// 不再依赖 WebView fetch 权限、CORS 或本机预览服务器。
+#[tauri::command]
+pub async fn fetch_update_api(path: String) -> Result<String, String> {
+    if !valid_update_path(&path) {
+        return Err("更新接口路径不受允许".to_string());
+    }
+    match fetch_update_text(&path).await {
+        Ok((text, host)) => {
+            log::info!("[update] 更新接口读取成功 host={host} path={path}");
+            Ok(text)
+        }
+        Err(error) => {
+            log::warn!("[update] 更新接口读取失败 path={path}: {error}");
+            Err(error)
+        }
+    }
+}
+
 #[tauri::command]
 pub fn remote_sources() -> Vec<SourceStatus> {
     let mut list: Vec<SourceStatus> = match status_map().read() {
@@ -135,4 +219,38 @@ pub fn remote_sources() -> Vec<SourceStatus> {
     };
     list.sort_by(|a, b| a.name.cmp(&b.name));
     list
+}
+
+#[cfg(test)]
+mod tests {
+    use super::valid_update_path;
+
+    #[test]
+    fn update_paths_are_limited_to_release_api() {
+        assert!(valid_update_path("/api/releases/latest"));
+        assert!(valid_update_path("/api/releases"));
+        assert!(valid_update_path("/api/releases/tags/v13.0.2%2Bbuild"));
+        for invalid in [
+            "",
+            "/config/site.json",
+            "/api/releases/tags/",
+            "/api/releases/tags/v13.0.2/other",
+            "/api/releases/tags/v13.0.2?x=1",
+        ] {
+            assert!(!valid_update_path(invalid), "{invalid}");
+        }
+    }
+
+    #[tokio::test]
+    async fn live_update_api_when_requested() {
+        if std::env::var("LUNATH_LIVE_UPDATE_TEST").as_deref() != Ok("1") {
+            return;
+        }
+        let (text, host) = super::fetch_update_text("/api/releases/latest")
+            .await
+            .expect("live update API must be reachable through the pinned origin");
+        let value: serde_json::Value = serde_json::from_str(&text).expect("valid release JSON");
+        assert!(value.get("tag_name").and_then(|v| v.as_str()).is_some());
+        println!("LIVE_UPDATE_OK host={host} tag={}", value["tag_name"]);
+    }
 }

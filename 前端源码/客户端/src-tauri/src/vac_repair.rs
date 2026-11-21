@@ -178,7 +178,10 @@ fn build_runner_script(repair_bat: &Path, steam_bin: &Path, log_path: &Path) -> 
 /// 通过 PowerShell Start-Process 执行 RUNNER 脚本（非管理员时附 -Verb RunAs 弹 UAC）。
 /// 与 pawnio_driver.rs 的提权方案一致：PS 脚本内只有单引号、无双引号嵌套，
 /// Rust Command 引号处理后给出的整条命令可被 PowerShell 正确解析。
-fn spawn_repair_runner(runner_bat: &Path, need_elevation: bool) -> Result<std::process::Child, String> {
+fn spawn_repair_runner(
+    runner_bat: &Path,
+    need_elevation: bool,
+) -> Result<std::process::Child, String> {
     let runner = runner_bat.to_string_lossy().replace('\'', "''");
     let verb = if need_elevation { " -Verb RunAs" } else { "" };
     let ps = format!(
@@ -197,7 +200,9 @@ fn spawn_repair_runner(runner_bat: &Path, need_elevation: bool) -> Result<std::p
 
 /// 读取日志文件新增字节，按行拆分后推送事件；跨次读取的残行暂存在 pending 中。
 fn tail_log(path: &Path, offset: &mut u64, pending: &mut String, app: &tauri::AppHandle) {
-    let Ok(mut file) = fs::File::open(path) else { return };
+    let Ok(mut file) = fs::File::open(path) else {
+        return;
+    };
     if file.seek(SeekFrom::Start(*offset)).is_err() {
         return;
     }
@@ -210,7 +215,9 @@ fn tail_log(path: &Path, offset: &mut u64, pending: &mut String, app: &tauri::Ap
     pending.push_str(&String::from_utf8_lossy(&buf));
     let mut start = 0usize;
     while let Some(pos) = pending[start..].find('\n') {
-        let line = pending[start..start + pos].trim_end_matches('\r').to_string();
+        let line = pending[start..start + pos]
+            .trim_end_matches('\r')
+            .to_string();
         start += pos + 1;
         if line.is_empty() {
             continue;
@@ -219,7 +226,10 @@ fn tail_log(path: &Path, offset: &mut u64, pending: &mut String, app: &tauri::Ap
         // 防火墙例外添加失败：追加 Steam++ 同款提示
         if line.contains("Add firewall exception failed for steamservice.exe") {
             let _ = app.emit(EVENT_OUTPUT, "info - ※ 修复 Steam Services 失败");
-            let _ = app.emit(EVENT_OUTPUT, "info - ※ 请检查您的防火墙设置(关闭 \"不允许例外\" 选项)再次尝试");
+            let _ = app.emit(
+                EVENT_OUTPUT,
+                "info - ※ 请检查您的防火墙设置(关闭 \"不允许例外\" 选项)再次尝试",
+            );
         }
     }
     pending.drain(..start);
@@ -230,10 +240,14 @@ fn tail_log(path: &Path, offset: &mut u64, pending: &mut String, app: &tauri::Ap
 /// 执行 CS:GO VAC 修复：生成脚本并以管理员权限运行，输出流式推送到前端。
 #[tauri::command]
 pub async fn run_vac_repair(app: tauri::AppHandle) -> Result<(), String> {
-    let steam_path = get_steam_path().ok_or("未检测到 Steam 安装，请先安装并运行一次 Steam 客户端")?;
+    let steam_path =
+        get_steam_path().ok_or("未检测到 Steam 安装，请先安装并运行一次 Steam 客户端")?;
     let steam_bin = steam_path.join("bin");
     if !steam_bin.join("steamservice.exe").exists() {
-        return Err("未找到 steamservice.exe，请确认 Steam 安装完整（可先在 Steam 设置中修复库文件夹）。".to_string());
+        return Err(
+            "未找到 steamservice.exe，请确认 Steam 安装完整（可先在 Steam 设置中修复库文件夹）。"
+                .to_string(),
+        );
     }
 
     // 1) 生成修复脚本 + RUNNER + 日志文件（放在应用数据目录，避免被系统清理）
@@ -247,8 +261,11 @@ pub async fn run_vac_repair(app: tauri::AppHandle) -> Result<(), String> {
     let runner_bat = dir.join("CSGOVAC_REPAIR_RUN.bat");
     let log_path = dir.join("vac_repair.log");
     fs::write(&repair_bat, build_repair_script()).map_err(|e| format!("写入修复脚本失败: {e}"))?;
-    fs::write(&runner_bat, build_runner_script(&repair_bat, &steam_bin, &log_path))
-        .map_err(|e| format!("写入 Runner 脚本失败: {e}"))?;
+    fs::write(
+        &runner_bat,
+        build_runner_script(&repair_bat, &steam_bin, &log_path),
+    )
+    .map_err(|e| format!("写入 Runner 脚本失败: {e}"))?;
     let _ = fs::write(&log_path, b""); // 预创建日志文件，保证轮询可打开
 
     let is_admin = crate::optimization::is_admin();

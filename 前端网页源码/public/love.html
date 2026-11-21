@@ -8,7 +8,7 @@
 <link rel="canonical" href="https://lunath.top/love.html">
 <link rel="icon" href="logo/LunathBoxB.png" type="image/png">
 <link rel="alternate icon" href="favicon.ico" type="image/x-icon">
-<link rel="stylesheet" href="styles.index.css?v=137">
+<link rel="stylesheet" href="styles.index.css?v=155">
 <script>
   (function(){
     try { if (localStorage.getItem('lunathbox-theme') === 'dark') document.documentElement.classList.add('dark'); } catch(e){}
@@ -113,7 +113,7 @@
 <nav class="nav" aria-label="主导航">
   <div class="container nav-inner">
     <a class="nav-brand" href="index.html">
-      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 34 34" fill="none"><path d="M17 3.4 29.4 10.5v13L17 30.6 4.6 23.5v-13L17 3.4Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M4.6 10.5 17 17.4l12.4-6.9M17 17.4v13.2" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span>
+      <span class="brand-mark" aria-hidden="true"><img class="brand-img" src="logo/LunathBox-mark.png" alt="" /></span>
       <span class="brand-word">Lunath Box</span>
     </a>
     <ul class="nav-links">
@@ -188,7 +188,7 @@
 
 <footer class="mood-site-foot">
   <div class="container footer-inner">
-    <div class="footer-brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 34 34" fill="none"><path d="M17 3.4 29.4 10.5v13L17 30.6 4.6 23.5v-13L17 3.4Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M4.6 10.5 17 17.4l12.4-6.9M17 17.4v13.2" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span><span class="brand-word">Lunath Box</span></div>
+    <div class="footer-brand"><span class="brand-mark" aria-hidden="true"><img class="brand-img" src="logo/LunathBox-mark.png" alt="" /></span><span class="brand-word">Lunath Box</span></div>
     <div class="footer-note">为现代玩家打造的游戏工具箱<br><span style="opacity:.7">© 2026 Lunath Box · All rights reserved</span></div>
   </div>
 </footer>
@@ -199,7 +199,7 @@
 (function(){
   var app = new URLSearchParams(location.search).get("mode") === "app";
   if (app) { document.documentElement.classList.add("mode-app"); return; }
-  ["site-nav.js?v=2","dl-nav.js?v=3","float-bar.js?v=2"].forEach(function(n){
+  ["site-nav.js?v=3","dl-nav.js?v=3","float-bar.js?v=2"].forEach(function(n){
     var s = document.createElement("script");
     s.src = "assets/" + n;
     s.defer = true;

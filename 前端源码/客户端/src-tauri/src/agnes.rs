@@ -126,7 +126,8 @@ fn sniff_image(bytes: &[u8]) -> Option<(String, u32, u32)> {
             }
             let marker = bytes[i + 1];
             let len = u16::from_be_bytes([bytes[i + 2], bytes[i + 3]]) as usize;
-            if (0xc0..=0xcf).contains(&marker) && marker != 0xc4 && marker != 0xc8 && marker != 0xcc {
+            if (0xc0..=0xcf).contains(&marker) && marker != 0xc4 && marker != 0xc8 && marker != 0xcc
+            {
                 let h = u16::from_be_bytes([bytes[i + 5], bytes[i + 6]]) as u32;
                 let w = u16::from_be_bytes([bytes[i + 7], bytes[i + 8]]) as u32;
                 return Some(("image/jpeg".to_string(), w, h));
@@ -139,7 +140,9 @@ fn sniff_image(bytes: &[u8]) -> Option<(String, u32, u32)> {
         }
         return Some(("image/jpeg".to_string(), 0, 0));
     }
-    if bytes.len() >= 30 && &bytes[0..6] == b"GIF87a" || bytes.len() >= 30 && &bytes[0..6] == b"GIF89a" {
+    if bytes.len() >= 30 && &bytes[0..6] == b"GIF87a"
+        || bytes.len() >= 30 && &bytes[0..6] == b"GIF89a"
+    {
         let w = u16::from_le_bytes([bytes[6], bytes[7]]) as u32;
         let h = u16::from_le_bytes([bytes[8], bytes[9]]) as u32;
         return Some(("image/gif".to_string(), w, h));
@@ -297,8 +300,8 @@ pub async fn agnes_generate_image(
     if bytes.is_empty() {
         return Err("EMPTY_RESPONSE|拿到的图片是 0 字节".to_string());
     }
-    let (mime, width, height) = sniff_image(&bytes)
-        .unwrap_or_else(|| ("application/octet-stream".to_string(), 0, 0));
+    let (mime, width, height) =
+        sniff_image(&bytes).unwrap_or_else(|| ("application/octet-stream".to_string(), 0, 0));
     if mime == "application/octet-stream" {
         return Err("NOT_IMAGE|返回内容不是可识别的图片（可能是一次错误页）".to_string());
     }
@@ -351,7 +354,10 @@ pub fn save_agnes_image(image_base64: String, ext: Option<String>) -> Result<Sav
     let dir_path = Path::new(&dir);
     std::fs::create_dir_all(dir_path).map_err(|e| format!("创建目录失败: {e}"))?;
     let stamp = crate::screenshot::local_stamp();
-    let stem = format!("LunathBox_AI生图_{}", stamp.replace(' ', "_").replace(':', "-"));
+    let stem = format!(
+        "LunathBox_AI生图_{}",
+        stamp.replace(' ', "_").replace(':', "-")
+    );
     let path = crate::screenshot::unique_path(dir_path, &stem, ext);
     std::fs::write(&path, &bytes).map_err(|e| format!("写入失败：{e}"))?;
 

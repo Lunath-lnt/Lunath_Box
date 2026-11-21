@@ -10,7 +10,9 @@
 #[cfg(not(target_os = "windows"))]
 mod imp {
     pub fn start(_app: tauri::AppHandle) {}
-    pub fn current_state() -> Option<crate::external_player::ExternalPlayback> { None }
+    pub fn current_state() -> Option<crate::external_player::ExternalPlayback> {
+        None
+    }
     pub fn control(_action: &str, _value_ms: i64) {}
 }
 
@@ -24,15 +26,13 @@ mod imp {
 
     use base64::Engine;
     use tauri::{AppHandle, Emitter};
+    use windows::Foundation::TypedEventHandler;
     use windows::Media::Control::{
-        CurrentSessionChangedEventArgs,
-        GlobalSystemMediaTransportControlsSession,
+        CurrentSessionChangedEventArgs, GlobalSystemMediaTransportControlsSession,
         GlobalSystemMediaTransportControlsSessionManager,
         GlobalSystemMediaTransportControlsSessionMediaProperties,
-        GlobalSystemMediaTransportControlsSessionPlaybackStatus,
-        SessionsChangedEventArgs,
+        GlobalSystemMediaTransportControlsSessionPlaybackStatus, SessionsChangedEventArgs,
     };
-    use windows::Foundation::TypedEventHandler;
     use windows::Storage::Streams::DataReader;
 
     use crate::external_player::ExternalPlayback;
@@ -46,15 +46,26 @@ mod imp {
     /// 用户显式按键时控制的就是当下在播的任何内容。
     const MUSIC_SOURCE_KEYS: &[&str] = &[
         // 网易云音乐
-        "cloudmusic", "netease", "orpheus", "music.163", "163music",
+        "cloudmusic",
+        "netease",
+        "orpheus",
+        "music.163",
+        "163music",
         // QQ 音乐
-        "qqmusic", "tencentmusic",
+        "qqmusic",
+        "tencentmusic",
         // 酷狗
         "kugou",
         // Spotify / Apple Music / Zune(Groove)Music
-        "spotify", "applemusic", "zunemusic", "groovemusic", "musicui",
+        "spotify",
+        "applemusic",
+        "zunemusic",
+        "groovemusic",
+        "musicui",
         // 汽水音乐（抖音音乐）
-        "sodamusic", "qishui", "douyinmusic",
+        "sodamusic",
+        "qishui",
+        "douyinmusic",
     ];
 
     /// 控制命令通道
@@ -131,22 +142,26 @@ mod imp {
         // 因此订阅 CurrentSessionChanged / SessionsChanged，事件触发时立刻重新探测。
         let session_dirty = Arc::new(AtomicBool::new(false));
 
-        let cur_handler =
-            TypedEventHandler::<GlobalSystemMediaTransportControlsSessionManager, CurrentSessionChangedEventArgs>::new({
-                let dirty = session_dirty.clone();
-                move |_sender, _args| {
-                    dirty.store(true, Ordering::SeqCst);
-                    Ok(())
-                }
-            });
-        let sess_handler =
-            TypedEventHandler::<GlobalSystemMediaTransportControlsSessionManager, SessionsChangedEventArgs>::new({
-                let dirty = session_dirty.clone();
-                move |_sender, _args| {
-                    dirty.store(true, Ordering::SeqCst);
-                    Ok(())
-                }
-            });
+        let cur_handler = TypedEventHandler::<
+            GlobalSystemMediaTransportControlsSessionManager,
+            CurrentSessionChangedEventArgs,
+        >::new({
+            let dirty = session_dirty.clone();
+            move |_sender, _args| {
+                dirty.store(true, Ordering::SeqCst);
+                Ok(())
+            }
+        });
+        let sess_handler = TypedEventHandler::<
+            GlobalSystemMediaTransportControlsSessionManager,
+            SessionsChangedEventArgs,
+        >::new({
+            let dirty = session_dirty.clone();
+            move |_sender, _args| {
+                dirty.store(true, Ordering::SeqCst);
+                Ok(())
+            }
+        });
         // 持有 handler 与订阅 token，避免委托被释放导致事件失效
         let _cur_token = manager.CurrentSessionChanged(&cur_handler);
         let _sess_token = manager.SessionsChanged(&sess_handler);
@@ -243,7 +258,10 @@ mod imp {
         log::info!("[SMTC] 当前媒体会话数: {size}");
         for i in 0..size {
             if let Ok(s) = sessions.GetAt(i) {
-                let id = s.SourceAppUserModelId().map(|v| v.to_string()).unwrap_or_default();
+                let id = s
+                    .SourceAppUserModelId()
+                    .map(|v| v.to_string())
+                    .unwrap_or_default();
                 log::info!(
                     "[SMTC] 会话[{i}] AUMID={id} 命中白名单={}",
                     if is_music_source(&s) { "是" } else { "否" }
@@ -252,14 +270,20 @@ mod imp {
         }
     }
 
-    fn handle_control(session: &GlobalSystemMediaTransportControlsSession, action: &str, value_ms: i64) {
+    fn handle_control(
+        session: &GlobalSystemMediaTransportControlsSession,
+        action: &str,
+        value_ms: i64,
+    ) {
         let _ = match action {
             "play-pause" => session.TryTogglePlayPauseAsync().and_then(|t| t.get()),
             "prev" => session.TrySkipPreviousAsync().and_then(|t| t.get()),
             "next" => session.TrySkipNextAsync().and_then(|t| t.get()),
             "seek" => {
                 let target = value_ms * TICK_PER_MS;
-                let r = session.TryChangePlaybackPositionAsync(target).and_then(|t| t.get());
+                let r = session
+                    .TryChangePlaybackPositionAsync(target)
+                    .and_then(|t| t.get());
                 match &r {
                     Ok(true) => log::info!("[SMTC] seek 成功: {value_ms}ms"),
                     Ok(false) => log::warn!("[SMTC] seek 被平台拒绝: {value_ms}ms"),
@@ -278,7 +302,10 @@ mod imp {
         cover_key: &mut Option<String>,
     ) -> Option<ExternalPlayback> {
         let session = pick_session(manager, current_session)?;
-        let media = session.TryGetMediaPropertiesAsync().and_then(|t| t.get()).ok()?;
+        let media = session
+            .TryGetMediaPropertiesAsync()
+            .and_then(|t| t.get())
+            .ok()?;
 
         let title = media.Title().map(|v| v.to_string()).unwrap_or_default();
         if title.is_empty() {
@@ -287,11 +314,18 @@ mod imp {
         }
 
         let artist = media.Artist().map(|v| v.to_string()).unwrap_or_default();
-        let album = media.AlbumTitle().map(|v| v.to_string()).unwrap_or_default();
+        let album = media
+            .AlbumTitle()
+            .map(|v| v.to_string())
+            .unwrap_or_default();
 
-        let is_playing =
-            matches!(session.GetPlaybackInfo().ok().and_then(|i| i.PlaybackStatus().ok()),
-                Some(GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing));
+        let is_playing = matches!(
+            session
+                .GetPlaybackInfo()
+                .ok()
+                .and_then(|i| i.PlaybackStatus().ok()),
+            Some(GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing)
+        );
 
         // 进度/时长：TimeSpan 以 100ns tick 计，换算为毫秒
         let (position_ms, duration_ms) = match session.GetTimelineProperties() {
@@ -303,7 +337,10 @@ mod imp {
             Err(_) => (0, 0),
         };
 
-        let source_app_id = session.SourceAppUserModelId().map(|v| v.to_string()).unwrap_or_default();
+        let source_app_id = session
+            .SourceAppUserModelId()
+            .map(|v| v.to_string())
+            .unwrap_or_default();
 
         // 封面：仅当曲目变化时重新拉取，避免高频重复下载
         let current_key = format!("{title}|{artist}|{album}");
@@ -459,20 +496,32 @@ mod imp {
     }
 
     fn is_playing(session: &GlobalSystemMediaTransportControlsSession) -> bool {
-        matches!(session.GetPlaybackInfo().ok().and_then(|i| i.PlaybackStatus().ok()),
-            Some(GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing))
+        matches!(
+            session
+                .GetPlaybackInfo()
+                .ok()
+                .and_then(|i| i.PlaybackStatus().ok()),
+            Some(GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing)
+        )
     }
 
     fn has_title(session: &GlobalSystemMediaTransportControlsSession) -> bool {
         session
             .TryGetMediaPropertiesAsync()
             .and_then(|t| t.get())
-            .map(|m| !m.Title().map(|v| v.to_string()).unwrap_or_default().is_empty())
+            .map(|m| {
+                !m.Title()
+                    .map(|v| v.to_string())
+                    .unwrap_or_default()
+                    .is_empty()
+            })
             .unwrap_or(false)
     }
 
     /// 读取会话缩略图并编码为 data URI
-    fn read_cover(media: &GlobalSystemMediaTransportControlsSessionMediaProperties) -> Option<String> {
+    fn read_cover(
+        media: &GlobalSystemMediaTransportControlsSessionMediaProperties,
+    ) -> Option<String> {
         let thumb = media.Thumbnail().ok()?.clone();
         let stream = thumb.OpenReadAsync().ok()?.get().ok()?;
         let size = stream.Size().ok()?;

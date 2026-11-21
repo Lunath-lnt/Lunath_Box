@@ -7,8 +7,7 @@ use std::sync::{Arc, MutexGuard, OnceLock};
 /// 读取 .reg 文件内容（自动处理 UTF-8 和 UTF-16LE 编码）
 fn read_reg_file(name: &str, is_restore: bool) -> Result<String, String> {
     let path = resolve_reg_path(name, is_restore)?;
-    let bytes = fs::read(&path)
-        .map_err(|e| format!("读取注册表文件失败: {}", e))?;
+    let bytes = fs::read(&path).map_err(|e| format!("读取注册表文件失败: {}", e))?;
     Ok(decode_reg_bytes(&bytes))
 }
 
@@ -150,7 +149,10 @@ fn resolve_reg_path(name: &str, is_restore: bool) -> Result<PathBuf, String> {
         let dev_candidates = [
             cwd.join(dir).join(format!("{}{}", name, suffix)),
             cwd.join("..").join(dir).join(format!("{}{}", name, suffix)),
-            cwd.join("..").join("..").join(dir).join(format!("{}{}", name, suffix)),
+            cwd.join("..")
+                .join("..")
+                .join(dir)
+                .join(format!("{}{}", name, suffix)),
         ];
         for path in &dev_candidates {
             if path.exists() {
@@ -162,8 +164,13 @@ fn resolve_reg_path(name: &str, is_restore: bool) -> Result<PathBuf, String> {
     // 开发模式后备：通过编译时 CARGO_MANIFEST_DIR 定位项目根目录
     let manifest_dir = env!("CARGO_MANIFEST_DIR");
     let manifest_candidates = [
-        Path::new(manifest_dir).join(dir).join(format!("{}{}", name, suffix)),
-        Path::new(manifest_dir).join("..").join(dir).join(format!("{}{}", name, suffix)),
+        Path::new(manifest_dir)
+            .join(dir)
+            .join(format!("{}{}", name, suffix)),
+        Path::new(manifest_dir)
+            .join("..")
+            .join(dir)
+            .join(format!("{}{}", name, suffix)),
     ];
     for path in &manifest_candidates {
         if path.exists() {
@@ -176,8 +183,14 @@ fn resolve_reg_path(name: &str, is_restore: bool) -> Result<PathBuf, String> {
         if let Some(parent) = exe_path.parent() {
             let candidates = [
                 parent.join(dir).join(format!("{}{}", name, suffix)),
-                parent.join("_up_").join(dir).join(format!("{}{}", name, suffix)),
-                parent.join("resources").join(dir).join(format!("{}{}", name, suffix)),
+                parent
+                    .join("_up_")
+                    .join(dir)
+                    .join(format!("{}{}", name, suffix)),
+                parent
+                    .join("resources")
+                    .join(dir)
+                    .join(format!("{}{}", name, suffix)),
             ];
             for path in &candidates {
                 if path.exists() {
@@ -261,7 +274,8 @@ fn apply_reg_content(content: &str) -> Result<(), String> {
                         match u32::from_str_radix(hex_str, 16) {
                             Ok(val) => {
                                 if let Err(e) = key.set_value(&name, &val) {
-                                    write_failed = Some(format!("写入注册表值 {} 失败: {}", name, e));
+                                    write_failed =
+                                        Some(format!("写入注册表值 {} 失败: {}", name, e));
                                 }
                             }
                             Err(e) => write_failed = Some(format!("解析 dword 值失败: {}", e)),
@@ -528,8 +542,10 @@ fn batch_apply_reg_files(names: &[String], restore: bool) -> (usize, Vec<(String
                 let mut local: Vec<(String, Result<(), String>)> = Vec::new();
                 for name in chunk {
                     // 单项 panic 也不能带崩整批：捕获后记为该项失败，其余项继续
-                    let r = panic::catch_unwind(panic::AssertUnwindSafe(|| apply_reg_file(name, restore)))
-                        .unwrap_or_else(|_| Err(format!("{} 执行时发生内部异常", name)));
+                    let r = panic::catch_unwind(panic::AssertUnwindSafe(|| {
+                        apply_reg_file(name, restore)
+                    }))
+                    .unwrap_or_else(|_| Err(format!("{} 执行时发生内部异常", name)));
                     local.push((name.clone(), r));
                 }
                 res_ref.lock().unwrap().extend(local);
@@ -616,16 +632,32 @@ mod tests {
 
     #[test]
     fn parse_reg_hive_accepts_supported_roots() {
-        assert_eq!(parse_reg_hive(r"HKEY_LOCAL_MACHINE\SOFTWARE\Test").unwrap().1, r"SOFTWARE\Test");
-        assert_eq!(parse_reg_hive(r"HKEY_CURRENT_USER\Software\Foo").unwrap().1, r"Software\Foo");
-        assert_eq!(parse_reg_hive(r"HKEY_CLASSES_ROOT\.reg").unwrap().1, r".reg");
-        assert_eq!(parse_reg_hive(r"HKEY_USERS\S-1-5-18\Software").unwrap().1, r"S-1-5-18\Software");
+        assert_eq!(
+            parse_reg_hive(r"HKEY_LOCAL_MACHINE\SOFTWARE\Test")
+                .unwrap()
+                .1,
+            r"SOFTWARE\Test"
+        );
+        assert_eq!(
+            parse_reg_hive(r"HKEY_CURRENT_USER\Software\Foo").unwrap().1,
+            r"Software\Foo"
+        );
+        assert_eq!(
+            parse_reg_hive(r"HKEY_CLASSES_ROOT\.reg").unwrap().1,
+            r".reg"
+        );
+        assert_eq!(
+            parse_reg_hive(r"HKEY_USERS\S-1-5-18\Software").unwrap().1,
+            r"S-1-5-18\Software"
+        );
     }
 
     #[test]
     fn parse_reg_hive_rejects_unknown_or_malformed_roots() {
         assert!(
-            parse_reg_hive(r"HKEY_CURRENT_CONFIG\System").unwrap_err().contains("不支持的注册表根键"),
+            parse_reg_hive(r"HKEY_CURRENT_CONFIG\System")
+                .unwrap_err()
+                .contains("不支持的注册表根键"),
             "未列出的根键应被拒绝"
         );
         // 根键前缀区分大小写
@@ -699,7 +731,10 @@ mod tests {
         // 结果由多个工作线程汇入，顺序不保证；两边都排序后按集合断言
         let mut failed_names: Vec<&str> = failed.iter().map(|(n, _)| n.as_str()).collect();
         failed_names.sort();
-        let mut expected = vec!["__lunathbox_no_such_tweak__", "__lunathbox_no_such_tweak_2__"];
+        let mut expected = vec![
+            "__lunathbox_no_such_tweak__",
+            "__lunathbox_no_such_tweak_2__",
+        ];
         expected.sort();
         assert_eq!(failed_names, expected);
         for (_, msg) in &failed {
@@ -717,4 +752,3 @@ mod tests {
         assert!(!results[0].applied, "文件缺失的优化项应报告为未应用");
     }
 }
-

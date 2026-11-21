@@ -34,11 +34,22 @@ pub(crate) struct DisplayState {
 impl Default for DisplayState {
     fn default() -> Self {
         Self {
-            temperature: 6500, brightness: 100, contrast: 100, saturation: 100,
-            r_gamma: 1.0, g_gamma: 1.0, b_gamma: 1.0, mode: 0,
-            icc_ramp: None, icc_active: false, active_icc_id: None, filter_active: false,
+            temperature: 6500,
+            brightness: 100,
+            contrast: 100,
+            saturation: 100,
+            r_gamma: 1.0,
+            g_gamma: 1.0,
+            b_gamma: 1.0,
+            mode: 0,
+            icc_ramp: None,
+            icc_active: false,
+            active_icc_id: None,
+            filter_active: false,
             restore_pending: false,
-            stacked: false, stack_preset_ids: Vec::new(), operation_generation: 0,
+            stacked: false,
+            stack_preset_ids: Vec::new(),
+            operation_generation: 0,
         }
     }
 }
@@ -172,7 +183,10 @@ pub(crate) fn global_ops() -> DisplayOps<'static> {
 /// Build a `DisplayState` for a given display index, loading any persisted
 /// parameters/ICC from disk. `filter_active` is forced to `false` so we never
 /// auto-apply a filter just because the per-display state vector is (re)built.
-fn display_state_from_persisted(saved: &HashMap<usize, PersistentFilterState>, idx: usize) -> DisplayState {
+fn display_state_from_persisted(
+    saved: &HashMap<usize, PersistentFilterState>,
+    idx: usize,
+) -> DisplayState {
     let mut st = DisplayState::default();
     if let Some(p) = saved.get(&idx) {
         st.filter_active = false; // never auto-apply on (re)init
@@ -191,7 +205,9 @@ fn display_state_from_persisted(saved: &HashMap<usize, PersistentFilterState>, i
         st.icc_ramp = p.icc_ramp.as_ref().map(|r| {
             let mut arr = [[0u16; 256]; 3];
             for ch in 0..3.min(r.len()) {
-                for (i, &v) in r[ch].iter().enumerate().take(256) { arr[ch][i] = v; }
+                for (i, &v) in r[ch].iter().enumerate().take(256) {
+                    arr[ch][i] = v;
+                }
             }
             arr
         });
@@ -361,7 +377,8 @@ impl<'a> DisplayOps<'a> {
         F: FnOnce() -> Result<R, String>,
     {
         // 越界索引：明确拒绝（不夹取到其他显示器）。
-        let operation_lock = self.op_lock(idx)
+        let operation_lock = self
+            .op_lock(idx)
             .ok_or_else(|| format!("{}[{}]: 显示器索引越界，已拒绝操作", operation_name, idx))?;
         let _guard = operation_lock.lock().unwrap();
         // 锁内复查：退出标志 + 当前版本。
@@ -411,14 +428,24 @@ impl<'a> DisplayOps<'a> {
         }
         match self.backend.read(idx) {
             Ok(ramp) => {
-                log::info!("capture_original_ramp[{}]: 已捕获原始 gamma ramp（含用户 sRGB 校色）", idx);
+                log::info!(
+                    "capture_original_ramp[{}]: 已捕获原始 gamma ramp（含用户 sRGB 校色）",
+                    idx
+                );
                 *guard = Some(ramp);
                 Ok(())
             }
             Err(e) => {
                 // 捕获失败：不中止已有“可能被修改”的记录，也不继续写屏。
-                log::error!("capture_original_ramp[{}]: 读取原始 ramp 失败，已中止应用: {}", idx, e);
-                Err(format!("无法读取显示器 {} 的原始 gamma ramp，已中止应用: {}", idx, e))
+                log::error!(
+                    "capture_original_ramp[{}]: 读取原始 ramp 失败，已中止应用: {}",
+                    idx,
+                    e
+                );
+                Err(format!(
+                    "无法读取显示器 {} 的原始 gamma ramp，已中止应用: {}",
+                    idx, e
+                ))
             }
         }
     }
@@ -514,7 +541,11 @@ impl<'a> DisplayOps<'a> {
                 Err(e) => {
                     // 写回失败：保留原始 ramp 与 restore_pending 供重试。不自动用 xcalib -c
                     // 清成线性——那不等于恢复用户原来的校色，不能据此报“恢复成功”。
-                    log::error!("restore[{}]: 精确恢复失败，保留原始 ramp 供重试: {}", idx, e);
+                    log::error!(
+                        "restore[{}]: 精确恢复失败，保留原始 ramp 供重试: {}",
+                        idx,
+                        e
+                    );
                     Err(e)
                 }
             };
@@ -609,7 +640,9 @@ where
 }
 
 pub(crate) fn with_display_state<F, R>(idx: usize, f: F) -> R
-where F: FnOnce(&mut DisplayState) -> R {
+where
+    F: FnOnce(&mut DisplayState) -> R,
+{
     ensure_display_states();
     let lock = DISPLAY_STATES.lock().unwrap();
     let states = lock.as_ref().unwrap();
@@ -620,7 +653,13 @@ where F: FnOnce(&mut DisplayState) -> R {
 
 /// 当前连接的显示器数量（与 DISPLAY_STATES 键位一致，至少为 1）。
 fn display_count() -> usize {
-    DISPLAY_DEVICES.lock().unwrap().as_ref().map(|d| d.len()).unwrap_or(1).max(1)
+    DISPLAY_DEVICES
+        .lock()
+        .unwrap()
+        .as_ref()
+        .map(|d| d.len())
+        .unwrap_or(1)
+        .max(1)
 }
 
 /// 条件开启：在**单一状态锁闭包内**完成「当前未开启 → 置开启 → 递增版本」三件事。
@@ -701,8 +740,7 @@ pub(crate) fn auto_register_owned_with(
     // 注意：仍在控制锁持有中——关闭命令需等到登记完成才能取得控制锁。
     let operation_generation = conditional_set_active_with(ops, idx, true)?;
     let session = session_counter.fetch_add(1, Ordering::Relaxed) + 1;
-    let (device_name, display_count) = topology(idx)
-        .unwrap_or_else(|| (String::new(), 1));
+    let (device_name, display_count) = topology(idx).unwrap_or_else(|| (String::new(), 1));
     *slot.lock().unwrap() = Some(AutoOwnership {
         session,
         display_idx: idx,
@@ -763,7 +801,11 @@ pub(crate) fn auto_current_generation() -> u64 {
 }
 
 /// 条件开启的可测试变体：对注入的 DisplayOps 实例执行（测试用独立上下文驱动）。
-pub(crate) fn conditional_set_active_with(ops: &DisplayOps, idx: usize, active: bool) -> Option<u64> {
+pub(crate) fn conditional_set_active_with(
+    ops: &DisplayOps,
+    idx: usize,
+    active: bool,
+) -> Option<u64> {
     ops.submit(idx, |s| {
         if s.filter_active == active {
             return None;
@@ -781,4 +823,3 @@ pub(crate) fn get_active_index() -> usize {
     let states = lock.as_ref().unwrap();
     idx.min(states.len() - 1)
 }
-

@@ -77,7 +77,11 @@ impl PathExpander {
         let env = |name: &str| std::env::var(name).ok();
 
         let mut vars: Vec<(String, String)> = Vec::new();
-        push_var(&mut vars, "AppData", dirs::data_dir().map(|d| d.to_string_lossy().to_string()));
+        push_var(
+            &mut vars,
+            "AppData",
+            dirs::data_dir().map(|d| d.to_string_lossy().to_string()),
+        );
         push_var(
             &mut vars,
             "LocalAppData",
@@ -101,11 +105,31 @@ impl PathExpander {
         push_var(&mut vars, "ProgramData", env("ProgramData"));
         push_var(&mut vars, "CommonAppData", env("ProgramData"));
         push_var(&mut vars, "UserProfile", env("UserProfile"));
-        push_var(&mut vars, "Documents", dirs::document_dir().map(|d| d.to_string_lossy().to_string()));
-        push_var(&mut vars, "Desktop", dirs::desktop_dir().map(|d| d.to_string_lossy().to_string()));
-        push_var(&mut vars, "Music", dirs::audio_dir().map(|d| d.to_string_lossy().to_string()));
-        push_var(&mut vars, "Pictures", dirs::picture_dir().map(|d| d.to_string_lossy().to_string()));
-        push_var(&mut vars, "Videos", dirs::video_dir().map(|d| d.to_string_lossy().to_string()));
+        push_var(
+            &mut vars,
+            "Documents",
+            dirs::document_dir().map(|d| d.to_string_lossy().to_string()),
+        );
+        push_var(
+            &mut vars,
+            "Desktop",
+            dirs::desktop_dir().map(|d| d.to_string_lossy().to_string()),
+        );
+        push_var(
+            &mut vars,
+            "Music",
+            dirs::audio_dir().map(|d| d.to_string_lossy().to_string()),
+        );
+        push_var(
+            &mut vars,
+            "Pictures",
+            dirs::picture_dir().map(|d| d.to_string_lossy().to_string()),
+        );
+        push_var(
+            &mut vars,
+            "Videos",
+            dirs::video_dir().map(|d| d.to_string_lossy().to_string()),
+        );
         push_var(&mut vars, "SystemRoot", env("SystemRoot"));
         push_var(&mut vars, "WinDir", env("SystemRoot"));
         push_var(
@@ -176,7 +200,9 @@ impl PathExpander {
 /// 递归展开路径中的通配符段
 fn resolve_recursive(path: &str, results: &mut HashSet<String>) {
     let parts: Vec<&str> = path.split(['\\', '/']).collect();
-    let wc_idx = parts.iter().position(|p| p.contains('*') || p.contains('?'));
+    let wc_idx = parts
+        .iter()
+        .position(|p| p.contains('*') || p.contains('?'));
     let Some(wc_idx) = wc_idx else {
         // 无通配符:字面路径,原样加入(调用方负责存在性检查)
         results.insert(path.to_string());
@@ -282,7 +308,8 @@ mod tests {
     use std::path::PathBuf;
 
     fn temp_structured() -> PathBuf {
-        let base = std::env::temp_dir().join(format!("lunathbox_winapp2_test_{}", std::process::id()));
+        let base =
+            std::env::temp_dir().join(format!("lunathbox_winapp2_test_{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
         fs::create_dir_all(base.join("App1\\User Data\\Default\\Cache")).unwrap();
         fs::create_dir_all(base.join("App2\\User Data\\Default\\Cache")).unwrap();
@@ -300,7 +327,9 @@ mod tests {
             temp.join("foo")
         );
         // 已知变量未命中时保留字面量
-        assert!(x.expand_variables("%NoSuchVar_12345%").contains("%NoSuchVar_12345%"));
+        assert!(x
+            .expand_variables("%NoSuchVar_12345%")
+            .contains("%NoSuchVar_12345%"));
     }
 
     #[test]
@@ -322,7 +351,9 @@ mod tests {
         // 通配符只扩展 App1;Profile 1 是字面段(不存在时按 C# 语义原样保留,由扫描端过滤)
         let resolved = x.resolve_paths(&pattern);
         assert!(
-            resolved.iter().any(|p| p.ends_with("App1\\User Data\\Profile 1\\Cache")),
+            resolved
+                .iter()
+                .any(|p| p.ends_with("App1\\User Data\\Profile 1\\Cache")),
             "应命中 App1 的真实目录"
         );
 
@@ -346,7 +377,10 @@ mod tests {
     fn programfiles_duo_scan() {
         let x = PathExpander::new();
         let stray = std::env::var("ProgramFiles").unwrap_or_default();
-        let resolved = x.resolve_paths(&format!("%ProgramFiles%\\__lunathbox_probe_{}__", std::process::id()));
+        let resolved = x.resolve_paths(&format!(
+            "%ProgramFiles%\\__lunathbox_probe_{}__",
+            std::process::id()
+        ));
         if !stray.is_empty() {
             assert!(!resolved.is_empty());
         }

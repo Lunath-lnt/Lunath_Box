@@ -6,12 +6,13 @@
  * WMI、注册表、事件日志和 GDI，不联网；改动前会说明是否需要重启，改完都能改回去。
  * 开机自启那项只看不动手，两个按钮只负责把地方打开。
  */
-import { Box, Text, Heading, VStack, HStack, Button, Badge, Spinner, Select, Slider, SliderTrack, SliderFilledTrack, SliderThumb, IconButton, useColorModeValue, useToast } from "@chakra-ui/react";
+import { Box, Text, Heading, VStack, HStack, Button, Badge, Spinner, Slider, SliderTrack, SliderFilledTrack, SliderThumb, IconButton, useColorModeValue, useToast } from "@chakra-ui/react";
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, BatteryCharging, Cpu, Gauge, HardDrive, MemoryStick, Monitor, MousePointer, Network, RefreshCw, ShieldCheck, Usb, Zap } from "lucide-react";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
+import { CustomSelect } from "@/components/special/custom-select";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import { useNavigate } from "react-router-dom";
 import { useAdaptiveTextColor } from "@/hooks/use-adaptive-text-color";
@@ -447,13 +448,13 @@ export default function SysCheckPage() {
             startup && startup.entries.length > 0 ? (
               <VStack align="stretch" spacing={2}>
                 <HStack spacing={2} wrap="wrap">
-                  <Select size="xs" w="min(15rem, 100%)" value={startupPick} onChange={(e) => setStartupPick(e.target.value)}>
-                    {startup.entries.map((e, i) => (
-                      <option key={`${e.source}-${e.name}-${i}`} value={String(i)}>
-                        {e.source} · {e.name}
-                      </option>
-                    ))}
-                  </Select>
+                  <CustomSelect
+                    width="min(15rem, 100%)"
+                    value={startupPick}
+                    onChange={setStartupPick}
+                    options={startup.entries.map((e, i) => ({ value: String(i), label: `${e.source} · ${e.name}` }))}
+                    aria-label="选择开机自启项"
+                  />
                   <Button
                     size="xs"
                     variant="outline"
@@ -636,20 +637,20 @@ export default function SysCheckPage() {
             dns && dns.rows.length > 0 ? (
               <VStack align="stretch" spacing={2}>
                 <HStack spacing={2} wrap="wrap">
-                  <Select size="xs" w="min(9.375rem, 100%)" value={dnsIface} onChange={(e) => setDnsIface(e.target.value)}>
-                    {dns.rows.map((r) => (
-                      <option key={r.alias} value={r.alias}>
-                        {r.alias}
-                      </option>
-                    ))}
-                  </Select>
-                  <Select size="xs" w="min(10.625rem, 100%)" value={dnsPreset} onChange={(e) => setDnsPreset(e.target.value)}>
-                    {dns.presets.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.label}
-                      </option>
-                    ))}
-                  </Select>
+                  <CustomSelect
+                    width="min(9.375rem, 100%)"
+                    value={dnsIface}
+                    onChange={setDnsIface}
+                    options={dns.rows.map((r) => ({ value: r.alias, label: r.alias }))}
+                    aria-label="DNS 网络接口"
+                  />
+                  <CustomSelect
+                    width="min(10.625rem, 100%)"
+                    value={dnsPreset}
+                    onChange={setDnsPreset}
+                    options={dns.presets.map((p) => ({ value: p.id, label: p.label }))}
+                    aria-label="DNS 预设"
+                  />
                   <Button
                     size="xs"
                     colorScheme="blue"
@@ -699,23 +700,17 @@ export default function SysCheckPage() {
                     <Text fontSize="xs" color={colors.label} minW="min(10.625rem, 100%)">
                       {s.alias} · {s.display_name}
                     </Text>
-                    <Select
-                      size="xs"
-                      w="min(11.875rem, 100%)"
+                    <CustomSelect
+                      width="min(11.875rem, 100%)"
                       value=""
-                      onChange={(e) => {
-                        const picked = e.target.value;
+                      onChange={(picked) => {
                         if (!picked) return;
                         act("syscheck_set_nic", { iface: s.alias, displayName: s.display_name, displayValue: picked }, () => rescanOne("syscheck_nic", setNic));
                       }}
-                    >
-                      <option value="">{t("syscheck.pickValue", { now: s.current })}</option>
-                      {s.valid.map((v) => (
-                        <option key={v} value={v}>
-                          {v}
-                        </option>
-                      ))}
-                    </Select>
+                      options={s.valid.map((v) => ({ value: v, label: v }))}
+                      placeholder={t("syscheck.pickValue", { now: s.current })}
+                      aria-label={`${s.alias} · ${s.display_name}`}
+                    />
                   </HStack>
                 ))}
               </VStack>

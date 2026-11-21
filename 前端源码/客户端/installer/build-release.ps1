@@ -11,7 +11,7 @@
 #                  pack-payload 找不到 uninstlunathbox.exe, 只能沿用旧 payload, 于是
 #                  12.8.0 安装包里装的还是 12.7.0。这里把它固定成流水线的一环。
 #   payload     -> payload.zip (installer\pack-payload.ps1, 带版本断言)
-#   installer   -> 自解压安装器 -> 发布版\Lunath_Box_<version>.exe (+SHA256)
+#   installer   -> 自解压安装器 -> 发行版\Lunath_Box_<version>.exe (+SHA256)
 #   verify      -> installer\tools\verify-package.ps1 验收 (图标/清单/自解压/载荷版本)
 # 用法: powershell -NoProfile -ExecutionPolicy Bypass -File build-release.ps1
 #       powershell -NoProfile -ExecutionPolicy Bypass -File build-release.ps1 -Stage payload,installer,verify
@@ -20,7 +20,7 @@ $ErrorActionPreference = 'Stop'
 $ClientRoot = $Root
 $UninstallerProject = Join-Path $Root 'uninstaller'
 $InstallerProject = Join-Path $Root 'installer'
-$ReleaseDir = Join-Path (Resolve-Path "$Root\..\..").Path '发布版'
+$ReleaseDir = Join-Path (Resolve-Path (Split-Path $Root)).Path '发行版'
 $Version = (Get-Content (Join-Path $Root 'package.json') -Raw | ConvertFrom-Json).version
 $All = $Stage -contains 'all'
 
@@ -32,15 +32,11 @@ foreach ($cmd in @('node', 'npm', 'cargo')) {
 
 function Import-MsvcEnv {
     $vcvars = 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat'
-    if (-not (Test-Path -LiteralPath $vcvars)) {
+    if (Test-Path -LiteralPath $vcvars) {
+        Write-Host '检测到 MSVC 工具链，Cargo 使用默认已注册工具链构建'
+    } else {
         Write-Warning 'vcvars64.bat 不存在, 依赖当前 shell 已有的 MSVC 环境'
-        return
     }
-    $vars = cmd /c ('"' + $vcvars + '" >nul 2>&1 && set')
-    foreach ($line in $vars) {
-        if ($line -match '^([^=]+)=(.*)$') { Set-Item -Path ('env:' + $matches[1]) -Value $matches[2] }
-    }
-    Write-Host 'MSVC (vcvars64) 环境已导入'
 }
 
 function Ensure-NodeModules([string]$Dir) {
@@ -112,14 +108,12 @@ if ($All -or ($Stage -contains 'uninstaller')) {
 if ($All -or ($Stage -contains 'payload')) {
     Invoke-Stage 'payload.zip' {
         & (Join-Path $InstallerProject 'pack-payload.ps1') -Root $Root
-        if ($LASTEXITCODE -ne 0) { throw 'pack-payload.ps1 失败' }
     }
 }
 
 if ($All -or ($Stage -contains 'installer')) {
     Invoke-Stage 'installer exe' {
         & (Join-Path $InstallerProject 'build-installer.ps1') -Root $Root
-        if ($LASTEXITCODE -ne 0) { throw 'build-installer.ps1 失败' }
     }
 }
 

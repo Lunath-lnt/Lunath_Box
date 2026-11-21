@@ -282,33 +282,73 @@ exit 0
 
 #[derive(Debug, Default, Deserialize)]
 struct RawPs {
-    #[serde(default)] os: Option<RawOs>,
-    #[serde(default)] cpu: Option<RawCpu>,
-    #[serde(default)] machine: Option<RawMachine>,
-    #[serde(default)] crashcontrol: Option<RawCrashCtl>,
-    #[serde(default)] pagefile: Option<RawPageFile>,
-    #[serde(default)] events: Option<Vec<RawEvent>>,
-    #[serde(default)] dump_files: Option<Vec<RawDumpFile>>,
-    #[serde(default)] errors: Option<Vec<String>>,
+    #[serde(default)]
+    os: Option<RawOs>,
+    #[serde(default)]
+    cpu: Option<RawCpu>,
+    #[serde(default)]
+    machine: Option<RawMachine>,
+    #[serde(default)]
+    crashcontrol: Option<RawCrashCtl>,
+    #[serde(default)]
+    pagefile: Option<RawPageFile>,
+    #[serde(default)]
+    events: Option<Vec<RawEvent>>,
+    #[serde(default)]
+    dump_files: Option<Vec<RawDumpFile>>,
+    #[serde(default)]
+    errors: Option<Vec<String>>,
 }
 #[derive(Debug, Default, Deserialize)]
-struct RawOs { caption: Option<String>, version: Option<String>, build: Option<String>,
-    arch: Option<String>, install_date: Option<String>, last_boot: Option<String>,
-    mem_total: Option<u64>, mem_free: Option<u64> }
+struct RawOs {
+    caption: Option<String>,
+    version: Option<String>,
+    build: Option<String>,
+    arch: Option<String>,
+    install_date: Option<String>,
+    last_boot: Option<String>,
+    mem_total: Option<u64>,
+    mem_free: Option<u64>,
+}
 #[derive(Debug, Default, Deserialize)]
-struct RawCpu { name: Option<String>, cores: Option<u32>, threads: Option<u32> }
+struct RawCpu {
+    name: Option<String>,
+    cores: Option<u32>,
+    threads: Option<u32>,
+}
 #[derive(Debug, Default, Deserialize)]
-struct RawMachine { vendor: Option<String>, model: Option<String> }
+struct RawMachine {
+    vendor: Option<String>,
+    model: Option<String>,
+}
 #[derive(Debug, Default, Deserialize)]
-struct RawCrashCtl { enabled: Option<i64>, dumpfile: Option<String> }
+struct RawCrashCtl {
+    enabled: Option<i64>,
+    dumpfile: Option<String>,
+}
 #[derive(Debug, Default, Deserialize)]
-struct RawPageFile { name: Option<String>, alloc: Option<u64>, current: Option<u64> }
+struct RawPageFile {
+    name: Option<String>,
+    alloc: Option<u64>,
+    current: Option<u64>,
+}
 #[derive(Debug, Default, Deserialize)]
-struct RawEvent { t: Option<String>, id: Option<u32>, prov: Option<String>,
-    level: Option<String>, task: Option<String>, msg: Option<String>,
-    props: Option<Vec<String>>, group: Option<String> }
+struct RawEvent {
+    t: Option<String>,
+    id: Option<u32>,
+    prov: Option<String>,
+    level: Option<String>,
+    task: Option<String>,
+    msg: Option<String>,
+    props: Option<Vec<String>>,
+    group: Option<String>,
+}
 #[derive(Debug, Default, Deserialize)]
-struct RawDumpFile { path: Option<String>, size: Option<u64>, mtime: Option<String> }
+struct RawDumpFile {
+    path: Option<String>,
+    size: Option<u64>,
+    mtime: Option<String>,
+}
 
 // ============================================================================
 // 主命令
@@ -326,10 +366,15 @@ fn collect_evidence_sync() -> Result<BsodEvidence, String> {
 
     let raw: RawPs = match run_ps_collect() {
         Ok(v) => v,
-        Err(e) => { errors.push(format!("PowerShell 采集失败: {}", e)); RawPs::default() }
+        Err(e) => {
+            errors.push(format!("PowerShell 采集失败: {}", e));
+            RawPs::default()
+        }
     };
     if let Some(es) = raw.errors.as_ref() {
-        for e in es { errors.push(format!("PS 子任务: {}", e)); }
+        for e in es {
+            errors.push(format!("PS 子任务: {}", e));
+        }
     }
 
     let mut system = SystemInfo::default();
@@ -364,8 +409,11 @@ fn collect_evidence_sync() -> Result<BsodEvidence, String> {
         config.pagefile_current_mb = pf.current.unwrap_or(0);
     }
 
-    let events: Vec<EventRecord> = raw.events.unwrap_or_default().into_iter().map(|e| {
-        EventRecord {
+    let events: Vec<EventRecord> = raw
+        .events
+        .unwrap_or_default()
+        .into_iter()
+        .map(|e| EventRecord {
             t: e.t.unwrap_or_default(),
             id: e.id.unwrap_or(0),
             prov: e.prov.unwrap_or_default(),
@@ -374,47 +422,81 @@ fn collect_evidence_sync() -> Result<BsodEvidence, String> {
             msg: e.msg.unwrap_or_default(),
             props: e.props.unwrap_or_default(),
             group: e.group.unwrap_or_else(|| "other".to_string()),
-        }
-    }).collect();
+        })
+        .collect();
 
-    let dumps: Vec<DumpInfo> = raw.dump_files.unwrap_or_default().into_iter().map(|d| {
-        let path = d.path.unwrap_or_default();
-        let size = d.size.unwrap_or(0);
-        let mtime = d.mtime.unwrap_or_default();
-        parse_dump_file(&path, size, &mtime)
-    }).collect();
+    let dumps: Vec<DumpInfo> = raw
+        .dump_files
+        .unwrap_or_default()
+        .into_iter()
+        .map(|d| {
+            let path = d.path.unwrap_or_default();
+            let size = d.size.unwrap_or(0);
+            let mtime = d.mtime.unwrap_or_default();
+            parse_dump_file(&path, size, &mtime)
+        })
+        .collect();
 
     let (crashes, findings, summary) = analyze(&system, &config, &dumps, &events, &errors);
 
     Ok(BsodEvidence {
-        system, config, dumps, events, crashes, findings, summary, errors,
+        system,
+        config,
+        dumps,
+        events,
+        crashes,
+        findings,
+        summary,
+        errors,
         generated_at: now_local_string(),
     })
 }
 
 fn run_ps_collect() -> Result<RawPs, String> {
-    let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
     let pid = std::process::id();
-    let tmp = crate::app_paths::safe_temp_dir().join(format!("lunathbox_bsod_{}_{}.json", pid, stamp));
+    let tmp =
+        crate::app_paths::safe_temp_dir().join(format!("lunathbox_bsod_{}_{}.json", pid, stamp));
     let tmp_str = tmp.to_string_lossy().to_string();
 
     let mut cmd = Command::new("powershell");
-    cmd.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", PS_SCRIPT])
-        .env("BSOD_OUT", &tmp_str)
-        .current_dir("C:\\")
-        .creation_flags(CREATE_NO_WINDOW);
+    cmd.args([
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        PS_SCRIPT,
+    ])
+    .env("BSOD_OUT", &tmp_str)
+    .current_dir("C:\\")
+    .creation_flags(CREATE_NO_WINDOW);
 
-    let output = cmd.output().map_err(|e| format!("启动 powershell 失败: {}", e))?;
+    let output = cmd
+        .output()
+        .map_err(|e| format!("启动 powershell 失败: {}", e))?;
     if !output.status.success() && !tmp.exists() {
         let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(format!("powershell 退出码 {:?}：{}", output.status.code(), stderr.trim()));
+        return Err(format!(
+            "powershell 退出码 {:?}：{}",
+            output.status.code(),
+            stderr.trim()
+        ));
     }
 
     let content = read_with_retry(&tmp, Duration::from_secs(3))?;
     let _ = fs::remove_file(&tmp);
     let s = content.trim_start_matches('\u{feff}');
-    serde_json::from_str::<RawPs>(s)
-        .map_err(|e| format!("解析 PS JSON 失败: {} | head={}", e, s.chars().take(120).collect::<String>()))
+    serde_json::from_str::<RawPs>(s).map_err(|e| {
+        format!(
+            "解析 PS JSON 失败: {} | head={}",
+            e,
+            s.chars().take(120).collect::<String>()
+        )
+    })
 }
 
 fn read_with_retry(path: &std::path::Path, timeout: Duration) -> Result<String, String> {
@@ -424,7 +506,9 @@ fn read_with_retry(path: &std::path::Path, timeout: Duration) -> Result<String, 
             Ok(s) if !s.trim().is_empty() => return Ok(s),
             _ => {}
         }
-        if start.elapsed() > timeout { return Err("PS 未生成输出文件（超时）".to_string()); }
+        if start.elapsed() > timeout {
+            return Err("PS 未生成输出文件（超时）".to_string());
+        }
         std::thread::sleep(Duration::from_millis(150));
     }
 }
@@ -433,11 +517,11 @@ fn read_with_retry(path: &std::path::Path, timeout: Duration) -> Result<String, 
 // 转储文件解析
 // ============================================================================
 
-const MDMP_SIG: u32 = 0x504D_444D;    // 'MDMP'
+const MDMP_SIG: u32 = 0x504D_444D; // 'MDMP'
 const PAGE_SIG_LE: u32 = 0x4547_4150; // 'PAGE'
 const PAGE_SIG_BE: u32 = 0x5041_4745; // 'EGAP'
-const DU64_TAG: u32 = 0x3436_5544;    // 'DU64'
-const DUMP_TAG: u32 = 0x504D_5544;    // 'DUMP'
+const DU64_TAG: u32 = 0x3436_5544; // 'DU64'
+const DUMP_TAG: u32 = 0x504D_5544; // 'DUMP'
 
 const ST_EXCEPTION: u32 = 6;
 const ST_SYSTEM_INFO: u32 = 7;
@@ -461,15 +545,22 @@ fn parse_dump_file(path: &str, size: u64, mtime: &str) -> DumpInfo {
         error: String::new(),
         is_live: path.contains("LiveKernel"),
     };
-    if size < 32 { info.error = "文件过小".to_string(); return info; }
+    if size < 32 {
+        info.error = "文件过小".to_string();
+        return info;
+    }
 
     let mut file = match fs::File::open(path) {
         Ok(f) => f,
-        Err(e) => { info.error = format!("打开失败: {}", e); return info; }
+        Err(e) => {
+            info.error = format!("打开失败: {}", e);
+            return info;
+        }
     };
     let mut head8 = [0u8; 8];
     if file.read_exact(&mut head8).is_err() {
-        info.error = "读取头部失败".to_string(); return info;
+        info.error = "读取头部失败".to_string();
+        return info;
     }
     let sig = u32::from_le_bytes([head8[0], head8[1], head8[2], head8[3]]);
     let tag = u32::from_le_bytes([head8[4], head8[5], head8[6], head8[7]]);
@@ -491,9 +582,15 @@ fn parse_dump_file(path: &str, size: u64, mtime: &str) -> DumpInfo {
         info.error = format!("无法识别的转储签名 0x{:08X}", sig);
         Ok(())
     };
-    if let Err(e) = result { if info.error.is_empty() { info.error = e; } }
+    if let Err(e) = result {
+        if info.error.is_empty() {
+            info.error = e;
+        }
+    }
     info.ok = info.bugcheck.is_some();
-    if let Some(c) = info.bugcheck { info.bugcheck_hex = bugcheck::format_code(c); }
+    if let Some(c) = info.bugcheck {
+        info.bugcheck_hex = bugcheck::format_code(c);
+    }
     info
 }
 
@@ -514,15 +611,25 @@ fn read_u64_at<R: Read + Seek>(r: &mut R, off: u64) -> Option<u64> {
 fn parse_mdmp<R: Read + Seek>(r: &mut R, info: &mut DumpInfo) -> Result<(), String> {
     let n_streams = read_u32_at(r, 8).unwrap_or(0);
     let dir_rva = read_u32_at(r, 12).unwrap_or(0);
-    if n_streams == 0 || n_streams > 200 { return Err(format!("MDMP 流数量异常: {}", n_streams)); }
-    if dir_rva == 0 { return Err("MDMP 目录 RVA 为 0".to_string()); }
+    if n_streams == 0 || n_streams > 200 {
+        return Err(format!("MDMP 流数量异常: {}", n_streams));
+    }
+    if dir_rva == 0 {
+        return Err("MDMP 目录 RVA 为 0".to_string());
+    }
 
     let mut exc_rva: Option<u32> = None;
     let mut sys_rva: Option<u32> = None;
     for i in 0..n_streams {
         let base = (dir_rva as u64) + (i as u64) * 12;
-        let stype = match read_u32_at(r, base) { Some(v) => v, None => continue };
-        let rva = match read_u32_at(r, base + 8) { Some(v) => v, None => continue };
+        let stype = match read_u32_at(r, base) {
+            Some(v) => v,
+            None => continue,
+        };
+        let rva = match read_u32_at(r, base + 8) {
+            Some(v) => v,
+            None => continue,
+        };
         match stype {
             ST_EXCEPTION if exc_rva.is_none() => exc_rva = Some(rva),
             ST_SYSTEM_INFO if sys_rva.is_none() => sys_rva = Some(rva),
@@ -534,8 +641,12 @@ fn parse_mdmp<R: Read + Seek>(r: &mut R, info: &mut DumpInfo) -> Result<(), Stri
         let code = read_u32_at(r, (er as u64) + 8).unwrap_or(0);
         let exc_addr = read_u64_at(r, (er as u64) + 24).unwrap_or(0);
         let n_params = read_u32_at(r, (er as u64) + 32).unwrap_or(0).min(15);
-        if code != 0 { info.bugcheck = Some(code); }
-        if exc_addr != 0 { info.exception_address = Some(exc_addr); }
+        if code != 0 {
+            info.bugcheck = Some(code);
+        }
+        if exc_addr != 0 {
+            info.exception_address = Some(exc_addr);
+        }
         let mut args = Vec::with_capacity(4);
         for k in 0..n_params.min(4) {
             let v = read_u64_at(r, (er as u64) + 40 + (k as u64) * 8).unwrap_or(0);
@@ -546,31 +657,51 @@ fn parse_mdmp<R: Read + Seek>(r: &mut R, info: &mut DumpInfo) -> Result<(), Stri
 
     if let Some(sr) = sys_rva {
         let arch = read_u32_at(r, sr as u64).unwrap_or(0) & 0xFFFF;
-        info.arch = match arch { 0 => "x86".into(), 5 => "ARM".into(), 6 => "IA64".into(),
-            9 => "AMD64".into(), 12 => "ARM64".into(), v => format!("未知({})", v) };
+        info.arch = match arch {
+            0 => "x86".into(),
+            5 => "ARM".into(),
+            6 => "IA64".into(),
+            9 => "AMD64".into(),
+            12 => "ARM64".into(),
+            v => format!("未知({})", v),
+        };
         info.processor_count = read_u32_at(r, (sr as u64) + 4).unwrap_or(0) & 0xFF;
         let major = read_u32_at(r, (sr as u64) + 8).unwrap_or(0);
         let minor = read_u32_at(r, (sr as u64) + 12).unwrap_or(0);
         let build = read_u32_at(r, (sr as u64) + 16).unwrap_or(0);
-        if build != 0 { info.os_build = format!("{}.{}.{}", major, minor, build); }
-        else if major != 0 { info.os_build = format!("{}.{}", major, minor); }
+        if build != 0 {
+            info.os_build = format!("{}.{}.{}", major, minor, build);
+        } else if major != 0 {
+            info.os_build = format!("{}.{}", major, minor);
+        }
     }
     Ok(())
 }
 
 fn parse_pagedump<R: Read + Seek>(r: &mut R, info: &mut DumpInfo) -> Result<(), String> {
     let code = read_u32_at(r, 0x38).unwrap_or(0);
-    if code != 0 { info.bugcheck = Some(code); }
+    if code != 0 {
+        info.bugcheck = Some(code);
+    }
     let mut args = Vec::with_capacity(4);
-    for off in [0x40u64, 0x48, 0x50, 0x58] { args.push(read_u64_at(r, off).unwrap_or(0)); }
+    for off in [0x40u64, 0x48, 0x50, 0x58] {
+        args.push(read_u64_at(r, off).unwrap_or(0));
+    }
     info.args = args;
     let machine = read_u32_at(r, 0x30).unwrap_or(0);
-    info.arch = match machine { 0x014C => "x86".into(), 0x8664 => "AMD64".into(),
-        0xAA64 => "ARM64".into(), 0x0200 => "IA64".into(), 0x01C0 | 0x01C4 => "ARM".into(),
-        _ => String::new() };
+    info.arch = match machine {
+        0x014C => "x86".into(),
+        0x8664 => "AMD64".into(),
+        0xAA64 => "ARM64".into(),
+        0x0200 => "IA64".into(),
+        0x01C0 | 0x01C4 => "ARM".into(),
+        _ => String::new(),
+    };
     let major = read_u32_at(r, 0x08).unwrap_or(0);
     let minor = read_u32_at(r, 0x0C).unwrap_or(0);
-    if major != 0 { info.os_build = format!("{}.{}", major, minor); }
+    if major != 0 {
+        info.os_build = format!("{}.{}", major, minor);
+    }
     info.processor_count = read_u32_at(r, 0x34).unwrap_or(0);
     if info.bugcheck.is_none() {
         info.error = "转储头中 BugCheck 码为 0（可能是 LiveKernel 事件）".to_string();
@@ -583,7 +714,9 @@ fn parse_pagedump<R: Read + Seek>(r: &mut R, info: &mut DumpInfo) -> Result<(), 
 // ============================================================================
 
 fn parse_ts(s: &str) -> Option<i64> {
-    if s.len() < 19 { return None; }
+    if s.len() < 19 {
+        return None;
+    }
     chrono::NaiveDateTime::parse_from_str(&s[..19], "%Y-%m-%d %H:%M:%S")
         .ok()
         .and_then(|dt| dt.and_local_timezone(chrono::Local).single())
@@ -592,7 +725,9 @@ fn parse_ts(s: &str) -> Option<i64> {
 
 fn fmt_ts(secs: i64) -> String {
     use chrono::{Local, TimeZone};
-    Local.timestamp_opt(secs, 0).single()
+    Local
+        .timestamp_opt(secs, 0)
+        .single()
         .map(|d| d.format("%Y-%m-%d %H:%M:%S").to_string())
         .unwrap_or_default()
 }
@@ -614,16 +749,29 @@ fn parse_bugcheck_msg(msg: &str) -> (Option<u32>, Vec<u64>, String) {
     let dump_re = DUMP_RE.get_or_init(|| Regex::new("(?i)([A-Za-z]:.{0,220}\\.dmp)").unwrap());
     let short_re = SHORT.get_or_init(|| Regex::new("0x([0-9a-fA-F]{1,16})").unwrap());
 
-    let code = code_re.captures(msg).and_then(|c| u32::from_str_radix(&c[1], 16).ok());
-    let mut args: Vec<u64> = arg_re.captures_iter(msg).take(4)
+    let code = code_re
+        .captures(msg)
+        .and_then(|c| u32::from_str_radix(&c[1], 16).ok());
+    let mut args: Vec<u64> = arg_re
+        .captures_iter(msg)
+        .take(4)
         .filter_map(|cap| u64::from_str_radix(&cap[1], 16).ok())
         .collect();
     if args.len() < 4 {
-        let vals: Vec<u64> = short_re.captures_iter(msg).skip(1).take(4)
-            .filter_map(|cap| u64::from_str_radix(&cap[1], 16).ok()).collect();
-        if vals.len() == 4 { args = vals; }
+        let vals: Vec<u64> = short_re
+            .captures_iter(msg)
+            .skip(1)
+            .take(4)
+            .filter_map(|cap| u64::from_str_radix(&cap[1], 16).ok())
+            .collect();
+        if vals.len() == 4 {
+            args = vals;
+        }
     }
-    let dump = dump_re.captures(msg).map(|c| c[1].to_string()).unwrap_or_default();
+    let dump = dump_re
+        .captures(msg)
+        .map(|c| c[1].to_string())
+        .unwrap_or_default();
     (code, args, dump)
 }
 
@@ -640,17 +788,26 @@ struct CrashAgg {
     note: String,
 }
 
-fn analyze(system: &SystemInfo, config: &DumpConfig, dumps: &[DumpInfo], events: &[EventRecord],
-           errors: &[String]) -> (Vec<CrashRecord>, Vec<Finding>, Summary) {
+fn analyze(
+    system: &SystemInfo,
+    config: &DumpConfig,
+    dumps: &[DumpInfo],
+    events: &[EventRecord],
+    errors: &[String],
+) -> (Vec<CrashRecord>, Vec<Finding>, Summary) {
     // 1. 合并证据
     let mut crashes: Vec<CrashAgg> = Vec::new();
     for (i, d) in dumps.iter().enumerate() {
         let t = parse_ts(&d.mtime).unwrap_or(0);
         crashes.push(CrashAgg {
-            time: t, bugcheck: d.bugcheck, args: d.args.clone(),
-            dump_path: d.path.clone(), dump_idx: Some(i),
+            time: t,
+            bugcheck: d.bugcheck,
+            args: d.args.clone(),
+            dump_path: d.path.clone(),
+            dump_idx: Some(i),
             sources: vec![format!("转储文件 {}", d.format)],
-            is_live: d.is_live, ..Default::default()
+            is_live: d.is_live,
+            ..Default::default()
         });
     }
     for e in events.iter().filter(|e| e.group == "crash") {
@@ -661,10 +818,18 @@ fn analyze(system: &SystemInfo, config: &DumpConfig, dumps: &[DumpInfo], events:
                 if let Some(idx) = find_or_new(&mut crashes, t, code, &dump_path, true) {
                     let c = &mut crashes[idx];
                     c.sources.push("事件 1001（BugCheck）".to_string());
-                    if c.bugcheck.is_none() && code.is_some() { c.bugcheck = code; }
-                    if c.args.is_empty() && !args.is_empty() { c.args = args.clone(); }
-                    if c.dump_path.is_empty() && !dump_path.is_empty() { c.dump_path = dump_path.clone(); }
-                    if c.time == 0 { c.time = t; }
+                    if c.bugcheck.is_none() && code.is_some() {
+                        c.bugcheck = code;
+                    }
+                    if c.args.is_empty() && !args.is_empty() {
+                        c.args = args.clone();
+                    }
+                    if c.dump_path.is_empty() && !dump_path.is_empty() {
+                        c.dump_path = dump_path.clone();
+                    }
+                    if c.time == 0 {
+                        c.time = t;
+                    }
                     c.event_msgs.push(e.clone());
                 }
             }
@@ -672,27 +837,48 @@ fn analyze(system: &SystemInfo, config: &DumpConfig, dumps: &[DumpInfo], events:
                 let props = &e.props;
                 let code: Option<u32> = props.first().and_then(|s| {
                     let s = s.trim();
-                    if s.is_empty() { None } else {
-                        u32::from_str_radix(s.trim_start_matches("0x").trim_start_matches("0X"), 16).ok()
+                    if s.is_empty() {
+                        None
+                    } else {
+                        u32::from_str_radix(s.trim_start_matches("0x").trim_start_matches("0X"), 16)
+                            .ok()
                     }
                 });
-                let args: Vec<u64> = props.iter().skip(1).take(4).filter_map(|s| {
-                    let s = s.trim();
-                    if s.is_empty() { None } else {
-                        u64::from_str_radix(s.trim_start_matches("0x").trim_start_matches("0X"), 16).ok()
-                    }
-                }).collect();
+                let args: Vec<u64> = props
+                    .iter()
+                    .skip(1)
+                    .take(4)
+                    .filter_map(|s| {
+                        let s = s.trim();
+                        if s.is_empty() {
+                            None
+                        } else {
+                            u64::from_str_radix(
+                                s.trim_start_matches("0x").trim_start_matches("0X"),
+                                16,
+                            )
+                            .ok()
+                        }
+                    })
+                    .collect();
                 let allow_new = code.is_some();
                 match find_or_new(&mut crashes, t, code, "", allow_new) {
                     Some(idx) => {
                         let c = &mut crashes[idx];
                         c.sources.push("事件 41（Kernel-Power）".to_string());
-                        if c.bugcheck.is_none() && code.is_some() { c.bugcheck = code; c.args = args.clone(); }
+                        if c.bugcheck.is_none() && code.is_some() {
+                            c.bugcheck = code;
+                            c.args = args.clone();
+                        }
                         c.event_msgs.push(e.clone());
                     }
                     None => {
-                        let mut c = CrashAgg { time: t, ..Default::default() };
-                        c.sources.push("事件 41（Kernel-Power 非正常关机）".to_string());
+                        let mut c = CrashAgg {
+                            time: t,
+                            ..Default::default()
+                        };
+                        c.sources
+                            .push("事件 41（Kernel-Power 非正常关机）".to_string());
                         c.note = "Kernel-Power 41 且 BugCheck 码为 0：系统是被强制断电/长按电源键/直接掉电结束的，没有留下蓝屏信息".to_string();
                         c.event_msgs.push(e.clone());
                         crashes.push(c);
@@ -702,9 +888,17 @@ fn analyze(system: &SystemInfo, config: &DumpConfig, dumps: &[DumpInfo], events:
             6008 => {
                 let idx = match find_or_new(&mut crashes, t, None, "", false) {
                     Some(i) => i,
-                    None => { crashes.push(CrashAgg { time: t, ..Default::default() }); crashes.len() - 1 }
+                    None => {
+                        crashes.push(CrashAgg {
+                            time: t,
+                            ..Default::default()
+                        });
+                        crashes.len() - 1
+                    }
                 };
-                crashes[idx].sources.push("事件 6008（意外关机）".to_string());
+                crashes[idx]
+                    .sources
+                    .push("事件 6008（意外关机）".to_string());
                 crashes[idx].event_msgs.push(e.clone());
             }
             _ => {}
@@ -729,34 +923,61 @@ fn analyze(system: &SystemInfo, config: &DumpConfig, dumps: &[DumpInfo], events:
         let mut related: Vec<EventRecord> = Vec::new();
         if c.time > 0 {
             for ev in events.iter() {
-                if ev.group == "crash" && ev.id == 1001 { continue; }
+                if ev.group == "crash" && ev.id == 1001 {
+                    continue;
+                }
                 if let Some(et) = parse_ts(&ev.t) {
-                    if (et - c.time).abs() <= T_WINDOW_SEC { related.push(ev.clone()); }
+                    if (et - c.time).abs() <= T_WINDOW_SEC {
+                        related.push(ev.clone());
+                    }
                 }
             }
         }
-        if related.len() > 12 { related.truncate(12); }
+        if related.len() > 12 {
+            related.truncate(12);
+        }
         let dump_ok = c.dump_idx.map(|i| dumps[i].ok).unwrap_or(false);
         let mut conf: f64 = 0.0;
-        if dump_ok { conf += 0.4; }
-        if c.bugcheck.is_some() && info.is_some() { conf += 0.2; }
-        if !c.dump_path.is_empty() && !dump_ok { conf += 0.1; }
-        if !related.is_empty() { conf += 0.05; }
-        if !c.event_msgs.is_empty() { conf += 0.1; }
+        if dump_ok {
+            conf += 0.4;
+        }
+        if c.bugcheck.is_some() && info.is_some() {
+            conf += 0.2;
+        }
+        if !c.dump_path.is_empty() && !dump_ok {
+            conf += 0.1;
+        }
+        if !related.is_empty() {
+            conf += 0.05;
+        }
+        if !c.event_msgs.is_empty() {
+            conf += 0.1;
+        }
         conf = conf.min(1.0_f64);
 
         crash_records.push(CrashRecord {
-            time: if c.time > 0 { fmt_ts(c.time) } else { String::new() },
+            time: if c.time > 0 {
+                fmt_ts(c.time)
+            } else {
+                String::new()
+            },
             bugcheck: c.bugcheck,
             code_hex: c.bugcheck.map(bugcheck::format_code).unwrap_or_default(),
             name: bugcheck::name_of(c.bugcheck),
             bugcheck_cn: info.map(|i| i.cn.to_string()).unwrap_or_default(),
             category: info.map(|i| i.category.to_string()).unwrap_or_default(),
-            severity: info.map(|i| i.severity.to_string()).unwrap_or_else(|| "medium".to_string()),
+            severity: info
+                .map(|i| i.severity.to_string())
+                .unwrap_or_else(|| "medium".to_string()),
             args: c.args.clone(),
-            explains, causes, fixes,
+            explains,
+            causes,
+            fixes,
             dump_path: c.dump_path.clone(),
-            dump_format: c.dump_idx.map(|i| dumps[i].format.clone()).unwrap_or_default(),
+            dump_format: c
+                .dump_idx
+                .map(|i| dumps[i].format.clone())
+                .unwrap_or_default(),
             dump_size: c.dump_idx.map(|i| dumps[i].file_size).unwrap_or(0),
             dump_ok,
             sources: c.sources.clone(),
@@ -777,19 +998,26 @@ fn analyze(system: &SystemInfo, config: &DumpConfig, dumps: &[DumpInfo], events:
             findings.push(Finding {
                 severity: "high".into(),
                 title: "发生了一次非正常关机（无蓝屏记录）".into(),
-                detail: if !c.note.is_empty() { c.note.clone() } else {
+                detail: if !c.note.is_empty() {
+                    c.note.clone()
+                } else {
                     "系统在未正常关机的情况下终止，且没有生成可分析的转储文件。".into()
                 },
                 evidence: if !c.sources.is_empty() {
-                    vec!["事件 41（Kernel-Power）: 非正常关机".into(),
-                         "事件 6008（EventLog）: 上次关机是意外的".into()]
-                } else { vec![] },
+                    vec![
+                        "事件 41（Kernel-Power）: 非正常关机".into(),
+                        "事件 6008（EventLog）: 上次关机是意外的".into(),
+                    ]
+                } else {
+                    vec![]
+                },
                 actions: vec![
                     "检查电源（特别是电源功率与显卡供电线）、内存与散热".into(),
                     "如果是直接断电（跳闸/停电/插排问题），先排除供电链路".into(),
                     "开启小内存转储后复现，才能进一步定位".into(),
                 ],
-                confidence: 0.75, tag: "非正常关机".into(),
+                confidence: 0.75,
+                tag: "非正常关机".into(),
             });
         } else if c.is_live {
             findings.push(Finding {
@@ -807,12 +1035,17 @@ fn analyze(system: &SystemInfo, config: &DumpConfig, dumps: &[DumpInfo], events:
         }
     }
 
-    let hw_crashes: Vec<&CrashRecord> = crash_records.iter()
-        .filter(|c| c.bugcheck.is_some_and(|b| HARDWARE_CODES.contains(&bugcheck::base_code(b))))
+    let hw_crashes: Vec<&CrashRecord> = crash_records
+        .iter()
+        .filter(|c| {
+            c.bugcheck
+                .is_some_and(|b| HARDWARE_CODES.contains(&bugcheck::base_code(b)))
+        })
         .collect();
     if !hw_crashes.is_empty() {
         let mut codes: Vec<String> = hw_crashes.iter().map(|c| c.code_hex.clone()).collect();
-        codes.sort(); codes.dedup();
+        codes.sort();
+        codes.dedup();
         findings.push(Finding {
             severity: "critical".into(),
             title: format!("存在硬件级错误迹象（{}）", codes.join("、")),
@@ -829,7 +1062,11 @@ fn analyze(system: &SystemInfo, config: &DumpConfig, dumps: &[DumpInfo], events:
         });
     }
     if !ev_whea.is_empty() {
-        let ev: Vec<String> = ev_whea.iter().take(6).map(|e| format!("{} ｜ {}", e.t, truncate(&e.msg, 150))).collect();
+        let ev: Vec<String> = ev_whea
+            .iter()
+            .take(6)
+            .map(|e| format!("{} ｜ {}", e.t, truncate(&e.msg, 150)))
+            .collect();
         findings.push(Finding {
             severity: "critical".into(),
             title: format!("事件日志中存在 WHEA 硬件错误（{} 条）", ev_whea.len()),
@@ -840,22 +1077,32 @@ fn analyze(system: &SystemInfo, config: &DumpConfig, dumps: &[DumpInfo], events:
                 "关闭超频并恢复 BIOS 默认值后复现验证".into(),
                 "拔插内存条与 PCIe 设备、更换供电线，逐件替换测试".into(),
             ],
-            confidence: 0.9, tag: "硬件".into(),
+            confidence: 0.9,
+            tag: "硬件".into(),
         });
     }
 
     let disk_hits: Vec<(&EventRecord, &'static str)> = {
         const DISK_NAMES: &[(u32, &str)] = &[
-            (7, "磁盘设备出现坏块"), (9, "磁盘设备 I/O 重试"), (11, "磁盘控制器错误"),
-            (51, "磁盘分页操作出错"), (52, "磁盘扇区 SMART 预警"), (55, "NTFS 文件系统损坏"),
-            (98, "卷需要修复"), (129, "存储设备复位"), (153, "磁盘 I/O 重试"),
-            (157, "磁盘意外移除"), (219, "驱动加载失败"),
+            (7, "磁盘设备出现坏块"),
+            (9, "磁盘设备 I/O 重试"),
+            (11, "磁盘控制器错误"),
+            (51, "磁盘分页操作出错"),
+            (52, "磁盘扇区 SMART 预警"),
+            (55, "NTFS 文件系统损坏"),
+            (98, "卷需要修复"),
+            (129, "存储设备复位"),
+            (153, "磁盘 I/O 重试"),
+            (157, "磁盘意外移除"),
+            (219, "驱动加载失败"),
         ];
         let mut hits = Vec::new();
         for e in ev_disk.iter() {
             // 仅接受真存储堆栈的 provider；否则 FltMgr/ACE-CORE 这类反作弊过滤驱动
             // 上报的同 ID 事件会被误判为磁盘错误。
-            if !is_disk_provider(&e.prov) { continue; }
+            if !is_disk_provider(&e.prov) {
+                continue;
+            }
             if let Some((_, name)) = DISK_NAMES.iter().find(|(id, _)| *id == e.id) {
                 hits.push((*e, *name));
             }
@@ -863,8 +1110,18 @@ fn analyze(system: &SystemInfo, config: &DumpConfig, dumps: &[DumpInfo], events:
         hits
     };
     if disk_hits.len() >= 3 {
-        let ev: Vec<String> = disk_hits.iter().take(8)
-            .map(|(e, name)| format!("{} ｜ {}（事件 {}）｜ {}", e.t, name, e.id, truncate(&e.msg, 130)))
+        let ev: Vec<String> = disk_hits
+            .iter()
+            .take(8)
+            .map(|(e, name)| {
+                format!(
+                    "{} ｜ {}（事件 {}）｜ {}",
+                    e.t,
+                    name,
+                    e.id,
+                    truncate(&e.msg, 130)
+                )
+            })
             .collect();
         findings.push(Finding {
             severity: "critical".into(),
@@ -895,14 +1152,19 @@ fn analyze(system: &SystemInfo, config: &DumpConfig, dumps: &[DumpInfo], events:
             confidence: 0.95, tag: "配置".into(),
         });
     }
-    if enabled == 3 && !dumps.iter().any(|d| d.path.to_lowercase().contains("minidump")) {
+    if enabled == 3
+        && !dumps
+            .iter()
+            .any(|d| d.path.to_lowercase().contains("minidump"))
+    {
         findings.push(Finding {
             severity: "low".into(),
             title: "已配置小内存转储，但尚未找到 dump 文件".into(),
             detail: "配置没有问题；可能是最近没有发生蓝屏，或蓝屏时未能成功写出转储。".into(),
             evidence: vec!["CrashDumpEnabled = 3（小内存转储）".into()],
             actions: vec!["确认 C:\\Windows\\Minidump 目录存在且当前用户可读".into()],
-            confidence: 0.6, tag: "配置".into(),
+            confidence: 0.6,
+            tag: "配置".into(),
         });
     }
 
@@ -930,15 +1192,25 @@ fn analyze(system: &SystemInfo, config: &DumpConfig, dumps: &[DumpInfo], events:
     }
 
     let mut by_code: std::collections::HashMap<u32, Vec<&CrashRecord>> = Default::default();
-    for c in &crash_records { if let Some(b) = c.bugcheck { by_code.entry(b).or_default().push(c); } }
+    for c in &crash_records {
+        if let Some(b) = c.bugcheck {
+            by_code.entry(b).or_default().push(c);
+        }
+    }
     for (code, cs) in by_code.iter() {
         if cs.len() >= 3 {
             let info = bugcheck::lookup(*code);
             let mut ev = vec![
-                format!("{}（{}）", bugcheck::format_code(*code), info.map(|i| i.name).unwrap_or("未收录")),
+                format!(
+                    "{}（{}）",
+                    bugcheck::format_code(*code),
+                    info.map(|i| i.name).unwrap_or("未收录")
+                ),
                 format!("出现次数：{} 次", cs.len()),
             ];
-            for c in cs.iter().take(6) { ev.push(format!("时间：{}", c.time)); }
+            for c in cs.iter().take(6) {
+                ev.push(format!("时间：{}", c.time));
+            }
             findings.push(Finding {
                 severity: "high".into(),
                 title: format!("同一错误码反复出现：{}（{} 次）", bugcheck::format_code(*code), cs.len()),
@@ -970,23 +1242,53 @@ fn analyze(system: &SystemInfo, config: &DumpConfig, dumps: &[DumpInfo], events:
         });
     }
 
-    findings.sort_by(|a, b| sev_order(&a.severity).cmp(&sev_order(&b.severity))
-        .then(b.confidence.partial_cmp(&a.confidence).unwrap_or(std::cmp::Ordering::Equal)));
+    findings.sort_by(|a, b| {
+        sev_order(&a.severity).cmp(&sev_order(&b.severity)).then(
+            b.confidence
+                .partial_cmp(&a.confidence)
+                .unwrap_or(std::cmp::Ordering::Equal),
+        )
+    });
 
     // 4. Summary
-    let bugs: Vec<&CrashRecord> = crash_records.iter().filter(|c| c.bugcheck.is_some() && !c.is_live).collect();
+    let bugs: Vec<&CrashRecord> = crash_records
+        .iter()
+        .filter(|c| c.bugcheck.is_some() && !c.is_live)
+        .collect();
     let live: Vec<&CrashRecord> = crash_records.iter().filter(|c| c.is_live).collect();
-    let (status, headline, sub) = if !bugs.is_empty() {
+    let collection_failed = errors.iter().any(|e| {
+        e.contains("PowerShell 采集失败")
+            || e.contains("PS 未生成输出")
+            || e.contains("解析 PS JSON 失败")
+    });
+    let (status, headline, sub) = if collection_failed && crash_records.is_empty() {
+        (
+            "warn".to_string(),
+            "未能完整采集蓝屏证据".to_string(),
+            "系统日志或转储目录读取失败，不能据此判断没有蓝屏记录".to_string(),
+        )
+    } else if !bugs.is_empty() {
         let last = &bugs[0];
-        ("alert".to_string(),
-         format!("发现 {} 次蓝屏记录", bugs.len()),
-         format!("最近一次：{} ｜ {}（{}）", last.time, last.code_hex, last.name))
+        (
+            "alert".to_string(),
+            format!("发现 {} 次蓝屏记录", bugs.len()),
+            format!(
+                "最近一次：{} ｜ {}（{}）",
+                last.time, last.code_hex, last.name
+            ),
+        )
     } else if !live.is_empty() || !crash_records.is_empty() {
-        ("warn".to_string(),
-         "发现异常关机/硬件异常记录".to_string(),
-         "未解析到蓝屏错误码，但存在非正常关机或 LiveKernel 记录".to_string())
+        (
+            "warn".to_string(),
+            "发现异常关机/硬件异常记录".to_string(),
+            "未解析到蓝屏错误码，但存在非正常关机或 LiveKernel 记录".to_string(),
+        )
     } else {
-        ("ok".to_string(), "未发现蓝屏记录".to_string(), "系统日志与转储目录中都没有蓝屏证据".to_string())
+        (
+            "ok".to_string(),
+            "未发现蓝屏记录".to_string(),
+            "系统日志与转储目录中都没有蓝屏证据".to_string(),
+        )
     };
     if !errors.is_empty() {
         findings.push(Finding {
@@ -995,12 +1297,15 @@ fn analyze(system: &SystemInfo, config: &DumpConfig, dumps: &[DumpInfo], events:
             detail: "以下子任务失败（通常不影响主要结论，如需完整记录请以管理员身份运行）：".into(),
             evidence: errors.iter().take(10).cloned().collect(),
             actions: vec!["以管理员身份重新启动 LunathBox 可看到更完整的事件日志".into()],
-            confidence: 0.4, tag: "采集".into(),
+            confidence: 0.4,
+            tag: "采集".into(),
         });
     }
 
     let summary = Summary {
-        status, headline, sub,
+        status,
+        headline,
+        sub,
         count_crashes: bugs.len(),
         count_whea_events: ev_whea.len(),
         count_suspects: crash_records.iter().filter(|c| c.dump_ok).count(),
@@ -1010,33 +1315,58 @@ fn analyze(system: &SystemInfo, config: &DumpConfig, dumps: &[DumpInfo], events:
     (crash_records, findings, summary)
 }
 
-fn find_or_new(crashes: &mut Vec<CrashAgg>, t: i64, code: Option<u32>, dump_path: &str, allow_new: bool) -> Option<usize> {
+fn find_or_new(
+    crashes: &mut Vec<CrashAgg>,
+    t: i64,
+    code: Option<u32>,
+    dump_path: &str,
+    allow_new: bool,
+) -> Option<usize> {
     if t > 0 {
         for (i, c) in crashes.iter().enumerate() {
-            if c.time > 0 && (c.time - t).abs() <= T_WINDOW_SEC { return Some(i); }
+            if c.time > 0 && (c.time - t).abs() <= T_WINDOW_SEC {
+                return Some(i);
+            }
         }
         if !dump_path.is_empty() {
             for (i, c) in crashes.iter().enumerate() {
-                if !c.dump_path.is_empty() && c.dump_path.eq_ignore_ascii_case(dump_path) { return Some(i); }
+                if !c.dump_path.is_empty() && c.dump_path.eq_ignore_ascii_case(dump_path) {
+                    return Some(i);
+                }
             }
         }
     }
-    if !allow_new { return None; }
-    crashes.push(CrashAgg { time: t, bugcheck: code, ..Default::default() });
+    if !allow_new {
+        return None;
+    }
+    crashes.push(CrashAgg {
+        time: t,
+        bugcheck: code,
+        ..Default::default()
+    });
     Some(crashes.len() - 1)
 }
 
 fn build_explains(code: Option<u32>, args: &[u64]) -> Vec<ArgExplain> {
     let meta = code.and_then(bugcheck::lookup);
-    let names: [&str; 4] = if let Some(m) = meta { m.params } else { bugcheck::GENERIC_PARAMS };
+    let names: [&str; 4] = if let Some(m) = meta {
+        m.params
+    } else {
+        bugcheck::GENERIC_PARAMS
+    };
     let mut out = Vec::with_capacity(4);
     for (i, name) in names.iter().enumerate() {
         let val = args.get(i).copied().unwrap_or(0);
         let mut note: Vec<String> = Vec::new();
-        if val >= KERNEL_ADDR_MIN { note.push("内核地址".to_string()); }
-        else if val < 0x10000 { note.push("很小的数值（多为状态码 / IRQL / 索引，不是内存地址）".to_string()); }
-        else if val > 0xFFFF_FFFF { note.push("高于用户态地址范围的异常值".to_string()); }
-        else if val > 0xFFFF { note.push("用户态地址或数值".to_string()); }
+        if val >= KERNEL_ADDR_MIN {
+            note.push("内核地址".to_string());
+        } else if val < 0x10000 {
+            note.push("很小的数值（多为状态码 / IRQL / 索引，不是内存地址）".to_string());
+        } else if val > 0xFFFF_FFFF {
+            note.push("高于用户态地址范围的异常值".to_string());
+        } else if val > 0xFFFF {
+            note.push("用户态地址或数值".to_string());
+        }
         out.push(ArgExplain {
             value: val,
             hex: format!("0x{:016X}", val),
@@ -1048,7 +1378,13 @@ fn build_explains(code: Option<u32>, args: &[u64]) -> Vec<ArgExplain> {
 }
 
 fn sev_order(s: &str) -> u8 {
-    match s { "critical" => 0, "high" => 1, "medium" => 2, "low" => 3, _ => 4 }
+    match s {
+        "critical" => 0,
+        "high" => 1,
+        "medium" => 2,
+        "low" => 3,
+        _ => 4,
+    }
 }
 
 /// 判断事件的 provider 是否属于真正的存储堆栈（白名单），避免 FltMgr/FilterManager
@@ -1056,14 +1392,36 @@ fn sev_order(s: &str) -> u8 {
 fn is_disk_provider(prov: &str) -> bool {
     let p = prov.to_ascii_lowercase();
     const ALLOW: &[&str] = &[
-        "disk", "ntfs", "microsoft-windows-ntfs", "volmgr", "partmgr",
-        "storahci", "stornvme", "ia stor", "iastor", "iafst", "amdahcix", "rvsdx",
-        "microsoft-windows-disk", "microsoft-windows-diskdiagnostic",
-        "microsoft-windows-diskstress", "microsoft-windows-storport",
-        "microsoft-windows-storage-spaces", "microsoft-windows-storage-tiers",
-        "microsoft-windows-hidusb", "nvme", "nvmexpressdriver",
-        "storufs", "ucx01000", "usbstor", "reliabilityanalysis",
-        "volsnap", "vhdstore", "clfs", "clusdisk", "spaceport",
+        "disk",
+        "ntfs",
+        "microsoft-windows-ntfs",
+        "volmgr",
+        "partmgr",
+        "storahci",
+        "stornvme",
+        "ia stor",
+        "iastor",
+        "iafst",
+        "amdahcix",
+        "rvsdx",
+        "microsoft-windows-disk",
+        "microsoft-windows-diskdiagnostic",
+        "microsoft-windows-diskstress",
+        "microsoft-windows-storport",
+        "microsoft-windows-storage-spaces",
+        "microsoft-windows-storage-tiers",
+        "microsoft-windows-hidusb",
+        "nvme",
+        "nvmexpressdriver",
+        "storufs",
+        "ucx01000",
+        "usbstor",
+        "reliabilityanalysis",
+        "volsnap",
+        "vhdstore",
+        "clfs",
+        "clusdisk",
+        "spaceport",
     ];
     for a in ALLOW {
         if p == *a || p.ends_with(&format!("-{}", a)) || p.contains(&format!(" {}", a)) {
@@ -1077,7 +1435,11 @@ fn is_disk_provider(prov: &str) -> bool {
 
 fn truncate(s: &str, n: usize) -> String {
     let t: String = s.chars().take(n).collect();
-    if s.chars().count() > n { format!("{}…", t) } else { t }
+    if s.chars().count() > n {
+        format!("{}…", t)
+    } else {
+        t
+    }
 }
 
 // ============================================================================
@@ -1087,7 +1449,9 @@ fn truncate(s: &str, n: usize) -> String {
 #[tauri::command]
 pub fn bsod_open_dump_dir() -> Result<String, String> {
     let dir = dump_dir();
-    if !dir.exists() { return Err("转储目录不存在（C:\\Windows\\Minidump）".to_string()); }
+    if !dir.exists() {
+        return Err("转储目录不存在（C:\\Windows\\Minidump）".to_string());
+    }
     Command::new("explorer")
         .arg(&dir)
         .creation_flags(CREATE_NO_WINDOW)
@@ -1099,7 +1463,9 @@ pub fn bsod_open_dump_dir() -> Result<String, String> {
 #[tauri::command]
 pub fn bsod_reveal_dump(path: String) -> Result<(), String> {
     let p = std::path::Path::new(&path);
-    if !p.exists() { return Err("文件不存在".to_string()); }
+    if !p.exists() {
+        return Err("文件不存在".to_string());
+    }
     Command::new("explorer")
         .arg(format!("/select,{}", path))
         .creation_flags(CREATE_NO_WINDOW)
@@ -1130,7 +1496,10 @@ mod tests {
     #[test]
     fn lookup_handles_dump_variant() {
         // 0x1000007E 归一化后应命中 SYSTEM_THREAD_EXCEPTION_NOT_HANDLED
-        assert_eq!(bugcheck::lookup(0x1000_007E).unwrap().name, "SYSTEM_THREAD_EXCEPTION_NOT_HANDLED");
+        assert_eq!(
+            bugcheck::lookup(0x1000_007E).unwrap().name,
+            "SYSTEM_THREAD_EXCEPTION_NOT_HANDLED"
+        );
     }
 
     #[test]

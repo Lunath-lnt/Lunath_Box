@@ -53,7 +53,9 @@ mod tests {
         assert!(is_drive_root(Path::new("D:/")));
         assert!(is_drive_root(Path::new("c:")));
         assert!(!is_drive_root(Path::new("C:\\Temp")));
-        assert!(!is_drive_root(Path::new("C:\\Users\\x\\AppData\\Local\\Temp")));
+        assert!(!is_drive_root(Path::new(
+            "C:\\Users\\x\\AppData\\Local\\Temp"
+        )));
         assert!(!is_drive_root(Path::new("\\\\server\\share")));
     }
 

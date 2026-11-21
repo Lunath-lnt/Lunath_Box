@@ -171,6 +171,20 @@ export function installBrowserMocks(): void {
             return;
           case "download_update":
             return "downloaded.exe";
+          case "wallpaper_get_settings":
+            return {
+              enabled: false, videoPath: "", fpsCap: 0, muted: true, volume: 0.6,
+              fitMode: "cover", autostartWithApp: false, keepAfterMainExit: false,
+              policyBattery: "pause", policyLocked: "pause", policyFullscreen: "pause",
+              policyAudio: "keep", lowPower: false, hardwareAccel: true, lastExportDir: "",
+            };
+          case "wallpaper_engine_running": return false;
+          case "wallpaper_system_state":
+            return { onBattery: false, sessionLocked: false, fullscreenApp: false, audioPlaying: false };
+          case "wallpaper_save_settings":
+          case "wallpaper_open_engine":
+          case "wallpaper_close_engine": return;
+          case "wallpaper_pick_video": return "";
           case "get_game_env_tweaks":
             return gameEnvSpecs.map((s) => ({
               ...s,

@@ -35,7 +35,10 @@ pub struct CleanResult {
 // ── Windows 宽字符转换 ──
 fn to_wide(s: &str) -> Vec<u16> {
     use std::os::windows::ffi::OsStrExt;
-    std::ffi::OsStr::new(s).encode_wide().chain(Some(0)).collect()
+    std::ffi::OsStr::new(s)
+        .encode_wide()
+        .chain(Some(0))
+        .collect()
 }
 
 // ── 目录大小扫描 ──
@@ -90,9 +93,18 @@ fn get_amd_dirs(local: &Path, local_low: &Path) -> Vec<ShaderCacheDir> {
         scan_cache_dir("AMD GLCache", local.join("AMD").join("GLCache")),
         scan_cache_dir("AMD VkCache", local.join("AMD").join("VkCache")),
         scan_cache_dir("AMD DxcCache", local.join("AMD").join("DxcCache")),
-        scan_cache_dir("AMD LocalLow DxCache", local_low.join("AMD").join("DxCache")),
-        scan_cache_dir("AMD LocalLow GLCache", local_low.join("AMD").join("GLCache")),
-        scan_cache_dir("AMD LocalLow VkCache", local_low.join("AMD").join("VkCache")),
+        scan_cache_dir(
+            "AMD LocalLow DxCache",
+            local_low.join("AMD").join("DxCache"),
+        ),
+        scan_cache_dir(
+            "AMD LocalLow GLCache",
+            local_low.join("AMD").join("GLCache"),
+        ),
+        scan_cache_dir(
+            "AMD LocalLow VkCache",
+            local_low.join("AMD").join("VkCache"),
+        ),
     ]
 }
 
@@ -279,10 +291,7 @@ pub async fn clean_shader_cache(vendor: String) -> Result<CleanResult, String> {
             format_size(total_freed)
         );
         if total_reboot > 0 {
-            msg.push_str(&format!(
-                "，{} 个被占用的文件将在重启后删除",
-                total_reboot
-            ));
+            msg.push_str(&format!("，{} 个被占用的文件将在重启后删除", total_reboot));
         }
 
         Ok(CleanResult {

@@ -47,70 +47,100 @@ impl SpectrumAnalyzer {
                     a1: 1.9952707978,
                     a2: -0.9953348411,
                     gain: (sensitivity * 0.6) / (num_channels * 424.5657595),
-                    y1: 0.0, y2: 0.0, squared_filtered: 0.0, level: 0.0,
+                    y1: 0.0,
+                    y2: 0.0,
+                    squared_filtered: 0.0,
+                    level: 0.0,
                 },
                 // Band 2: 100 Hz
                 SpectrumBand {
                     a1: 1.9915173377,
                     a2: -0.9917194870,
                     gain: (sensitivity * 0.6) / (num_channels * 239.1965397),
-                    y1: 0.0, y2: 0.0, squared_filtered: 0.0, level: 0.0,
+                    y1: 0.0,
+                    y2: 0.0,
+                    squared_filtered: 0.0,
+                    level: 0.0,
                 },
                 // Band 3: 177.83 Hz
                 SpectrumBand {
                     a1: 1.9846835136,
                     a2: -0.9853206989,
                     gain: (sensitivity * 1.0) / (num_channels * 134.9296378),
-                    y1: 0.0, y2: 0.0, squared_filtered: 0.0, level: 0.0,
+                    y1: 0.0,
+                    y2: 0.0,
+                    squared_filtered: 0.0,
+                    level: 0.0,
                 },
                 // Band 4: 316.23 Hz
                 SpectrumBand {
                     a1: 1.9720410075,
                     a2: -0.9740444157,
                     gain: (sensitivity * 1.0) / (num_channels * 76.31087758),
-                    y1: 0.0, y2: 0.0, squared_filtered: 0.0, level: 0.0,
+                    y1: 0.0,
+                    y2: 0.0,
+                    squared_filtered: 0.0,
+                    level: 0.0,
                 },
                 // Band 5: 562.34 Hz
                 SpectrumBand {
                     a1: 1.9480305935,
                     a2: -0.9543009461,
                     gain: (sensitivity * 1.3) / (num_channels * 43.34342216),
-                    y1: 0.0, y2: 0.0, squared_filtered: 0.0, level: 0.0,
+                    y1: 0.0,
+                    y2: 0.0,
+                    squared_filtered: 0.0,
+                    level: 0.0,
                 },
                 // Band 6: 1000 Hz
                 SpectrumBand {
                     a1: 1.9006550741,
                     a2: -0.9201218454,
                     gain: (sensitivity * 1.3) / (num_channels * 24.79951362),
-                    y1: 0.0, y2: 0.0, squared_filtered: 0.0, level: 0.0,
+                    y1: 0.0,
+                    y2: 0.0,
+                    squared_filtered: 0.0,
+                    level: 0.0,
                 },
                 // Band 7: 1778.28 Hz
                 SpectrumBand {
                     a1: 1.8025225345,
                     a2: -0.8620772515,
                     gain: (sensitivity * 1.3) / (num_channels * 14.36694455),
-                    y1: 0.0, y2: 0.0, squared_filtered: 0.0, level: 0.0,
+                    y1: 0.0,
+                    y2: 0.0,
+                    squared_filtered: 0.0,
+                    level: 0.0,
                 },
                 // Band 8: 3162.28 Hz
                 SpectrumBand {
                     a1: 1.5891186613,
                     a2: -0.7664106181,
                     gain: (sensitivity * 1.3) / (num_channels * 8.490790030),
-                    y1: 0.0, y2: 0.0, squared_filtered: 0.0, level: 0.0,
+                    y1: 0.0,
+                    y2: 0.0,
+                    squared_filtered: 0.0,
+                    level: 0.0,
                 },
                 // Band 9: 5623.4 Hz
                 SpectrumBand {
                     a1: 1.1149497494,
                     a2: -0.6153052550,
                     gain: (sensitivity * 1.5) / (num_channels * 5.169741233),
-                    y1: 0.0, y2: 0.0, squared_filtered: 0.0, level: 0.0,
+                    y1: 0.0,
+                    y2: 0.0,
+                    squared_filtered: 0.0,
+                    level: 0.0,
                 },
                 // Band 10: 10000 Hz
                 SpectrumBand {
                     a1: 0.1311997923,
                     a2: -0.3874425954,
                     gain: (sensitivity * 1.5) / (num_channels * 3.264452631),
-                    y1: 0.0, y2: 0.0, squared_filtered: 0.0, level: 0.0,
+                    y1: 0.0,
+                    y2: 0.0,
+                    squared_filtered: 0.0,
+                    level: 0.0,
                 },
             ],
             in_1: 0.0,
@@ -137,8 +167,7 @@ impl SpectrumAnalyzer {
 
             // Square, smooth, sqrt
             let squared = out * out;
-            b.squared_filtered =
-                self.one_minus_alpha * squared + self.alpha * b.squared_filtered;
+            b.squared_filtered = self.one_minus_alpha * squared + self.alpha * b.squared_filtered;
 
             // Fast sqrt approximation? No — f64::sqrt() is fast enough on modern CPUs
             if b.squared_filtered > 1.0 {

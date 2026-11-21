@@ -267,8 +267,7 @@ fn watchdog(app: tauri::AppHandle) {
 
         // 1) OS 的真实可见性。最小化时 Win32 的 IsWindowVisible 依旧返回 true，
         //    必须两个都看；这是任务栏/Alt+Tab/退全屏唤回窗口的唯一可靠信号。
-        let visible =
-            win.is_visible().unwrap_or(true) && !win.is_minimized().unwrap_or(false);
+        let visible = win.is_visible().unwrap_or(true) && !win.is_minimized().unwrap_or(false);
         // 每拍都做一次档位对齐：apply_power_state 是幂等的（档位一致时一个系统调用都不发），
         // 而可见性边沿一旦丢了，EcoQoS 小绿叶会一直挂在"开启"上 —— 整个界面被系统压到
         // 最低能效档，用户看到的就是"点什么都没反应，重启才好"。这里就是那个自愈点。
@@ -298,7 +297,8 @@ fn watchdog(app: tauri::AppHandle) {
 
         let now = now_ms();
         let beat = LAST_BEAT_MS.load(Ordering::Relaxed);
-        if RELOAD_STREAK.load(Ordering::Relaxed) > 0 && beat > LAST_RELOAD_MS.load(Ordering::Relaxed)
+        if RELOAD_STREAK.load(Ordering::Relaxed) > 0
+            && beat > LAST_RELOAD_MS.load(Ordering::Relaxed)
         {
             RELOAD_STREAK.store(0, Ordering::Relaxed);
             GAVE_UP_LOGGED.store(0, Ordering::Relaxed);
@@ -420,8 +420,7 @@ fn drive_recovery(app: &tauri::AppHandle, win: &tauri::WebviewWindow, reason: &s
         RECOVERY_INFLIGHT.store(0, Ordering::SeqCst);
         let fails = RECOVERY_FAILURES.fetch_add(1, Ordering::SeqCst) + 1;
         RECOVERY_RESULT.store(2, Ordering::SeqCst);
-        let backoff =
-            (RECOVERY_BACKOFF_MS.load(Ordering::SeqCst) * 2).min(RECOVERY_BACKOFF_MAX_MS);
+        let backoff = (RECOVERY_BACKOFF_MS.load(Ordering::SeqCst) * 2).min(RECOVERY_BACKOFF_MAX_MS);
         RECOVERY_BACKOFF_MS.store(backoff, Ordering::SeqCst);
         RECOVERY_NEXT_AT_MS.store(now + backoff, Ordering::SeqCst);
         log::warn!(
@@ -475,8 +474,7 @@ fn drive_recovery_without_window(app: &tauri::AppHandle, reason: &str) {
         RECOVERY_INFLIGHT.store(0, Ordering::SeqCst);
         let fails = RECOVERY_FAILURES.fetch_add(1, Ordering::SeqCst) + 1;
         RECOVERY_RESULT.store(2, Ordering::SeqCst);
-        let backoff =
-            (RECOVERY_BACKOFF_MS.load(Ordering::SeqCst) * 2).min(RECOVERY_BACKOFF_MAX_MS);
+        let backoff = (RECOVERY_BACKOFF_MS.load(Ordering::SeqCst) * 2).min(RECOVERY_BACKOFF_MAX_MS);
         RECOVERY_BACKOFF_MS.store(backoff, Ordering::SeqCst);
         RECOVERY_NEXT_AT_MS.store(now + backoff, Ordering::SeqCst);
         log::warn!(
@@ -526,11 +524,16 @@ fn start_reload(win: &tauri::WebviewWindow, reason: &str) {
     }
 
     let streak = RELOAD_STREAK.fetch_add(1, Ordering::Relaxed) + 1;
-    log::warn!("[webview-guard] {reason} → 第 1 级：重载主窗口（第 {streak} 次），{} 秒内等心跳确认", RECOVERY_VERIFY_MS / 1000);
+    log::warn!(
+        "[webview-guard] {reason} → 第 1 级：重载主窗口（第 {streak} 次），{} 秒内等心跳确认",
+        RECOVERY_VERIFY_MS / 1000
+    );
     let _ = win.with_webview(move |webview| {
         let controller = webview.controller();
         let Ok(core) = (unsafe { controller.CoreWebView2() }) else {
-            log::warn!("[webview-guard] 取不到 CoreWebView2，重载未发出（等超时后升级为重建主窗口）");
+            log::warn!(
+                "[webview-guard] 取不到 CoreWebView2，重载未发出（等超时后升级为重建主窗口）"
+            );
             return;
         };
         if let Err(e) = unsafe { core.Reload() } {
@@ -624,6 +627,7 @@ fn start_rebuild(app: &tauri::AppHandle, reason: &str) {
                         let _ = w.show();
                     }
                     crate::emit_main_visibility(&app_for_build, true);
+                    crate::main_window::ensure_embedded_frontend(&app_for_build);
                     watch_process_failures(&app_for_build); // 新环境要重新订阅
                     log::warn!("[webview-guard] 主窗口已重建，等前端心跳确认");
                 }

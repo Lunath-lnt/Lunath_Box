@@ -1,7 +1,6 @@
 import {
   Box,
   Flex,
-  Select,
   Grid,
   Text,
   Heading,
@@ -33,6 +32,7 @@ import {
 import { useDynamicIsland } from "@/components/ui/dynamic-island";
 import { usePeripheralDrivers, usePeripheralDriverIcon, openDriverLink, type PeripheralDriver } from "@/hooks/use-peripheral-drivers";
 import { LiquidGlassToolCard } from "@/components/special/liquid-glass-tool-card";
+import { CustomSelect } from "@/components/special/custom-select";
 import { LiquidGlassMenuItem } from "@/components/special/liquid-glass-menu-item";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import { useAdaptiveTextColor } from "@/hooks/use-adaptive-text-color";
@@ -794,15 +794,13 @@ function OfficialToolSection({
               </FormControl>
               <FormControl>
                 <FormLabel fontSize="sm">{t("tools.customCat") || "分类"}</FormLabel>
-                <Select
-                  size="sm"
+                <CustomSelect
+                  width="full"
                   value={draft.cat}
-                  onChange={(e) => setDraft((d) => ({ ...d, cat: e.target.value }))}
-                >
-                  {REC_CATS.map((c) => (
-                    <option key={c} value={c}>{t(`tools.recCat.${c}`)}</option>
-                  ))}
-                </Select>
+                  onChange={(value) => setDraft((d) => ({ ...d, cat: value }))}
+                  options={REC_CATS.map((c) => ({ value: c, label: t(`tools.recCat.${c}`) }))}
+                  aria-label={t("tools.customCat") || "分类"}
+                />
               </FormControl>
               <FormControl>
                 <FormLabel fontSize="sm">{t("tools.customDesc") || "简介"}</FormLabel>

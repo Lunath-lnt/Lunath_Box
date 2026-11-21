@@ -238,11 +238,7 @@ pub async fn fetch_nvidia_drivers(
     // 2) 磁盘缓存
     if !force {
         if let Some((fetched_at, entries)) = load_disk_cache(&app) {
-            if fetched_at
-                .elapsed()
-                .map(|d| d < CACHE_TTL)
-                .unwrap_or(false)
-            {
+            if fetched_at.elapsed().map(|d| d < CACHE_TTL).unwrap_or(false) {
                 // 磁盘缓存仍新鲜：写入内存缓存后直接返回
                 set_memory_cache(entries.clone());
                 return Ok(entries);
@@ -603,14 +599,9 @@ fn detect_is_laptop() -> bool {
     // PCSystemType：0=未指定 1=台式机 2=移动设备(笔记本) 3=工作站
     // 8=Slate 9=Convertible 10=Detachable（平板/二合一同样按笔记本处理）
     const LAPTOP_CODES: [u16; 4] = [2, 8, 9, 10];
-    if let Ok(rows) =
-        crate::wmi_query::wmi_query("SELECT PCSystemType FROM Win32_ComputerSystem")
-    {
+    if let Ok(rows) = crate::wmi_query::wmi_query("SELECT PCSystemType FROM Win32_ComputerSystem") {
         if let Some(row) = rows.first() {
-            if let Some(code) = row
-                .get("PCSystemType")
-                .and_then(crate::wmi_query::v_u16)
-            {
+            if let Some(code) = row.get("PCSystemType").and_then(crate::wmi_query::v_u16) {
                 if LAPTOP_CODES.contains(&code) {
                     return true;
                 }

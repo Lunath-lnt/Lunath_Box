@@ -14,7 +14,8 @@ use winreg::RegKey;
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 
 /// 内存完整性 (HVCI) 开关路径
-const HVCI_KEY: &str = r"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity";
+const HVCI_KEY: &str =
+    r"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity";
 /// VBS 虚拟化安全总开关路径
 const VBS_KEY: &str = r"SYSTEM\CurrentControlSet\Control\DeviceGuard";
 
@@ -100,7 +101,10 @@ fn run_elevated(file: &str, args: &str) -> Result<(), String> {
 fn write_dword_elevated(path: &str, name: &str, value: u32) -> Result<(), String> {
     let system_root = env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".to_string());
     let reg_path = format!(r"{}\System32\reg.exe", system_root);
-    let args = format!("add HKLM\\{} /v {} /t REG_DWORD /d {} /f", path, name, value);
+    let args = format!(
+        "add HKLM\\{} /v {} /t REG_DWORD /d {} /f",
+        path, name, value
+    );
     run_elevated(&reg_path, &args)
 }
 
@@ -241,7 +245,10 @@ pub async fn fix_vtx_virtualization_popup() -> Result<String, String> {
     let vbs_ok = read_dword(VBS_KEY, "EnableVirtualizationBasedSecurity").is_none_or(|v| v == 0);
 
     if hvci_ok && vbs_ok {
-        Ok("修复已执行成功：已关闭内存完整性、VBS 虚拟化安全与 Hyper-V 自动启动，重启电脑后生效。".to_string())
+        Ok(
+            "修复已执行成功：已关闭内存完整性、VBS 虚拟化安全与 Hyper-V 自动启动，重启电脑后生效。"
+                .to_string(),
+        )
     } else {
         Ok("修复命令已执行，但部分注册表项回读未生效，请重启电脑后复查。".to_string())
     }
@@ -280,7 +287,10 @@ pub async fn restore_vtx_virtualization() -> Result<String, String> {
     let vbs_ok = read_dword(VBS_KEY, "EnableVirtualizationBasedSecurity") == Some(1);
 
     if hvci_ok && vbs_ok {
-        Ok("恢复已执行成功：已恢复内存完整性、VBS 虚拟化安全与 Hyper-V 自动启动，重启电脑后生效。".to_string())
+        Ok(
+            "恢复已执行成功：已恢复内存完整性、VBS 虚拟化安全与 Hyper-V 自动启动，重启电脑后生效。"
+                .to_string(),
+        )
     } else {
         Ok("恢复命令已执行，但部分注册表项回读未生效，请重启电脑后复查。".to_string())
     }

@@ -3,16 +3,16 @@
 //! 仓库：https://gitcode.com/Lunath/Lunath-Tools （独立仓库，本地根目录为 D:\LunathBox\Lunath-Tools，主工程 .gitignore 已排除）
 //! 目录约定：plugins/{分类}/{工具id}/{plugin.json|*.zip|icon}
 
+use futures_util::future::join_all;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex as StdMutex, OnceLock};
 use std::time::{Duration, Instant};
-use futures_util::future::join_all;
-use tokio::sync::Semaphore;
 use tauri::{Emitter, Manager};
 use tauri_plugin_store::StoreExt;
+use tokio::sync::Semaphore;
 
 /// 读取社区工具列表时的最大并发请求数（GitCode 有 50/min 限流，宁可稍慢也不要触发 429）
 #[allow(dead_code)] // 供树驱动构建（build_tools_from_tree）预留
@@ -30,8 +30,8 @@ const OAUTH_AUTHORIZE: &str = "https://gitcode.com/oauth/authorize";
 const OAUTH_TOKEN: &str = "https://gitcode.com/oauth/token";
 const REDIRECT_PORT: u16 = 38991;
 /// 需在 GitCode 控制台注册 OAuth 应用后填入（用户已提供）
-const CLIENT_ID: &str = "0f99323f514149dc9e0bfb07c5bf5bab";
-const CLIENT_SECRET: &str = "9765ef4675c848b681a111141da4a0ba";
+const CLIENT_ID: &str = "REPLACE_WITH_GITCODE_CLIENT_ID";
+const CLIENT_SECRET: &str = "REPLACE_WITH_GITCODE_CLIENT_SECRET";
 const OAUTH_SCOPE: &str = "all_projects all_repository all_pr all_user";
 
 /// 走仓库 API 直传的压缩包大小上限（GitCode contents API 单文件限制，较大包请改用 download_url 外链）
@@ -122,7 +122,10 @@ pub fn invalidate_community_cache() {
 
 /// 磁盘缓存路径：应用数据目录下的 community_tools_cache.json
 fn disk_cache_path(app: &tauri::AppHandle) -> PathBuf {
-    app.path().app_data_dir().unwrap_or_default().join("community_tools_cache.json")
+    app.path()
+        .app_data_dir()
+        .unwrap_or_default()
+        .join("community_tools_cache.json")
 }
 
 /// 将上次成功拉取的工具列表持久化到磁盘，供限流/离线时优雅降级
@@ -216,7 +219,10 @@ async fn send_with_retry(
         if !token.is_empty() {
             req = req.header("Authorization", format!("Bearer {token}"));
         }
-        let resp = req.send().await.map_err(|e| format!("请求 GitCode 失败: {e}"))?;
+        let resp = req
+            .send()
+            .await
+            .map_err(|e| format!("请求 GitCode 失败: {e}"))?;
         if resp.status().as_u16() == 429 {
             let wait = resp_retry_seconds(&resp);
             if attempt == RATE_LIMIT_MAX_RETRY - 1 {
@@ -237,12 +243,20 @@ async fn send_with_retry(
 
 /// 从响应头读取限流等待秒数（Retry-After 优先，其次 X-RateLimit-Reset 剩余秒数）
 fn resp_retry_seconds(resp: &reqwest::Response) -> u64 {
-    if let Some(v) = resp.headers().get("Retry-After").and_then(|v| v.to_str().ok()) {
+    if let Some(v) = resp
+        .headers()
+        .get("Retry-After")
+        .and_then(|v| v.to_str().ok())
+    {
         if let Ok(s) = v.parse::<u64>() {
             return s.clamp(1, 60);
         }
     }
-    if let Some(v) = resp.headers().get("X-RateLimit-Reset").and_then(|v| v.to_str().ok()) {
+    if let Some(v) = resp
+        .headers()
+        .get("X-RateLimit-Reset")
+        .and_then(|v| v.to_str().ok())
+    {
         if let Ok(reset) = v.parse::<i64>() {
             let now = chrono::Utc::now().timestamp();
             let remain = reset - now;
@@ -254,7 +268,11 @@ fn resp_retry_seconds(resp: &reqwest::Response) -> u64 {
     15
 }
 
-async fn api_get(token: &str, path: &str, query: &[(&str, &str)]) -> Result<serde_json::Value, String> {
+async fn api_get(
+    token: &str,
+    path: &str,
+    query: &[(&str, &str)],
+) -> Result<serde_json::Value, String> {
     let url = api_url(path, token, query);
     let resp = send_with_retry(token, |client| client.get(&url)).await?;
     let status = resp.status();
@@ -263,7 +281,11 @@ async fn api_get(token: &str, path: &str, query: &[(&str, &str)]) -> Result<serd
         serde_json::from_str(&text).map_err(|_| text)
     } else {
         if text.len() > 300 {
-            Err(format!("GitCode HTTP {} : {}...", status.as_u16(), &text[..300]))
+            Err(format!(
+                "GitCode HTTP {} : {}...",
+                status.as_u16(),
+                &text[..300]
+            ))
         } else {
             Err(format!("GitCode HTTP {} : {}", status.as_u16(), text))
         }
@@ -285,7 +307,11 @@ async fn api_post(
         serde_json::from_str(&text).map_err(|_| text)
     } else {
         if text.len() > 300 {
-            Err(format!("GitCode HTTP {} : {}...", status.as_u16(), &text[..300]))
+            Err(format!(
+                "GitCode HTTP {} : {}...",
+                status.as_u16(),
+                &text[..300]
+            ))
         } else {
             Err(format!("GitCode HTTP {} : {}", status.as_u16(), text))
         }
@@ -311,7 +337,9 @@ fn save_settings_value(app: &tauri::AppHandle, key: &str, value: serde_json::Val
         }
     }
     // 兜底：插件缓存拿不到时退回裸写（读盘-改-整体回写，至少不丢别人的键）
-    let Ok(dir) = app.path().app_data_dir() else { return };
+    let Ok(dir) = app.path().app_data_dir() else {
+        return;
+    };
     let path = dir.join(SETTINGS_STORE);
     let mut json: serde_json::Value = std::fs::read_to_string(&path)
         .ok()
@@ -371,11 +399,28 @@ fn parse_content_entries(v: &serde_json::Value) -> Vec<ContentEntry> {
     let mut out = Vec::new();
     if let Some(arr) = v.as_array() {
         for item in arr {
-            let kind = item.get("type").and_then(|x| x.as_str()).unwrap_or("").to_string();
-            let name = item.get("name").and_then(|x| x.as_str()).unwrap_or("").to_string();
-            let path = item.get("path").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            let kind = item
+                .get("type")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string();
+            let name = item
+                .get("name")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string();
+            let path = item
+                .get("path")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string();
             let sha = item.get("sha").and_then(|x| x.as_str()).map(str::to_string);
-            out.push(ContentEntry { kind, name, path, sha });
+            out.push(ContentEntry {
+                kind,
+                name,
+                path,
+                sha,
+            });
         }
     }
     out
@@ -394,7 +439,9 @@ async fn fetch_plugin_json(encoded_path: &str, token: &str) -> Option<String> {
     let content = v.get("content")?.as_str()?;
     let cleaned: String = content.chars().filter(|c| !c.is_whitespace()).collect();
     use base64::Engine as _;
-    let bytes = base64::engine::general_purpose::STANDARD.decode(&cleaned).ok()?;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(&cleaned)
+        .ok()?;
     String::from_utf8(bytes).ok()
 }
 
@@ -410,9 +457,18 @@ async fn fetch_one_tool(
     let _permit = sem.acquire().await.ok()?;
     let tool_seg = encode_path_segments(tool_path);
     // 列工具目录拿 full path -> sha 映射（含图标），并确认存在 plugin.json
-    let tool_list = api_get(token, &format!("repos/{OWNER}/{REPO}/contents/{tool_seg}"), &[]).await.ok()?;
+    let tool_list = api_get(
+        token,
+        &format!("repos/{OWNER}/{REPO}/contents/{tool_seg}"),
+        &[],
+    )
+    .await
+    .ok()?;
     let entries = parse_content_entries(&tool_list);
-    if !entries.iter().any(|e| e.name.eq_ignore_ascii_case("plugin.json")) {
+    if !entries
+        .iter()
+        .any(|e| e.name.eq_ignore_ascii_case("plugin.json"))
+    {
         return None;
     }
     let sha_map: HashMap<String, String> = entries
@@ -455,10 +511,18 @@ async fn fetch_tree_entries(token: &str) -> Result<Vec<(String, String, String)>
         let v = api_get(
             token,
             &format!("repos/{OWNER}/{REPO}/git/trees/main"),
-            &[("recursive", "1"), ("per_page", "100"), ("page", &page.to_string())],
+            &[
+                ("recursive", "1"),
+                ("per_page", "100"),
+                ("page", &page.to_string()),
+            ],
         )
         .await?;
-        let tree = v.get("tree").and_then(|x| x.as_array()).cloned().unwrap_or_default();
+        let tree = v
+            .get("tree")
+            .and_then(|x| x.as_array())
+            .cloned()
+            .unwrap_or_default();
         let cur: Vec<(String, String, String)> = tree
             .into_iter()
             .filter_map(|item| {
@@ -506,9 +570,16 @@ async fn build_tools_from_tree(
             _ => continue, // 根、分类目录
         };
         let key = format!("{cat}/{tool}");
-        let ctx_entry = tool_map
-            .entry(key)
-            .or_insert_with(|| (cat.clone(), tool.clone(), ToolCtx { plugin_sha: String::new(), icon_sha_map: HashMap::new() }));
+        let ctx_entry = tool_map.entry(key).or_insert_with(|| {
+            (
+                cat.clone(),
+                tool.clone(),
+                ToolCtx {
+                    plugin_sha: String::new(),
+                    icon_sha_map: HashMap::new(),
+                },
+            )
+        });
         let ctx = &mut ctx_entry.2;
         if *kind == "blob" {
             if rel.ends_with("/plugin.json") {
@@ -559,8 +630,10 @@ async fn load_tools_inner() -> Result<Vec<CommunityTool>, String> {
     if !resp.status().is_success() {
         return Err(format!("社区工具目录 HTTP {}", resp.status()));
     }
-    let mut tools: Vec<CommunityTool> =
-        resp.json().await.map_err(|e| format!("解析社区工具目录失败: {e}"))?;
+    let mut tools: Vec<CommunityTool> = resp
+        .json()
+        .await
+        .map_err(|e| format!("解析社区工具目录失败: {e}"))?;
     // 依本地安装状态补 install_status
     for t in tools.iter_mut() {
         t.install_status = if tool_archive_path(&t.category, &t.id).is_some() {
@@ -580,16 +653,32 @@ fn parse_plugin_json(
     sha_map: &HashMap<String, String>,
 ) -> Option<CommunityTool> {
     let v: serde_json::Value = serde_json::from_str(json).ok()?;
-    let id = v.get("id").and_then(|x| x.as_str()).map(str::to_string).unwrap_or_else(|| fallback_name.to_string());
-    let name = v.get("name").and_then(|x| x.as_str()).map(str::to_string).unwrap_or_else(|| fallback_name.to_string());
+    let id = v
+        .get("id")
+        .and_then(|x| x.as_str())
+        .map(str::to_string)
+        .unwrap_or_else(|| fallback_name.to_string());
+    let name = v
+        .get("name")
+        .and_then(|x| x.as_str())
+        .map(str::to_string)
+        .unwrap_or_else(|| fallback_name.to_string());
     if id.trim().is_empty() || name.trim().is_empty() {
         return None;
     }
-    let cat = v.get("category").and_then(|x| x.as_str()).map(str::to_string).unwrap_or_else(|| category.to_string());
+    let cat = v
+        .get("category")
+        .and_then(|x| x.as_str())
+        .map(str::to_string)
+        .unwrap_or_else(|| category.to_string());
     let tags: Vec<String> = v
         .get("tags")
         .and_then(|x| x.as_array())
-        .map(|arr| arr.iter().filter_map(|t| t.as_str().map(str::to_string)).collect())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|t| t.as_str().map(str::to_string))
+                .collect()
+        })
         .unwrap_or_default();
 
     let file = v.get("file").and_then(|x| x.as_str()).map(str::to_string);
@@ -618,19 +707,47 @@ fn parse_plugin_json(
     Some(CommunityTool {
         id,
         name,
-        version: v.get("version").and_then(|x| x.as_str()).map(str::to_string),
-        description: v.get("description").and_then(|x| x.as_str()).map(str::to_string),
-        category: if cat.trim().is_empty() { category.to_string() } else { cat },
+        version: v
+            .get("version")
+            .and_then(|x| x.as_str())
+            .map(str::to_string),
+        description: v
+            .get("description")
+            .and_then(|x| x.as_str())
+            .map(str::to_string),
+        category: if cat.trim().is_empty() {
+            category.to_string()
+        } else {
+            cat
+        },
         tags,
         author: v.get("author").and_then(|x| x.as_str()).map(str::to_string),
-        publisher: v.get("publisher").and_then(|x| x.as_str()).map(str::to_string),
-        homepage: v.get("homepage").and_then(|x| x.as_str()).map(str::to_string),
-        submitted_at: v.get("submittedAt").and_then(|x| x.as_str()).map(str::to_string),
-        launch_target: v.get("launchTarget").and_then(|x| x.as_str()).map(str::to_string),
+        publisher: v
+            .get("publisher")
+            .and_then(|x| x.as_str())
+            .map(str::to_string),
+        homepage: v
+            .get("homepage")
+            .and_then(|x| x.as_str())
+            .map(str::to_string),
+        submitted_at: v
+            .get("submittedAt")
+            .and_then(|x| x.as_str())
+            .map(str::to_string),
+        launch_target: v
+            .get("launchTarget")
+            .and_then(|x| x.as_str())
+            .map(str::to_string),
         file,
         icon,
-        download_url: v.get("downloadUrl").and_then(|x| x.as_str()).map(str::to_string),
-        download_filter: v.get("downloadFilter").and_then(|x| x.as_str()).map(str::to_string),
+        download_url: v
+            .get("downloadUrl")
+            .and_then(|x| x.as_str())
+            .map(str::to_string),
+        download_filter: v
+            .get("downloadFilter")
+            .and_then(|x| x.as_str())
+            .map(str::to_string),
         repo_path,
         install_status,
         icon_url,
@@ -672,14 +789,21 @@ pub async fn get_community_categories(app: tauri::AppHandle) -> Result<Vec<Strin
 }
 
 #[tauri::command]
-pub async fn search_community_tools(query: String, app: tauri::AppHandle) -> Result<Vec<CommunityTool>, String> {
+pub async fn search_community_tools(
+    query: String,
+    app: tauri::AppHandle,
+) -> Result<Vec<CommunityTool>, String> {
     let tools = get_community_tools(app).await?;
     let q = query.trim().to_lowercase();
     Ok(tools
         .into_iter()
         .filter(|t| {
             t.name.to_lowercase().contains(&q)
-                || t.description.as_deref().unwrap_or("").to_lowercase().contains(&q)
+                || t.description
+                    .as_deref()
+                    .unwrap_or("")
+                    .to_lowercase()
+                    .contains(&q)
                 || t.tags.iter().any(|tag| tag.to_lowercase().contains(&q))
                 || t.category.to_lowercase().contains(&q)
         })
@@ -719,22 +843,32 @@ async fn callback_handler(
             urlencoding::encode(CLIENT_SECRET)
         );
         match reqwest::Client::new().post(&url).send().await {
-            Ok(resp) => match resp.error_for_status() {
-                Ok(resp) => match resp.json::<serde_json::Value>().await {
-                    Ok(value) => {
-                        let access = value.get("access_token").and_then(|x| x.as_str()).unwrap_or("");
-                        let refresh = value.get("refresh_token").and_then(|x| x.as_str()).unwrap_or("");
-                        if !access.is_empty() {
-                            save_token(&shared.app, access, refresh);
-                            html.push_str("<p style='color:green'>登录成功！可以关闭此页面并回到应用。</p>");
-                        } else {
-                            html.push_str("<p style='color:red'>未获取到 access_token。</p>");
+            Ok(resp) => {
+                match resp.error_for_status() {
+                    Ok(resp) => match resp.json::<serde_json::Value>().await {
+                        Ok(value) => {
+                            let access = value
+                                .get("access_token")
+                                .and_then(|x| x.as_str())
+                                .unwrap_or("");
+                            let refresh = value
+                                .get("refresh_token")
+                                .and_then(|x| x.as_str())
+                                .unwrap_or("");
+                            if !access.is_empty() {
+                                save_token(&shared.app, access, refresh);
+                                html.push_str("<p style='color:green'>登录成功！可以关闭此页面并回到应用。</p>");
+                            } else {
+                                html.push_str("<p style='color:red'>未获取到 access_token。</p>");
+                            }
                         }
-                    }
-                    Err(_) => html.push_str("<p style='color:red'>令牌交换响应解析失败，请重试。</p>"),
-                },
-                Err(_) => html.push_str("<p style='color:red'>令牌交换失败，请重试。</p>"),
-            },
+                        Err(_) => {
+                            html.push_str("<p style='color:red'>令牌交换响应解析失败，请重试。</p>")
+                        }
+                    },
+                    Err(_) => html.push_str("<p style='color:red'>令牌交换失败，请重试。</p>"),
+                }
+            }
             Err(_) => html.push_str("<p style='color:red'>令牌交换请求失败，请重试。</p>"),
         }
     }
@@ -762,9 +896,11 @@ async fn start_oauth_server(app: tauri::AppHandle, state_val: String) -> Result<
     let shared_route = shared.clone();
     let router = axum::Router::new().route(
         "/callback",
-        axum::routing::get(move |params: axum::extract::Query<HashMap<String, String>>| {
-            callback_handler(shared_route.clone(), params.0)
-        }),
+        axum::routing::get(
+            move |params: axum::extract::Query<HashMap<String, String>>| {
+                callback_handler(shared_route.clone(), params.0)
+            },
+        ),
     );
 
     tauri::async_runtime::spawn(async move {
@@ -804,7 +940,11 @@ fn extract_avatar(v: &serde_json::Value) -> Option<String> {
     v.get("avatar_url")
         .and_then(|x| x.as_str())
         .filter(|s| !s.is_empty())
-        .or_else(|| v.get("photo").and_then(|x| x.as_str()).filter(|s| !s.is_empty()))
+        .or_else(|| {
+            v.get("photo")
+                .and_then(|x| x.as_str())
+                .filter(|s| !s.is_empty())
+        })
         .map(str::to_string)
 }
 
@@ -847,14 +987,24 @@ pub async fn get_gitcode_avatar_data(app: tauri::AppHandle) -> Option<String> {
 #[tauri::command]
 pub async fn get_gitcode_login_status(app: tauri::AppHandle) -> GitCodeLoginStatus {
     let Some(token) = read_token(&app) else {
-        return GitCodeLoginStatus { logged_in: false, user: None };
+        return GitCodeLoginStatus {
+            logged_in: false,
+            user: None,
+        };
     };
     match api_get(&token, "user", &[]).await {
         Ok(v) => {
-            let login = v.get("login").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            let login = v
+                .get("login")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string();
             if login.is_empty() {
                 clear_token(&app);
-                return GitCodeLoginStatus { logged_in: false, user: None };
+                return GitCodeLoginStatus {
+                    logged_in: false,
+                    user: None,
+                };
             }
             GitCodeLoginStatus {
                 logged_in: true,
@@ -865,7 +1015,10 @@ pub async fn get_gitcode_login_status(app: tauri::AppHandle) -> GitCodeLoginStat
                 }),
             }
         }
-        Err(_) => GitCodeLoginStatus { logged_in: false, user: None },
+        Err(_) => GitCodeLoginStatus {
+            logged_in: false,
+            user: None,
+        },
     }
 }
 
@@ -879,7 +1032,9 @@ async fn ensure_token(app: &tauri::AppHandle) -> Result<String, String> {
 }
 
 async fn current_login(token: &str) -> Result<String, String> {
-    let v = api_get(token, "user", &[]).await.map_err(|e| format!("获取用户信息失败：{e}"))?;
+    let v = api_get(token, "user", &[])
+        .await
+        .map_err(|e| format!("获取用户信息失败：{e}"))?;
     v.get("login")
         .and_then(|x| x.as_str())
         .map(str::to_string)
@@ -894,7 +1049,8 @@ async fn ensure_fork(token: &str) -> Result<String, String> {
         Ok(_) => Ok(user.clone()),
         Err(_) => {
             // 创建 fork
-            api_post(token, &format!("repos/{OWNER}/{REPO}/forks"), &[], &[]).await
+            api_post(token, &format!("repos/{OWNER}/{REPO}/forks"), &[], &[])
+                .await
                 .map_err(|e| format!("Fork 社区仓库失败：{e}"))?;
             // 等待 fork 就绪
             tokio::time::sleep(Duration::from_secs(5)).await;
@@ -929,7 +1085,8 @@ async fn refresh_fork(token: &str, fork_owner: &str) -> Result<(), String> {
         return Ok(()); // 本会话已重建过，直接复用
     }
     delete_repo_quiet(token, fork_owner).await;
-    api_post(token, &format!("repos/{OWNER}/{REPO}/forks"), &[], &[]).await
+    api_post(token, &format!("repos/{OWNER}/{REPO}/forks"), &[], &[])
+        .await
         .map_err(|e| format!("重新 Fork 社区仓库失败：{e}"))?;
     tokio::time::sleep(Duration::from_secs(5)).await;
     mark_fork_refreshed(fork_owner);
@@ -956,12 +1113,18 @@ fn mark_fork_refreshed(fork_owner: &str) {
 }
 
 /// 创建分支（refs 为起点分支名，branch_name 为新分支）——GitCode 用 form-urlencoded 请求体
-async fn create_branch(token: &str, owner: &str, refs: &str, branch_name: &str) -> Result<(), String> {
+async fn create_branch(
+    token: &str,
+    owner: &str,
+    refs: &str,
+    branch_name: &str,
+) -> Result<(), String> {
     let body = vec![
         ("refs".to_string(), refs.to_string()),
         ("branch_name".to_string(), branch_name.to_string()),
     ];
-    api_post(token, &format!("repos/{owner}/{REPO}/branches"), &[], &body).await
+    api_post(token, &format!("repos/{owner}/{REPO}/branches"), &[], &body)
+        .await
         .map_err(|e| format!("创建分支失败：{e}"))?;
     Ok(())
 }
@@ -971,7 +1134,11 @@ async fn delete_branch_quiet(token: &str, owner: &str, branch: &str) {
     if token.is_empty() {
         return;
     }
-    let url = api_url(&format!("repos/{owner}/{REPO}/branches/{branch}"), token, &[]);
+    let url = api_url(
+        &format!("repos/{owner}/{REPO}/branches/{branch}"),
+        token,
+        &[],
+    );
     let _ = authed_client(token)
         .delete(&url)
         .header("Authorization", format!("Bearer {token}"))
@@ -994,8 +1161,14 @@ async fn upload_file(
         ("message".to_string(), message.to_string()),
         ("branch".to_string(), branch.to_string()),
     ];
-    api_post(token, &format!("repos/{owner}/{REPO}/contents/{encoded}"), &[], &body).await
-        .map_err(|e| format!("上传 {repo_path} 失败：{e}"))?;
+    api_post(
+        token,
+        &format!("repos/{owner}/{REPO}/contents/{encoded}"),
+        &[],
+        &body,
+    )
+    .await
+    .map_err(|e| format!("上传 {repo_path} 失败：{e}"))?;
     Ok(())
 }
 
@@ -1020,7 +1193,8 @@ async fn create_pr(
         pr_body.push(("head".to_string(), format!("{owner_head}:{branch}")));
         pr_body.push(("fork_path".to_string(), format!("{owner_head}/{REPO}")));
     }
-    let v = api_post(token, &format!("repos/{OWNER}/{REPO}/pulls"), &[], &pr_body).await
+    let v = api_post(token, &format!("repos/{OWNER}/{REPO}/pulls"), &[], &pr_body)
+        .await
         .map_err(|e| format!("创建 PR 失败：{e}"))?;
     // 解析 PR 链接：html_url → web_url → 用 number 拼链接
     if let Some(u) = v
@@ -1068,7 +1242,11 @@ fn build_plugin_json(
     map.insert("name".into(), name.into());
     map.insert(
         "version".into(),
-        serde_json::json!(if version.trim().is_empty() { "1.0" } else { version }),
+        serde_json::json!(if version.trim().is_empty() {
+            "1.0"
+        } else {
+            version
+        }),
     );
     map.insert("description".into(), serde_json::json!(description));
     map.insert("category".into(), serde_json::json!(category));
@@ -1077,7 +1255,10 @@ fn build_plugin_json(
         map.insert("publisher".into(), serde_json::json!(publisher));
     }
     map.insert("author".into(), serde_json::json!(author));
-    map.insert("submittedAt".into(), serde_json::json!(chrono::Utc::now().to_rfc3339()));
+    map.insert(
+        "submittedAt".into(),
+        serde_json::json!(chrono::Utc::now().to_rfc3339()),
+    );
     if !homepage.trim().is_empty() {
         map.insert("homepage".into(), serde_json::json!(homepage));
     }
@@ -1107,7 +1288,11 @@ pub fn generate_tool_id(name: &str) -> String {
     let re2 = Regex::new(r"-+").unwrap();
     id = re2.replace_all(&id, "-").to_string();
     let id = id.trim_matches('-').to_string();
-    let id = if id.len() > 50 { id[..50].to_string() } else { id };
+    let id = if id.len() > 50 {
+        id[..50].to_string()
+    } else {
+        id
+    };
     if id.trim().is_empty() {
         let s = format!("tool-{}", uuid::Uuid::new_v4().simple());
         s[..16].to_string()
@@ -1117,7 +1302,10 @@ pub fn generate_tool_id(name: &str) -> String {
 }
 
 fn emit_progress(app: &tauri::AppHandle, msg: &str) {
-    let _ = app.emit("community-submit-progress", serde_json::json!({ "message": msg }));
+    let _ = app.emit(
+        "community-submit-progress",
+        serde_json::json!({ "message": msg }),
+    );
 }
 
 /// 安装进度事件：message 为文案，percent 为可选百分比（None 表示未知/解压阶段）
@@ -1167,7 +1355,11 @@ fn prepare_icon_bytes(path: &str) -> Result<(Vec<u8>, String), String> {
             if (bytes.len() as u64) > MAX_CONTENTS_UPLOAD {
                 return Err("图标超过限制，请使用较小的图片".to_string());
             }
-            let ext = p.extension().and_then(|s| s.to_str()).unwrap_or("png").to_string();
+            let ext = p
+                .extension()
+                .and_then(|s| s.to_str())
+                .unwrap_or("png")
+                .to_string();
             Ok((bytes, format!("{base_name}.{ext}")))
         }
     }
@@ -1198,7 +1390,11 @@ pub async fn submit_community_tool(
     if name.trim().is_empty() {
         return Err("工具名称不能为空".to_string());
     }
-    let category_final = if category.trim().is_empty() { "综合工具".to_string() } else { category.trim().to_string() };
+    let category_final = if category.trim().is_empty() {
+        "综合工具".to_string()
+    } else {
+        category.trim().to_string()
+    };
     let tool_id = generate_tool_id(&name);
     emit_progress(&app, "正在 Fork 社区仓库...");
     let fork_owner = ensure_fork(&token).await?;
@@ -1312,7 +1508,10 @@ pub async fn delete_community_tool(
 ) -> Result<String, String> {
     let token = ensure_token(&app).await?;
     let login = current_login(&token).await?;
-    let has_author = author.as_deref().map(|a| a.to_lowercase() == login.to_lowercase()).unwrap_or(false);
+    let has_author = author
+        .as_deref()
+        .map(|a| a.to_lowercase() == login.to_lowercase())
+        .unwrap_or(false);
     if !has_author {
         return Err("只能删除自己提交的工具".to_string());
     }
@@ -1396,7 +1595,13 @@ async fn list_dir_recursive(
     let mut stack = vec![root.to_string()];
     while let Some(dir) = stack.pop() {
         let encoded = encode_path_segments(&dir);
-        let v = match api_get(token, &format!("repos/{owner}/{REPO}/contents/{encoded}"), &[("ref", branch)]).await {
+        let v = match api_get(
+            token,
+            &format!("repos/{owner}/{REPO}/contents/{encoded}"),
+            &[("ref", branch)],
+        )
+        .await
+        {
             Ok(v) => v,
             Err(e) if e.contains("404") => {
                 return Err(format!(
@@ -1425,8 +1630,17 @@ async fn delete_file(
 ) -> Result<(), String> {
     // 先取 sha
     let encoded = encode_path_segments(repo_path);
-    let v = api_get(token, &format!("repos/{owner}/{REPO}/contents/{encoded}"), &[("ref", branch)]).await?;
-    let sha = v.get("sha").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let v = api_get(
+        token,
+        &format!("repos/{owner}/{REPO}/contents/{encoded}"),
+        &[("ref", branch)],
+    )
+    .await?;
+    let sha = v
+        .get("sha")
+        .and_then(|x| x.as_str())
+        .unwrap_or("")
+        .to_string();
     if sha.is_empty() {
         return Err(format!("无法定位文件 {repo_path} 的 sha"));
     }
@@ -1444,7 +1658,14 @@ async fn delete_file(
         .map_err(|e| format!("删除请求失败：{e}"))?;
     if !resp.status().is_success() {
         let text = resp.text().await.unwrap_or_default();
-        return Err(format!("删除 {repo_path} 失败：{}", if text.len() > 200 { text[..200].to_string() } else { text }));
+        return Err(format!(
+            "删除 {repo_path} 失败：{}",
+            if text.len() > 200 {
+                text[..200].to_string()
+            } else {
+                text
+            }
+        ));
     }
     Ok(())
 }
@@ -1551,7 +1772,11 @@ fn free_dest_path(dir: &Path, name: &str) -> PathBuf {
         _ => (name.to_string(), None),
     };
     for i in 0..999usize {
-        let tag = if i == 0 { "(旧)".to_string() } else { format!("(旧{i})") };
+        let tag = if i == 0 {
+            "(旧)".to_string()
+        } else {
+            format!("(旧{i})")
+        };
         let candidate = match &ext {
             Some(e) => dir.join(format!("{stem} {tag}.{e}")),
             None => dir.join(format!("{stem} {tag}")),
@@ -1600,7 +1825,11 @@ fn merge_legacy_dir(from: &Path, to: &Path) -> Result<MergeOutcome, String> {
         .collect();
     let mut moved = 0usize;
     for child in entries {
-        let Some(name) = child.file_name().and_then(|s| s.to_str()).map(|s| s.to_string()) else {
+        let Some(name) = child
+            .file_name()
+            .and_then(|s| s.to_str())
+            .map(|s| s.to_string())
+        else {
             continue;
         };
         let dest = free_dest_path(to, &name);
@@ -1619,15 +1848,21 @@ fn merge_legacy_dir(from: &Path, to: &Path) -> Result<MergeOutcome, String> {
 /// 注意：这里一次文件系统查询都不多做（连 canonicalize 都不用），因为它可能被主线程调用。
 pub fn scan_legacy_download_dirs() -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = Vec::new();
-    let Some(root) = dirs::download_dir() else { return out };
-    let Ok(read) = std::fs::read_dir(&root) else { return out };
+    let Some(root) = dirs::download_dir() else {
+        return out;
+    };
+    let Ok(read) = std::fs::read_dir(&root) else {
+        return out;
+    };
     let custom = download_dir_lock().lock().ok().and_then(|g| g.clone());
     for entry in read.flatten() {
         let path = entry.path();
         if !entry.file_type().map(|t| t.is_dir()).unwrap_or(false) {
             continue;
         }
-        let Some(name) = path.file_name().and_then(|s| s.to_str()) else { continue };
+        let Some(name) = path.file_name().and_then(|s| s.to_str()) else {
+            continue;
+        };
         if !is_legacy_download_name(name) {
             continue;
         }
@@ -1663,7 +1898,10 @@ pub fn migrate_legacy_download_dirs() -> LegacyDirReport {
     let found_paths = scan_legacy_download_dirs();
     let target = download_tools_dir().unwrap_or_default();
     let mut rep = LegacyDirReport {
-        found: found_paths.iter().map(|p| p.to_string_lossy().into_owned()).collect(),
+        found: found_paths
+            .iter()
+            .map(|p| p.to_string_lossy().into_owned())
+            .collect(),
         merged: Vec::new(),
         removed_empty: Vec::new(),
         failed: Vec::new(),
@@ -1688,16 +1926,16 @@ pub fn migrate_legacy_download_dirs() -> LegacyDirReport {
         }
         if same_path(from.as_path(), target.as_path()) {
             // 老目录就是现用目录（大小写不同那种），改个名而已，别自搬自用
-            rep.merged.push(format!("{label_prefix}\\{label} → 与当前落地目录同一个，已跳过"));
+            rep.merged.push(format!(
+                "{label_prefix}\\{label} → 与当前落地目录同一个，已跳过"
+            ));
             continue;
         }
         match merge_legacy_dir(from.as_path(), target.as_path()) {
             Ok(MergeOutcome::RemovedEmpty) => rep.removed_empty.push(label),
             Ok(MergeOutcome::RenamedTo(to)) => {
-                rep.merged.push(format!(
-                    "{label} → {}",
-                    to.to_string_lossy().into_owned()
-                ));
+                rep.merged
+                    .push(format!("{label} → {}", to.to_string_lossy().into_owned()));
             }
             Ok(MergeOutcome::Merged(n)) => {
                 rep.moved_items += n;
@@ -1787,7 +2025,8 @@ pub fn get_community_download_dir(app: tauri::AppHandle) -> String {
             return r.to_string_lossy().into_owned();
         }
     }
-    if let Some(serde_json::Value::String(s)) = read_settings_value(&app, "community_download_dir") {
+    if let Some(serde_json::Value::String(s)) = read_settings_value(&app, "community_download_dir")
+    {
         if !s.trim().is_empty() {
             return s;
         }
@@ -1813,7 +2052,11 @@ pub fn set_community_download_dir(app: tauri::AppHandle, dir: String) -> Result<
     // 自定义路径优先于「不建文件夹」开关；顺手把开关关掉并落盘，
     // 否则设置页把开关显示成关、重启后又自己弹回开（前端只认后端那个 bool）。
     DOWNLOAD_NO_SUBFOLDER.store(false, Ordering::SeqCst);
-    save_settings_value(&app, "community_download_no_folder", serde_json::Value::Bool(false));
+    save_settings_value(
+        &app,
+        "community_download_no_folder",
+        serde_json::Value::Bool(false),
+    );
     Ok(dir)
 }
 
@@ -1844,7 +2087,11 @@ pub fn get_community_download_no_folder() -> bool {
 #[tauri::command]
 pub fn set_community_download_no_folder(app: tauri::AppHandle, enabled: bool) -> String {
     DOWNLOAD_NO_SUBFOLDER.store(enabled, Ordering::SeqCst);
-    save_settings_value(&app, "community_download_no_folder", serde_json::json!(enabled));
+    save_settings_value(
+        &app,
+        "community_download_no_folder",
+        serde_json::json!(enabled),
+    );
     // 自定义路径优先于这个开关；为了让开关立刻可见，切到"不建文件夹"时一并清掉自定义
     if enabled {
         *download_dir_lock().lock().unwrap() = None;
@@ -1859,7 +2106,10 @@ pub fn set_community_download_no_folder(app: tauri::AppHandle, enabled: bool) ->
 fn reveal_in_explorer(path: &std::path::Path) {
     let p = path.to_path_buf();
     let _ = std::thread::spawn(move || {
-        let _ = std::process::Command::new("explorer").arg("/select,").arg(&p).spawn();
+        let _ = std::process::Command::new("explorer")
+            .arg("/select,")
+            .arg(&p)
+            .spawn();
     });
 }
 
@@ -1871,7 +2121,13 @@ async fn resolve_gitcode_file_url(token: &str, relative_path: &str) -> String {
     let encoded = encode_path_segments(relative_path);
     let fname = relative_path.rsplit('/').next().unwrap_or("download");
     // 1) 单文件 contents 接口拿 sha
-    if let Ok(v) = api_get(token, &format!("repos/{OWNER}/{REPO}/contents/{encoded}"), &[]).await {
+    if let Ok(v) = api_get(
+        token,
+        &format!("repos/{OWNER}/{REPO}/contents/{encoded}"),
+        &[],
+    )
+    .await
+    {
         if let Some(sha) = v.get("sha").and_then(|x| x.as_str()) {
             if !sha.trim().is_empty() {
                 return format!(
@@ -1893,7 +2149,11 @@ async fn resolve_gitcode_file_url(token: &str, relative_path: &str) -> String {
 }
 
 /// 用可下载直链（blob 优先）下载仓库文件，并按需上报下载进度
-async fn download_from_raw(app: &tauri::AppHandle, relative_path: &str, dest: &PathBuf) -> Result<(), String> {
+async fn download_from_raw(
+    app: &tauri::AppHandle,
+    relative_path: &str,
+    dest: &PathBuf,
+) -> Result<(), String> {
     let url = resolve_gitcode_file_url("", relative_path).await;
     let client = reqwest::Client::new();
     let resp = client
@@ -1912,7 +2172,9 @@ async fn download_from_raw(app: &tauri::AppHandle, relative_path: &str, dest: &P
         let chunk = chunk.map_err(|e| format!("下载失败：{e}"))?;
         std::io::Write::write_all(&mut file, &chunk).map_err(|e| format!("写入失败：{e}"))?;
         downloaded += chunk.len() as u64;
-        let percent = (downloaded * 100).checked_div(total).map(|p| p.min(100) as u32);
+        let percent = (downloaded * 100)
+            .checked_div(total)
+            .map(|p| p.min(100) as u32);
         emit_install_progress(app, "下载中...", percent);
     }
     Ok(())
@@ -1930,11 +2192,18 @@ fn safe_segment(s: &str) -> String {
 
 /// 下载到「下载位置」根目录，命名 {分类}-{id}.{ext}，保证显示位置与实际文件位置一致
 fn archive_path(root: &Path, category: &str, id: &str, ext: &str) -> PathBuf {
-    root.join(format!("{}-{}.{}", safe_segment(category), safe_segment(id), ext))
+    root.join(format!(
+        "{}-{}.{}",
+        safe_segment(category),
+        safe_segment(id),
+        ext
+    ))
 }
 
 fn find_launch_exe(dir: &PathBuf, launch_target: Option<&str>) -> Option<PathBuf> {
-    let wanted = launch_target.map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty());
+    let wanted = launch_target
+        .map(|s| s.trim().to_lowercase())
+        .filter(|s| !s.is_empty());
     let entries = match std::fs::read_dir(dir) {
         Ok(e) => e,
         Err(_) => return None,
@@ -1981,7 +2250,9 @@ pub async fn install_community_tool(
     download_url: Option<String>,
 ) -> Result<String, String> {
     // 只有真的要落文件时才建目录
-    let Some(root) = ensure_download_tools_dir() else { return Err("无法定位安装目录".to_string()) };
+    let Some(root) = ensure_download_tools_dir() else {
+        return Err("无法定位安装目录".to_string());
+    };
 
     let rel_dir = format!("{PLUGINS_PATH}/{category}/{id}");
 
@@ -2039,7 +2310,9 @@ pub async fn install_community_tool(
             let chunk = chunk.map_err(|e| format!("下载失败：{e}"))?;
             std::io::Write::write_all(&mut file, &chunk).map_err(|e| format!("写入失败：{e}"))?;
             downloaded += chunk.len() as u64;
-            let percent = (downloaded * 100).checked_div(total).map(|p| p.min(100) as u32);
+            let percent = (downloaded * 100)
+                .checked_div(total)
+                .map(|p| p.min(100) as u32);
             emit_install_progress(&app, "下载中...", percent);
         }
         emit_install_progress(&app, "下载完成", Some(100));
@@ -2066,7 +2339,9 @@ pub fn open_community_zip(
     id: String,
     _file: Option<String>,
 ) -> Result<(), String> {
-    let Some(root) = download_tools_dir() else { return Err("无法定位下载目录".to_string()) };
+    let Some(root) = download_tools_dir() else {
+        return Err("无法定位下载目录".to_string());
+    };
     let prefix = format!("{}-{}", safe_segment(&category), safe_segment(&id));
     let zip_path = std::fs::read_dir(&root)
         .ok()
@@ -2092,7 +2367,9 @@ pub async fn run_community_tool(
     id: String,
     launch_target: Option<String>,
 ) -> Result<(), String> {
-    let Some(root) = download_tools_dir() else { return Err("无法定位安装目录".to_string()) };
+    let Some(root) = download_tools_dir() else {
+        return Err("无法定位安装目录".to_string());
+    };
     let tool_dir = root.join(&category).join(&id);
     if !tool_dir.exists() {
         return Err("工具未安装".to_string());
@@ -2100,7 +2377,11 @@ pub async fn run_community_tool(
     let exe = find_launch_exe(&tool_dir, launch_target.as_deref())
         .ok_or_else(|| "未找到可执行文件".to_string())?;
     let exe_str = exe.to_string_lossy().into_owned();
-    let workdir = exe.parent().and_then(|p| p.to_str()).unwrap_or("").to_string();
+    let workdir = exe
+        .parent()
+        .and_then(|p| p.to_str())
+        .unwrap_or("")
+        .to_string();
     // 社区工具的落地目录与文件名来自服务端配置，旧实现经 `cmd /c start` 二次解析，
     // 名字里带 & | ^ 就会被 cmd 当作命令分隔符执行 —— 改走 ShellExecuteW。
     crate::utils::shell_open::shell_open_in_dir(&exe_str, Some(&workdir))?;
@@ -2140,7 +2421,9 @@ pub async fn list_zip_entry_exes(zip_path: String) -> Result<Vec<String>, String
     let mut archive = zip::ZipArchive::new(file).map_err(|e| format!("解析压缩包失败：{e}"))?;
     let mut list = Vec::new();
     for i in 0..archive.len() {
-        let entry = archive.by_index(i).map_err(|e| format!("读取条目失败：{e}"))?;
+        let entry = archive
+            .by_index(i)
+            .map_err(|e| format!("读取条目失败：{e}"))?;
         let name = entry.name();
         if name.to_lowercase().ends_with(".exe") {
             list.push(name.to_string());

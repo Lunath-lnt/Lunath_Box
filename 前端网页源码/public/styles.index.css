@@ -1062,6 +1062,10 @@ footer {
 
 @media (max-width: 480px) {
   .container { padding: 0 18px; }
+  /* 手机端页头留白：上面 .container 的 padding 简写会把 .page-head 的顶部留白清零，
+     导致 changelog/docs/author 三页标题钻到固定导航底下（实测 390px 重叠）。
+     只补上下两侧，左右仍沿用 .container 的 18px。 */
+  .container.page-head { padding-top: calc(var(--nav-h) + 64px); padding-bottom: 40px; }
   .grid-4 { grid-template-columns: 1fr; }
   .hero-actions .btn { flex: 1 1 auto; }
   .sec-head { margin-bottom: 36px; }
@@ -1095,6 +1099,8 @@ footer {
   .log-pager button.pg .pg-txt{display:none}
   .log-pager button.pg .pg-arr{display:inline}
   .log-pager-label{font-size:10.5px}
+  /* 手机端分页器改多行收纳，页码不再被裁出屏幕右侧 */
+  .log-pager-inner{flex-wrap:wrap;white-space:normal;overflow-x:visible;justify-content:center;row-gap:4px}
 }
 .log-entry{padding-bottom:26px;margin-bottom:26px;border-bottom:1px dashed var(--border);position:relative}
 .log-entry:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
@@ -1159,9 +1165,13 @@ footer {
 .avatar-fallback svg{width:44%;height:44%}
 .dark .avatar-fallback{color:#79b8ff}
 
-/* ── Lunath 内容优先: reveal 元素默认可见, 避免部分环境 opacity:0 卡死 ── */
-.reveal{opacity:1 !important;transform:none !important}
-.reveal.in{opacity:1;transform:none}
+/* ── reveal 加载动画（照 nexbox.cn 原站机制）──
+   基础规则在本文件上方「滚动显现」段：无 JS 时 .reveal 默认可见；
+   有 JS 时 .js .reveal 先隐藏，IntersectionObserver 进入视口后加 .in 淡入，
+   从上到下滚到哪里显现到哪里。这里不再加无条件 !important 覆盖——
+   旧覆盖把整套加载动画强制关掉（修 B 坏 A），已移除。
+   无 IntersectionObserver 的环境由页内脚本兜底给全部 .reveal 加 .in；
+   prefers-reduced-motion 的豁免在上方无障碍媒体查询里，保留。 */
 
 body.managed-home-background::before{content:"";position:fixed;inset:0;background-image:var(--lunath-home-bg);background-size:cover;background-position:center;opacity:.28;pointer-events:none;z-index:-1;}
 
@@ -1233,6 +1243,7 @@ body.has-pager{padding-bottom:88px}
 @media (max-width: 380px) {
   .container{padding:0 14px}
   .nav-brand .brand-word{font-size:16px}
+  .nav .nav-brand .brand-word{display:none}
   .hero-actions .btn{padding:10px 14px;font-size:13.5px}
   .theme-toggle{width:34px;height:34px}
   .nav-menu-btn{width:34px;height:34px}
@@ -1659,8 +1670,19 @@ body.has-pager{padding-bottom:88px}
     padding-bottom: 56px;
   }
   .hero-title {
-    font-size: clamp(2.25rem, 10vw, 3.25rem);
+    font-size: clamp(1.9rem, 8vw, 2.6rem);
   }
+  /* 手机端导航紧凑：390/360 主流宽度品牌词不再压到主题按钮（沿用 <=380 块取值） */
+  .nav .nav-brand .brand-word{font-size:16px;overflow:hidden;text-overflow:ellipsis}
+  .nav .nav-right .theme-toggle{width:34px;height:34px !important}
+  .nav .nav-right .nav-menu-btn{width:34px;height:34px !important}
+  .nav-inner{gap:8px}
+  .nav .nav-right .btn{padding:8px 12px;font-size:13px}
+  /* 灵动岛胶囊空间有限：收缩态品牌词让位，只留图形与操作 */
+  .nav.is-pinned .brand-word{display:none}
+  .nav.is-pinned .theme-toggle{display:none}
+  .nav.is-pinned .nav-inner{gap:8px;padding:0 12px}
+  .nav.is-pinned .nav-right{gap:8px}
   .hero-actions {
     gap: 10px;
   }
@@ -2221,6 +2243,40 @@ body {
   opacity: 0; transition: opacity .45s ease;
 }
 .shot-frame.demo-live .demo-frame.ready { opacity: 1; }
+/* 演示区加载底色 = 演示 UI 的底色（应用 index.css 兜底值：浅 #fafafa / 深 #0a0a0a），
+   不再是写死的纯白：深色模式下先露白底再切深色会闪一下。
+   加载顺序：对应主题底色 + 居中转圈 → 演示 iframe ready 后淡入接管。 */
+.shot-frame.demo-live { background: #fafafa; }
+.dark .shot-frame.demo-live { background: #0a0a0a; }
+.shot-frame.demo-live .demo-loader {
+  position: absolute; inset: 0; z-index: 2;
+  display: grid; place-items: center;
+  background: #fafafa;
+  opacity: 1; visibility: visible;
+  transition: opacity .25s ease, visibility .25s ease;
+}
+.dark .shot-frame.demo-live .demo-loader { background: #0a0a0a; }
+.shot-frame.demo-live .demo-loader.done { opacity: 0; visibility: hidden; }
+.demo-spinner {
+  width: 34px; height: 34px; border-radius: 50%;
+  border: 3px solid #111827; border-top-color: transparent;
+  animation: demo-spin .8s linear infinite;
+}
+.dark .demo-spinner { border-color: #f5f5f7; border-top-color: transparent; }
+@keyframes demo-spin { to { transform: rotate(360deg); } }
+
+/* 官网线性图标：浅色黑线，深色白线。
+   只作用于「未自带 stroke 声明」的图标；自带 stroke（如 stroke="currentColor"）的图标
+   跟随所在容器的文字色——否则反色按钮（.lfb-dl 等非 .btn 按钮）里的下载图标会被压成
+   与底色同色而隐形（心镜页浮条「极速下载」图标消失的根因）。 */
+svg[fill="none"]:not([stroke]) { stroke: var(--icon-line, #111827); }
+.dark svg[fill="none"]:not([stroke]) { stroke: var(--icon-line-dark, #fff); }
+/* 按钮内图标例外：跟随按钮文字色（currentColor）。
+   「立即下载」反色按钮浅色模式是深底浅字、深色模式是浅底深字，
+   若被上面的全局规则强制成黑线/白线，图标就会和底色同色而看不清
+   （上一轮修 B 坏 A 的根因）。CTA 的白底按钮同理。 */
+.btn svg[fill="none"],
+.dark .btn svg[fill="none"] { stroke: currentColor; }
 .hex-stage, .hex-slab { display: none !important; }
 body {
   background-image: linear-gradient(180deg,
@@ -2270,3 +2326,13 @@ body {
 .brand-word { line-height: 1.2; }
 .nav.is-pinned .brand-mark { width: 22px; height: 22px; }
 .nav.is-pinned .brand-img { width: 22px; height: 22px; }
+
+/* ===== v13.0.2 官网体验修正 =====
+   ① 转圈配色：上方 .demo-spinner 已改为单色环（浅色黑环 / 深色白环），加载全程同一套样式。
+   ③ 整站隐藏滚动条：右侧经典滚动条占 15px 布局宽度，导致整页不居中（实测 gutter:15px）。
+      回滚点：删除本段即恢复原状。 */
+html { scrollbar-width: none; -ms-overflow-style: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
+/* ④ 品牌图标线条随主题：浅色黑线条（原图），深色模式反相为白线条（导航 .brand-img 与页脚 .footer-logo 同步）。 */
+.dark .brand-img, .dark .footer-logo { filter: invert(1); }

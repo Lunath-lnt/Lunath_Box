@@ -10,6 +10,14 @@ export function isThemeMode(v: unknown): v is ThemeMode {
 
 /** 同步读取持久化的主题模式：light/dark/system，无记录时默认跟随系统 */
 export function readInitialThemeMode(): ThemeMode {
+  // 官网演示框会带 ?theme=light|dark 加载：首帧就与官网同色，
+  // 否则系统深色时预挂载层是浅色、应用启动页却是深色，看起来像两段加载。
+  try {
+    const q = new URLSearchParams(window.location.search).get("theme");
+    if (isThemeMode(q)) return q;
+  } catch {
+    /* 忽略 URL 解析失败 */
+  }
   try {
     const m = localStorage.getItem(LS_THEME_MODE);
     if (isThemeMode(m)) return m;

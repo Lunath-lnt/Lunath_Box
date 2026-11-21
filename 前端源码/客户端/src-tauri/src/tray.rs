@@ -1,5 +1,5 @@
-use std::sync::LazyLock;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+use std::sync::LazyLock;
 use std::sync::Mutex;
 use tauri::{
     tray::{TrayIcon, TrayIconBuilder},
@@ -53,18 +53,16 @@ fn get_monitor_work_area(_px: i32, _py: i32) -> Option<(i32, i32, i32, i32)> {
 fn ensure_main_onscreen<R: Runtime>(app: &AppHandle<R>) -> Option<()> {
     let win = app.get_webview_window("main")?;
     let pos = win.outer_position().ok()?;
-    let on_screen = app
-        .available_monitors()
-        .ok()?
-        .iter()
-        .any(|m| {
-            let r = m.position();
-            let s = m.size();
-            let x = pos.x;
-            let y = pos.y;
-            x + 10 >= r.x && x - 10 <= r.x + s.width as i32
-                && y + 10 >= r.y && y - 10 <= r.y + s.height as i32
-        });
+    let on_screen = app.available_monitors().ok()?.iter().any(|m| {
+        let r = m.position();
+        let s = m.size();
+        let x = pos.x;
+        let y = pos.y;
+        x + 10 >= r.x
+            && x - 10 <= r.x + s.width as i32
+            && y + 10 >= r.y
+            && y - 10 <= r.y + s.height as i32
+    });
     if !on_screen {
         // 优先恢复到上次保存的位置（若仍在屏幕内），否则明确居中到主显示器：
         // 离屏预热位置(-30000,-30000)会导致 MonitorFromWindow(MONITOR_DEFAULTTONEAREST)
@@ -84,9 +82,8 @@ fn ensure_main_onscreen<R: Runtime>(app: &AppHandle<R>) -> Option<()> {
             if let Ok(ws) = win.outer_size() {
                 let x = p.x + (s.width as i32 - ws.width as i32) / 2;
                 let y = p.y + (s.height as i32 - ws.height as i32) / 2;
-                let _ = win.set_position(tauri::Position::Physical(
-                    tauri::PhysicalPosition { x, y },
-                ));
+                let _ =
+                    win.set_position(tauri::Position::Physical(tauri::PhysicalPosition { x, y }));
             }
         }
     }
@@ -199,10 +196,7 @@ fn show_tray_menu(app: &AppHandle, rect: tauri::Rect) {
         y = y.max(0);
     }
 
-    let _ = menu_window.set_position(tauri::Position::Physical(tauri::PhysicalPosition {
-        x,
-        y,
-    }));
+    let _ = menu_window.set_position(tauri::Position::Physical(tauri::PhysicalPosition { x, y }));
     let _ = menu_window.set_always_on_top(true);
     let _ = menu_window.show();
     let _ = menu_window.set_focus();
@@ -301,12 +295,12 @@ mod menu_guard {
         BringWindowToTop, CallNextHookEx, GetAncestor, GetClassNameW, GetCursorPos,
         GetForegroundWindow, GetWindowRect, GetWindowThreadProcessId, IsWindow, IsWindowVisible,
         KillTimer, SetForegroundWindow, SetTimer, SetWindowPos, SetWindowsHookExW, ShowWindow,
-        SwitchToThisWindow, UnhookWindowsHookEx, GA_ROOT, HWND_TOP, MSLLHOOKSTRUCT,
-        SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_SHOW, WH_MOUSE_LL, WM_LBUTTONDBLCLK,
-        WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDBLCLK, WM_MBUTTONDOWN, WM_MBUTTONUP,
-        WM_NCLBUTTONDOWN, WM_NCLBUTTONUP, WM_NCRBUTTONDBLCLK, WM_NCRBUTTONDOWN, WM_NCRBUTTONUP,
-        WM_NCMBUTTONDOWN, WM_NCMBUTTONUP, WM_NCXBUTTONDOWN, WM_NCXBUTTONUP, WM_RBUTTONDBLCLK,
-        WM_RBUTTONDOWN, WM_RBUTTONUP, WM_XBUTTONDOWN, WM_XBUTTONUP,
+        SwitchToThisWindow, UnhookWindowsHookEx, GA_ROOT, HWND_TOP, MSLLHOOKSTRUCT, SWP_NOMOVE,
+        SWP_NOSIZE, SWP_SHOWWINDOW, SW_SHOW, WH_MOUSE_LL, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN,
+        WM_LBUTTONUP, WM_MBUTTONDBLCLK, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_NCLBUTTONDOWN,
+        WM_NCLBUTTONUP, WM_NCMBUTTONDOWN, WM_NCMBUTTONUP, WM_NCRBUTTONDBLCLK, WM_NCRBUTTONDOWN,
+        WM_NCRBUTTONUP, WM_NCXBUTTONDOWN, WM_NCXBUTTONUP, WM_RBUTTONDBLCLK, WM_RBUTTONDOWN,
+        WM_RBUTTONUP, WM_XBUTTONDOWN, WM_XBUTTONUP,
     };
 
     /// 菜单窗口根 HWND（0 = 未武装）
@@ -671,8 +665,7 @@ mod menu_guard {
         let r = GetAsyncKeyState(VK_RBUTTON as i32);
         let m = GetAsyncKeyState(VK_MBUTTON as i32);
         let edge = (l & 1) != 0 || (r & 1) != 0 || (m & 1) != 0;
-        let down =
-            (l as u16 & 0x8000) != 0 || (r as u16 & 0x8000) != 0 || (m as u16 & 0x8000) != 0;
+        let down = (l as u16 & 0x8000) != 0 || (r as u16 & 0x8000) != 0 || (m as u16 & 0x8000) != 0;
         let prev = PREVIOUS_DOWN.swap(down, Ordering::SeqCst);
         if !edge && !(down && !prev) {
             return false;

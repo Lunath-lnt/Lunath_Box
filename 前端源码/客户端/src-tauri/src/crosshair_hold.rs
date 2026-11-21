@@ -233,8 +233,9 @@ fn handle_binding_down(app: &tauri::AppHandle) {
 
 /// 根据门控（热键总开关 && 准星热键独立开关 && 按住模式开关）启动/停止监听
 pub fn apply(app: &tauri::AppHandle) {
-    let gate =
-        is_hold_enabled() && crate::hotkey::is_hotkeys_enabled() && crate::hotkey::is_crosshair_enabled();
+    let gate = is_hold_enabled()
+        && crate::hotkey::is_hotkeys_enabled()
+        && crate::hotkey::is_crosshair_enabled();
     #[cfg(target_os = "windows")]
     {
         if gate {
@@ -286,7 +287,10 @@ pub async fn get_crosshair_hold_enabled() -> bool {
 }
 
 #[tauri::command]
-pub async fn set_crosshair_hold_enabled(app: tauri::AppHandle, enabled: bool) -> Result<(), String> {
+pub async fn set_crosshair_hold_enabled(
+    app: tauri::AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
     HOLD_ENABLED.store(enabled, Ordering::SeqCst);
     crate::hotkey::save_settings_value(
         &app,
@@ -309,11 +313,7 @@ pub async fn get_crosshair_hold_key() -> String {
 #[tauri::command]
 pub async fn set_crosshair_hold_key(app: tauri::AppHandle, key: String) -> Result<(), String> {
     set_hold_key_internal(&key);
-    crate::hotkey::save_settings_value(
-        &app,
-        "crosshair-hold-key",
-        serde_json::Value::String(key),
-    );
+    crate::hotkey::save_settings_value(&app, "crosshair-hold-key", serde_json::Value::String(key));
     apply(&app);
     log::info!("准星按住键位已更新: {}", get_hold_key());
     Ok(())

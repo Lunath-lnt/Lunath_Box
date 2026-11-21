@@ -58,8 +58,8 @@ interface MainLayoutProps {
   /**
    * 启动揭示阶段：
    *   startup —— 启动页期间，背景与主界面一律不挂载（启动期不铺壁纸，省 GPU 也不闪）
-   *   bg      —— 初始化已完成，先把背景铺出来
-   *   ui      —— 背景就位后，再进入主界面
+   *   bg      —— 初始化已完成，背景挂载解码但整组视觉隐藏
+   *   ui      —— 背景就位后，壁纸与顶栏/页面同帧揭示，启动页同时淡出
    */
   phase?: "startup" | "bg" | "ui";
   /** 背景就位（首张壁纸解码上屏或确定取不到）时回调 */
@@ -109,7 +109,7 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
   // 经典外壳的内容层：换页时只重放进入动画，不重挂载（其余五种风格在 ContentFrame 里同款处理）
   const pageRef = usePageReplay(location.pathname);
 
-  // 启动揭示时序：startup 阶段什么都不铺；bg 阶段只铺背景；ui 阶段才挂顶栏与页面
+  // 启动揭示时序：startup 阶段什么都不铺；bg 阶段挂载背景但整组隐藏；ui 阶段背景与顶栏/页面同帧揭示
   const bgOn = phase !== "startup";
   const chromeOn = phase === "ui";
   // bg 阶段的最短停留：壁纸命中缓存时会瞬间就绪，不留一点时间的话启动页那 0.4s 淡出
@@ -360,6 +360,10 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
 
   return (
     <Box position="relative" minHeight="100vh" bg="transparent">
+      {/* 背景揭示门：bg 阶段壁纸挂载解码但整组视觉隐藏（opacity 0），
+          ui 阶段与顶栏/页面同帧淡入——加载期间屏幕上只有启动页底色+转圈，
+          不会先露壁纸或黑底。opacity 不改变 fixed 子层的包含块，仅合成组透明度。 */}
+      <Box opacity={chromeOn ? 1 : 0} transition="opacity 0.4s ease-out" pointerEvents="none">
       {/* 背景交叉淡化层：用 <img> 而非 CSS background-image，
           原因：CSS value 有约 2MB 上限，大图 data URL 会被截断导致黑色。
           新图层不做挂载动画（早先的 bgFadeIn 无 fill-mode，合成器偶尔把它
@@ -442,6 +446,7 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
           onReady={revealUi}
         />
       )}
+      </Box>
       {chromeOn && <TitleBar />}
       {chromeOn &&
         (style === "classic" ? (

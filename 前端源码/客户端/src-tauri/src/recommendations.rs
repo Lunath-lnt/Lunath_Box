@@ -24,8 +24,7 @@ const RECOMMENDATIONS_PATH: &str = "/config/recommendations.json";
 #[tauri::command]
 pub async fn get_recommendations() -> Result<Vec<RecommendationItem>, String> {
     let (text, _host) = crate::site::fetch_text("recommendations", RECOMMENDATIONS_PATH).await?;
-    let data: RecommendationRoot =
-        serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    let data: RecommendationRoot = serde_json::from_str(&text).map_err(|e| e.to_string())?;
     Ok(data
         .items
         .into_iter()

@@ -11,12 +11,12 @@ const DEFAULT_SERVER: &str = "game.qq.com";
 
 #[cfg(target_os = "windows")]
 pub(crate) mod win32_ping {
-    use windows_sys::Win32::NetworkManagement::IpHelper::*;
-    use windows_sys::Win32::Foundation::*;
     use std::mem;
+    use std::net::ToSocketAddrs;
     use std::ptr;
     use std::time::Instant;
-    use std::net::ToSocketAddrs;
+    use windows_sys::Win32::Foundation::*;
+    use windows_sys::Win32::NetworkManagement::IpHelper::*;
 
     const ICMP_TIMEOUT: u32 = 3000;
 
@@ -37,7 +37,10 @@ pub(crate) mod win32_ping {
         for addr in addrs {
             if let std::net::SocketAddr::V4(v4) = addr {
                 let ip = v4.ip().octets();
-                let ip_u32 = ((ip[3] as u32) << 24) | ((ip[2] as u32) << 16) | ((ip[1] as u32) << 8) | (ip[0] as u32);
+                let ip_u32 = ((ip[3] as u32) << 24)
+                    | ((ip[2] as u32) << 16)
+                    | ((ip[1] as u32) << 8)
+                    | (ip[0] as u32);
                 return Some(ip_u32);
             }
         }
@@ -88,7 +91,11 @@ pub(crate) mod win32_ping {
 
 pub fn get_cached_ping() -> Option<u32> {
     let ping = CURRENT_PING.load(Ordering::SeqCst);
-    if ping == 0 { None } else { Some(ping) }
+    if ping == 0 {
+        None
+    } else {
+        Some(ping)
+    }
 }
 
 pub fn start_ping_thread() {

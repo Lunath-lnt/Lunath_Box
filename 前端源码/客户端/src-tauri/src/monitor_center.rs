@@ -272,15 +272,32 @@ fn judge_new_process(row: &ProcRow, known: &[String]) -> (String, Vec<String>) {
         "msedge", "firefox",
     ];
     if DOC_HOSTS.iter().any(|h| parent.contains(h)) {
-        reasons.push(format!("由 {} 直接拉起，属于钓鱼文档或网页的常见手法", row.parent));
+        reasons.push(format!(
+            "由 {} 直接拉起，属于钓鱼文档或网页的常见手法",
+            row.parent
+        ));
     }
     const LOLBINS: [&str; 8] = [
-        "powershell", "pwsh", "cmd", "wscript", "cscript", "mshta", "rundll32", "regsvr32",
+        "powershell",
+        "pwsh",
+        "cmd",
+        "wscript",
+        "cscript",
+        "mshta",
+        "rundll32",
+        "regsvr32",
     ];
-    if LOLBINS.iter().any(|h| row.name.to_ascii_lowercase().contains(h)) {
+    if LOLBINS
+        .iter()
+        .any(|h| row.name.to_ascii_lowercase().contains(h))
+    {
         reasons.push("系统自带脚本解释器被启动".into());
     }
-    let verdict = if reasons.is_empty() { "unknown" } else { "suspect" };
+    let verdict = if reasons.is_empty() {
+        "unknown"
+    } else {
+        "suspect"
+    };
     (verdict.into(), reasons)
 }
 
@@ -604,7 +621,11 @@ fn tick(
                 .unwrap_or_default(),
         });
     }
-    rows.sort_by(|a, b| b.cpu.partial_cmp(&a.cpu).unwrap_or(std::cmp::Ordering::Equal));
+    rows.sort_by(|a, b| {
+        b.cpu
+            .partial_cmp(&a.cpu)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     rows.truncate(PROC_TOP);
 
     let disk_rows: Vec<DiskRow> = disks
@@ -645,7 +666,8 @@ fn tick(
     let snap = crate::overlay_panel::current_hover_snapshot().unwrap_or_default();
 
     // 延迟监测的快照（监测线程独立运行，这里只读一次表）
-    let ping_snap = tauri::async_runtime::block_on(crate::ping_monitor::get_ping_monitor_snapshot());
+    let ping_snap =
+        tauri::async_runtime::block_on(crate::ping_monitor::get_ping_monitor_snapshot());
     let (tcp_now, ip_now) = read_tcp_ip_stats();
     let mut sample = Sample {
         t: now_ms(),
@@ -678,7 +700,9 @@ fn tick(
         inner.procs = rows.clone();
         inner.disks = disk_rows.clone();
         // TCP 重传率与 IP 丢弃包速率：用累计计数差值算，首轮没有上一组数就留空
-        if let (Some((out_segs, retrans)), Some((prev_out, prev_retrans))) = (tcp_now, inner.prev_tcp) {
+        if let (Some((out_segs, retrans)), Some((prev_out, prev_retrans))) =
+            (tcp_now, inner.prev_tcp)
+        {
             let d_out = out_segs.saturating_sub(prev_out);
             let d_retrans = retrans.saturating_sub(prev_retrans);
             sample.tcp_retrans = Some(if d_out > 0 {
@@ -736,7 +760,10 @@ fn tick(
                         kind: "process".into(),
                         title: format!("新进程 {} 命中可疑特征", item.name),
                         detail: item.reasons.join("；"),
-                        evidence: vec![format!("PID {} 由 {} 拉起", item.pid, parent), item.exe.clone()],
+                        evidence: vec![
+                            format!("PID {} 由 {} 拉起", item.pid, parent),
+                            item.exe.clone(),
+                        ],
                     };
                     if inner.should_emit(&a) {
                         inner.push_alert(a.clone());
@@ -783,7 +810,12 @@ fn tick(
                 &mut inner.retrans_high_samples,
                 &mut found,
             );
-            detect_ping(&inner.cfg, &ping_snap, &mut inner.ping_high_samples, &mut found);
+            detect_ping(
+                &inner.cfg,
+                &ping_snap,
+                &mut inner.ping_high_samples,
+                &mut found,
+            );
             for a in found {
                 if inner.should_emit(&a) {
                     inner.push_alert(a.clone());
@@ -969,8 +1001,11 @@ fn detect_disk_io(
         return;
     }
     let mean = baseline.iter().sum::<f64>() / baseline.len() as f64;
-    let var =
-        baseline.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>() / baseline.len() as f64;
+    let var = baseline
+        .iter()
+        .map(|v| (v - mean) * (v - mean))
+        .sum::<f64>()
+        / baseline.len() as f64;
     let sd = var.sqrt();
     let limit = (mean + 3.0 * sd)
         .max(mean * cfg.disk_io_factor)
@@ -1008,13 +1043,7 @@ fn detect_disk_io(
 }
 
 /// 网络异常出口：连续高占用才报，避免一次系统更新就刷一条告警。
-fn detect_net(
-    inner: &mut Inner,
-    up: f64,
-    down: f64,
-    rows: &[ProcRow],
-    out: &mut Vec<Alert>,
-) {
+fn detect_net(inner: &mut Inner, up: f64, down: f64, rows: &[ProcRow], out: &mut Vec<Alert>) {
     let high = up >= inner.cfg.net_up_warn_mbs || down >= inner.cfg.net_down_warn_mbs;
     if !high {
         inner.net_high_since = None;
@@ -1124,7 +1153,12 @@ fn detect_ping(
     let evidence: Vec<String> = bad
         .iter()
         .take(4)
-        .map(|t| format!("{} 平均 {:.0} ms，丢包 {:.0}%", t.name, t.avg_ms, t.loss_percent))
+        .map(|t| {
+            format!(
+                "{} 平均 {:.0} ms，丢包 {:.0}%",
+                t.name, t.avg_ms, t.loss_percent
+            )
+        })
         .collect();
     out.push(alert(
         "warn",
@@ -1373,7 +1407,11 @@ pub fn monitor_top_processes(by: String, limit: usize) -> Vec<ProcRow> {
                     .partial_cmp(&(a.disk_read_mbs + a.disk_write_mbs))
                     .unwrap_or(std::cmp::Ordering::Equal)
             }),
-            _ => rows.sort_by(|a, b| b.cpu.partial_cmp(&a.cpu).unwrap_or(std::cmp::Ordering::Equal)),
+            _ => rows.sort_by(|a, b| {
+                b.cpu
+                    .partial_cmp(&a.cpu)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            }),
         }
         rows.truncate(limit);
         rows
@@ -1435,15 +1473,18 @@ pub fn monitor_ack_process(name: String) -> Vec<String> {
             inner.known_names.push(name.clone());
             save_known_names(&inner.known_names);
         }
-        inner.new_procs.retain(|p| !p.name.eq_ignore_ascii_case(&name));
+        inner
+            .new_procs
+            .retain(|p| !p.name.eq_ignore_ascii_case(&name));
         inner.known_names.clone()
     })
 }
 
 /// 结束一个进程。只接受用户在前端二次确认后的调用，系统目录下的进程拒绝。
 pub fn terminate_blocking(pid: u32) -> Result<String, String> {
-    let sys =
-        System::new_with_specifics(RefreshKind::new().with_processes(ProcessRefreshKind::everything()));
+    let sys = System::new_with_specifics(
+        RefreshKind::new().with_processes(ProcessRefreshKind::everything()),
+    );
     let target = sys
         .process(Pid::from_u32(pid))
         .ok_or_else(|| "该进程已经不在了".to_string())?;
@@ -1499,5 +1540,8 @@ pub async fn monitor_restart_process(pid: u32) -> Result<String, String> {
 }
 /// 给远端指令用的单行状态：只报采样点数量与最近一次时间
 pub fn monitor_remote_status_line() -> Result<String, String> {
-    Ok(format!("监控中心已就绪，历史采样 {} 条", load_history().len()))
+    Ok(format!(
+        "监控中心已就绪，历史采样 {} 条",
+        load_history().len()
+    ))
 }

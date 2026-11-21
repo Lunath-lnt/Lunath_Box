@@ -16,16 +16,17 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use tauri::Emitter;
+use windows_sys::Win32::Foundation::{LocalFree, HLOCAL};
+use windows_sys::Win32::Security::Authorization::{
+    ConvertSecurityDescriptorToStringSecurityDescriptorW,
+    ConvertStringSecurityDescriptorToSecurityDescriptorW, GetNamedSecurityInfoW,
+    SetNamedSecurityInfoW, SE_REGISTRY_KEY,
+};
+use windows_sys::Win32::Security::{
+    GetSecurityDescriptorDacl, DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR,
+};
 use winreg::enums::*;
 use winreg::RegKey;
-use windows_sys::Win32::Foundation::{HLOCAL, LocalFree};
-use windows_sys::Win32::Security::{
-    DACL_SECURITY_INFORMATION, GetSecurityDescriptorDacl, PSECURITY_DESCRIPTOR,
-};
-use windows_sys::Win32::Security::Authorization::{
-    ConvertSecurityDescriptorToStringSecurityDescriptorW, ConvertStringSecurityDescriptorToSecurityDescriptorW,
-    GetNamedSecurityInfoW, SetNamedSecurityInfoW, SE_REGISTRY_KEY,
-};
 
 /// 根键上的拒绝项：禁止在该键下写值与建子键（= 禁止新增右键菜单项）
 const DENY_ADD_ACE: &str = "(D;;0x00000006;;;WD)";
@@ -204,8 +205,12 @@ fn load_state() -> GuardState {
         settings: GuardSettings::default(),
         ..Default::default()
     };
-    let Some(path) = state_path() else { return fresh };
-    let Ok(text) = std::fs::read_to_string(path) else { return fresh };
+    let Some(path) = state_path() else {
+        return fresh;
+    };
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return fresh;
+    };
     match serde_json::from_str::<GuardState>(&text) {
         Ok(s) => {
             // 线程状态不持久化：程序刚启动时守卫一定是停的
@@ -247,7 +252,10 @@ const BASES: &[(&str, &str, &str)] = &[
     ("AllFilesystemObjects", "allFiles", "文件与文件夹"),
 ];
 
-const KINDS: &[(&str, &str)] = &[("shell", "verb"), (r"shellex\ContextMenuHandlers", "shellex")];
+const KINDS: &[(&str, &str)] = &[
+    ("shell", "verb"),
+    (r"shellex\ContextMenuHandlers", "shellex"),
+];
 
 /// 全部受管根键（HKLM 机器级 + HKCU 当前用户级）
 pub fn roots() -> Vec<MenuRoot> {
@@ -296,7 +304,9 @@ fn open_read(root: &MenuRoot) -> Result<RegKey, String> {
 }
 
 fn child_names(root: &MenuRoot) -> Vec<String> {
-    let Ok(key) = open_read(root) else { return Vec::new() };
+    let Ok(key) = open_read(root) else {
+        return Vec::new();
+    };
     key.enum_keys().flatten().collect()
 }
 
@@ -313,7 +323,11 @@ fn describe(root: &MenuRoot, verb: &str) -> (String, String, String) {
     if display.is_empty() {
         // MUIVerb 可能是 @dll,-123 形式的资源引用，取不到就退回子键名
         if let Ok(v) = child.get_value::<String, _>("MUIVerb") {
-            display = if v.starts_with('@') { verb.to_string() } else { v };
+            display = if v.starts_with('@') {
+                verb.to_string()
+            } else {
+                v
+            };
         }
     }
     if display.is_empty() {
@@ -337,7 +351,10 @@ fn resolve_clsid_dll(clsid: &str) -> String {
         return String::new();
     }
     let rel = format!("CLSID\\{}\\InprocServer32", clsid);
-    for hive in [RegKey::predef(HKEY_CURRENT_USER), RegKey::predef(HKEY_LOCAL_MACHINE)] {
+    for hive in [
+        RegKey::predef(HKEY_CURRENT_USER),
+        RegKey::predef(HKEY_LOCAL_MACHINE),
+    ] {
         if let Ok(k) = hive.open_subkey_with_flags(&rel, KEY_READ) {
             if let Ok(v) = k.get_value::<String, _>("") {
                 return v;
@@ -550,7 +567,9 @@ fn remove_stub(root: &MenuRoot, verb: &str) -> Result<(), String> {
 }
 
 fn is_our_stub(root: &MenuRoot, verb: &str) -> bool {
-    let Ok(key) = open_read(root) else { return false };
+    let Ok(key) = open_read(root) else {
+        return false;
+    };
     let Ok(child) = key.open_subkey_with_flags(verb, KEY_READ) else {
         return false;
     };
@@ -679,7 +698,11 @@ fn scan_once(app: &tauri::AppHandle) -> Vec<GuardEvent> {
                                 "{} 秒内第 {} 次出现，已删除并锁定占位键（{}）",
                                 settings.window_secs,
                                 repeat,
-                                if dll.is_empty() { target.clone() } else { dll.clone() }
+                                if dll.is_empty() {
+                                    target.clone()
+                                } else {
+                                    dll.clone()
+                                }
                             ),
                         )
                     }
@@ -689,7 +712,17 @@ fn scan_once(app: &tauri::AppHandle) -> Vec<GuardEvent> {
                 match delete_entry(&root, &verb) {
                     Ok(()) => {
                         g.removed_total += 1;
-                        ("auto_removed", format!("陌生条目首次出现即移除：{}", if dll.is_empty() { target.clone() } else { dll.clone() }))
+                        (
+                            "auto_removed",
+                            format!(
+                                "陌生条目首次出现即移除：{}",
+                                if dll.is_empty() {
+                                    target.clone()
+                                } else {
+                                    dll.clone()
+                                }
+                            ),
+                        )
                     }
                     Err(e) => ("remove_failed", e),
                 }
@@ -699,7 +732,11 @@ fn scan_once(app: &tauri::AppHandle) -> Vec<GuardEvent> {
                     format!(
                         "陌生条目（{}），已在基线外记录：{}",
                         root.label,
-                        if dll.is_empty() { target.clone() } else { dll.clone() }
+                        if dll.is_empty() {
+                            target.clone()
+                        } else {
+                            dll.clone()
+                        }
                     ),
                 )
             };
@@ -774,7 +811,9 @@ fn apply_root_locks(enable: bool) -> Vec<String> {
         let id = root_id(&root);
         let result = if enable {
             if !g.saved_acl.contains_key(&id) {
-                if let Ok((prefix, aces)) = unsafe { read_dacl_sddl(&sd_path(&root.hive, &root.path)) } {
+                if let Ok((prefix, aces)) =
+                    unsafe { read_dacl_sddl(&sd_path(&root.hive, &root.path)) }
+                {
                     g.saved_acl
                         .insert(id.clone(), format!("{}D:{}", prefix, aces));
                 }
@@ -1094,12 +1133,20 @@ pub async fn guard_set_lock(enable: bool) -> Result<Vec<String>, String> {
             entry_id: String::new(),
             display: String::new(),
             root_label: String::new(),
-            action: if enable { "locked".to_string() } else { "unlocked".to_string() },
+            action: if enable {
+                "locked".to_string()
+            } else {
+                "unlocked".to_string()
+            },
             detail: if enable {
                 if failures.is_empty() {
                     "已给全部受管根键加上禁止新增的拒绝项".to_string()
                 } else {
-                    format!("已锁定 {} 处，失败 {} 处", roots().len() - failures.len(), failures.len())
+                    format!(
+                        "已锁定 {} 处，失败 {} 处",
+                        roots().len() - failures.len(),
+                        failures.len()
+                    )
                 }
             } else {
                 "已解除全部新增拦截".to_string()

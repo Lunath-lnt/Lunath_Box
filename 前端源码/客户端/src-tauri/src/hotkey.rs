@@ -29,16 +29,61 @@ macro_rules! define_hotkey_enabled {
     };
 }
 
-define_hotkey_enabled!(OVERLAY_ENABLED, is_overlay_enabled, set_overlay_enabled, true);
-define_hotkey_enabled!(CROSSHAIR_ENABLED, is_crosshair_enabled, set_crosshair_enabled, true);
+define_hotkey_enabled!(
+    OVERLAY_ENABLED,
+    is_overlay_enabled,
+    set_overlay_enabled,
+    true
+);
+define_hotkey_enabled!(
+    CROSSHAIR_ENABLED,
+    is_crosshair_enabled,
+    set_crosshair_enabled,
+    true
+);
 define_hotkey_enabled!(FILTER_ENABLED, is_filter_enabled, set_filter_enabled, true);
-define_hotkey_enabled!(AUTOCLICKER_ENABLED, is_autoclicker_enabled, set_autoclicker_enabled, false);
-define_hotkey_enabled!(MUSIC_PREV_ENABLED, is_music_prev_enabled, set_music_prev_enabled, true);
-define_hotkey_enabled!(MUSIC_NEXT_ENABLED, is_music_next_enabled, set_music_next_enabled, true);
-define_hotkey_enabled!(MUSIC_PLAYPAUSE_ENABLED, is_music_playpause_enabled, set_music_playpause_enabled, true);
-define_hotkey_enabled!(LYRIC_BTN_ENABLED, is_lyric_btn_enabled, set_lyric_btn_enabled, true);
-define_hotkey_enabled!(SCREENSHOT_ENABLED, is_screenshot_enabled, set_screenshot_enabled, true);
-define_hotkey_enabled!(LONG_SHOT_ENABLED, is_long_shot_enabled, set_long_shot_enabled, true);
+define_hotkey_enabled!(
+    AUTOCLICKER_ENABLED,
+    is_autoclicker_enabled,
+    set_autoclicker_enabled,
+    false
+);
+define_hotkey_enabled!(
+    MUSIC_PREV_ENABLED,
+    is_music_prev_enabled,
+    set_music_prev_enabled,
+    true
+);
+define_hotkey_enabled!(
+    MUSIC_NEXT_ENABLED,
+    is_music_next_enabled,
+    set_music_next_enabled,
+    true
+);
+define_hotkey_enabled!(
+    MUSIC_PLAYPAUSE_ENABLED,
+    is_music_playpause_enabled,
+    set_music_playpause_enabled,
+    true
+);
+define_hotkey_enabled!(
+    LYRIC_BTN_ENABLED,
+    is_lyric_btn_enabled,
+    set_lyric_btn_enabled,
+    true
+);
+define_hotkey_enabled!(
+    SCREENSHOT_ENABLED,
+    is_screenshot_enabled,
+    set_screenshot_enabled,
+    true
+);
+define_hotkey_enabled!(
+    LONG_SHOT_ENABLED,
+    is_long_shot_enabled,
+    set_long_shot_enabled,
+    true
+);
 
 /// 应用单个热键的注册/注销（以总开关与独立开关共同决定生效与否）。
 /// - shortcut 为空直接返回。
@@ -83,16 +128,48 @@ pub fn apply_hotkeys_enabled(app_handle: &tauri::AppHandle, enabled: bool) {
             // 按住模式：由 crosshair_hold 按其自身门控启动/停止监听
             crate::crosshair_hold::apply(app_handle);
         } else {
-            apply_single_hotkey(app_handle, &get_crosshair_shortcut(), is_crosshair_enabled());
+            apply_single_hotkey(
+                app_handle,
+                &get_crosshair_shortcut(),
+                is_crosshair_enabled(),
+            );
         }
         apply_single_hotkey(app_handle, &get_filter_shortcut(), is_filter_enabled());
-        apply_single_hotkey(app_handle, &get_autoclicker_shortcut(), is_autoclicker_enabled());
-        apply_single_hotkey(app_handle, &get_music_prev_shortcut(), is_music_prev_enabled());
-        apply_single_hotkey(app_handle, &get_music_next_shortcut(), is_music_next_enabled());
-        apply_single_hotkey(app_handle, &get_music_playpause_shortcut(), is_music_playpause_enabled());
-        apply_single_hotkey(app_handle, &get_lyrics_btn_toggle_shortcut(), is_lyric_btn_enabled());
-        apply_single_hotkey(app_handle, &get_screenshot_shortcut(), is_screenshot_enabled());
-        apply_single_hotkey(app_handle, &get_long_shot_shortcut(), is_long_shot_enabled());
+        apply_single_hotkey(
+            app_handle,
+            &get_autoclicker_shortcut(),
+            is_autoclicker_enabled(),
+        );
+        apply_single_hotkey(
+            app_handle,
+            &get_music_prev_shortcut(),
+            is_music_prev_enabled(),
+        );
+        apply_single_hotkey(
+            app_handle,
+            &get_music_next_shortcut(),
+            is_music_next_enabled(),
+        );
+        apply_single_hotkey(
+            app_handle,
+            &get_music_playpause_shortcut(),
+            is_music_playpause_enabled(),
+        );
+        apply_single_hotkey(
+            app_handle,
+            &get_lyrics_btn_toggle_shortcut(),
+            is_lyric_btn_enabled(),
+        );
+        apply_single_hotkey(
+            app_handle,
+            &get_screenshot_shortcut(),
+            is_screenshot_enabled(),
+        );
+        apply_single_hotkey(
+            app_handle,
+            &get_long_shot_shortcut(),
+            is_long_shot_enabled(),
+        );
     } else {
         // 总开关关闭：注销全部快捷键（含鼠标键）。
         #[cfg(target_os = "windows")]
@@ -197,7 +274,9 @@ pub fn update_overlay(app_handle: &tauri::AppHandle, new_shortcut: &str) -> Resu
         use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
         if !old_shortcut.is_empty() {
-            let _ = app_handle.global_shortcut().unregister(old_shortcut.as_str());
+            let _ = app_handle
+                .global_shortcut()
+                .unregister(old_shortcut.as_str());
         }
 
         if !new_shortcut.is_empty() {
@@ -217,11 +296,7 @@ pub fn update_overlay(app_handle: &tauri::AppHandle, new_shortcut: &str) -> Resu
 }
 
 pub fn get_overlay_shortcut() -> String {
-    OVERLAY_SHORTCUT
-        .lock()
-        .unwrap()
-        .clone()
-        .unwrap_or_default()
+    OVERLAY_SHORTCUT.lock().unwrap().clone().unwrap_or_default()
 }
 
 pub fn get_overlay_shortcut_id() -> u32 {
@@ -309,7 +384,9 @@ pub fn update_crosshair(app_handle: &tauri::AppHandle, new_shortcut: &str) -> Re
         // 按住模式开启时不注册切换热键，仅保存快捷键值
         if !crate::crosshair_hold::is_hold_enabled() {
             if !old_shortcut.is_empty() {
-                let _ = app_handle.global_shortcut().unregister(old_shortcut.as_str());
+                let _ = app_handle
+                    .global_shortcut()
+                    .unregister(old_shortcut.as_str());
             }
 
             if !new_shortcut.is_empty() {
@@ -383,7 +460,9 @@ pub fn update_filter(app_handle: &tauri::AppHandle, new_shortcut: &str) -> Resul
         use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
         if !old_shortcut.is_empty() {
-            let _ = app_handle.global_shortcut().unregister(old_shortcut.as_str());
+            let _ = app_handle
+                .global_shortcut()
+                .unregister(old_shortcut.as_str());
         }
 
         if !new_shortcut.is_empty() {
@@ -403,11 +482,7 @@ pub fn update_filter(app_handle: &tauri::AppHandle, new_shortcut: &str) -> Resul
 }
 
 pub fn get_filter_shortcut() -> String {
-    FILTER_SHORTCUT
-        .lock()
-        .unwrap()
-        .clone()
-        .unwrap_or_default()
+    FILTER_SHORTCUT.lock().unwrap().clone().unwrap_or_default()
 }
 
 pub fn get_filter_shortcut_id() -> u32 {
@@ -491,7 +566,9 @@ pub fn update_autoclicker(app_handle: &tauri::AppHandle, new_shortcut: &str) -> 
 
         // 旧热键若是键盘快捷键，先注销
         if !old_shortcut.is_empty() && !is_mouse_key(&old_shortcut) {
-            let _ = app_handle.global_shortcut().unregister(old_shortcut.as_str());
+            let _ = app_handle
+                .global_shortcut()
+                .unregister(old_shortcut.as_str());
         }
 
         // 鼠标键走低级钩子，键盘键走全局快捷键
@@ -581,7 +658,9 @@ pub fn update_music_prev(app_handle: &tauri::AppHandle, new_shortcut: &str) -> R
         use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
         if !old_shortcut.is_empty() {
-            let _ = app_handle.global_shortcut().unregister(old_shortcut.as_str());
+            let _ = app_handle
+                .global_shortcut()
+                .unregister(old_shortcut.as_str());
         }
 
         if !new_shortcut.is_empty() {
@@ -652,7 +731,9 @@ pub fn update_music_next(app_handle: &tauri::AppHandle, new_shortcut: &str) -> R
         use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
         if !old_shortcut.is_empty() {
-            let _ = app_handle.global_shortcut().unregister(old_shortcut.as_str());
+            let _ = app_handle
+                .global_shortcut()
+                .unregister(old_shortcut.as_str());
         }
 
         if !new_shortcut.is_empty() {
@@ -711,7 +792,10 @@ pub fn init_music_playpause(app_handle: &tauri::AppHandle, shortcut: &str) -> Re
     Ok(())
 }
 
-pub fn update_music_playpause(app_handle: &tauri::AppHandle, new_shortcut: &str) -> Result<(), String> {
+pub fn update_music_playpause(
+    app_handle: &tauri::AppHandle,
+    new_shortcut: &str,
+) -> Result<(), String> {
     let old_shortcut = get_music_playpause_shortcut();
 
     if old_shortcut == new_shortcut {
@@ -723,7 +807,9 @@ pub fn update_music_playpause(app_handle: &tauri::AppHandle, new_shortcut: &str)
         use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
         if !old_shortcut.is_empty() {
-            let _ = app_handle.global_shortcut().unregister(old_shortcut.as_str());
+            let _ = app_handle
+                .global_shortcut()
+                .unregister(old_shortcut.as_str());
         }
 
         if !new_shortcut.is_empty() {
@@ -799,7 +885,9 @@ pub fn update_lyrics_btn_toggle(
         use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
         if !old_shortcut.is_empty() {
-            let _ = app_handle.global_shortcut().unregister(old_shortcut.as_str());
+            let _ = app_handle
+                .global_shortcut()
+                .unregister(old_shortcut.as_str());
         }
 
         if !new_shortcut.is_empty() {
@@ -813,11 +901,7 @@ pub fn update_lyrics_btn_toggle(
     }
 
     set_lyrics_btn_toggle_shortcut(new_shortcut);
-    log::info!(
-        "解锁按钮热键已更新: {} -> {}",
-        old_shortcut,
-        new_shortcut
-    );
+    log::info!("解锁按钮热键已更新: {} -> {}", old_shortcut, new_shortcut);
     Ok(())
 }
 
@@ -882,7 +966,9 @@ pub fn update_screenshot(app_handle: &tauri::AppHandle, new_shortcut: &str) -> R
         use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
         if !old_shortcut.is_empty() {
-            let _ = app_handle.global_shortcut().unregister(old_shortcut.as_str());
+            let _ = app_handle
+                .global_shortcut()
+                .unregister(old_shortcut.as_str());
         }
 
         if !new_shortcut.is_empty() {
@@ -956,7 +1042,9 @@ pub fn update_long_shot(app_handle: &tauri::AppHandle, new_shortcut: &str) -> Re
         use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
         if !old_shortcut.is_empty() {
-            let _ = app_handle.global_shortcut().unregister(old_shortcut.as_str());
+            let _ = app_handle
+                .global_shortcut()
+                .unregister(old_shortcut.as_str());
         }
 
         if !new_shortcut.is_empty() {
@@ -1016,7 +1104,9 @@ pub fn cleanup(app_handle: &tauri::AppHandle) {
 
         let autoclicker = get_autoclicker_shortcut();
         if !autoclicker.is_empty() && !is_mouse_key(&autoclicker) {
-            let _ = app_handle.global_shortcut().unregister(autoclicker.as_str());
+            let _ = app_handle
+                .global_shortcut()
+                .unregister(autoclicker.as_str());
         }
 
         let music_prev = get_music_prev_shortcut();
@@ -1031,12 +1121,16 @@ pub fn cleanup(app_handle: &tauri::AppHandle) {
 
         let music_playpause = get_music_playpause_shortcut();
         if !music_playpause.is_empty() {
-            let _ = app_handle.global_shortcut().unregister(music_playpause.as_str());
+            let _ = app_handle
+                .global_shortcut()
+                .unregister(music_playpause.as_str());
         }
 
         let lyric_btn_toggle = get_lyrics_btn_toggle_shortcut();
         if !lyric_btn_toggle.is_empty() {
-            let _ = app_handle.global_shortcut().unregister(lyric_btn_toggle.as_str());
+            let _ = app_handle
+                .global_shortcut()
+                .unregister(lyric_btn_toggle.as_str());
         }
 
         let screenshot = get_screenshot_shortcut();
@@ -1105,7 +1199,10 @@ pub fn get_autoclicker_hotkey() -> String {
 }
 
 #[tauri::command]
-pub fn set_autoclicker_hotkey(app_handle: tauri::AppHandle, shortcut: String) -> Result<(), String> {
+pub fn set_autoclicker_hotkey(
+    app_handle: tauri::AppHandle,
+    shortcut: String,
+) -> Result<(), String> {
     update_autoclicker(&app_handle, &shortcut)?;
     save_settings_value(
         &app_handle,
@@ -1208,10 +1305,7 @@ pub fn set_hotkeys_enabled_cmd(app_handle: tauri::AppHandle, enabled: bool) -> R
         "hotkeys-enabled",
         serde_json::Value::Bool(enabled),
     );
-    log::info!(
-        "全部热键总开关: {}",
-        if enabled { "开启" } else { "关闭" }
-    );
+    log::info!("全部热键总开关: {}", if enabled { "开启" } else { "关闭" });
     Ok(())
 }
 
@@ -1224,12 +1318,19 @@ pub fn get_hotkeys_enabled_cmd() -> bool {
 // 每个热键一组 get/set：get 返回当前独立开关，set 写入设置并在总开关开启时按新状态注册/注销该热键。
 
 #[tauri::command]
-pub fn set_overlay_hotkey_enabled(app_handle: tauri::AppHandle, enabled: bool) -> Result<(), String> {
+pub fn set_overlay_hotkey_enabled(
+    app_handle: tauri::AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
     set_overlay_enabled(enabled);
     if is_hotkeys_enabled() {
         apply_single_hotkey(&app_handle, &get_overlay_shortcut(), enabled);
     }
-    save_settings_value(&app_handle, "overlay-hotkey-enabled", serde_json::Value::Bool(enabled));
+    save_settings_value(
+        &app_handle,
+        "overlay-hotkey-enabled",
+        serde_json::Value::Bool(enabled),
+    );
     log::info!("悬浮框热键开关: {}", if enabled { "开启" } else { "关闭" });
     Ok(())
 }
@@ -1240,7 +1341,10 @@ pub fn get_overlay_hotkey_enabled() -> bool {
 }
 
 #[tauri::command]
-pub fn set_crosshair_hotkey_enabled(app_handle: tauri::AppHandle, enabled: bool) -> Result<(), String> {
+pub fn set_crosshair_hotkey_enabled(
+    app_handle: tauri::AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
     set_crosshair_enabled(enabled);
     if is_hotkeys_enabled() {
         if crate::crosshair_hold::is_hold_enabled() {
@@ -1250,7 +1354,11 @@ pub fn set_crosshair_hotkey_enabled(app_handle: tauri::AppHandle, enabled: bool)
             apply_single_hotkey(&app_handle, &get_crosshair_shortcut(), enabled);
         }
     }
-    save_settings_value(&app_handle, "crosshair-hotkey-enabled", serde_json::Value::Bool(enabled));
+    save_settings_value(
+        &app_handle,
+        "crosshair-hotkey-enabled",
+        serde_json::Value::Bool(enabled),
+    );
     log::info!("准心热键开关: {}", if enabled { "开启" } else { "关闭" });
     Ok(())
 }
@@ -1261,12 +1369,19 @@ pub fn get_crosshair_hotkey_enabled() -> bool {
 }
 
 #[tauri::command]
-pub fn set_filter_hotkey_enabled(app_handle: tauri::AppHandle, enabled: bool) -> Result<(), String> {
+pub fn set_filter_hotkey_enabled(
+    app_handle: tauri::AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
     set_filter_enabled(enabled);
     if is_hotkeys_enabled() {
         apply_single_hotkey(&app_handle, &get_filter_shortcut(), enabled);
     }
-    save_settings_value(&app_handle, "filter-hotkey-enabled", serde_json::Value::Bool(enabled));
+    save_settings_value(
+        &app_handle,
+        "filter-hotkey-enabled",
+        serde_json::Value::Bool(enabled),
+    );
     log::info!("滤镜热键开关: {}", if enabled { "开启" } else { "关闭" });
     Ok(())
 }
@@ -1277,12 +1392,19 @@ pub fn get_filter_hotkey_enabled() -> bool {
 }
 
 #[tauri::command]
-pub fn set_autoclicker_hotkey_enabled(app_handle: tauri::AppHandle, enabled: bool) -> Result<(), String> {
+pub fn set_autoclicker_hotkey_enabled(
+    app_handle: tauri::AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
     set_autoclicker_enabled(enabled);
     if is_hotkeys_enabled() {
         apply_single_hotkey(&app_handle, &get_autoclicker_shortcut(), enabled);
     }
-    save_settings_value(&app_handle, "autoclicker-hotkey-enabled", serde_json::Value::Bool(enabled));
+    save_settings_value(
+        &app_handle,
+        "autoclicker-hotkey-enabled",
+        serde_json::Value::Bool(enabled),
+    );
     log::info!("连点器热键开关: {}", if enabled { "开启" } else { "关闭" });
     Ok(())
 }
@@ -1293,12 +1415,19 @@ pub fn get_autoclicker_hotkey_enabled() -> bool {
 }
 
 #[tauri::command]
-pub fn set_music_prev_hotkey_enabled(app_handle: tauri::AppHandle, enabled: bool) -> Result<(), String> {
+pub fn set_music_prev_hotkey_enabled(
+    app_handle: tauri::AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
     set_music_prev_enabled(enabled);
     if is_hotkeys_enabled() {
         apply_single_hotkey(&app_handle, &get_music_prev_shortcut(), enabled);
     }
-    save_settings_value(&app_handle, "music-prev-hotkey-enabled", serde_json::Value::Bool(enabled));
+    save_settings_value(
+        &app_handle,
+        "music-prev-hotkey-enabled",
+        serde_json::Value::Bool(enabled),
+    );
     log::info!("上一曲热键开关: {}", if enabled { "开启" } else { "关闭" });
     Ok(())
 }
@@ -1309,12 +1438,19 @@ pub fn get_music_prev_hotkey_enabled() -> bool {
 }
 
 #[tauri::command]
-pub fn set_music_next_hotkey_enabled(app_handle: tauri::AppHandle, enabled: bool) -> Result<(), String> {
+pub fn set_music_next_hotkey_enabled(
+    app_handle: tauri::AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
     set_music_next_enabled(enabled);
     if is_hotkeys_enabled() {
         apply_single_hotkey(&app_handle, &get_music_next_shortcut(), enabled);
     }
-    save_settings_value(&app_handle, "music-next-hotkey-enabled", serde_json::Value::Bool(enabled));
+    save_settings_value(
+        &app_handle,
+        "music-next-hotkey-enabled",
+        serde_json::Value::Bool(enabled),
+    );
     log::info!("下一曲热键开关: {}", if enabled { "开启" } else { "关闭" });
     Ok(())
 }
@@ -1325,13 +1461,23 @@ pub fn get_music_next_hotkey_enabled() -> bool {
 }
 
 #[tauri::command]
-pub fn set_music_playpause_hotkey_enabled(app_handle: tauri::AppHandle, enabled: bool) -> Result<(), String> {
+pub fn set_music_playpause_hotkey_enabled(
+    app_handle: tauri::AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
     set_music_playpause_enabled(enabled);
     if is_hotkeys_enabled() {
         apply_single_hotkey(&app_handle, &get_music_playpause_shortcut(), enabled);
     }
-    save_settings_value(&app_handle, "music-playpause-hotkey-enabled", serde_json::Value::Bool(enabled));
-    log::info!("播放/暂停热键开关: {}", if enabled { "开启" } else { "关闭" });
+    save_settings_value(
+        &app_handle,
+        "music-playpause-hotkey-enabled",
+        serde_json::Value::Bool(enabled),
+    );
+    log::info!(
+        "播放/暂停热键开关: {}",
+        if enabled { "开启" } else { "关闭" }
+    );
     Ok(())
 }
 
@@ -1341,12 +1487,19 @@ pub fn get_music_playpause_hotkey_enabled() -> bool {
 }
 
 #[tauri::command]
-pub fn set_screenshot_hotkey_enabled(app_handle: tauri::AppHandle, enabled: bool) -> Result<(), String> {
+pub fn set_screenshot_hotkey_enabled(
+    app_handle: tauri::AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
     set_screenshot_enabled(enabled);
     if is_hotkeys_enabled() {
         apply_single_hotkey(&app_handle, &get_screenshot_shortcut(), enabled);
     }
-    save_settings_value(&app_handle, "screenshot-hotkey-enabled", serde_json::Value::Bool(enabled));
+    save_settings_value(
+        &app_handle,
+        "screenshot-hotkey-enabled",
+        serde_json::Value::Bool(enabled),
+    );
     log::info!("截图热键开关: {}", if enabled { "开启" } else { "关闭" });
     Ok(())
 }
@@ -1368,12 +1521,19 @@ pub fn set_long_shot_hotkey(app_handle: tauri::AppHandle, shortcut: String) -> R
 }
 
 #[tauri::command]
-pub fn set_long_shot_hotkey_enabled(app_handle: tauri::AppHandle, enabled: bool) -> Result<(), String> {
+pub fn set_long_shot_hotkey_enabled(
+    app_handle: tauri::AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
     set_long_shot_enabled(enabled);
     if is_hotkeys_enabled() {
         apply_single_hotkey(&app_handle, &get_long_shot_shortcut(), enabled);
     }
-    save_settings_value(&app_handle, "long-shot-hotkey-enabled", serde_json::Value::Bool(enabled));
+    save_settings_value(
+        &app_handle,
+        "long-shot-hotkey-enabled",
+        serde_json::Value::Bool(enabled),
+    );
     log::info!("长截图热键开关: {}", if enabled { "开启" } else { "关闭" });
     Ok(())
 }
@@ -1591,12 +1751,16 @@ mod tests {
     /// 鼠标键不做键盘格式校验：错误只走冲突翻译或原样透传
     #[test]
     fn register_error_skips_format_check_for_mouse_keys() {
-        let occupied = hotkey_register_error("注册连点器热键", "Mouse5", "shortcut already registered");
+        let occupied =
+            hotkey_register_error("注册连点器热键", "Mouse5", "shortcut already registered");
         assert!(occupied.contains("已被其他程序占用"), "{occupied}");
 
         let raw = hotkey_register_error("注册连点器热键", "Mouse5", "boom");
         assert_eq!(raw, "注册连点器热键失败：boom");
-        assert!(!raw.contains("格式无效"), "鼠标键不应触发键盘格式校验: {raw}");
+        assert!(
+            !raw.contains("格式无效"),
+            "鼠标键不应触发键盘格式校验: {raw}"
+        );
     }
 
     /// 总开关置位后读取结果一致（默认开启）
@@ -1730,7 +1894,11 @@ mod tests {
         // Win 别名 + 被占用：应报"占用"而不是"格式无效"
         let msg = hotkey_register_error("注册连点器热键", "Win+F1", "already registered");
         assert!(!msg.contains("格式无效"), "Win 修饰键应合法: {}", msg);
-        assert!(msg.contains("已被其他程序占用"), "占用错误应如实上抛: {}", msg);
+        assert!(
+            msg.contains("已被其他程序占用"),
+            "占用错误应如实上抛: {}",
+            msg
+        );
 
         // Win 别名 + 其它错误：走透传，不误判格式
         let msg = hotkey_register_error("注册连点器热键", "Meta+F2", "boom");
@@ -1740,8 +1908,16 @@ mod tests {
         // 裸键（应用默认连点器热键就是裸键 F8）+ 被占用：
         // 不许用"必须带修饰键"误挡，占用信息必须如实上报
         let msg = hotkey_register_error("注册连点器热键", "F8", "already registered");
-        assert!(!msg.contains("必须包含"), "裸键合法（默认热键就是 F8）: {}", msg);
-        assert!(msg.contains("已被其他程序占用"), "占用错误应如实上抛: {}", msg);
+        assert!(
+            !msg.contains("必须包含"),
+            "裸键合法（默认热键就是 F8）: {}",
+            msg
+        );
+        assert!(
+            msg.contains("已被其他程序占用"),
+            "占用错误应如实上抛: {}",
+            msg
+        );
 
         // 真正的非法格式仍然要判出来
         let msg = hotkey_register_error("注册连点器热键", "NotAKey+Foo", "whatever");
@@ -1749,9 +1925,10 @@ mod tests {
 
         // 鼠标键不走键盘校验，直接透传真实错误
         let msg = hotkey_register_error("注册连点器热键", "MouseLeft", "already registered");
-        assert!(msg.contains("已被其他程序占用"), "鼠标键不应被键盘校验拦截: {}", msg);
+        assert!(
+            msg.contains("已被其他程序占用"),
+            "鼠标键不应被键盘校验拦截: {}",
+            msg
+        );
     }
 }
-
-
-

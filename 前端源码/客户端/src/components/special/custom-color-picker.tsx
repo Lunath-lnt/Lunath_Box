@@ -146,7 +146,12 @@ export function CustomColorPicker({ color, onChange, compact }: { color: string;
       {/* Trigger swatch */}
       <HStack spacing={compact ? 0 : 3}>
         <Box
+          as="button"
+          type="button"
           ref={triggerRef}
+          aria-label="打开取色器"
+          aria-haspopup="dialog"
+          aria-expanded={isOpen}
           w={compact ? "32px" : "40px"} h={compact ? "32px" : "40px"}
           borderRadius="md"
           bg={color}
@@ -154,8 +159,15 @@ export function CustomColorPicker({ color, onChange, compact }: { color: string;
           borderColor={cardBorder}
           cursor="pointer"
           onClick={openPicker}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              openPicker();
+            }
+          }}
           transition="box-shadow 0.2s"
           _hover={{ boxShadow: `0 0 0 2px ${color}40` }}
+          _focusVisible={{ outline: "2px solid", outlineColor: color, outlineOffset: "2px" }}
         />
         {!compact && (
           <Input
@@ -174,6 +186,15 @@ export function CustomColorPicker({ color, onChange, compact }: { color: string;
         <Portal>
           <Box
             ref={panelContentRef}
+            role="dialog"
+            aria-label="取色器"
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                setIsOpen(false);
+                triggerRef.current?.focus();
+              }
+            }}
             // 全站浮层统一进入动效（lunathbox-pop-in 0.16s）：这是自己 Portal 出来的面板，
             // 不走 Chakra Popover/Menu，所以必须显式挂 class，否则整块"啪"地出现。
             className="lunathbox-pop"

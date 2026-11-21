@@ -27,22 +27,20 @@ mod imp {
     use std::sync::{mpsc, Mutex, OnceLock};
 
     use tauri::{AppHandle, Emitter, Manager};
-    use windows::core::{Interface, IInspectable};
+    use windows::core::{IInspectable, Interface};
     use windows::Foundation::{TimeSpan, TypedEventHandler};
     use windows::Media::{
-        MediaPlaybackStatus, MediaPlaybackType,
-        PlaybackPositionChangeRequestedEventArgs,
+        MediaPlaybackStatus, MediaPlaybackType, PlaybackPositionChangeRequestedEventArgs,
         SystemMediaTransportControls, SystemMediaTransportControlsButton,
         SystemMediaTransportControlsButtonPressedEventArgs,
-        SystemMediaTransportControlsDisplayUpdater,
-        SystemMediaTransportControlsTimelineProperties,
+        SystemMediaTransportControlsDisplayUpdater, SystemMediaTransportControlsTimelineProperties,
     };
-    use windows::Storage::Streams::RandomAccessStreamReference;
     use windows::Storage::StorageFile;
+    use windows::Storage::Streams::RandomAccessStreamReference;
     use windows::Win32::System::WinRT::ISystemMediaTransportControlsInterop;
 
-    use base64::Engine;
     use crate::smtc::SmtcState;
+    use base64::Engine;
 
     /// 100ns tick / 毫秒
     const TICK_PER_MS: i64 = 10_000;
@@ -135,9 +133,11 @@ mod imp {
         let hwnd = windows::Win32::Foundation::HWND(hwnd.0);
 
         // 通过 Interop 激活工厂获取 ISystemMediaTransportControlsInterop 并绑定窗口
-        let interop: ISystemMediaTransportControlsInterop =
-            windows::core::factory::<SystemMediaTransportControls, ISystemMediaTransportControlsInterop>()
-                .map_err(|e| format!("获取 SMTC Interop 工厂失败: {e}"))?;
+        let interop: ISystemMediaTransportControlsInterop = windows::core::factory::<
+            SystemMediaTransportControls,
+            ISystemMediaTransportControlsInterop,
+        >()
+        .map_err(|e| format!("获取 SMTC Interop 工厂失败: {e}"))?;
         let controls: SystemMediaTransportControls = unsafe {
             interop
                 .GetForWindow::<windows::Win32::Foundation::HWND, IInspectable>(hwnd)
@@ -155,44 +155,45 @@ mod imp {
         let _ = controls.SetIsPreviousEnabled(true);
 
         // 系统媒体键 / 浮层按钮按下 → 转发给前端
-        let btn_handler = TypedEventHandler::<SystemMediaTransportControls, SystemMediaTransportControlsButtonPressedEventArgs>::new(
-            move |_sender, args| {
-                let button = args
-                    .as_ref()
-                    .and_then(|a| a.Button().ok())
-                    .unwrap_or(SystemMediaTransportControlsButton::Play);
-                let action = match button {
-                    SystemMediaTransportControlsButton::Play => "play-pause",
-                    SystemMediaTransportControlsButton::Pause => "play-pause",
-                    SystemMediaTransportControlsButton::Stop => "stop",
-                    SystemMediaTransportControlsButton::Next => "next",
-                    SystemMediaTransportControlsButton::Previous => "prev",
-                    _ => return Ok(()),
-                };
-                if let Some(app) = APP.get() {
-                    let _ = app.emit("smtc:control", serde_json::json!({ "action": action }));
-                }
-                Ok(())
-            },
-        );
+        let btn_handler = TypedEventHandler::<
+            SystemMediaTransportControls,
+            SystemMediaTransportControlsButtonPressedEventArgs,
+        >::new(move |_sender, args| {
+            let button = args
+                .as_ref()
+                .and_then(|a| a.Button().ok())
+                .unwrap_or(SystemMediaTransportControlsButton::Play);
+            let action = match button {
+                SystemMediaTransportControlsButton::Play => "play-pause",
+                SystemMediaTransportControlsButton::Pause => "play-pause",
+                SystemMediaTransportControlsButton::Stop => "stop",
+                SystemMediaTransportControlsButton::Next => "next",
+                SystemMediaTransportControlsButton::Previous => "prev",
+                _ => return Ok(()),
+            };
+            if let Some(app) = APP.get() {
+                let _ = app.emit("smtc:control", serde_json::json!({ "action": action }));
+            }
+            Ok(())
+        });
         // 浮层拖动进度 → 转发给前端
-        let seek_handler =
-            TypedEventHandler::<SystemMediaTransportControls, PlaybackPositionChangeRequestedEventArgs>::new(
-                move |_sender, args| {
-                    let position_ms = args
-                        .as_ref()
-                        .and_then(|a| a.RequestedPlaybackPosition().ok())
-                        .map(|t| t.Duration / TICK_PER_MS)
-                        .unwrap_or(0);
-                    if let Some(app) = APP.get() {
-                        let _ = app.emit(
-                            "smtc:control",
-                            serde_json::json!({ "action": "seek", "positionMs": position_ms }),
-                        );
-                    }
-                    Ok(())
-                },
-            );
+        let seek_handler = TypedEventHandler::<
+            SystemMediaTransportControls,
+            PlaybackPositionChangeRequestedEventArgs,
+        >::new(move |_sender, args| {
+            let position_ms = args
+                .as_ref()
+                .and_then(|a| a.RequestedPlaybackPosition().ok())
+                .map(|t| t.Duration / TICK_PER_MS)
+                .unwrap_or(0);
+            if let Some(app) = APP.get() {
+                let _ = app.emit(
+                    "smtc:control",
+                    serde_json::json!({ "action": "seek", "positionMs": position_ms }),
+                );
+            }
+            Ok(())
+        });
         let _btn_token = controls
             .ButtonPressed(&btn_handler)
             .map_err(|e| format!("注册 ButtonPressed 失败: {e}"))?;
@@ -217,102 +218,108 @@ mod imp {
             None => return,
         };
 
-            // 有播放内容时启用会话（未播放时禁用，避免空会话显示在浮层）
-            let _ = controls.SetIsEnabled(true);
+        // 有播放内容时启用会话（未播放时禁用，避免空会话显示在浮层）
+        let _ = controls.SetIsEnabled(true);
 
-            let track_key = format!("{}|{}|{}", state.title, state.artist, state.album);
-            let cover_src = state.cover.clone().unwrap_or_default();
+        let track_key = format!("{}|{}|{}", state.title, state.artist, state.album);
+        let cover_src = state.cover.clone().unwrap_or_default();
 
-            // 歌曲变化 → 重建元数据（歌名/歌手/专辑）；封面来源变化 → 重新设置封面。
-            // 两者相互独立：封面失败时不记录 LAST_COVER_KEY，退避 30 秒后自动重试。
-            let track_changed = LAST_TRACK.lock().unwrap().as_deref() != Some(track_key.as_str());
-            // 同一封面来源 30 秒内失败过则暂不重试（退避），避免每秒推送触发重复下载
-            let cover_backoff_active = match LAST_COVER_FAIL.lock().unwrap().as_ref() {
-                Some((key, at)) => key == &cover_src && at.elapsed() < COVER_FAIL_BACKOFF,
-                None => false,
-            };
-            let cover_changed = !cover_src.is_empty()
-                && LAST_COVER_KEY.lock().unwrap().as_deref() != Some(cover_src.as_str())
-                && !cover_backoff_active;
+        // 歌曲变化 → 重建元数据（歌名/歌手/专辑）；封面来源变化 → 重新设置封面。
+        // 两者相互独立：封面失败时不记录 LAST_COVER_KEY，退避 30 秒后自动重试。
+        let track_changed = LAST_TRACK.lock().unwrap().as_deref() != Some(track_key.as_str());
+        // 同一封面来源 30 秒内失败过则暂不重试（退避），避免每秒推送触发重复下载
+        let cover_backoff_active = match LAST_COVER_FAIL.lock().unwrap().as_ref() {
+            Some((key, at)) => key == &cover_src && at.elapsed() < COVER_FAIL_BACKOFF,
+            None => false,
+        };
+        let cover_changed = !cover_src.is_empty()
+            && LAST_COVER_KEY.lock().unwrap().as_deref() != Some(cover_src.as_str())
+            && !cover_backoff_active;
 
-            if track_changed || cover_changed {
-                let updater: Option<SystemMediaTransportControlsDisplayUpdater> =
-                    match controls.DisplayUpdater() {
-                        Ok(u) => Some(u),
-                        Err(e) => {
-                            log::warn!("[SMTC] 获取 DisplayUpdater 失败: {e}");
-                            None
-                        }
-                    };
-                if let Some(updater) = updater.as_ref() {
-                    if track_changed {
-                        if let Err(e) = update_metadata(updater, &state, &track_key) {
-                            log::warn!("[SMTC] 更新元数据失败: {e}");
-                        } else {
-                            *LAST_TRACK.lock().unwrap() = Some(track_key);
-                        }
+        if track_changed || cover_changed {
+            let updater: Option<SystemMediaTransportControlsDisplayUpdater> =
+                match controls.DisplayUpdater() {
+                    Ok(u) => Some(u),
+                    Err(e) => {
+                        log::warn!("[SMTC] 获取 DisplayUpdater 失败: {e}");
+                        None
                     }
-                    if cover_changed {
-                        match resolve_cover_bytes(&cover_src) {
-                            Some(bytes) => match set_cover_thumbnail(updater, &bytes) {
-                                Ok(()) => {
-                                    log::info!("[SMTC] 封面已设置 ({} 字节)", bytes.len());
-                                    *LAST_COVER_KEY.lock().unwrap() = Some(cover_src);
-                                    *LAST_COVER_FAIL.lock().unwrap() = None;
-                                }
-                                Err(e) => {
-                                    log::warn!("[SMTC] 设置封面失败: {e}");
-                                    *LAST_COVER_FAIL.lock().unwrap() =
-                                        Some((cover_src.clone(), std::time::Instant::now()));
-                                }
-                            },
-                            None => {
-                                log::warn!("[SMTC] 封面来源无法解析: {cover_src}");
+                };
+            if let Some(updater) = updater.as_ref() {
+                if track_changed {
+                    if let Err(e) = update_metadata(updater, &state, &track_key) {
+                        log::warn!("[SMTC] 更新元数据失败: {e}");
+                    } else {
+                        *LAST_TRACK.lock().unwrap() = Some(track_key);
+                    }
+                }
+                if cover_changed {
+                    match resolve_cover_bytes(&cover_src) {
+                        Some(bytes) => match set_cover_thumbnail(updater, &bytes) {
+                            Ok(()) => {
+                                log::info!("[SMTC] 封面已设置 ({} 字节)", bytes.len());
+                                *LAST_COVER_KEY.lock().unwrap() = Some(cover_src);
+                                *LAST_COVER_FAIL.lock().unwrap() = None;
+                            }
+                            Err(e) => {
+                                log::warn!("[SMTC] 设置封面失败: {e}");
                                 *LAST_COVER_FAIL.lock().unwrap() =
                                     Some((cover_src.clone(), std::time::Instant::now()));
                             }
+                        },
+                        None => {
+                            log::warn!("[SMTC] 封面来源无法解析: {cover_src}");
+                            *LAST_COVER_FAIL.lock().unwrap() =
+                                Some((cover_src.clone(), std::time::Instant::now()));
                         }
                     }
-                    if let Err(e) = updater.Update() {
-                        log::warn!("[SMTC] 提交元数据失败: {e}");
-                    }
+                }
+                if let Err(e) = updater.Update() {
+                    log::warn!("[SMTC] 提交元数据失败: {e}");
                 }
             }
+        }
 
-            // 播放状态
-            let status = if state.playing {
-                MediaPlaybackStatus::Playing
-            } else {
-                MediaPlaybackStatus::Paused
-            };
-            if let Err(e) = controls.SetPlaybackStatus(status) {
-                log::warn!("[SMTC] 设置播放状态失败: {e}");
-            }
+        // 播放状态
+        let status = if state.playing {
+            MediaPlaybackStatus::Playing
+        } else {
+            MediaPlaybackStatus::Paused
+        };
+        if let Err(e) = controls.SetPlaybackStatus(status) {
+            log::warn!("[SMTC] 设置播放状态失败: {e}");
+        }
 
-            // 按钮可用态
-            let _ = controls.SetIsPlayEnabled(!state.playing);
-            let _ = controls.SetIsPauseEnabled(state.playing);
-            let _ = controls.SetIsNextEnabled(true);
-            let _ = controls.SetIsPreviousEnabled(true);
+        // 按钮可用态
+        let _ = controls.SetIsPlayEnabled(!state.playing);
+        let _ = controls.SetIsPauseEnabled(state.playing);
+        let _ = controls.SetIsNextEnabled(true);
+        let _ = controls.SetIsPreviousEnabled(true);
 
-            // 进度/时长（TimeSpan 100ns tick）
-            if state.duration_ms > 0 || state.playing {
-                let dur_ms = state.duration_ms.max(0);
-                let pos_ms = state.position_ms.max(0);
-                match SystemMediaTransportControlsTimelineProperties::new() {
-                    Ok(timeline) => {
-                        let _ = timeline.SetStartTime(TimeSpan { Duration: 0 });
-                        let _ = timeline.SetMinSeekTime(TimeSpan { Duration: 0 });
-                        let _ = timeline.SetMaxSeekTime(TimeSpan { Duration: dur_ms * TICK_PER_MS });
-                        let _ = timeline.SetEndTime(TimeSpan { Duration: dur_ms * TICK_PER_MS });
-                        let _ = timeline.SetPosition(TimeSpan { Duration: pos_ms * TICK_PER_MS });
-                        if let Err(e) = controls.UpdateTimelineProperties(&timeline) {
-                            log::warn!("[SMTC] 更新进度失败: {e}");
-                        }
+        // 进度/时长（TimeSpan 100ns tick）
+        if state.duration_ms > 0 || state.playing {
+            let dur_ms = state.duration_ms.max(0);
+            let pos_ms = state.position_ms.max(0);
+            match SystemMediaTransportControlsTimelineProperties::new() {
+                Ok(timeline) => {
+                    let _ = timeline.SetStartTime(TimeSpan { Duration: 0 });
+                    let _ = timeline.SetMinSeekTime(TimeSpan { Duration: 0 });
+                    let _ = timeline.SetMaxSeekTime(TimeSpan {
+                        Duration: dur_ms * TICK_PER_MS,
+                    });
+                    let _ = timeline.SetEndTime(TimeSpan {
+                        Duration: dur_ms * TICK_PER_MS,
+                    });
+                    let _ = timeline.SetPosition(TimeSpan {
+                        Duration: pos_ms * TICK_PER_MS,
+                    });
+                    if let Err(e) = controls.UpdateTimelineProperties(&timeline) {
+                        log::warn!("[SMTC] 更新进度失败: {e}");
                     }
-                    Err(e) => log::warn!("[SMTC] 创建 TimelineProperties 失败: {e}"),
                 }
+                Err(e) => log::warn!("[SMTC] 创建 TimelineProperties 失败: {e}"),
             }
+        }
     }
 
     /// 停止播放/无歌时调用：会话置 Stopped + 禁用，从浮层消失
@@ -345,11 +352,14 @@ mod imp {
             .SetType(MediaPlaybackType::Music)
             .map_err(|e| e.to_string())?;
         let music = updater.MusicProperties().map_err(|e| e.to_string())?;
-        music.SetTitle(&windows::core::HSTRING::from(state.title.as_str()))
+        music
+            .SetTitle(&windows::core::HSTRING::from(state.title.as_str()))
             .map_err(|e| e.to_string())?;
-        music.SetArtist(&windows::core::HSTRING::from(state.artist.as_str()))
+        music
+            .SetArtist(&windows::core::HSTRING::from(state.artist.as_str()))
             .map_err(|e| e.to_string())?;
-        music.SetAlbumTitle(&windows::core::HSTRING::from(state.album.as_str()))
+        music
+            .SetAlbumTitle(&windows::core::HSTRING::from(state.album.as_str()))
             .map_err(|e| e.to_string())?;
         log::info!("[SMTC] 更新元数据: {track_key}");
         Ok(())
@@ -446,12 +456,21 @@ mod imp {
             return data;
         }
         let resized = img
-            .resize(THUMBNAIL_MAX_PX, THUMBNAIL_MAX_PX, image::imageops::FilterType::Triangle)
+            .resize(
+                THUMBNAIL_MAX_PX,
+                THUMBNAIL_MAX_PX,
+                image::imageops::FilterType::Triangle,
+            )
             .to_rgb8();
         let mut out = Vec::new();
         let mut writer = std::io::Cursor::new(&mut out);
         let encode = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut writer, 85)
-            .write_image(resized.as_raw(), resized.width(), resized.height(), image::ExtendedColorType::Rgb8);
+            .write_image(
+                resized.as_raw(),
+                resized.width(),
+                resized.height(),
+                image::ExtendedColorType::Rgb8,
+            );
         match encode {
             Ok(()) if !out.is_empty() => out,
             _ => data,
@@ -462,7 +481,9 @@ mod imp {
     fn decode_data_uri(uri: &str) -> Option<Vec<u8>> {
         let idx = uri.find("base64,")?;
         let b64 = &uri[idx + "base64,".len()..];
-        base64::engine::general_purpose::STANDARD.decode(b64.trim()).ok()
+        base64::engine::general_purpose::STANDARD
+            .decode(b64.trim())
+            .ok()
     }
 
     /// 把封面字节写入临时文件，通过 RandomAccessStreamReference::CreateFromFile 设为 SMTC 缩略图。

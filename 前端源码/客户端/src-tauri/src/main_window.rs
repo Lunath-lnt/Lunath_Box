@@ -20,10 +20,8 @@ pub fn read_saved_position<R: Runtime>(app: &AppHandle<R>) -> Option<(i32, i32)>
 /// 读取保存的主窗口客户区尺寸（物理像素）。
 fn read_saved_size<R: Runtime>(app: &AppHandle<R>) -> Option<(u32, u32)> {
     let dir = app.path().app_data_dir().ok()?;
-    let json: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(dir.join("settings.json")).ok()?,
-    )
-    .ok()?;
+    let json: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("settings.json")).ok()?).ok()?;
     let main = json.get("main-window")?;
     let w = main.get("width")?.as_u64()? as u32;
     let h = main.get("height")?.as_u64()? as u32;
@@ -68,8 +66,10 @@ pub fn is_on_any_monitor<R: Runtime>(app: &AppHandle<R>, pos: (i32, i32)) -> boo
         let s = m.size();
         let x = pos.0;
         let y = pos.1;
-        x + 10 >= r.x && x - 10 <= r.x + s.width as i32
-            && y + 10 >= r.y && y - 10 <= r.y + s.height as i32
+        x + 10 >= r.x
+            && x - 10 <= r.x + s.width as i32
+            && y + 10 >= r.y
+            && y - 10 <= r.y + s.height as i32
     })
 }
 
@@ -96,9 +96,8 @@ pub fn restore_position<R: Runtime>(app: &AppHandle<R>) {
         if let Ok(ws) = window.outer_size() {
             let x = p.x + (s.width as i32 - ws.width as i32) / 2;
             let y = p.y + (s.height as i32 - ws.height as i32) / 2;
-            let _ = window.set_position(tauri::Position::Physical(
-                tauri::PhysicalPosition { x, y },
-            ));
+            let _ =
+                window.set_position(tauri::Position::Physical(tauri::PhysicalPosition { x, y }));
         }
     }
 }
@@ -153,7 +152,9 @@ pub fn enforce_default_physical_size<R: Runtime>(app: &AppHandle<R>) {
     std::thread::spawn(move || {
         for delay in [3u64, 10u64] {
             std::thread::sleep(std::time::Duration::from_secs(delay));
-            let Some(w) = handle.get_webview_window("main") else { return };
+            let Some(w) = handle.get_webview_window("main") else {
+                return;
+            };
             if w.is_maximized().unwrap_or(false) || w.is_minimized().unwrap_or(false) {
                 return;
             }
@@ -236,5 +237,70 @@ pub fn wire_main_window<R: Runtime>(app: &AppHandle<R>) {
     });
     if !crate::DOWNLOADER_ONLY_MODE.load(std::sync::atomic::Ordering::SeqCst) {
         enforce_min_size(app);
+    }
+}
+
+/// 生产包主窗口只能使用内嵌前端，不能依赖 `tauri dev` 的回环地址。
+/// 若配置合并、窗口重建或缓存导航把页面带到本机预览端口，立即切回内嵌入口。
+fn is_loopback_dev_url(url: &url::Url) -> bool {
+    matches!(url.scheme(), "http" | "https")
+        && matches!(
+            url.host_str(),
+            Some("127.0.0.1" | "localhost" | "[::1]" | "::1")
+        )
+        && matches!(url.port(), Some(3000 | 1420 | 5173))
+}
+
+pub fn ensure_embedded_frontend<R: Runtime>(app: &AppHandle<R>) {
+    let Some(window) = app.get_webview_window(MAIN_LABEL_FOR_FRONTEND) else {
+        return;
+    };
+    let Ok(url) = window.url() else {
+        log::warn!("[startup] 无法读取主窗口 URL");
+        return;
+    };
+    log::info!("[startup] 主窗口当前 URL={url}");
+    if !cfg!(debug_assertions) && is_loopback_dev_url(&url) {
+        let embedded = url::Url::parse("http://tauri.localhost/")
+            .expect("static Tauri application URL must be valid");
+        log::error!("[startup] 生产包误入本机预览地址 {url}，切回内嵌页面 {embedded}");
+        if let Err(error) = window.navigate(embedded) {
+            log::error!("[startup] 切回内嵌页面失败: {error}");
+        }
+    }
+}
+
+const MAIN_LABEL_FOR_FRONTEND: &str = "main";
+
+#[cfg(test)]
+mod tests {
+    use super::is_loopback_dev_url;
+
+    #[test]
+    fn loopback_preview_urls_are_rejected() {
+        for value in [
+            "http://127.0.0.1:3000/",
+            "http://localhost:1420/index.html",
+            "https://[::1]:5173/demo",
+        ] {
+            assert!(
+                is_loopback_dev_url(&url::Url::parse(value).unwrap()),
+                "{value}"
+            );
+        }
+    }
+
+    #[test]
+    fn embedded_and_public_urls_are_kept() {
+        for value in [
+            "http://tauri.localhost/",
+            "https://www.lunath.top/demo/",
+            "http://127.0.0.1:5212/bridge",
+        ] {
+            assert!(
+                !is_loopback_dev_url(&url::Url::parse(value).unwrap()),
+                "{value}"
+            );
+        }
     }
 }

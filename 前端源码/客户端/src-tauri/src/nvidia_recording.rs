@@ -183,10 +183,8 @@ pub async fn scan_nvidia_recordings(app: tauri::AppHandle) -> Result<RecordingSc
     let default_list = default_candidate_folders();
 
     // 汇总候选目录（默认在前、自定义在后），按规范化路径去重
-    let custom_set: std::collections::HashSet<String> = custom_list
-        .iter()
-        .map(|p| normalize_path(p))
-        .collect();
+    let custom_set: std::collections::HashSet<String> =
+        custom_list.iter().map(|p| normalize_path(p)).collect();
     // 记录候选目录的原始顺序：默认目录按 候选定义顺序（视频 → NVIDIA App → NVIDIA），
     // 自定义目录按添加顺序排在最后
     let mut orig_index: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
@@ -195,20 +193,19 @@ pub async fn scan_nvidia_recordings(app: tauri::AppHandle) -> Result<RecordingSc
     }
     let mut seen = std::collections::HashSet::new();
     let mut candidates: Vec<String> = Vec::new();
-    for path in default_list.iter().cloned().chain(custom_list.iter().cloned()) {
+    for path in default_list
+        .iter()
+        .cloned()
+        .chain(custom_list.iter().cloned())
+    {
         let norm = normalize_path(&path);
         if seen.insert(norm) {
             candidates.push(path);
         }
     }
     // 深目录优先扫描：视频归属到最深匹配目录，避免父子目录同时入选造成重复
-    candidates.sort_by_key(|p| {
-        std::cmp::Reverse(
-            p.split(['\\', '/'])
-                .filter(|s| !s.is_empty())
-                .count(),
-        )
-    });
+    candidates
+        .sort_by_key(|p| std::cmp::Reverse(p.split(['\\', '/']).filter(|s| !s.is_empty()).count()));
 
     let mut folders_final: Vec<RecordingFolder> = Vec::new();
     let mut videos: Vec<RecordingVideo> = Vec::new();
@@ -310,7 +307,10 @@ pub fn add_nvidia_recording_folder(app: tauri::AppHandle) -> Result<Vec<String>,
 
 /// 从自定义目录列表中移除指定目录，返回最新列表。
 #[tauri::command]
-pub fn remove_nvidia_recording_folder(app: tauri::AppHandle, path: String) -> Result<Vec<String>, String> {
+pub fn remove_nvidia_recording_folder(
+    app: tauri::AppHandle,
+    path: String,
+) -> Result<Vec<String>, String> {
     let mut folders = read_custom_folders(&app);
     let target = normalize_path(&path);
     folders.retain(|p| normalize_path(p) != target);
@@ -363,7 +363,11 @@ pub async fn copy_nvidia_recording_videos(paths: Vec<String>) -> Result<NvidiaCo
                 continue;
             }
             // 目标重名时追加 " (n)"，不覆盖已有文件
-            let mut target = dest.join(src.file_name().map(|n| n.to_os_string()).unwrap_or_default());
+            let mut target = dest.join(
+                src.file_name()
+                    .map(|n| n.to_os_string())
+                    .unwrap_or_default(),
+            );
             if target.exists() {
                 let stem = src
                     .file_stem()
@@ -407,7 +411,9 @@ pub async fn copy_nvidia_recording_videos(paths: Vec<String>) -> Result<NvidiaCo
 /// 永久删除录制视频（前端已有二次确认）。
 /// 后端兜底：仅允许删除视频扩展名白名单内的文件，防止误删其它数据。
 #[tauri::command]
-pub async fn delete_nvidia_recording_video(paths: Vec<String>) -> Result<NvidiaDeleteResult, String> {
+pub async fn delete_nvidia_recording_video(
+    paths: Vec<String>,
+) -> Result<NvidiaDeleteResult, String> {
     let result = tokio::task::spawn_blocking(move || {
         let mut deleted = Vec::new();
         let mut errors = Vec::new();
@@ -616,7 +622,7 @@ fn generate_thumbnail(
     use windows::core::{Interface, PCWSTR};
     use windows::Win32::Foundation::{HWND, SIZE};
     use windows::Win32::Graphics::Gdi::{
-        DeleteObject, GetDIBits, GetDC, GetObjectW, ReleaseDC, BITMAP, BITMAPINFO,
+        DeleteObject, GetDC, GetDIBits, GetObjectW, ReleaseDC, BITMAP, BITMAPINFO,
         BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS,
     };
     use windows::Win32::UI::Shell::{
@@ -705,8 +711,14 @@ fn generate_thumbnail(
         rgba[i * 4 + 2] = px[0];
         rgba[i * 4 + 3] = 255;
     }
-    image::save_buffer(dst, &rgba, w as u32, h as u32, image::ExtendedColorType::Rgba8)
-        .map_err(|e| format!("保存缩略图失败: {e}"))?;
+    image::save_buffer(
+        dst,
+        &rgba,
+        w as u32,
+        h as u32,
+        image::ExtendedColorType::Rgba8,
+    )
+    .map_err(|e| format!("保存缩略图失败: {e}"))?;
     Ok(())
 }
 

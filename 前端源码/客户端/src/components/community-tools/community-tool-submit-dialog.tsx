@@ -11,7 +11,6 @@ import {
   HStack,
   Text,
   Input,
-  Select,
   Box,
   Progress,
   FormControl,
@@ -211,18 +210,16 @@ export function CommunityToolSubmitDialog({
                   {zipPath ? zipPath.split(/[\\/]/).pop() : t("tools.community.pickZip")}
                 </Button>
                 {exes.length > 0 && (
-                  <Select
-                    mt={2}
-                    value={launchTarget}
-                    onChange={(e) => setLaunchTarget(e.target.value)}
-                    placeholder={t("tools.community.chooseLaunch")}
-                  >
-                    {exes.map((exe) => (
-                      <option key={exe} value={exe}>
-                        {exe}
-                      </option>
-                    ))}
-                  </Select>
+                  <Box mt={2}>
+                    <CustomSelect
+                      width="full"
+                      value={launchTarget}
+                      onChange={setLaunchTarget}
+                      options={exes.map((exe) => ({ value: exe, label: exe }))}
+                      placeholder={t("tools.community.chooseLaunch")}
+                      aria-label={t("tools.community.chooseLaunch")}
+                    />
+                  </Box>
                 )}
               </FormControl>
             ) : (
@@ -253,6 +250,7 @@ export function CommunityToolSubmitDialog({
                 value={category}
                 onChange={setCategory}
                 options={STANDARD_CATEGORIES.map((c) => ({ value: c, label: c }))}
+                aria-label={t("tools.community.category")}
               />
             </FormControl>
 

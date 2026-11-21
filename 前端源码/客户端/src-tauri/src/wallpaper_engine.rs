@@ -15,7 +15,7 @@
 use serde::{Deserialize, Serialize};
 use std::io::Write;
 use std::sync::Mutex;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 /// 引擎窗口 label（capabilities/default.json 必须登记，否则窗内无法调用 IPC）
 pub const WINDOW_LABEL: &str = "wallpaper-engine";
@@ -158,12 +158,498 @@ fn notify_settings_changed(app: &AppHandle, settings: &WallpaperSettings) {
 pub fn wallpaper_pick_video() -> Result<String, String> {
     let picked = rfd::FileDialog::new()
         .set_title("选择动态壁纸视频")
-        .add_filter("视频", &["mp4", "webm", "mkv", "mov", "avi"])
+        .add_filter("常见视频格式", VIDEO_EXTENSIONS)
         .pick_file();
     match picked {
         Some(p) => Ok(p.to_string_lossy().into_owned()),
         None => Err("未选择文件".to_string()),
     }
+}
+
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::Arc;
+
+const VIDEO_EXTENSIONS: &[&str] = &[
+    "mp4", "webm", "mkv", "mov", "avi", "wmv", "flv", "m4v", "ts", "m2ts", "mts", "vob", "mpg",
+    "mpeg", "3gp", "3g2", "asf", "rm", "rmvb",
+];
+const PREPARATION_CANCELLED: &str = "WALLPAPER_PREPARATION_CANCELLED";
+
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PreparedWallpaperVideo {
+    pub video_path: String,
+    pub converted: bool,
+    pub cached: bool,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct WallpaperPreparationProgress {
+    stage: String,
+    percent: Option<f64>,
+}
+
+#[derive(Default)]
+struct PreparationState {
+    cancelled: bool,
+    child_id: Option<u32>,
+}
+
+static PREPARATION: Mutex<Option<Arc<Mutex<PreparationState>>>> = Mutex::new(None);
+
+pub fn is_supported_video_extension(extension: &str) -> bool {
+    VIDEO_EXTENSIONS.contains(
+        &extension
+            .trim_start_matches('.')
+            .to_ascii_lowercase()
+            .as_str(),
+    )
+}
+
+fn validate_source(path: &Path) -> Result<std::fs::Metadata, String> {
+    let extension = path
+        .extension()
+        .and_then(|value| value.to_str())
+        .unwrap_or_default();
+    if !is_supported_video_extension(extension) {
+        return Err(format!("不支持的视频格式：.{extension}"));
+    }
+    let metadata = std::fs::metadata(path).map_err(|error| format!("无法读取源视频：{error}"))?;
+    if !metadata.is_file() {
+        return Err("源路径不是视频文件".to_string());
+    }
+    Ok(metadata)
+}
+
+fn cache_path(cache_dir: &Path, source: &Path, metadata: &std::fs::Metadata) -> PathBuf {
+    use sha2::{Digest, Sha256};
+    let modified = metadata
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|duration| duration.as_nanos())
+        .unwrap_or_default();
+    let identity = format!(
+        "wallpaper-mp4-v1|{}|{}|{}",
+        source.to_string_lossy(),
+        metadata.len(),
+        modified
+    );
+    cache_dir.join(format!("{:x}.mp4", Sha256::digest(identity.as_bytes())))
+}
+
+#[derive(Deserialize)]
+struct ProbeOutput {
+    #[serde(default)]
+    streams: Vec<ProbeStream>,
+    #[serde(default)]
+    format: ProbeFormat,
+    #[serde(default)]
+    chapters: Vec<serde_json::Value>,
+}
+
+#[derive(Deserialize)]
+struct ProbeStream {
+    codec_type: Option<String>,
+    codec_name: Option<String>,
+    profile: Option<String>,
+    pix_fmt: Option<String>,
+}
+
+#[derive(Deserialize, Default)]
+struct ProbeFormat {
+    format_name: Option<String>,
+}
+
+fn bundled_tool(app: Option<&AppHandle>, name: &str) -> Option<PathBuf> {
+    let file = format!("{name}.exe");
+    let mut candidates = Vec::new();
+    if let Some(app) = app {
+        if let Ok(directory) = app.path().resource_dir() {
+            for base in [
+                directory.clone(),
+                directory.join("resources"),
+                directory.join("_up_").join("resources"),
+            ] {
+                candidates.push(base.join("binaries").join("ffmpeg").join(&file));
+            }
+        }
+    }
+    if let Ok(executable) = std::env::current_exe() {
+        if let Some(directory) = executable.parent() {
+            candidates.push(directory.join("binaries").join("ffmpeg").join(&file));
+            candidates.push(
+                directory
+                    .join("resources")
+                    .join("binaries")
+                    .join("ffmpeg")
+                    .join(&file),
+            );
+        }
+    }
+    candidates.into_iter().find(|path| path.is_file())
+}
+
+fn tool(app: Option<&AppHandle>, name: &str) -> PathBuf {
+    bundled_tool(app, name).unwrap_or_else(|| PathBuf::from(name))
+}
+
+fn command(program: &Path) -> Command {
+    let mut command = Command::new(program);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    command
+}
+
+fn probe(app: Option<&AppHandle>, source: &Path) -> Result<ProbeOutput, String> {
+    let output = command(&tool(app, "ffprobe"))
+        .args([
+            "-v",
+            "error",
+            "-show_streams",
+            "-show_format",
+            "-of",
+            "json",
+        ])
+        .arg(source)
+        .output()
+        .map_err(|error| format!("无法启动 FFprobe（成品需附带 FFmpeg）：{error}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "无法读取视频：{}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    serde_json::from_slice(&output.stdout).map_err(|error| format!("FFprobe 返回无效信息：{error}"))
+}
+
+fn probe_is_compatible(probe: &ProbeOutput) -> bool {
+    let container = probe.format.format_name.as_deref().unwrap_or_default();
+    let container_ok = container
+        .split(',')
+        .any(|name| matches!(name, "mp4" | "webm"));
+    let video_ok = probe
+        .streams
+        .iter()
+        .filter(|stream| stream.codec_type.as_deref() == Some("video"))
+        .all(|stream| {
+            let codec_ok = match container
+                .split(',')
+                .find(|name| matches!(*name, "mp4" | "webm"))
+            {
+                Some("webm") => matches!(stream.codec_name.as_deref(), Some("vp8") | Some("vp9")),
+                _ => stream.codec_name.as_deref() == Some("h264"),
+            };
+            let pixel_ok = stream
+                .pix_fmt
+                .as_deref()
+                .is_none_or(|format| format == "yuv420p");
+            let profile_ok = stream.profile.as_deref() != Some("High 10");
+            codec_ok && pixel_ok && profile_ok
+        });
+    let audio_ok = probe
+        .streams
+        .iter()
+        .filter(|stream| stream.codec_type.as_deref() == Some("audio"))
+        .all(|stream| {
+            if container.split(',').any(|name| name == "webm") {
+                matches!(stream.codec_name.as_deref(), Some("vorbis") | Some("opus"))
+            } else {
+                matches!(stream.codec_name.as_deref(), Some("aac") | Some("mp3"))
+            }
+        });
+    container_ok
+        && video_ok
+        && audio_ok
+        && probe.chapters.is_empty()
+        && probe
+            .streams
+            .iter()
+            .any(|stream| stream.codec_type.as_deref() == Some("video"))
+}
+
+fn output_is_compatible_mp4(app: Option<&AppHandle>, path: &Path) -> bool {
+    if !path.is_file() || path.metadata().map(|item| item.len() == 0).unwrap_or(true) {
+        return false;
+    }
+    probe(app, path)
+        .map(|probe| probe_is_compatible(&probe))
+        .unwrap_or(false)
+}
+
+fn active_preparation(cancel_previous: bool) -> Result<Arc<Mutex<PreparationState>>, String> {
+    let mut slot = PREPARATION
+        .lock()
+        .map_err(|_| "视频准备状态不可用".to_string())?;
+    if let Some(current) = slot.as_ref() {
+        if let Ok(mut state) = current.lock() {
+            if cancel_previous {
+                state.cancelled = true;
+                terminate_child(state.child_id);
+            } else {
+                return Err("已有视频转换正在进行".to_string());
+            }
+        }
+    }
+    let next = Arc::new(Mutex::new(PreparationState::default()));
+    *slot = Some(next.clone());
+    Ok(next)
+}
+
+#[cfg(windows)]
+fn terminate_child(child_id: Option<u32>) {
+    if let Some(id) = child_id {
+        // 只终止本次记录的 FFmpeg 进程树，不碰用户原文件。
+        let _ = command(Path::new("taskkill"))
+            .args(["/PID", &id.to_string(), "/F"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+}
+
+#[cfg(not(windows))]
+fn terminate_child(child_id: Option<u32>) {
+    if let Some(id) = child_id {
+        let _ = command(Path::new("kill"))
+            .arg(id.to_string())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+}
+
+fn preparation_cancelled(state: &Arc<Mutex<PreparationState>>) -> bool {
+    state.lock().map(|state| state.cancelled).unwrap_or(true)
+}
+
+fn set_child(state: &Arc<Mutex<PreparationState>>, child_id: Option<u32>) {
+    if let Ok(mut state) = state.lock() {
+        state.child_id = child_id;
+    }
+}
+
+fn emit_progress(app: Option<&AppHandle>, stage: &str, percent: Option<f64>) {
+    if let Some(app) = app {
+        let _ = app.emit(
+            "wallpaper-video-preparation-progress",
+            WallpaperPreparationProgress {
+                stage: stage.to_string(),
+                percent,
+            },
+        );
+    }
+}
+
+fn prepare_video_with_cache(
+    app: Option<&AppHandle>,
+    source_path: String,
+    force: bool,
+    cache_dir: PathBuf,
+    cancel_previous: bool,
+) -> Result<PreparedWallpaperVideo, String> {
+    let source = PathBuf::from(source_path);
+    let metadata = validate_source(&source)?;
+    let state = active_preparation(cancel_previous)?;
+    let result = prepare_video_inner(app, &source, &metadata, force, &cache_dir, &state);
+    set_child(&state, None);
+    if let Ok(mut slot) = PREPARATION.lock() {
+        if slot
+            .as_ref()
+            .is_some_and(|current| Arc::ptr_eq(current, &state))
+        {
+            *slot = None;
+        }
+    }
+    result
+}
+
+fn prepare_video_inner(
+    app: Option<&AppHandle>,
+    source: &Path,
+    metadata: &std::fs::Metadata,
+    force: bool,
+    cache_dir: &Path,
+    state: &Arc<Mutex<PreparationState>>,
+) -> Result<PreparedWallpaperVideo, String> {
+    if preparation_cancelled(state) {
+        return Err(PREPARATION_CANCELLED.to_string());
+    }
+    emit_progress(app, "正在检查视频编码", None);
+    let probe = probe(app, source)?;
+    if !force && probe_is_compatible(&probe) {
+        return Ok(PreparedWallpaperVideo {
+            video_path: source.to_string_lossy().into_owned(),
+            converted: false,
+            cached: false,
+        });
+    }
+
+    std::fs::create_dir_all(cache_dir).map_err(|error| format!("无法创建壁纸缓存目录：{error}"))?;
+    let output = cache_path(cache_dir, source, metadata);
+    if source == output {
+        return Err("拒绝把源视频作为转换输出".to_string());
+    }
+    if output_is_compatible_mp4(app, &output) {
+        return Ok(PreparedWallpaperVideo {
+            video_path: output.to_string_lossy().into_owned(),
+            converted: true,
+            cached: true,
+        });
+    }
+
+    let temporary = cache_dir.join(format!(
+        ".{}.{}.partial.mp4",
+        uuid::Uuid::new_v4(),
+        std::process::id()
+    ));
+    let ffmpeg = tool(app, "ffmpeg");
+    let mut child = command(&ffmpeg)
+        .args(["-hide_banner", "-nostdin", "-n", "-i"])
+        .arg(source)
+        .args([
+            "-map",
+            "0:v:0",
+            "-map",
+            "0:a:0?",
+            "-sn",
+            "-dn",
+            "-vf",
+            "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "20",
+            "-pix_fmt",
+            "yuv420p",
+            "-profile:v",
+            "high",
+            "-level",
+            "4.2",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-ac",
+            "2",
+            "-movflags",
+            "+faststart",
+            "-max_muxing_queue_size",
+            "1024",
+            "-progress",
+            "pipe:1",
+            "-nostats",
+        ])
+        .arg(&temporary)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| format!("无法启动 FFmpeg（成品需附带 FFmpeg）：{error}"))?;
+    set_child(state, Some(child.id()));
+
+    let stderr = child.stderr.take();
+    let stderr_reader = std::thread::spawn(move || {
+        let mut buffer = Vec::new();
+        if let Some(mut stderr) = stderr {
+            let _ = stderr.read_to_end(&mut buffer);
+        }
+        String::from_utf8_lossy(&buffer).into_owned()
+    });
+    if let Some(stdout) = child.stdout.take() {
+        use std::io::BufRead;
+        let reader = std::io::BufReader::new(stdout);
+        for line in reader.lines().map_while(Result::ok) {
+            if preparation_cancelled(state) {
+                let _ = child.kill();
+                break;
+            }
+            if let Some(progress) = line.strip_prefix("progress=") {
+                emit_progress(app, &format!("正在转换兼容 MP4（{progress}）"), None);
+            }
+        }
+    }
+    let status = child
+        .wait()
+        .map_err(|error| format!("等待 FFmpeg 结束失败：{error}"));
+    let stderr = stderr_reader.join().unwrap_or_default();
+    let cancelled = preparation_cancelled(state);
+    if cancelled {
+        let _ = child.kill();
+        terminate_child(Some(child.id()));
+    }
+
+    if cancelled || !status.map(|status| status.success()).unwrap_or(false) {
+        // 仅删除本次 UUID 命名的受控临时文件；不删除源文件或任何已有缓存。
+        let _ = std::fs::remove_file(&temporary);
+        return if cancelled {
+            Err(PREPARATION_CANCELLED.to_string())
+        } else {
+            let detail = stderr
+                .lines()
+                .rev()
+                .find(|line| !line.trim().is_empty())
+                .unwrap_or("未知错误");
+            Err(format!("视频转换失败，可重试：{detail}"))
+        };
+    }
+    if !output_is_compatible_mp4(app, &temporary) {
+        let _ = std::fs::remove_file(&temporary);
+        return Err("转换结果未通过兼容校验，源视频保持不变，可重试".to_string());
+    }
+    if output.exists() {
+        let _ = std::fs::remove_file(&output);
+    }
+    std::fs::rename(&temporary, &output).map_err(|error| {
+        let _ = std::fs::remove_file(&temporary);
+        format!("无法保存壁纸缓存：{error}")
+    })?;
+    Ok(PreparedWallpaperVideo {
+        video_path: output.to_string_lossy().into_owned(),
+        converted: true,
+        cached: false,
+    })
+}
+
+#[tauri::command]
+pub async fn wallpaper_prepare_video(
+    app: AppHandle,
+    path: String,
+    force: Option<bool>,
+) -> Result<PreparedWallpaperVideo, String> {
+    let cache_dir = app
+        .path()
+        .app_cache_dir()
+        .map_err(|error| error.to_string())?
+        .join("wallpaper-videos");
+    tauri::async_runtime::spawn_blocking(move || {
+        prepare_video_with_cache(Some(&app), path, force.unwrap_or(false), cache_dir, true)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub fn wallpaper_cancel_video_preparation() -> Result<(), String> {
+    let current = PREPARATION
+        .lock()
+        .map_err(|_| "视频准备状态不可用".to_string())?
+        .clone();
+    if let Some(current) = current {
+        let mut state = current
+            .lock()
+            .map_err(|_| "视频准备状态不可用".to_string())?;
+        state.cancelled = true;
+        terminate_child(state.child_id);
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -286,7 +772,16 @@ pub fn wallpaper_export_begin(default_name: String) -> Result<String, String> {
         return Err("已取消".to_string());
     };
     let path_str = path.to_string_lossy().into_owned();
-    // 先建空文件：后续 chunk 直接追加，避免用户中途取消留下半截文件在别的名字上
+    let source = load_settings().video_path;
+    if !source.is_empty()
+        && source
+            .replace('/', "\\")
+            .trim_end_matches('\\')
+            .eq_ignore_ascii_case(path_str.replace('/', "\\").trim_end_matches('\\'))
+    {
+        return Err("不能覆盖原视频，请另选导出位置".to_string());
+    }
+    // 先建空文件：后续 chunk 直接追加，失败由 abort 清理，不留下半截文件
     std::fs::File::create(&path).map_err(|e| e.to_string())?;
     if let Some(dir) = path.parent() {
         let mut s = load_settings();
@@ -330,13 +825,26 @@ pub fn wallpaper_export_finish() -> Result<String, String> {
     // 不能谎报「转码失败」，更不能删文件；只有确认 0 字节才判转码失败并清理空文件
     let size = match std::fs::metadata(&path) {
         Ok(m) => m.len(),
-        Err(e) => return Err(format!("无法读取导出文件信息：{}", e)),
+        Err(e) => {
+            let _ = std::fs::remove_file(&path);
+            return Err(format!("无法读取导出文件信息：{}", e));
+        }
     };
     if size == 0 {
         let _ = std::fs::remove_file(&path);
         return Err("导出的文件是空的，转码失败".to_string());
     }
     Ok(path)
+}
+
+/// 取消/失败时清理本次导出的半截文件。
+#[tauri::command]
+pub fn wallpaper_export_abort() -> Result<(), String> {
+    let path = EXPORT_PATH.lock().ok().and_then(|mut g| g.take());
+    if let Some(path) = path {
+        let _ = std::fs::remove_file(path);
+    }
+    Ok(())
 }
 
 // ───────────────────────────── Win32 ─────────────────────────────
@@ -378,7 +886,12 @@ unsafe fn attach_to_desktop(hwnd: isize) {
     }
     unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> i32 {
         let ctx = &mut *(lparam as *mut Ctx);
-        let defview = FindWindowExW(hwnd, std::ptr::null_mut(), wide("SHELLDLL_DefView").as_ptr(), std::ptr::null());
+        let defview = FindWindowExW(
+            hwnd,
+            std::ptr::null_mut(),
+            wide("SHELLDLL_DefView").as_ptr(),
+            std::ptr::null(),
+        );
         if !defview.is_null() {
             ctx.defview_owner = hwnd;
             return 0; // 找到即可停
@@ -389,7 +902,10 @@ unsafe fn attach_to_desktop(hwnd: isize) {
     let mut ctx = Ctx {
         defview_owner: std::ptr::null_mut(),
     };
-    windows_sys::Win32::UI::WindowsAndMessaging::EnumWindows(Some(enum_proc), &mut ctx as *mut Ctx as LPARAM);
+    windows_sys::Win32::UI::WindowsAndMessaging::EnumWindows(
+        Some(enum_proc),
+        &mut ctx as *mut Ctx as LPARAM,
+    );
 
     let workerw = FindWindowExW(
         std::ptr::null_mut(),
@@ -444,7 +960,9 @@ fn system_on_battery() -> bool {
 /// 锁屏 / 熄屏：锁屏时打不开输入桌面
 #[cfg(windows)]
 fn session_locked() -> bool {
-    use windows_sys::Win32::System::StationsAndDesktops::{CloseDesktop, OpenInputDesktop, DESKTOP_READOBJECTS};
+    use windows_sys::Win32::System::StationsAndDesktops::{
+        CloseDesktop, OpenInputDesktop, DESKTOP_READOBJECTS,
+    };
     unsafe {
         let desk = OpenInputDesktop(0, 0, DESKTOP_READOBJECTS);
         if desk.is_null() {
@@ -465,7 +983,9 @@ fn session_locked() -> bool {
 #[cfg(windows)]
 fn foreground_is_fullscreen() -> bool {
     use windows_sys::Win32::Foundation::RECT;
-    use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+    use windows_sys::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         GetForegroundWindow, GetWindowRect, GetWindowThreadProcessId,
     };
@@ -508,7 +1028,9 @@ fn foreground_is_fullscreen() -> bool {
 fn system_audio_playing() -> bool {
     // IAudioMeterInformation 在 Endpoints 子模块下（features 里已开 Win32_Media_Audio_Endpoints）
     use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
-    use windows::Win32::Media::Audio::{eMultimedia, eRender, IMMDeviceEnumerator, MMDeviceEnumerator};
+    use windows::Win32::Media::Audio::{
+        eMultimedia, eRender, IMMDeviceEnumerator, MMDeviceEnumerator,
+    };
     use windows::Win32::System::Com::{
         CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_MULTITHREADED,
     };
@@ -618,11 +1140,24 @@ mod tests {
         };
 
         let text = serde_json::to_string(&s).expect("序列化应成功");
-        for key in ["fpsCap", "fitMode", "policyBattery", "keepAfterMainExit", "lastExportDir", "hardwareAccel"] {
-            assert!(text.contains(key), "JSON 应包含 camelCase 字段 {key}: {text}");
+        for key in [
+            "fpsCap",
+            "fitMode",
+            "policyBattery",
+            "keepAfterMainExit",
+            "lastExportDir",
+            "hardwareAccel",
+        ] {
+            assert!(
+                text.contains(key),
+                "JSON 应包含 camelCase 字段 {key}: {text}"
+            );
         }
         for snake in ["fps_cap", "fit_mode", "policy_battery"] {
-            assert!(!text.contains(snake), "JSON 不应出现 snake_case 字段 {snake}: {text}");
+            assert!(
+                !text.contains(snake),
+                "JSON 不应出现 snake_case 字段 {snake}: {text}"
+            );
         }
 
         let back: WallpaperSettings = serde_json::from_str(&text).expect("反序列化应成功");
@@ -661,7 +1196,10 @@ mod tests {
     /// 引擎窗口 label / 路由 / 浏览器参数是与前端、capabilities/default.json 的三方契约
     #[test]
     fn window_label_url_and_browser_args_match_frontend_contract() {
-        assert_eq!(WINDOW_LABEL, "wallpaper-engine", "label 须与 capabilities 登记一致");
+        assert_eq!(
+            WINDOW_LABEL, "wallpaper-engine",
+            "label 须与 capabilities 登记一致"
+        );
         assert_eq!(WINDOW_URL, "/wallpaper-engine-window");
         // 浏览器参数是全窗口一致的硬契约（WebView2 环境共享，参数不一致会导致窗口创建失败），
         // 必须逐字符相等，只验 contains 会漏掉多余/缺失/顺序错误的参数
@@ -683,6 +1221,34 @@ mod tests {
         assert_eq!(wide(""), vec![0]);
         assert_eq!(wide("AB"), vec![65, 66, 0]);
         assert_eq!(wide("中"), vec![0x4E2D, 0]);
+    }
+
+    /// 常见扩展名都能进入选择器，目录里的点不会被误当扩展名。
+    #[test]
+    fn supported_video_extensions_cover_common_containers() {
+        for extension in VIDEO_EXTENSIONS {
+            assert!(is_supported_video_extension(extension));
+            assert!(is_supported_video_extension(
+                &extension.to_ascii_uppercase()
+            ));
+        }
+        assert!(!is_supported_video_extension("jpg"));
+        assert!(!is_supported_video_extension(""));
+    }
+
+    /// 缓存文件由源路径、大小和修改时间共同决定，源文件变化必须换缓存。
+    #[test]
+    fn cache_path_changes_when_source_identity_changes() {
+        let dir = std::path::Path::new("C:/cache");
+        let source = std::path::Path::new("C:/videos/wallpaper.mkv");
+        let meta = std::fs::metadata(source).unwrap_or_else(|_| {
+            std::fs::metadata(std::env::current_exe().expect("测试可执行文件应存在"))
+                .expect("测试可执行文件应可读")
+        });
+        let a = cache_path(dir, source, &meta);
+        let b = cache_path(dir, std::path::Path::new("C:/videos/other.mkv"), &meta);
+        assert_ne!(a, b);
+        assert_eq!(a.extension().and_then(|e| e.to_str()), Some("mp4"));
     }
 
     /// keep_alive_on_exit = 启用 && 保留开关 && 有视频，三个条件缺一不可
@@ -757,8 +1323,8 @@ mod tests {
         *EXPORT_PATH.lock().unwrap_or_else(|e| e.into_inner()) =
             Some(file.to_string_lossy().into_owned());
 
-        let err = wallpaper_export_chunk("!!!not-base64!!!".to_string())
-            .expect_err("非法 base64 应报错");
+        let err =
+            wallpaper_export_chunk("!!!not-base64!!!".to_string()).expect_err("非法 base64 应报错");
         assert!(!err.is_empty());
         assert_eq!(
             std::fs::read(&file).unwrap(),
@@ -777,8 +1343,7 @@ mod tests {
         }));
         *EXPORT_PATH.lock().unwrap_or_else(|e| e.into_inner()) = None;
 
-        let err = wallpaper_export_chunk("aGVsbG8=".to_string())
-            .expect_err("未开始导出时应报错");
+        let err = wallpaper_export_chunk("aGVsbG8=".to_string()).expect_err("未开始导出时应报错");
         assert!(err.contains("导出未开始"), "错误信息应说明原因: {err}");
     }
 
@@ -851,4 +1416,3 @@ mod tests {
         assert!(err.contains("导出未开始"), "错误信息应说明原因: {err}");
     }
 }
-

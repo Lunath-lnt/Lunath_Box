@@ -258,14 +258,8 @@ fn enable_profile_single_process_privilege() -> bool {
                 Attributes: SE_PRIVILEGE_ENABLED,
             }],
         };
-        let ok = AdjustTokenPrivileges(
-            token,
-            0,
-            &tp,
-            0,
-            std::ptr::null_mut(),
-            std::ptr::null_mut(),
-        );
+        let ok =
+            AdjustTokenPrivileges(token, 0, &tp, 0, std::ptr::null_mut(), std::ptr::null_mut());
         CloseHandle(token);
         ok != 0 && GetLastError() == 0
     }
@@ -931,9 +925,7 @@ fn save_memory_clean_config(app: &tauri::AppHandle, config: &MemoryCleanConfig) 
 }
 
 #[tauri::command]
-pub async fn get_memory_clean_config(
-    _app: tauri::AppHandle,
-) -> Result<MemoryCleanConfig, String> {
+pub async fn get_memory_clean_config(_app: tauri::AppHandle) -> Result<MemoryCleanConfig, String> {
     let cfg = MEMORY_CLEAN_CONFIG.lock().map_err(|e| e.to_string())?;
     Ok(cfg.clone().unwrap_or_else(|| MemoryCleanConfig {
         items: default_memory_clean_items(),
@@ -1025,7 +1017,9 @@ fn game_start_clean_loop(generation: u64) {
         }
 
         let enabled = {
-            let cfg = GAME_START_CLEAN_CONFIG.lock().unwrap_or_else(|e| e.into_inner());
+            let cfg = GAME_START_CLEAN_CONFIG
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
             cfg.as_ref().map(|c| c.enabled).unwrap_or(false)
         };
         if !enabled {
@@ -1038,7 +1032,9 @@ fn game_start_clean_loop(generation: u64) {
         if running && !was_running {
             // 按用户勾选的清理项执行（工作集整理已带白名单，游戏进程不会被砍）
             let items = {
-                let cfg = MEMORY_CLEAN_CONFIG.lock().unwrap_or_else(|e| e.into_inner());
+                let cfg = MEMORY_CLEAN_CONFIG
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner());
                 cfg.as_ref()
                     .map(|c| c.items.clone())
                     .unwrap_or_else(default_memory_clean_items)
@@ -1181,13 +1177,20 @@ mod tests {
         let items = default_memory_clean_items();
         assert_eq!(
             items,
-            vec!["standby".to_string(), "file_cache".to_string(), "low_pri_standby".to_string(), "working_set".to_string()]
+            vec![
+                "standby".to_string(),
+                "file_cache".to_string(),
+                "low_pri_standby".to_string(),
+                "working_set".to_string()
+            ]
         );
     }
 
     #[test]
     fn memory_clean_config_serde_roundtrip() {
-        let cfg = MemoryCleanConfig { items: vec!["standby".into(), "combined".into()] };
+        let cfg = MemoryCleanConfig {
+            items: vec!["standby".into(), "combined".into()],
+        };
         let json = serde_json::to_string(&cfg).unwrap();
         let back: MemoryCleanConfig = serde_json::from_str(&json).unwrap();
         assert_eq!(back.items, vec!["standby", "combined"]);
@@ -1216,15 +1219,20 @@ mod tests {
 
     #[tokio::test]
     async fn clean_memory_selected_rejects_empty_items() {
-        let err = clean_memory_selected(vec![]).await.err().expect("应被输入校验拒绝");
+        let err = clean_memory_selected(vec![])
+            .await
+            .err()
+            .expect("应被输入校验拒绝");
         assert_eq!(err, "未选择任何清理项");
     }
 
     #[tokio::test]
     async fn set_memory_limit_rejects_value_above_physical() {
         // 1e9 GB 远超任何物理内存，必须在调用 bcdedit 之前被拒绝
-        let err = set_memory_limit(1.0e9).await.err().expect("应被输入校验拒绝");
+        let err = set_memory_limit(1.0e9)
+            .await
+            .err()
+            .expect("应被输入校验拒绝");
         assert!(err.contains("不能大于或等于物理内存"), "实际: {err}");
     }
 }
-

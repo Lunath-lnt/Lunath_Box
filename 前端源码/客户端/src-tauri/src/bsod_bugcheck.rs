@@ -638,7 +638,11 @@ pub const BUGCHECKS: &[(u32, BugCheckMeta)] = &[
 /// 去掉「由转储反读」标志位，得到基础码。
 pub fn base_code(code: u32) -> u32 {
     let c = code;
-    if c & DUMP_VARIANT != 0 { c & !DUMP_VARIANT } else { c }
+    if c & DUMP_VARIANT != 0 {
+        c & !DUMP_VARIANT
+    } else {
+        c
+    }
 }
 
 /// 查表；命中返回 `&'static BugCheckMeta`，未命中返回 None。
@@ -651,7 +655,9 @@ pub fn lookup(code: u32) -> Option<&'static BugCheckMeta> {
 pub fn name_of(code: Option<u32>) -> String {
     match code {
         None => "未知".to_string(),
-        Some(c) => lookup(c).map(|m| m.name.to_string()).unwrap_or_else(|| "未收录的 BugCheck 码".to_string()),
+        Some(c) => lookup(c)
+            .map(|m| m.name.to_string())
+            .unwrap_or_else(|| "未收录的 BugCheck 码".to_string()),
     }
 }
 
@@ -671,8 +677,10 @@ pub const GENERIC_PARAMS: [&str; 4] = [
 /// 未收录码的通用 causes / fixes。
 pub fn generic_causes(code: u32) -> (Vec<String>, Vec<String>) {
     if let Some(info) = lookup(code) {
-        return (info.causes.iter().map(|s| s.to_string()).collect(),
-                info.fixes.iter().map(|s| s.to_string()).collect());
+        return (
+            info.causes.iter().map(|s| s.to_string()).collect(),
+            info.fixes.iter().map(|s| s.to_string()).collect(),
+        );
     }
     (
         vec![
@@ -707,6 +715,9 @@ mod tests {
     #[test]
     fn dump_variant_normalized() {
         // 0x1000007E 应查表为 0x7E SYSTEM_THREAD_EXCEPTION_NOT_HANDLED
-        assert_eq!(lookup(0x1000_007E).unwrap().name, "SYSTEM_THREAD_EXCEPTION_NOT_HANDLED");
+        assert_eq!(
+            lookup(0x1000_007E).unwrap().name,
+            "SYSTEM_THREAD_EXCEPTION_NOT_HANDLED"
+        );
     }
 }

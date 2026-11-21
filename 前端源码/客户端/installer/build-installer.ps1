@@ -3,12 +3,12 @@
     [switch]$SkipBuild
 )
 
-# 产出交付用自解压安装器: 发布版\Lunath_Box_<version>.exe
+# 产出交付用自解压安装器: 发行版\Lunath_Box_<version>.exe
 # 流水线: pack-payload.ps1 (生成 payload.zip) -> 本脚本 (编译并改名 + 校验 + SHA256)
 # 版本真值: 客户端 package.json (scripts\sync-version.mjs 同步其余 10 处)
 $ErrorActionPreference = "Stop"
 $InstallerProject = "$Root\installer"
-$ReleaseDir = Join-Path (Resolve-Path "$Root\..\..").Path '发布版'
+$ReleaseDir = Join-Path (Resolve-Path (Split-Path $Root)).Path '发行版'
 if (-not (Test-Path -LiteralPath $ReleaseDir)) { New-Item -ItemType Directory -Path $ReleaseDir -Force | Out-Null }
 
 $ClientVersion = (Get-Content "$Root\package.json" -Raw | ConvertFrom-Json).version
@@ -64,7 +64,7 @@ $outputName = "Lunath_Box_$ClientVersion.exe"
 $outputPath = Join-Path $ReleaseDir $outputName
 Copy-Item -LiteralPath $builtExe -Destination $outputPath -Force
 
-# §3.3 交付只保留安装程序: 历史上手工拷进 发布版 的免安装 exe 一律清掉(进回收站, 可还原)。
+# §3.3 交付只保留安装程序: 历史上手工拷进 发行版 的免安装 exe 一律清掉(进回收站, 可还原)。
 # pack-payload.ps1 仍然需要主程序 exe 当载荷, 所以只清交付目录, 不动构建中间产物。
 $staleMain = @(Get-ChildItem -LiteralPath $ReleaseDir -Filter '*_主程序.exe' -File -ErrorAction SilentlyContinue)
 foreach ($stale in $staleMain) {
@@ -77,7 +77,7 @@ $hash = (Get-FileHash -LiteralPath $outputPath -Algorithm SHA256).Hash
 $size = (Get-Item -LiteralPath $outputPath).Length
 $nl = [Environment]::NewLine
 $shaText = "文件: $outputName" + $nl + "SHA256: $hash" + $nl + "大小: $size bytes" + $nl + "生成时间: " + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
-Set-Content -LiteralPath (Join-Path $ReleaseDir "SHA256_$ClientVersion.txt") -Value $shaText -Encoding UTF8
+Set-Content -LiteralPath (Join-Path $ReleaseDir "SHA256值.txt") -Value $shaText -Encoding UTF8
 
 Write-Host ""
 Write-Host "=== SUCCESS ===" -ForegroundColor Green

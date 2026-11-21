@@ -143,11 +143,10 @@ pub async fn update_rules(window: Option<Window>) -> Result<RuleDatabaseInfo, St
                 // ---- 原子写入数据目录(校验通过才落盘) ----
                 let target = rule_data_path();
                 if let Some(dir) = target.parent() {
-                    std::fs::create_dir_all(dir)
-                        .map_err(|e| format!("创建数据目录失败: {}", e))?;
+                    std::fs::create_dir_all(dir).map_err(|e| format!("创建数据目录失败: {}", e))?;
                 }
-                let mut file = std::fs::File::create(&target)
-                    .map_err(|e| format!("写入规则库失败: {}", e))?;
+                let mut file =
+                    std::fs::File::create(&target).map_err(|e| format!("写入规则库失败: {}", e))?;
                 file.write_all(&bytes)
                     .map_err(|e| format!("写入规则库失败: {}", e))?;
 
@@ -187,7 +186,8 @@ async fn download(
 
     let total = resp.content_length();
     let mut received: u64 = 0;
-    let mut bytes: Vec<u8> = Vec::with_capacity(total.map(|t| t as usize).unwrap_or(0).min(2 * 1024 * 1024));
+    let mut bytes: Vec<u8> =
+        Vec::with_capacity(total.map(|t| t as usize).unwrap_or(0).min(2 * 1024 * 1024));
 
     let mut stream = resp.bytes_stream();
     let mut last_report: u64 = 0;
@@ -201,7 +201,12 @@ async fn download(
             last_report = received;
             let kb = received / 1024;
             let msg = match total {
-                Some(t) if t > 0 => format!("下载中 {} KB / {} KB ({}%)", kb, t / 1024, received * 100 / t),
+                Some(t) if t > 0 => format!(
+                    "下载中 {} KB / {} KB ({}%)",
+                    kb,
+                    t / 1024,
+                    received * 100 / t
+                ),
                 Some(t) => format!("下载中 {} KB / {} KB", kb, t / 1024),
                 None => format!("下载中 {} KB", kb),
             };

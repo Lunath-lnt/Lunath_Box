@@ -52,7 +52,13 @@ fn get_file_size(path: &std::path::Path) -> u64 {
     }
 }
 
-fn scan_clean_item(id: &str, name: &str, path: PathBuf, requires_admin: bool, description: &str) -> CleanItem {
+fn scan_clean_item(
+    id: &str,
+    name: &str,
+    path: PathBuf,
+    requires_admin: bool,
+    description: &str,
+) -> CleanItem {
     let exists = path.exists();
     let size_bytes = if exists {
         if path.is_dir() {
@@ -115,7 +121,11 @@ fn scan_thumbs_db_in_dir(dir: &PathBuf) -> u64 {
             let p = entry.path();
             if p.is_dir() {
                 total += scan_thumbs_db_in_dir(&p);
-            } else if p.file_name().map(|n| n.to_string_lossy().to_lowercase() == "thumbs.db").unwrap_or(false) {
+            } else if p
+                .file_name()
+                .map(|n| n.to_string_lossy().to_lowercase() == "thumbs.db")
+                .unwrap_or(false)
+            {
                 total += get_file_size(&p);
             }
         }
@@ -137,7 +147,7 @@ pub async fn scan_storage_items() -> Result<ScanResult, String> {
             "用户临时文件",
             temp,
             false,
-            "程序运行时产生的中间文件，可安全删除"
+            "程序运行时产生的中间文件，可安全删除",
         ));
     }
 
@@ -146,7 +156,7 @@ pub async fn scan_storage_items() -> Result<ScanResult, String> {
         "系统临时文件",
         get_windows_temp(),
         true,
-        "系统级临时文件，需要管理员权限"
+        "系统级临时文件，需要管理员权限",
     ));
 
     items.push(CleanItem {
@@ -167,23 +177,31 @@ pub async fn scan_storage_items() -> Result<ScanResult, String> {
             "缩略图缓存",
             local.join("Microsoft").join("Windows").join("Explorer"),
             false,
-            "图片、视频预览图缓存，删除后自动重建"
+            "图片、视频预览图缓存，删除后自动重建",
         ));
 
         items.push(scan_clean_item(
             "wer_archive",
             "错误报告存档",
-            local.join("Microsoft").join("Windows").join("WER").join("ReportArchive"),
+            local
+                .join("Microsoft")
+                .join("Windows")
+                .join("WER")
+                .join("ReportArchive"),
             false,
-            "程序崩溃错误报告存档"
+            "程序崩溃错误报告存档",
         ));
 
         items.push(scan_clean_item(
             "wer_queue",
             "错误报告队列",
-            local.join("Microsoft").join("Windows").join("WER").join("ReportQueue"),
+            local
+                .join("Microsoft")
+                .join("Windows")
+                .join("WER")
+                .join("ReportQueue"),
             false,
-            "待上报的错误报告"
+            "待上报的错误报告",
         ));
 
         items.push(scan_clean_item(
@@ -191,9 +209,8 @@ pub async fn scan_storage_items() -> Result<ScanResult, String> {
             "崩溃转储",
             local.join("CrashDumps"),
             false,
-            "应用程序崩溃转储文件"
+            "应用程序崩溃转储文件",
         ));
-
     }
 
     items.push(scan_clean_item(
@@ -201,7 +218,7 @@ pub async fn scan_storage_items() -> Result<ScanResult, String> {
         "预读文件",
         windows_dir.join("Prefetch"),
         true,
-        "程序启动预读数据，删除后首次启动略慢"
+        "程序启动预读数据，删除后首次启动略慢",
     ));
 
     items.push(scan_clean_item(
@@ -209,7 +226,7 @@ pub async fn scan_storage_items() -> Result<ScanResult, String> {
         "完整内存转储",
         windows_dir.join("MEMORY.DMP"),
         true,
-        "蓝屏完整内存转储文件"
+        "蓝屏完整内存转储文件",
     ));
 
     items.push(scan_clean_item(
@@ -217,7 +234,7 @@ pub async fn scan_storage_items() -> Result<ScanResult, String> {
         "蓝屏精简转储",
         windows_dir.join("Minidump"),
         true,
-        "蓝屏精简转储文件，排查问题后可删除"
+        "蓝屏精简转储文件，排查问题后可删除",
     ));
 
     items.push(scan_clean_item(
@@ -225,7 +242,7 @@ pub async fn scan_storage_items() -> Result<ScanResult, String> {
         "系统日志",
         windows_dir.join("Logs"),
         true,
-        "Windows各组件运行日志"
+        "Windows各组件运行日志",
     ));
 
     if let Some(_local) = &local_app_data {
@@ -241,7 +258,10 @@ pub async fn scan_storage_items() -> Result<ScanResult, String> {
     }
 
     let total_size = items.iter().map(|i| i.size_bytes).sum();
-    let total_items = items.iter().filter(|i| i.exists && i.size_bytes > 0).count() as u64;
+    let total_items = items
+        .iter()
+        .filter(|i| i.exists && i.size_bytes > 0)
+        .count() as u64;
 
     Ok(ScanResult {
         items,
@@ -263,7 +283,10 @@ fn clean_dir_contents(path: &PathBuf) -> (u64, Vec<String>) {
     // 避免上万文件时每个文件都等待一次串行系统调用。
     let mut files: Vec<PathBuf> = Vec::new();
     let mut dirs: Vec<PathBuf> = Vec::new();
-    for entry in walkdir::WalkDir::new(path).into_iter().filter_map(|e| e.ok()) {
+    for entry in walkdir::WalkDir::new(path)
+        .into_iter()
+        .filter_map(|e| e.ok())
+    {
         let p = entry.path().to_path_buf();
         if p == *path {
             continue;
@@ -396,7 +419,11 @@ fn clean_thumbs_db_in_dir(dir: &PathBuf) -> (u64, Vec<String>) {
                 let (sub_freed, sub_skipped) = clean_thumbs_db_in_dir(&p);
                 freed += sub_freed;
                 skipped.extend(sub_skipped);
-            } else if p.file_name().map(|n| n.to_string_lossy().to_lowercase() == "thumbs.db").unwrap_or(false) {
+            } else if p
+                .file_name()
+                .map(|n| n.to_string_lossy().to_lowercase() == "thumbs.db")
+                .unwrap_or(false)
+            {
                 let size = get_file_size(&p);
                 match fs::remove_file(&p) {
                     Ok(_) => freed += size,
@@ -519,12 +546,11 @@ pub async fn rebuild_icon_cache() -> Result<RebuildIconCacheResult, String> {
     //    用户的桌面丢在那里不启动。
     let mut explorer_restarted = false;
     if explorer_was_running {
-        if !explorer_running()
-            && Command::new("explorer.exe").spawn().is_err() {
-                let _ = Command::new("cmd.exe")
-                    .args(["/c", "start", "", "explorer.exe"])
-                    .spawn();
-            }
+        if !explorer_running() && Command::new("explorer.exe").spawn().is_err() {
+            let _ = Command::new("cmd.exe")
+                .args(["/c", "start", "", "explorer.exe"])
+                .spawn();
+        }
         explorer_restarted = true;
         tokio::time::sleep(std::time::Duration::from_millis(600)).await;
     }
@@ -562,9 +588,7 @@ pub async fn clean_storage_items(item_ids: Vec<String>) -> Result<CleanResult, S
                     (0, Vec::new())
                 }
             }
-            "temp_system" => {
-                clean_dir_contents(&get_windows_temp())
-            }
+            "temp_system" => clean_dir_contents(&get_windows_temp()),
             "recycle_bin" => {
                 // Shell 标准流程清空全部磁盘回收站;释放量按清理前的可见条目统计,
                 // 与扫描口径一致。desktop.ini 等不可清理项本来就不计入。
@@ -583,7 +607,10 @@ pub async fn clean_storage_items(item_ids: Vec<String>) -> Result<CleanResult, S
                     if let Ok(entries) = fs::read_dir(&cache_dir) {
                         for entry in entries.flatten() {
                             let p = entry.path();
-                            if p.file_name().map(|n| n.to_string_lossy().starts_with("thumbcache")).unwrap_or(false) {
+                            if p.file_name()
+                                .map(|n| n.to_string_lossy().starts_with("thumbcache"))
+                                .unwrap_or(false)
+                            {
                                 let size = get_file_size(&p);
                                 match fs::remove_file(&p) {
                                     Ok(_) => freed += size,
@@ -605,7 +632,10 @@ pub async fn clean_storage_items(item_ids: Vec<String>) -> Result<CleanResult, S
                 if let Ok(entries) = fs::read_dir(&prefetch_dir) {
                     for entry in entries.flatten() {
                         let p = entry.path();
-                        if p.extension().map(|e| e.to_string_lossy() == "pf").unwrap_or(false) {
+                        if p.extension()
+                            .map(|e| e.to_string_lossy() == "pf")
+                            .unwrap_or(false)
+                        {
                             let size = get_file_size(&p);
                             match fs::remove_file(&p) {
                                 Ok(_) => freed += size,
@@ -618,14 +648,26 @@ pub async fn clean_storage_items(item_ids: Vec<String>) -> Result<CleanResult, S
             }
             "wer_archive" => {
                 if let Some(local) = &local_app_data {
-                    clean_dir_contents(&local.join("Microsoft").join("Windows").join("WER").join("ReportArchive"))
+                    clean_dir_contents(
+                        &local
+                            .join("Microsoft")
+                            .join("Windows")
+                            .join("WER")
+                            .join("ReportArchive"),
+                    )
                 } else {
                     (0, Vec::new())
                 }
             }
             "wer_queue" => {
                 if let Some(local) = &local_app_data {
-                    clean_dir_contents(&local.join("Microsoft").join("Windows").join("WER").join("ReportQueue"))
+                    clean_dir_contents(
+                        &local
+                            .join("Microsoft")
+                            .join("Windows")
+                            .join("WER")
+                            .join("ReportQueue"),
+                    )
                 } else {
                     (0, Vec::new())
                 }
@@ -637,18 +679,10 @@ pub async fn clean_storage_items(item_ids: Vec<String>) -> Result<CleanResult, S
                     (0, Vec::new())
                 }
             }
-            "memory_dmp" => {
-                clean_single_file(&windows_dir.join("MEMORY.DMP"))
-            }
-            "minidump" => {
-                clean_dir_contents(&windows_dir.join("Minidump"))
-            }
-            "windows_logs" => {
-                clean_dir_contents(&windows_dir.join("Logs"))
-            }
-            "thumbs_db" => {
-                clean_thumbs_db_files("C:")
-            }
+            "memory_dmp" => clean_single_file(&windows_dir.join("MEMORY.DMP")),
+            "minidump" => clean_dir_contents(&windows_dir.join("Minidump")),
+            "windows_logs" => clean_dir_contents(&windows_dir.join("Logs")),
+            "thumbs_db" => clean_thumbs_db_files("C:"),
             _ => (0, Vec::new()),
         };
 

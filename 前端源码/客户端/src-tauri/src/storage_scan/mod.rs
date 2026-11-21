@@ -18,7 +18,7 @@ mod winapp2;
 
 pub use big_files::LargeFileEntry;
 pub use categories::JunkCategory;
-pub use delete_engine::{DeleteEngine, empty_all_recycle_bins};
+pub use delete_engine::{empty_all_recycle_bins, DeleteEngine};
 pub use file_info::{CategoryScanResult, DeleteResult, DeleteTarget, FileInfo, JunkScanResult};
 pub use recycle_bin::current_user_visible_size;
 pub use scan_engine::ScanEngine;
@@ -152,11 +152,9 @@ pub async fn update_winapp2_rules(
 pub async fn delete_junk_files(targets: Vec<DeleteTarget>) -> Result<DeleteResult, String> {
     info!("开始删除 {} 个目标", targets.len());
 
-    let result = tokio::task::spawn_blocking(move || {
-        DeleteEngine::new().delete_paths(&targets)
-    })
-    .await
-    .map_err(|e| format!("删除任务异常: {}", e))?;
+    let result = tokio::task::spawn_blocking(move || DeleteEngine::new().delete_paths(&targets))
+        .await
+        .map_err(|e| format!("删除任务异常: {}", e))?;
 
     info!(
         "删除完成: 成功 {}, 失败 {}, 释放 {} 字节",
@@ -234,10 +232,7 @@ pub async fn delete_large_file(paths: Vec<String>) -> Result<DeleteResult, Strin
     // 大文件删除未携带已知大小(size 置 None),删除引擎会自行查询
     let targets: Vec<DeleteTarget> = paths
         .into_iter()
-        .map(|path| DeleteTarget {
-            path,
-            size: None,
-        })
+        .map(|path| DeleteTarget { path, size: None })
         .collect();
 
     let result = tokio::task::spawn_blocking(move || {

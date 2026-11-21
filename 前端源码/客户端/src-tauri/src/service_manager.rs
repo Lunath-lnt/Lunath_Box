@@ -2,12 +2,12 @@ use serde::{Deserialize, Serialize};
 
 use windows_sys::Win32::Foundation::{GetLastError, ERROR_INSUFFICIENT_BUFFER, ERROR_MORE_DATA};
 use windows_sys::Win32::System::Services::{
-    ChangeServiceConfigW, CloseServiceHandle, EnumServicesStatusExW, ENUM_SERVICE_STATUS_PROCESSW,
-    OpenSCManagerW, OpenServiceW, QueryServiceConfig2W, QueryServiceConfigW, QUERY_SERVICE_CONFIGW,
-    SC_ENUM_PROCESS_INFO, SC_HANDLE, SC_MANAGER_CONNECT, SC_MANAGER_ENUMERATE_SERVICE,
-    SERVICE_AUTO_START, SERVICE_CHANGE_CONFIG, SERVICE_CONFIG_DESCRIPTION, SERVICE_DESCRIPTIONW,
-    SERVICE_DISABLED, SERVICE_NO_CHANGE, SERVICE_QUERY_CONFIG, SERVICE_RUNNING,
-    SERVICE_WIN32, ENUM_SERVICE_STATE,
+    ChangeServiceConfigW, CloseServiceHandle, EnumServicesStatusExW, OpenSCManagerW, OpenServiceW,
+    QueryServiceConfig2W, QueryServiceConfigW, ENUM_SERVICE_STATE, ENUM_SERVICE_STATUS_PROCESSW,
+    QUERY_SERVICE_CONFIGW, SC_ENUM_PROCESS_INFO, SC_HANDLE, SC_MANAGER_CONNECT,
+    SC_MANAGER_ENUMERATE_SERVICE, SERVICE_AUTO_START, SERVICE_CHANGE_CONFIG,
+    SERVICE_CONFIG_DESCRIPTION, SERVICE_DESCRIPTIONW, SERVICE_DISABLED, SERVICE_NO_CHANGE,
+    SERVICE_QUERY_CONFIG, SERVICE_RUNNING, SERVICE_WIN32,
 };
 
 // ENUM_SERVICE_STATE_ALL = 0x3（运行中 + 已停止）
@@ -61,15 +61,16 @@ fn to_wide(s: &str) -> Vec<u16> {
 unsafe fn open_scm(desired_access: u32) -> Result<SC_HANDLE, String> {
     let handle = OpenSCManagerW(std::ptr::null(), std::ptr::null(), desired_access);
     if handle.is_null() {
-        return Err(format!("OpenSCManagerW failed (last_error={})", GetLastError()));
+        return Err(format!(
+            "OpenSCManagerW failed (last_error={})",
+            GetLastError()
+        ));
     }
     Ok(handle)
 }
 
 /// 查询单个服务的（启动类型, 二进制路径）
-unsafe fn query_service_config(
-    service: SC_HANDLE,
-) -> (Option<u32>, Option<String>) {
+unsafe fn query_service_config(service: SC_HANDLE) -> (Option<u32>, Option<String>) {
     let mut buffer: Vec<u8> = vec![0u8; 8192];
     loop {
         let mut needed: u32 = 0;
@@ -121,10 +122,8 @@ unsafe fn query_service_description(service: SC_HANDLE) -> Option<String> {
 pub async fn scan_services() -> Result<Vec<ServiceItem>, String> {
     let scm = unsafe { open_scm(SC_MANAGER_ENUMERATE_SERVICE | SC_MANAGER_CONNECT) }?;
 
-    let close_scm = |scm: SC_HANDLE| {
-        unsafe {
-            let _ = CloseServiceHandle(scm);
-        }
+    let close_scm = |scm: SC_HANDLE| unsafe {
+        let _ = CloseServiceHandle(scm);
     };
 
     // 枚举服务（运行中 + 已停止），类型过滤为 Win32 用户态服务
@@ -197,7 +196,9 @@ pub async fn scan_services() -> Result<Vec<ServiceItem>, String> {
         let start_type = match start_type {
             Some(st) => st,
             None => {
-                unsafe { let _ = CloseServiceHandle(service); }
+                unsafe {
+                    let _ = CloseServiceHandle(service);
+                }
                 continue;
             }
         };
@@ -214,7 +215,9 @@ pub async fn scan_services() -> Result<Vec<ServiceItem>, String> {
             });
         }
 
-        unsafe { let _ = CloseServiceHandle(service); }
+        unsafe {
+            let _ = CloseServiceHandle(service);
+        }
     }
 
     close_scm(scm);
@@ -232,11 +235,19 @@ pub async fn set_service_start_type(name: String, enable: bool) -> Result<bool, 
     let name_wide = to_wide(&name);
     let service = unsafe { OpenServiceW(scm, name_wide.as_ptr(), SERVICE_CHANGE_CONFIG) };
     if service.is_null() {
-        unsafe { let _ = CloseServiceHandle(scm); }
-        return Err(format!("OpenServiceW failed (last_error={})", unsafe { GetLastError() }));
+        unsafe {
+            let _ = CloseServiceHandle(scm);
+        }
+        return Err(format!("OpenServiceW failed (last_error={})", unsafe {
+            GetLastError()
+        }));
     }
 
-    let target: u32 = if enable { SERVICE_AUTO_START } else { SERVICE_DISABLED };
+    let target: u32 = if enable {
+        SERVICE_AUTO_START
+    } else {
+        SERVICE_DISABLED
+    };
     let ok = unsafe {
         ChangeServiceConfigW(
             service,

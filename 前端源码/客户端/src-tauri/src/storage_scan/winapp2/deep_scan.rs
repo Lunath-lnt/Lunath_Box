@@ -58,9 +58,7 @@ impl DeepScanEngine {
                         break;
                     }
                     let entry = &shared_entries[idx];
-                    if let Some(category_result) =
-                        scan_entry(entry, &detector, &expander)
-                    {
+                    if let Some(category_result) = scan_entry(entry, &detector, &expander) {
                         results.lock().unwrap().push(category_result);
                     }
                 }
@@ -114,7 +112,9 @@ fn scan_entry(
         .map(|e| ExclusionRule {
             dir_prefix: format!(
                 "{}\\",
-                expander.expand_variables(&e.path).trim_end_matches(['\\', '/'])
+                expander
+                    .expand_variables(&e.path)
+                    .trim_end_matches(['\\', '/'])
             ),
             pattern: e.pattern.clone(),
         })
@@ -231,7 +231,10 @@ fn walk_files(
                 .file_name()
                 .map(|n| n.to_string_lossy().to_string())
                 .unwrap_or_default();
-            if !patterns.iter().any(|p| p == "*" || matches_wildcard(p, &name)) {
+            if !patterns
+                .iter()
+                .any(|p| p == "*" || matches_wildcard(p, &name))
+            {
                 continue;
             }
             if protected_by_scan(&path) || is_excluded(&path, exclusions) {
@@ -394,7 +397,10 @@ mod tests {
     fn detects_edge_entries() {
         assert!(is_edge_entry(&entry_named("Microsoft Edge Caches", &[])));
         assert!(is_edge_entry(&entry_named("Edge WebView2 Cache", &[])));
-        assert!(is_edge_entry(&entry_named("Edge", &["%LocalAppData%\\Microsoft\\Edge\\User Data\\Default"])));
+        assert!(is_edge_entry(&entry_named(
+            "Edge",
+            &["%LocalAppData%\\Microsoft\\Edge\\User Data\\Default"]
+        )));
         // 子串误伤防护
         assert!(!is_edge_entry(&entry_named("Chromium Knowledge Base", &[])));
         assert!(!is_edge_entry(&entry_named("Edgeup Reminder", &[])));
@@ -413,13 +419,19 @@ mod tests {
             pattern: Some("readme.pdf".to_string()),
         };
         assert!(rule.matches(r"c:\docs\readme.pdf"));
-        assert!(!rule.matches(r"c:\docs\sub\readme.pdf"), "字面模式仅匹配直接子文件");
+        assert!(
+            !rule.matches(r"c:\docs\sub\readme.pdf"),
+            "字面模式仅匹配直接子文件"
+        );
 
         let dir_rule = ExclusionRule {
             dir_prefix: r"c:\cache\".to_string(),
             pattern: Some("*.db".to_string()),
         };
-        assert!(dir_rule.matches(r"c:\cache\sub\a.db"), "通配模式覆盖整个子树");
+        assert!(
+            dir_rule.matches(r"c:\cache\sub\a.db"),
+            "通配模式覆盖整个子树"
+        );
         assert!(!dir_rule.matches(r"c:\cache\sub\a.log"));
     }
 }

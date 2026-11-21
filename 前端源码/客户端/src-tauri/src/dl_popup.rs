@@ -59,12 +59,7 @@ fn should_show_popup(app: &tauri::AppHandle, source: &str) -> bool {
 }
 
 /// 为新任务打开下载弹窗（幂等：同一任务只开一个，重复调用聚焦到已有窗口）
-pub fn show_task_popup(
-    app: &tauri::AppHandle,
-    task_id: &str,
-    file_name: &str,
-    source: &str,
-) {
+pub fn show_task_popup(app: &tauri::AppHandle, task_id: &str, file_name: &str, source: &str) {
     let mode = progress_mode(app);
     if mode == "off" {
         return;
@@ -183,10 +178,7 @@ pub fn ensure_float_window(app: &tauri::AppHandle) {
 
 /// 悬浮窗放回主屏右下角（工作区内、任务栏上方留白）
 #[cfg(windows)]
-fn place_bottom_right(
-    _app: &tauri::AppHandle,
-    win: &tauri::WebviewWindow,
-) {
+fn place_bottom_right(_app: &tauri::AppHandle, win: &tauri::WebviewWindow) {
     use tauri::PhysicalPosition;
     if let Ok(Some(monitor)) = win.current_monitor() {
         let msize = monitor.size();
@@ -202,11 +194,7 @@ fn place_bottom_right(
 }
 
 #[cfg(not(windows))]
-fn place_bottom_right(
-    _app: &tauri::AppHandle,
-    _win: &tauri::WebviewWindow,
-) {
-}
+fn place_bottom_right(_app: &tauri::AppHandle, _win: &tauri::WebviewWindow) {}
 
 /// 关闭悬浮窗
 pub fn hide_float_window(app: &tauri::AppHandle) {
@@ -230,7 +218,11 @@ pub fn restore_float_if_enabled(app: &tauri::AppHandle) {
 
 /// 手动打开某个任务的弹窗（下载器页「弹窗预览」按钮/任务卡双击等场景）
 #[tauri::command]
-pub fn accel_popup_open(app: tauri::AppHandle, id: String, file_name: String) -> Result<(), String> {
+pub fn accel_popup_open(
+    app: tauri::AppHandle,
+    id: String,
+    file_name: String,
+) -> Result<(), String> {
     let mode = progress_mode(&app);
     if mode == "off" {
         return Err("下载进度展示已设为「不展示」，请先在下载器设置里开启".into());

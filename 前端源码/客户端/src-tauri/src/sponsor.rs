@@ -60,7 +60,11 @@ async fn fetch_sponsors() -> Result<SponsorRoot, String> {
     let data: SponsorRaw = serde_json::from_str(&text).map_err(|e| e.to_string())?;
 
     // 全体累计总额
-    let grand_total: f64 = data.list.iter().map(|item| parse_amount(&item.amount)).sum();
+    let grand_total: f64 = data
+        .list
+        .iter()
+        .map(|item| parse_amount(&item.amount))
+        .sum();
 
     let list = data
         .list

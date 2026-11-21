@@ -123,9 +123,15 @@ async fn audio_proxy(Query(query): Query<ProxyQuery>, headers: HeaderMap) -> Res
     let status = StatusCode::from_u16(resp.status().as_u16()).unwrap_or(StatusCode::OK);
     let mut out_headers = HeaderMap::new();
 
-    out_headers.insert("Content-Type", HeaderValue::from_static(content_type_for(audio_url)));
+    out_headers.insert(
+        "Content-Type",
+        HeaderValue::from_static(content_type_for(audio_url)),
+    );
     out_headers.insert("Access-Control-Allow-Origin", HeaderValue::from_static("*"));
-    out_headers.insert("Cross-Origin-Resource-Policy", HeaderValue::from_static("cross-origin"));
+    out_headers.insert(
+        "Cross-Origin-Resource-Policy",
+        HeaderValue::from_static("cross-origin"),
+    );
     out_headers.insert("Accept-Ranges", HeaderValue::from_static("bytes"));
 
     if let Some(cl) = resp.headers().get("content-length") {
@@ -181,8 +187,14 @@ async fn cover_proxy(Query(query): Query<CoverQuery>) -> Response {
         .unwrap_or_else(|| HeaderValue::from_static("image/jpeg"));
     out_headers.insert("Content-Type", ct);
     out_headers.insert("Access-Control-Allow-Origin", HeaderValue::from_static("*"));
-    out_headers.insert("Cross-Origin-Resource-Policy", HeaderValue::from_static("cross-origin"));
-    out_headers.insert("Cache-Control", HeaderValue::from_static("public, max-age=86400"));
+    out_headers.insert(
+        "Cross-Origin-Resource-Policy",
+        HeaderValue::from_static("cross-origin"),
+    );
+    out_headers.insert(
+        "Cache-Control",
+        HeaderValue::from_static("public, max-age=86400"),
+    );
 
     if let Some(cl) = resp.headers().get("content-length") {
         out_headers.insert("Content-Length", convert_header_value(cl));

@@ -22,6 +22,8 @@ import {
   getWallpaperSettings,
   saveWallpaperSettings,
   pickWallpaperVideo,
+  prepareWallpaperVideo,
+  cancelWallpaperVideoPreparation,
   openWallpaperEngine,
   closeWallpaperEngine,
   isWallpaperEngineRunning,
@@ -184,12 +186,27 @@ describe("invoke 包装：命令名、参数、返回值透传", () => {
     expect(h.state.invoke).toHaveBeenCalledWith("wallpaper_save_settings", { settings: s });
   });
 
-  it("pickWallpaperVideo / isWallpaperEngineRunning 透传结果", async () => {
-    h.state.invoke.mockResolvedValueOnce("C:\\v\\w.mp4").mockResolvedValueOnce(true);
-    await expect(pickWallpaperVideo()).resolves.toBe("C:\\v\\w.mp4");
-    await expect(isWallpaperEngineRunning()).resolves.toBe(true);
+  it("选择视频后先准备兼容副本，仍向现有页面返回字符串路径", async () => {
+    const prepared = { videoPath: "C:\\cache\\w.mp4", converted: true, cached: false };
+    h.state.invoke.mockResolvedValueOnce("C:\\v\\w.rmvb").mockResolvedValueOnce(prepared);
+    await expect(pickWallpaperVideo()).resolves.toBe("C:\\cache\\w.mp4");
     expect(h.state.invoke).toHaveBeenNthCalledWith(1, "wallpaper_pick_video");
-    expect(h.state.invoke).toHaveBeenNthCalledWith(2, "wallpaper_engine_running");
+    expect(h.state.invoke).toHaveBeenNthCalledWith(2, "wallpaper_prepare_video", { path: "C:\\v\\w.rmvb" });
+  });
+
+  it("准备接口支持按需强制转换，取消使用独立命令", async () => {
+    const prepared = { videoPath: "C:\\cache\\w.mp4", converted: true, cached: true };
+    h.state.invoke.mockResolvedValueOnce(prepared).mockResolvedValueOnce(undefined);
+    await expect(prepareWallpaperVideo("C:\\v\\w.mkv", true)).resolves.toBe(prepared);
+    await cancelWallpaperVideoPreparation();
+    expect(h.state.invoke).toHaveBeenNthCalledWith(1, "wallpaper_prepare_video", { path: "C:\\v\\w.mkv", force: true });
+    expect(h.state.invoke).toHaveBeenNthCalledWith(2, "wallpaper_cancel_video_preparation");
+  });
+
+  it("isWallpaperEngineRunning 透传结果", async () => {
+    h.state.invoke.mockResolvedValueOnce(true);
+    await expect(isWallpaperEngineRunning()).resolves.toBe(true);
+    expect(h.state.invoke).toHaveBeenCalledWith("wallpaper_engine_running");
   });
 
   it("引擎开关与就绪命令走对应命令", async () => {

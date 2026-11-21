@@ -1,10 +1,10 @@
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
-use std::path::{Path, PathBuf};
 use std::fs;
 use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use tauri::{Emitter, Window};
 
 mod commands;
@@ -51,7 +51,14 @@ mod delta_icc_tests {
     /// 且能派生出预览/数值面板所需的参数。
     #[test]
     fn delta_presets_parse_to_meaningful_ramps() {
-        let ids = ["delta-super", "delta-a", "delta-b", "delta-c", "delta-d", "delta-e"];
+        let ids = [
+            "delta-super",
+            "delta-a",
+            "delta-b",
+            "delta-c",
+            "delta-d",
+            "delta-e",
+        ];
         for id in ids {
             let filename = preset_id_to_builtin_icc(id)
                 .unwrap_or_else(|| panic!("{}: preset_id_to_builtin_icc 未映射", id));
@@ -62,17 +69,28 @@ mod delta_icc_tests {
 
             let ramp = parsed.to_ramp_array();
             // 非恒等：至少一个通道在中间调偏离线性超过 2%
-            let max_dev = (0..3).map(|c| {
-                (32..224).map(|i| {
-                    (ramp[c][i] as f64 / (i as u32 * 256) as f64 - 1.0).abs()
-                }).fold(0.0f64, f64::max)
-            }).fold(0.0f64, f64::max);
-            assert!(max_dev > 0.02, "{}: ramp 看起来是恒等的 (max_dev={})", id, max_dev);
+            let max_dev = (0..3)
+                .map(|c| {
+                    (32..224)
+                        .map(|i| (ramp[c][i] as f64 / (i as u32 * 256) as f64 - 1.0).abs())
+                        .fold(0.0f64, f64::max)
+                })
+                .fold(0.0f64, f64::max);
+            assert!(
+                max_dev > 0.02,
+                "{}: ramp 看起来是恒等的 (max_dev={})",
+                id,
+                max_dev
+            );
 
             // 预览/数值派生不 panic 且亮度数值落在 50–150 显示区间
             let (t, b, c, s, _g, _sc, _rb, _gb, _bb) = derive_params_from_icc_ramp(&ramp);
             assert!((50..=150).contains(&b), "{}: 派生亮度 {} 越界", id, b);
-            assert!((50..=150).contains(&c) && (50..=150).contains(&s), "{}: 派生对比/饱和越界", id);
+            assert!(
+                (50..=150).contains(&c) && (50..=150).contains(&s),
+                "{}: 派生对比/饱和越界",
+                id
+            );
             assert!((1000..=10000).contains(&t), "{}: 派生色温 {} 越界", id, t);
             let _ = compute_icc_preview(&ramp);
         }
@@ -127,9 +145,7 @@ mod coordination_tests {
     impl TestContext {
         fn new(count: usize) -> Self {
             let order: Arc<StdMutex<Vec<Op>>> = Arc::new(StdMutex::new(Vec::new()));
-            let screen: Arc<StdMutex<GammaRamp>> = Arc::new(StdMutex::new(
-                [[0u16; 256]; 3],
-            ));
+            let screen: Arc<StdMutex<GammaRamp>> = Arc::new(StdMutex::new([[0u16; 256]; 3]));
             let fail: Arc<StdMutex<Option<Op>>> = Arc::new(StdMutex::new(None));
             let pause_on: Arc<StdMutex<Option<Op>>> = Arc::new(StdMutex::new(None));
             let pause_hit: Arc<StdMutex<Option<Op>>> = Arc::new(StdMutex::new(None));
@@ -148,12 +164,10 @@ mod coordination_tests {
                     .map(|_| Mutex::new(DisplayState::default()))
                     .collect(),
             ));
-            let op_locks: Mutex<Vec<Arc<Mutex<()>>>> = Mutex::new(
-                (0..count).map(|_| Arc::new(Mutex::new(()))).collect(),
-            );
-            let ramps: Mutex<Vec<Mutex<Option<GammaRamp>>>> = Mutex::new(
-                (0..count).map(|_| Mutex::new(None)).collect(),
-            );
+            let op_locks: Mutex<Vec<Arc<Mutex<()>>>> =
+                Mutex::new((0..count).map(|_| Arc::new(Mutex::new(()))).collect());
+            let ramps: Mutex<Vec<Mutex<Option<GammaRamp>>>> =
+                Mutex::new((0..count).map(|_| Mutex::new(None)).collect());
             let shutting_down = AtomicBool::new(false);
             let _ops = DisplayOps {
                 states: &states,
@@ -170,7 +184,8 @@ mod coordination_tests {
             let backend_leaked: &'static FakeBackend = Box::leak(Box::new(backend));
             let states_leaked: &'static Mutex<Option<Vec<Mutex<DisplayState>>>> =
                 Box::leak(Box::new(states));
-            let op_locks_leaked: &'static Mutex<Vec<Arc<Mutex<()>>>> = Box::leak(Box::new(op_locks));
+            let op_locks_leaked: &'static Mutex<Vec<Arc<Mutex<()>>>> =
+                Box::leak(Box::new(op_locks));
             let ramps_leaked: &'static Mutex<Vec<Mutex<Option<GammaRamp>>>> =
                 Box::leak(Box::new(ramps));
             let shutting_down_leaked: &'static AtomicBool = Box::leak(Box::new(shutting_down));
@@ -304,7 +319,12 @@ mod coordination_tests {
         let err = ctx.ops.apply(0, 1, "apply_filter");
         assert!(err.is_err(), "捕获失败必须中止应用");
         let order = ctx.log_order();
-        assert_eq!(order, vec![Op::Capture], "捕获失败后不得有任何应用写屏: {:?}", order);
+        assert_eq!(
+            order,
+            vec![Op::Capture],
+            "捕获失败后不得有任何应用写屏: {:?}",
+            order
+        );
         assert_eq!(ctx.screen_value(), [[0u16; 256]; 3], "屏幕不得被修改");
     }
 
@@ -322,7 +342,12 @@ mod coordination_tests {
         let order = ctx.log_order();
         assert!(order.contains(&Op::Capture), "必须首先捕获: {:?}", order);
         let first = order.first().copied();
-        assert_eq!(first, Some(Op::Capture), "捕获必须是第一次后端调用: {:?}", order);
+        assert_eq!(
+            first,
+            Some(Op::Capture),
+            "捕获必须是第一次后端调用: {:?}",
+            order
+        );
         let _ = err;
     }
 
@@ -337,14 +362,27 @@ mod coordination_tests {
         let r1 = ctx.ops.restore(0);
         assert!(r1.is_err(), "写回失败必须返回 Err");
         assert!(ctx.ops.peek_ramp(0).is_some(), "失败后原始 ramp 必须保留");
-        assert!(ctx.ops.with_state(0, |s| s.restore_pending).unwrap(), "失败后待恢复标记必须保留");
+        assert!(
+            ctx.ops.with_state(0, |s| s.restore_pending).unwrap(),
+            "失败后待恢复标记必须保留"
+        );
         // 第二次恢复成功：必须写回相同数据
         *ctx.fail.lock().unwrap() = None;
         let r2 = ctx.ops.restore(0);
-        assert!(matches!(r2, Ok(RestoreOutcome::Restored)), "第二次应精确恢复");
-        assert_eq!(ctx.screen_value(), [[1u16; 256]; 3], "写回数据必须是捕获的原始 ramp");
+        assert!(
+            matches!(r2, Ok(RestoreOutcome::Restored)),
+            "第二次应精确恢复"
+        );
+        assert_eq!(
+            ctx.screen_value(),
+            [[1u16; 256]; 3],
+            "写回数据必须是捕获的原始 ramp"
+        );
         assert!(ctx.ops.peek_ramp(0).is_none(), "恢复成功后 ramp 应删除");
-        assert!(!ctx.ops.with_state(0, |s| s.restore_pending).unwrap(), "恢复成功后待恢复标记应清除");
+        assert!(
+            !ctx.ops.with_state(0, |s| s.restore_pending).unwrap(),
+            "恢复成功后待恢复标记应清除"
+        );
     }
 
     // ─── 场景 4：已关闭但待恢复 → 再次关闭仍执行恢复 ───
@@ -358,14 +396,27 @@ mod coordination_tests {
         *ctx.fail.lock().unwrap() = Some(Op::Write);
         let r1 = ctx.ops.restore(0);
         assert!(r1.is_err(), "写回失败必须返回 Err");
-        assert!(ctx.ops.with_state(0, |s| s.restore_pending).unwrap(), "恢复失败后仍待恢复");
+        assert!(
+            ctx.ops.with_state(0, |s| s.restore_pending).unwrap(),
+            "恢复失败后仍待恢复"
+        );
         assert!(ctx.ops.peek_ramp(0).is_some(), "失败后原始 ramp 必须保留");
         // 再次关闭（重试）：写回成功，精确恢复。
         *ctx.fail.lock().unwrap() = None;
         let r = ctx.ops.restore(0);
-        assert!(matches!(r, Ok(RestoreOutcome::Restored)), "再次关闭必须实际重试恢复");
-        assert_eq!(ctx.screen_value(), [[1u16; 256]; 3], "写回数据必须是捕获的原始 ramp");
-        assert!(!ctx.ops.with_state(0, |s| s.restore_pending).unwrap(), "恢复成功后待恢复标记应清除");
+        assert!(
+            matches!(r, Ok(RestoreOutcome::Restored)),
+            "再次关闭必须实际重试恢复"
+        );
+        assert_eq!(
+            ctx.screen_value(),
+            [[1u16; 256]; 3],
+            "写回数据必须是捕获的原始 ramp"
+        );
+        assert!(
+            !ctx.ops.with_state(0, |s| s.restore_pending).unwrap(),
+            "恢复成功后待恢复标记应清除"
+        );
     }
 
     // ─── 场景 5：从未修改过屏幕 → 关闭/退出不无故线性清除 ───
@@ -373,11 +424,22 @@ mod coordination_tests {
     fn never_modified_no_unnecessary_clear() {
         let ctx = TestContext::new(1);
         let r = ctx.ops.restore(0);
-        assert!(matches!(r, Ok(RestoreOutcome::NothingToDo)), "未受影响不应执行任何写屏");
-        assert!(ctx.log_order().is_empty(), "不应有后端调用: {:?}", ctx.log_order());
+        assert!(
+            matches!(r, Ok(RestoreOutcome::NothingToDo)),
+            "未受影响不应执行任何写屏"
+        );
+        assert!(
+            ctx.log_order().is_empty(),
+            "不应有后端调用: {:?}",
+            ctx.log_order()
+        );
         // 退出清理同样不写屏
         ctx.ops.cleanup();
-        assert!(ctx.log_order().is_empty(), "cleanup 不应写屏: {:?}", ctx.log_order());
+        assert!(
+            ctx.log_order().is_empty(),
+            "cleanup 不应写屏: {:?}",
+            ctx.log_order()
+        );
     }
 
     // ─── 场景 6：应用进行中退出 → 应用结束后恢复，退出等待恢复完成 ───
@@ -387,20 +449,21 @@ mod coordination_tests {
         // 预捕获，避免 apply 在 capture 处暂停（我们用 ApplyIcc 暂停）。
         ctx.ops.capture(0).unwrap();
         // 用生成器产生一个操作版本（与生产一致：先提交意图再应用）。
-        let gen = ctx.ops.submit(0, |s| {
-            s.icc_active = true;
-            s.active_icc_id = Some("builtin_xxx".to_string());
-            s.icc_ramp = Some([[5u16; 256]; 3]);
-            bump_operation_generation(s)
-        }).unwrap();
+        let gen = ctx
+            .ops
+            .submit(0, |s| {
+                s.icc_active = true;
+                s.active_icc_id = Some("builtin_xxx".to_string());
+                s.icc_ramp = Some([[5u16; 256]; 3]);
+                bump_operation_generation(s)
+            })
+            .unwrap();
         // 在 ApplyIcc 上设置暂停点，制造“写屏进行中”的时序。
         ctx.arm_pause(Op::ApplyIcc);
         // 应用线程通过**生产使用的版本化、持操作锁包装入口**执行
         //（run_if_current 内部持有该显示器操作锁——cleanup 会等待它）。
         let ops = ctx.ops;
-        let apply_handle = thread::spawn(move || {
-            apply_filter_if_current_with(&ops, 0, gen)
-        });
+        let apply_handle = thread::spawn(move || apply_filter_if_current_with(&ops, 0, gen));
         // 等待应用进入暂停点（写屏前，已持操作锁、已置 pending=true）。
         ctx.wait_paused();
         // 此时退出：cleanup 先置退出标志并使任务失效，然后等待操作锁
@@ -411,7 +474,10 @@ mod coordination_tests {
         // 再放行应用——避免测试退化为"应用先完成、cleanup 后运行"。
         let deadline = std::time::Instant::now() + Duration::from_secs(5);
         while !ctx.ops.is_shutting_down() {
-            assert!(std::time::Instant::now() < deadline, "cleanup 未在超时内置位退出标志");
+            assert!(
+                std::time::Instant::now() < deadline,
+                "cleanup 未在超时内置位退出标志"
+            );
             thread::sleep(Duration::from_millis(5));
         }
         // 放行应用（通过 release 通道恢复，而非等待超时）。
@@ -419,19 +485,30 @@ mod coordination_tests {
         let summary = cleanup_handle.join().unwrap();
         let apply_result = apply_handle.join().unwrap();
         // 检查结果而不只是 join：cleanup 汇总恢复为 1，应用结果为 Executed（写屏完成）。
-        assert_eq!(summary.restored, 1, "退出后必须完成一次精确恢复: {:?}", summary);
+        assert_eq!(
+            summary.restored, 1,
+            "退出后必须完成一次精确恢复: {:?}",
+            summary
+        );
         match apply_result {
             Ok(RunResult::Executed(_)) => {}
             other => panic!("应用应完成 Executed（被阻塞后放行），实际 {:?}", other),
         }
         // 最终屏幕必须回到原始 ramp（[[1;256];3]）。
-        assert_eq!(ctx.screen_value(), [[1u16; 256]; 3], "退出后不得残留应用滤镜");
+        assert_eq!(
+            ctx.screen_value(),
+            [[1u16; 256]; 3],
+            "退出后不得残留应用滤镜"
+        );
         // 调用顺序：应用写屏后跟一次恢复写回。
         let order = ctx.log_order();
         let apply_pos = order.iter().position(|o| *o == Op::ApplyIcc).unwrap();
         let write_pos = order.iter().position(|o| *o == Op::Write).unwrap();
         assert!(apply_pos < write_pos, "必须先应用后恢复: {:?}", order);
-        assert!(!ctx.ops.with_state(0, |s| s.restore_pending).unwrap(), "恢复完成后标记应清除");
+        assert!(
+            !ctx.ops.with_state(0, |s| s.restore_pending).unwrap(),
+            "恢复完成后标记应清除"
+        );
     }
 
     // ─── 场景 7：退出后提交新应用 → 被拒绝，不发生物理写屏 ───
@@ -444,7 +521,10 @@ mod coordination_tests {
             bump_operation_generation(s)
         });
         assert!(res.is_none(), "退出后提交必须被拒绝");
-        assert!(!ctx.ops.with_state(0, |s| s.filter_active).unwrap(), "状态不得被修改");
+        assert!(
+            !ctx.ops.with_state(0, |s| s.filter_active).unwrap(),
+            "状态不得被修改"
+        );
         assert!(ctx.log_order().is_empty(), "不得发生任何后端调用");
     }
 
@@ -455,27 +535,43 @@ mod coordination_tests {
         // 捕获原始 ramp
         ctx.ops.capture(0).unwrap();
         // 第一次关闭意图：版本 g1
-        let g1 = ctx.ops.with_state(0, |s| {
-            s.filter_active = false;
-            bump_operation_generation(s)
-        }).unwrap();
+        let g1 = ctx
+            .ops
+            .with_state(0, |s| {
+                s.filter_active = false;
+                bump_operation_generation(s)
+            })
+            .unwrap();
         // 用户随后重新开启：版本 g2（更新的意图）
-        let g2 = ctx.ops.with_state(0, |s| {
-            s.filter_active = true;
-            bump_operation_generation(s)
-        }).unwrap();
+        let g2 = ctx
+            .ops
+            .with_state(0, |s| {
+                s.filter_active = true;
+                bump_operation_generation(s)
+            })
+            .unwrap();
         assert_ne!(g1, g2);
         // 旧的关闭任务 g1 被执行：必须跳过
-        let r = ctx.ops.run_if_current(0, g1, "restore_filter", false, || ctx.ops.restore(0));
+        let r = ctx
+            .ops
+            .run_if_current(0, g1, "restore_filter", false, || ctx.ops.restore(0));
         match r {
             Ok(RunResult::SkippedStale) => {}
             Ok(RunResult::Executed(_)) => panic!("过期关闭任务不得执行恢复"),
             Err(e) => panic!("不应报错: {}", e),
         }
         // 状态仍保持开启
-        assert!(ctx.ops.with_state(0, |s| s.filter_active).unwrap(), "后续开启的滤镜不得被关闭");
+        assert!(
+            ctx.ops.with_state(0, |s| s.filter_active).unwrap(),
+            "后续开启的滤镜不得被关闭"
+        );
         // 未报告恢复完成：没有 Write 写回
-        assert_eq!(ctx.log_order(), vec![Op::Capture], "不得发生恢复写屏: {:?}", ctx.log_order());
+        assert_eq!(
+            ctx.log_order(),
+            vec![Op::Capture],
+            "不得发生恢复写屏: {:?}",
+            ctx.log_order()
+        );
     }
 
     // ─── 场景 9：入口检查后发生退出 → 随后的锁内提交被拒绝 ───
@@ -510,20 +606,29 @@ mod coordination_tests {
         ctx.wait_paused();
         // 关闭两次：都被接受（版本递增 + 各自派发版本化恢复）。由于第一次恢复
         // 持有操作锁，后续恢复任务会在锁上等待；锁内版本检查会让过期者跳过。
-        let g1 = ctx.ops.with_state(0, |s| {
-            s.filter_active = false;
-            bump_operation_generation(s)
-        }).unwrap();
-        let g2 = ctx.ops.with_state(0, |s| {
-            s.filter_active = false;
-            bump_operation_generation(s)
-        }).unwrap();
+        let g1 = ctx
+            .ops
+            .with_state(0, |s| {
+                s.filter_active = false;
+                bump_operation_generation(s)
+            })
+            .unwrap();
+        let g2 = ctx
+            .ops
+            .with_state(0, |s| {
+                s.filter_active = false;
+                bump_operation_generation(s)
+            })
+            .unwrap();
         let _ = (g1, g2);
         // 放行写回：第一次恢复完成（精确恢复，ramp 删除、pending 清除）。
         ctx.release_pause();
         let _ = restore_thread.join().unwrap();
         // 最终：pending 已清除，屏幕回到原始 ramp（没有丢失最终恢复任务）。
-        assert!(!ctx.ops.with_state(0, |s| s.restore_pending).unwrap(), "最终恢复任务不得丢失");
+        assert!(
+            !ctx.ops.with_state(0, |s| s.restore_pending).unwrap(),
+            "最终恢复任务不得丢失"
+        );
         assert_eq!(ctx.screen_value(), [[1u16; 256]; 3], "最终屏幕必须恢复");
     }
 
@@ -537,22 +642,30 @@ mod coordination_tests {
         let mut ctx = TestContext::new(1);
         // 初始：无 ramp、无 pending（默认即为 None/false）。
         assert!(ctx.ops.peek_ramp(0).is_none(), "初始不应有原始 ramp");
-        assert!(!ctx.ops.with_state(0, |s| s.restore_pending).unwrap(), "初始不应有待恢复标记");
+        assert!(
+            !ctx.ops.with_state(0, |s| s.restore_pending).unwrap(),
+            "初始不应有待恢复标记"
+        );
 
         // A：提交开启并进入应用执行器（先捕获再应用 ICC）。
         // 应用路径使用生产执行器 run_if_current + apply，捕获即 run 内的 capture 步骤。
-        let gen_apply = ctx.ops.submit(0, |s| {
-            s.filter_active = true;
-            s.icc_active = true;
-            s.active_icc_id = Some("builtin_xxx".to_string());
-            s.icc_ramp = Some([[9u16; 256]; 3]); // 用户 ICC ramp（apply 会用它写临时 ICC）
-            bump_operation_generation(s)
-        }).unwrap();
+        let gen_apply = ctx
+            .ops
+            .submit(0, |s| {
+                s.filter_active = true;
+                s.icc_active = true;
+                s.active_icc_id = Some("builtin_xxx".to_string());
+                s.icc_ramp = Some([[9u16; 256]; 3]); // 用户 ICC ramp（apply 会用它写临时 ICC）
+                bump_operation_generation(s)
+            })
+            .unwrap();
         // 在捕获（read）处暂停：应用已取得操作锁，后端 read 尚未返回。
         ctx.arm_pause(Op::Capture);
         let ops = ctx.ops;
         let apply_handle = thread::spawn(move || {
-            ops.run_if_current(0, gen_apply, "apply_filter", false, || ops.apply(0, gen_apply, "apply_filter"))
+            ops.run_if_current(0, gen_apply, "apply_filter", false, || {
+                ops.apply(0, gen_apply, "apply_filter")
+            })
         });
         ctx.wait_paused(); // 应用已暂停在捕获
 
@@ -569,7 +682,11 @@ mod coordination_tests {
         });
         assert!(g2.is_some(), "第二次关闭必须被接受");
         // B/C 提交必须发生在 A 暂停期间（此时应用尚未完成捕获）。
-        assert_eq!(*ctx.pause_hit.lock().unwrap(), Some(Op::Capture), "提交应在捕获暂停期间发生");
+        assert_eq!(
+            *ctx.pause_hit.lock().unwrap(),
+            Some(Op::Capture),
+            "提交应在捕获暂停期间发生"
+        );
 
         // 放行捕获：应用继续。此时应用任务已过期（版本已被两次关闭推进）——
         // capture_if_current 在捕获完成后复查版本，把“未执行写屏”传播为 SkippedStale，
@@ -588,18 +705,33 @@ mod coordination_tests {
         }
         // 执行关闭恢复：用生产执行器逐次派发版本化恢复。
         // g1（过期）可跳过，但必须安排；g2（最新）承担最终恢复。
-        let r1 = ctx.ops.run_if_current(0, g1.unwrap(), "restore_filter", false, || ctx.ops.restore(0));
-        let r2 = ctx.ops.run_if_current(0, g2.unwrap(), "restore_filter", false, || ctx.ops.restore(0));
+        let r1 = ctx
+            .ops
+            .run_if_current(0, g1.unwrap(), "restore_filter", false, || {
+                ctx.ops.restore(0)
+            });
+        let r2 = ctx
+            .ops
+            .run_if_current(0, g2.unwrap(), "restore_filter", false, || {
+                ctx.ops.restore(0)
+            });
         match r1 {
             Ok(RunResult::SkippedStale) => {}
-            other => panic!("第一次关闭恢复应过期跳过（其版本已被第二次关闭推进），实际 {:?}", other.map(|_| ())),
+            other => panic!(
+                "第一次关闭恢复应过期跳过（其版本已被第二次关闭推进），实际 {:?}",
+                other.map(|_| ())
+            ),
         }
         match r2 {
             Ok(RunResult::Executed(_)) => {}
             other => panic!("第二次关闭必须承担最终恢复，实际 {:?}", other.map(|_| ())),
         }
         // 核心：应用任务不得产生 ICC 写屏（捕获后版本复查生效）。
-        assert!(!ctx.log_order().contains(&Op::ApplyIcc), "捕获后版本已过期，不得发生应用写屏: {:?}", ctx.log_order());
+        assert!(
+            !ctx.log_order().contains(&Op::ApplyIcc),
+            "捕获后版本已过期，不得发生应用写屏: {:?}",
+            ctx.log_order()
+        );
 
         // 最终断言：
         // - 最后一次物理写屏是恢复（Write），之后没有迟到应用（ApplyIcc 不得在 Write 之后）。
@@ -607,11 +739,22 @@ mod coordination_tests {
         let last_write = order.iter().rposition(|o| *o == Op::Write);
         assert!(last_write.is_some(), "必须发生恢复写屏: {:?}", order);
         let after_last_write = &order[last_write.unwrap() + 1..];
-        assert!(!after_last_write.contains(&Op::ApplyIcc), "恢复之后不得有迟到应用: {:?}", order);
+        assert!(
+            !after_last_write.contains(&Op::ApplyIcc),
+            "恢复之后不得有迟到应用: {:?}",
+            order
+        );
         // - 最终模拟屏幕等于原始 ramp（[[1;256];3]，捕获值）。
-        assert_eq!(ctx.screen_value(), [[1u16; 256]; 3], "最终屏幕必须恢复为原始 ramp");
+        assert_eq!(
+            ctx.screen_value(),
+            [[1u16; 256]; 3],
+            "最终屏幕必须恢复为原始 ramp"
+        );
         // - pending 清除；原始 ramp 按成功恢复规则释放。
-        assert!(!ctx.ops.with_state(0, |s| s.restore_pending).unwrap(), "恢复完成后待恢复标记应清除");
+        assert!(
+            !ctx.ops.with_state(0, |s| s.restore_pending).unwrap(),
+            "恢复完成后待恢复标记应清除"
+        );
         assert!(ctx.ops.peek_ramp(0).is_none(), "恢复成功后原始 ramp 应释放");
     }
 
@@ -622,15 +765,32 @@ mod coordination_tests {
         // 空状态集合：with_state/submit/op_lock/restore 都必须拒绝。
         //（TestContext 构造 1 台；用 count=0 构造空集合验证空集合路径）
         // 这里用越界索引 5 验证：不得夹取到 0 号显示器。
-        assert!(ctx.ops.with_state(5, |s| s.filter_active).is_none(), "越界索引不得夹取");
-        assert!(ctx.ops.submit(5, |s| s.filter_active).is_none(), "越界索引提交必须拒绝");
+        assert!(
+            ctx.ops.with_state(5, |s| s.filter_active).is_none(),
+            "越界索引不得夹取"
+        );
+        assert!(
+            ctx.ops.submit(5, |s| s.filter_active).is_none(),
+            "越界索引提交必须拒绝"
+        );
         assert!(ctx.ops.op_lock(5).is_none(), "越界索引不得返回锁");
         assert!(ctx.ops.restore(5).is_err(), "越界索引恢复必须报错");
-        assert!(ctx.ops.apply(5, 1, "apply_filter").is_err(), "越界索引应用必须报错");
-        assert!(ctx.ops.run_if_current(5, 1, "apply_filter", false, || Ok(())).is_err(),
-                "越界索引执行器必须拒绝");
+        assert!(
+            ctx.ops.apply(5, 1, "apply_filter").is_err(),
+            "越界索引应用必须报错"
+        );
+        assert!(
+            ctx.ops
+                .run_if_current(5, 1, "apply_filter", false, || Ok(()))
+                .is_err(),
+            "越界索引执行器必须拒绝"
+        );
         // 未发生任何后端调用（未触碰任何显示器）。
-        assert!(ctx.log_order().is_empty(), "越界索引不得触碰任何显示器后端: {:?}", ctx.log_order());
+        assert!(
+            ctx.log_order().is_empty(),
+            "越界索引不得触碰任何显示器后端: {:?}",
+            ctx.log_order()
+        );
         // 0 号显示器状态不受影响。
         assert!(!ctx.ops.with_state(0, |s| s.filter_active).unwrap());
     }
@@ -641,8 +801,15 @@ mod coordination_tests {
         let ctx = TestContext::new(1);
         ctx.ops.set_restore_pending(0, true);
         let r = ctx.ops.restore(0);
-        assert!(matches!(r, Ok(RestoreOutcome::DegradedCleared)), "应返回降级清除结果: {:?}", r);
-        assert!(!ctx.ops.with_state(0, |s| s.restore_pending).unwrap(), "清除成功后标记清除");
+        assert!(
+            matches!(r, Ok(RestoreOutcome::DegradedCleared)),
+            "应返回降级清除结果: {:?}",
+            r
+        );
+        assert!(
+            !ctx.ops.with_state(0, |s| s.restore_pending).unwrap(),
+            "清除成功后标记清除"
+        );
         assert_eq!(ctx.screen_value(), [[0u16; 256]; 3]);
         let order = ctx.log_order();
         assert_eq!(order, vec![Op::Clear], "仅执行线性清除: {:?}", order);
@@ -656,7 +823,10 @@ mod coordination_tests {
         *ctx.fail.lock().unwrap() = Some(Op::Clear);
         let r = ctx.ops.restore(0);
         assert!(r.is_err(), "清除失败必须返回 Err");
-        assert!(ctx.ops.with_state(0, |s| s.restore_pending).unwrap(), "失败后待恢复标记必须保留");
+        assert!(
+            ctx.ops.with_state(0, |s| s.restore_pending).unwrap(),
+            "失败后待恢复标记必须保留"
+        );
         // 第二次恢复成功
         *ctx.fail.lock().unwrap() = None;
         let r2 = ctx.ops.restore(0);
@@ -675,9 +845,16 @@ mod coordination_tests {
         TEST_FORCE_SYSTEM_SHUTDOWN.with(|f| f.set(true));
         let r = ctx.ops.restore(0);
         TEST_FORCE_SYSTEM_SHUTDOWN.with(|f| f.set(false));
-        assert!(r.is_err(), "关机时跳过清除必须返回错误，不得报告 DegradedCleared: {:?}", r);
+        assert!(
+            r.is_err(),
+            "关机时跳过清除必须返回错误，不得报告 DegradedCleared: {:?}",
+            r
+        );
         // 未执行清除：待恢复标记保留，屏幕未被修改。
-        assert!(ctx.ops.with_state(0, |s| s.restore_pending).unwrap(), "未执行清除，待恢复标记必须保留");
+        assert!(
+            ctx.ops.with_state(0, |s| s.restore_pending).unwrap(),
+            "未执行清除，待恢复标记必须保留"
+        );
         assert_eq!(ctx.screen_value(), [[0u16; 256]; 3], "屏幕不得被修改");
         let order = ctx.log_order();
         assert_eq!(order, vec![Op::Clear], "仅尝试过一次清除: {:?}", order);
@@ -688,28 +865,52 @@ mod coordination_tests {
         TEST_FORCE_SYSTEM_SHUTDOWN.with(|f| f.set(true));
         let summary = ctx.ops.cleanup();
         TEST_FORCE_SYSTEM_SHUTDOWN.with(|f| f.set(false));
-        assert_eq!(summary.failed, 1, "关机跳过清除必须计入 failed: {:?}", summary);
-        assert_eq!(summary.restored, 0, "未发生精确恢复，不得计入 restored: {:?}", summary);
-        assert_eq!(summary.degraded, 0, "未发生降级清除，不得计入 degraded: {:?}", summary);
-        assert_eq!(summary.idle, 0, "存在待恢复目标，cleanup 不得计入 idle: {:?}", summary);
-        assert!(ctx.ops.with_state(0, |s| s.restore_pending).unwrap(), "cleanup 计入失败，待恢复标记保留");
+        assert_eq!(
+            summary.failed, 1,
+            "关机跳过清除必须计入 failed: {:?}",
+            summary
+        );
+        assert_eq!(
+            summary.restored, 0,
+            "未发生精确恢复，不得计入 restored: {:?}",
+            summary
+        );
+        assert_eq!(
+            summary.degraded, 0,
+            "未发生降级清除，不得计入 degraded: {:?}",
+            summary
+        );
+        assert_eq!(
+            summary.idle, 0,
+            "存在待恢复目标，cleanup 不得计入 idle: {:?}",
+            summary
+        );
+        assert!(
+            ctx.ops.with_state(0, |s| s.restore_pending).unwrap(),
+            "cleanup 计入失败，待恢复标记保留"
+        );
     }
 
     // ─── 捕获后跳过必须传播为 SkippedStale（单元级：apply 直接返回）───
     #[test]
     fn apply_reports_skipped_stale_when_version_changes_during_capture() {
         let mut ctx = TestContext::new(1);
-        let gen = ctx.ops.submit(0, |s| {
-            s.filter_active = true;
-            s.icc_active = true;
-            s.active_icc_id = Some("builtin_xxx".to_string());
-            s.icc_ramp = Some([[9u16; 256]; 3]);
-            bump_operation_generation(s)
-        }).unwrap();
+        let gen = ctx
+            .ops
+            .submit(0, |s| {
+                s.filter_active = true;
+                s.icc_active = true;
+                s.active_icc_id = Some("builtin_xxx".to_string());
+                s.icc_ramp = Some([[9u16; 256]; 3]);
+                bump_operation_generation(s)
+            })
+            .unwrap();
         ctx.arm_pause(Op::Capture);
         let ops = ctx.ops;
         let handle = thread::spawn(move || {
-            ops.run_if_current(0, gen, "apply_filter", false, || ops.apply(0, gen, "apply_filter"))
+            ops.run_if_current(0, gen, "apply_filter", false, || {
+                ops.apply(0, gen, "apply_filter")
+            })
         });
         ctx.wait_paused();
         // 捕获暂停期间推进版本（模拟一次更新的关闭意图）。
@@ -722,9 +923,16 @@ mod coordination_tests {
         // 必须保留——这就是“未执行”信号，不得丢失。
         match handle.join().unwrap() {
             Ok(RunResult::Executed(RunResult::SkippedStale)) => {}
-            other => panic!("捕获后版本过期必须返回 SkippedStale，实际 {:?}", other.map(|_| ())),
+            other => panic!(
+                "捕获后版本过期必须返回 SkippedStale，实际 {:?}",
+                other.map(|_| ())
+            ),
         }
-        assert!(!ctx.log_order().contains(&Op::ApplyIcc), "不得发生应用写屏: {:?}", ctx.log_order());
+        assert!(
+            !ctx.log_order().contains(&Op::ApplyIcc),
+            "不得发生应用写屏: {:?}",
+            ctx.log_order()
+        );
     }
 
     // ─── 自动归属层测试 ───
@@ -754,22 +962,36 @@ mod coordination_tests {
         // 不得写屏，新意图保留。
         let ctx = TestContext::new(1);
         // 旧自动会话 1：开启意图，登记版本 g1。
-        let g1 = ctx.ops.submit(0, |s| {
-            s.filter_active = true;
-            bump_operation_generation(s)
-        }).unwrap();
-        let slot: AutoOwnershipSlot = StdMutex::new(Some(make_record(1, 0, g1, AutoSessionState::Applying)));
+        let g1 = ctx
+            .ops
+            .submit(0, |s| {
+                s.filter_active = true;
+                bump_operation_generation(s)
+            })
+            .unwrap();
+        let slot: AutoOwnershipSlot =
+            StdMutex::new(Some(make_record(1, 0, g1, AutoSessionState::Applying)));
         // 新意图（会话 2）提交，版本推进到 g2，登记覆盖 slot。
-        let g2 = ctx.ops.submit(0, |s| {
-            s.filter_active = true;
-            bump_operation_generation(s)
-        }).unwrap();
+        let g2 = ctx
+            .ops
+            .submit(0, |s| {
+                s.filter_active = true;
+                bump_operation_generation(s)
+            })
+            .unwrap();
         *slot.lock().unwrap() = Some(make_record(2, 0, g2, AutoSessionState::Applying));
         // 旧会话 1 的回滚：版本 g1 已过期，conditional_close 返回 None → 不写屏、不动状态。
         let rolled = auto_rollback_failed_apply(&slot, 1, &ctx.ops);
-        assert_eq!(rolled, RollbackOutcome::Superseded, "旧会话已过期，rollback 必须返回 Superseded");
+        assert_eq!(
+            rolled,
+            RollbackOutcome::Superseded,
+            "旧会话已过期，rollback 必须返回 Superseded"
+        );
         // 旧会话的条件弃权：归属已属于会话 2，不得被会话 1 释放。
-        assert!(!auto_release_if_owned(&slot, 1), "旧会话不得释放新会话的归属");
+        assert!(
+            !auto_release_if_owned(&slot, 1),
+            "旧会话不得释放新会话的归属"
+        );
         // slot 仍是会话 2 的 Applying 记录，版本为 g2。
         let rec = slot.lock().unwrap().clone().expect("slot 必须仍持有归属");
         assert_eq!(rec.session, 2);
@@ -778,7 +1000,11 @@ mod coordination_tests {
         // 新意图的 filter_active 保留。
         assert_eq!(ctx.ops.with_state(0, |s| s.filter_active), Some(true));
         // 未发生任何后端调用（无 Capture/ApplyIcc/Write/Clear）。
-        assert!(ctx.log_order().is_empty(), "旧失败回滚不得写屏: {:?}", ctx.log_order());
+        assert!(
+            ctx.log_order().is_empty(),
+            "旧失败回滚不得写屏: {:?}",
+            ctx.log_order()
+        );
     }
 
     // ─── 场景 14：旧自动任务 SkippedStale → 条件弃权不得清除新会话归属 ───
@@ -788,13 +1014,20 @@ mod coordination_tests {
         // 试图条件弃权；归属已被会话 2 接管，旧会话 1 不得清除新会话的记录。
         let ctx = TestContext::new(1);
         // slot 直接放置会话 2 的 Applying 记录（任意版本）。
-        let g2 = ctx.ops.submit(0, |s| {
-            s.filter_active = true;
-            bump_operation_generation(s)
-        }).unwrap();
-        let slot: AutoOwnershipSlot = StdMutex::new(Some(make_record(2, 0, g2, AutoSessionState::Applying)));
+        let g2 = ctx
+            .ops
+            .submit(0, |s| {
+                s.filter_active = true;
+                bump_operation_generation(s)
+            })
+            .unwrap();
+        let slot: AutoOwnershipSlot =
+            StdMutex::new(Some(make_record(2, 0, g2, AutoSessionState::Applying)));
         // 旧会话 1 试图条件弃权：记录不属于 session 1，必须返回 false。
-        assert!(!auto_release_if_owned(&slot, 1), "旧会话 1 不得释放会话 2 的归属");
+        assert!(
+            !auto_release_if_owned(&slot, 1),
+            "旧会话 1 不得释放会话 2 的归属"
+        );
         // slot 仍为会话 2 的记录。
         let rec = slot.lock().unwrap().clone().expect("会话 2 归属必须保留");
         assert_eq!(rec.session, 2);
@@ -810,17 +1043,28 @@ mod coordination_tests {
         // 场景：旧自动会话 1 的 apply 实际写屏完成（晚到），调用 auto_mark_applied
         // 试图登记为 Applied；归属已被会话 2 接管，旧会话 1 不得改写他人记录。
         let ctx = TestContext::new(1);
-        let g2 = ctx.ops.submit(0, |s| {
-            s.filter_active = true;
-            bump_operation_generation(s)
-        }).unwrap();
-        let slot: AutoOwnershipSlot = StdMutex::new(Some(make_record(2, 0, g2, AutoSessionState::Applying)));
+        let g2 = ctx
+            .ops
+            .submit(0, |s| {
+                s.filter_active = true;
+                bump_operation_generation(s)
+            })
+            .unwrap();
+        let slot: AutoOwnershipSlot =
+            StdMutex::new(Some(make_record(2, 0, g2, AutoSessionState::Applying)));
         // 旧会话 1 试图登记 Applied：session 不匹配 → 必须返回 false。
-        assert!(!auto_mark_applied(&slot, 1, &ctx.ops), "旧会话 1 不得登记覆盖会话 2 的记录");
+        assert!(
+            !auto_mark_applied(&slot, 1, &ctx.ops),
+            "旧会话 1 不得登记覆盖会话 2 的记录"
+        );
         // slot 仍为会话 2 的 Applying（未被改写）。
         let rec = slot.lock().unwrap().clone().expect("会话 2 归属必须保留");
         assert_eq!(rec.session, 2);
-        assert_eq!(rec.state, AutoSessionState::Applying, "旧会话不得改写 state 为 Applied");
+        assert_eq!(
+            rec.state,
+            AutoSessionState::Applying,
+            "旧会话不得改写 state 为 Applied"
+        );
     }
 
     // ─── 场景 16：自动恢复针对登记时的目标显示器，不查询 active index ───
@@ -831,10 +1075,13 @@ mod coordination_tests {
         // 不得因界面切换到 B 而去恢复 B。拓扑闭包与登记一致 → Proceed。
         let ctx = TestContext::new(2);
         // 自动开启显示器 A：捕获原 ramp 并置 pending。
-        let g1 = ctx.ops.submit(0, |s| {
-            s.filter_active = true;
-            bump_operation_generation(s)
-        }).unwrap();
+        let g1 = ctx
+            .ops
+            .submit(0, |s| {
+                s.filter_active = true;
+                bump_operation_generation(s)
+            })
+            .unwrap();
         ctx.ops.capture(0).unwrap();
         ctx.ops.set_restore_pending(0, true);
         // 手工构造归属记录：display_idx=0, device_name="DEV0", display_count=2（与拓扑一致）。
@@ -848,29 +1095,45 @@ mod coordination_tests {
             restore_generation: None,
         }));
         // 决策：拓扑闭包返回 ("DEV0", 2) — 与登记匹配 → Proceed{display_idx:0, ..}。
-        let decision = auto_restore_decision(&slot, 1, &ctx.ops, |idx| {
-            Some((format!("DEV{}", idx), 2))
-        });
+        let decision =
+            auto_restore_decision(&slot, 1, &ctx.ops, |idx| Some((format!("DEV{}", idx), 2)));
         let rgen = match decision {
-            AutoRestoreDecision::Proceed { display_idx, restore_generation } => {
-                assert_eq!(display_idx, 0, "恢复必须针对登记时的显示器 A（index 0），不得切到 B");
+            AutoRestoreDecision::Proceed {
+                display_idx,
+                restore_generation,
+            } => {
+                assert_eq!(
+                    display_idx, 0,
+                    "恢复必须针对登记时的显示器 A（index 0），不得切到 B"
+                );
                 restore_generation
             }
             other => panic!("拓扑一致时必须 Proceed，实际 {:?}", other),
         };
         // 执行版本化恢复。
         let r = restore_display_default_if_current_with(&ctx.ops, 0, rgen).unwrap();
-        assert!(matches!(r, RunResult::Executed(RestoreOutcome::Restored)),
-                "恢复必须执行成功: {:?}", r);
+        assert!(
+            matches!(r, RunResult::Executed(RestoreOutcome::Restored)),
+            "恢复必须执行成功: {:?}",
+            r
+        );
         // 收尾：从 Applied 转 Restoring 后由 finish_restore 移除。
         assert!(auto_finish_restore(&slot, 1));
         assert!(slot.lock().unwrap().is_none(), "恢复成功后 slot 必须清空");
         // 显示器 B 完全未被触碰。
-        assert_eq!(ctx.ops.with_state(1, |s| (s.filter_active, s.restore_pending)),
-                   Some((false, false)), "显示器 B 不得被自动恢复触碰");
+        assert_eq!(
+            ctx.ops
+                .with_state(1, |s| (s.filter_active, s.restore_pending)),
+            Some((false, false)),
+            "显示器 B 不得被自动恢复触碰"
+        );
         // 后端调用顺序：一次 Capture（开启时）+ 一次 Write（恢复）。
-        assert_eq!(ctx.log_order(), vec![Op::Capture, Op::Write],
-                   "必须恰好一次捕获 + 一次恢复写屏: {:?}", ctx.log_order());
+        assert_eq!(
+            ctx.log_order(),
+            vec![Op::Capture, Op::Write],
+            "必须恰好一次捕获 + 一次恢复写屏: {:?}",
+            ctx.log_order()
+        );
     }
 
     // ─── 场景 17：用户接管（版本被推进）→ Superseded，不覆盖用户选择 ───
@@ -879,25 +1142,41 @@ mod coordination_tests {
         // 场景：自动开启后用户在游戏过程中手动修改 → 游戏结束自动恢复时
         // 版本已被用户推进，决策必须返回 Superseded，不得写屏。
         let ctx = TestContext::new(1);
-        let g1 = ctx.ops.submit(0, |s| {
-            s.filter_active = true;
-            bump_operation_generation(s)
-        }).unwrap();
+        let g1 = ctx
+            .ops
+            .submit(0, |s| {
+                s.filter_active = true;
+                bump_operation_generation(s)
+            })
+            .unwrap();
         ctx.ops.capture(0).unwrap();
         ctx.ops.set_restore_pending(0, true);
-        let slot: AutoOwnershipSlot = StdMutex::new(Some(make_record(1, 0, g1, AutoSessionState::Applied)));
+        let slot: AutoOwnershipSlot =
+            StdMutex::new(Some(make_record(1, 0, g1, AutoSessionState::Applied)));
         // 用户手动操作：关闭滤镜并推进版本（g2）。
-        let _ = ctx.ops.submit(0, |s| {
-            s.filter_active = false;
-            bump_operation_generation(s)
-        }).unwrap();
+        let _ = ctx
+            .ops
+            .submit(0, |s| {
+                s.filter_active = false;
+                bump_operation_generation(s)
+            })
+            .unwrap();
         // 决策：conditional_close 因版本已过期返回 None → Superseded，slot 清空。
-        let decision = auto_restore_decision(&slot, 1, &ctx.ops, |_idx| Some(("DEV0".to_string(), 1)));
-        assert!(matches!(decision, AutoRestoreDecision::Superseded),
-                "用户接管后必须 Superseded，实际 {:?}", decision);
+        let decision =
+            auto_restore_decision(&slot, 1, &ctx.ops, |_idx| Some(("DEV0".to_string(), 1)));
+        assert!(
+            matches!(decision, AutoRestoreDecision::Superseded),
+            "用户接管后必须 Superseded，实际 {:?}",
+            decision
+        );
         assert!(slot.lock().unwrap().is_none(), "Superseded 必须丢弃旧归属");
         // 未发生任何恢复写屏：log_order 仍只有开启时的 Capture。
-        assert_eq!(ctx.log_order(), vec![Op::Capture], "自动恢复不得写屏: {:?}", ctx.log_order());
+        assert_eq!(
+            ctx.log_order(),
+            vec![Op::Capture],
+            "自动恢复不得写屏: {:?}",
+            ctx.log_order()
+        );
         // 用户意图保留（filter_active=false）。
         assert_eq!(ctx.ops.with_state(0, |s| s.filter_active), Some(false));
     }
@@ -907,16 +1186,23 @@ mod coordination_tests {
     fn auto_restore_failure_keeps_retry_and_user_takeover_stops_it() {
         // 场景 6a：恢复失败 → slot 必须保留 Restoring 状态以承担重试。
         let ctx = TestContext::new(1);
-        let g1 = ctx.ops.submit(0, |s| {
-            s.filter_active = true;
-            bump_operation_generation(s)
-        }).unwrap();
+        let g1 = ctx
+            .ops
+            .submit(0, |s| {
+                s.filter_active = true;
+                bump_operation_generation(s)
+            })
+            .unwrap();
         ctx.ops.capture(0).unwrap();
         ctx.ops.set_restore_pending(0, true);
-        let slot: AutoOwnershipSlot = StdMutex::new(Some(make_record(1, 0, g1, AutoSessionState::Applied)));
-        let decision = auto_restore_decision(&slot, 1, &ctx.ops, |_idx| Some(("DEV0".to_string(), 1)));
+        let slot: AutoOwnershipSlot =
+            StdMutex::new(Some(make_record(1, 0, g1, AutoSessionState::Applied)));
+        let decision =
+            auto_restore_decision(&slot, 1, &ctx.ops, |_idx| Some(("DEV0".to_string(), 1)));
         let rgen = match decision {
-            AutoRestoreDecision::Proceed { restore_generation, .. } => restore_generation,
+            AutoRestoreDecision::Proceed {
+                restore_generation, ..
+            } => restore_generation,
             other => panic!("拓扑一致必须 Proceed，实际 {:?}", other),
         };
         // 写回失败：restore 返回 Err。
@@ -924,35 +1210,61 @@ mod coordination_tests {
         let r = restore_display_default_if_current_with(&ctx.ops, 0, rgen);
         assert!(r.is_err(), "写回失败必须返回 Err");
         // slot 仍存在，state==Restoring 且 restore_generation==Some(rgen)。
-        let rec = slot.lock().unwrap().clone().expect("失败后 slot 必须保留归属");
-        assert_eq!(rec.state, AutoSessionState::Restoring,
-                   "恢复失败后状态必须为 Restoring 以保留重试责任");
-        assert_eq!(rec.restore_generation, Some(rgen),
-                   "恢复失败后 restore_generation 必须保留以重试");
+        let rec = slot
+            .lock()
+            .unwrap()
+            .clone()
+            .expect("失败后 slot 必须保留归属");
+        assert_eq!(
+            rec.state,
+            AutoSessionState::Restoring,
+            "恢复失败后状态必须为 Restoring 以保留重试责任"
+        );
+        assert_eq!(
+            rec.restore_generation,
+            Some(rgen),
+            "恢复失败后 restore_generation 必须保留以重试"
+        );
 
         // 场景 6b：重试成功 → 收尾清理。
         *ctx.fail.lock().unwrap() = None;
         let r = restore_display_default_if_current_with(&ctx.ops, 0, rgen).unwrap();
-        assert!(matches!(r, RunResult::Executed(RestoreOutcome::Restored)),
-                "重试必须恢复成功: {:?}", r);
+        assert!(
+            matches!(r, RunResult::Executed(RestoreOutcome::Restored)),
+            "重试必须恢复成功: {:?}",
+            r
+        );
         assert!(auto_finish_restore(&slot, 1));
         assert!(slot.lock().unwrap().is_none(), "成功后 slot 必须清空");
-        assert_eq!(ctx.screen_value(), [[1u16; 256]; 3], "屏幕必须恢复为原始 ramp");
-        assert!(!ctx.ops.with_state(0, |s| s.restore_pending).unwrap(),
-                "恢复成功后待恢复标记必须清除");
+        assert_eq!(
+            ctx.screen_value(),
+            [[1u16; 256]; 3],
+            "屏幕必须恢复为原始 ramp"
+        );
+        assert!(
+            !ctx.ops.with_state(0, |s| s.restore_pending).unwrap(),
+            "恢复成功后待恢复标记必须清除"
+        );
 
         // 场景 6c：用户接管 → 重试必须跳过期、不得写屏、归属被会话 2 接管并最终释放。
         // 重新登记会话 2：开启 + 捕获 + pending + Applied 记录。
-        let g3 = ctx.ops.submit(0, |s| {
-            s.filter_active = true;
-            bump_operation_generation(s)
-        }).unwrap();
+        let g3 = ctx
+            .ops
+            .submit(0, |s| {
+                s.filter_active = true;
+                bump_operation_generation(s)
+            })
+            .unwrap();
         ctx.ops.capture(0).unwrap();
         ctx.ops.set_restore_pending(0, true);
-        let slot: AutoOwnershipSlot = StdMutex::new(Some(make_record(2, 0, g3, AutoSessionState::Applied)));
-        let decision = auto_restore_decision(&slot, 2, &ctx.ops, |_idx| Some(("DEV0".to_string(), 1)));
+        let slot: AutoOwnershipSlot =
+            StdMutex::new(Some(make_record(2, 0, g3, AutoSessionState::Applied)));
+        let decision =
+            auto_restore_decision(&slot, 2, &ctx.ops, |_idx| Some(("DEV0".to_string(), 1)));
         let rgen2 = match decision {
-            AutoRestoreDecision::Proceed { restore_generation, .. } => restore_generation,
+            AutoRestoreDecision::Proceed {
+                restore_generation, ..
+            } => restore_generation,
             other => panic!("拓扑一致必须 Proceed，实际 {:?}", other),
         };
         // 写回失败：记录进入 Restoring。
@@ -960,17 +1272,27 @@ mod coordination_tests {
         let r = restore_display_default_if_current_with(&ctx.ops, 0, rgen2);
         assert!(r.is_err(), "写回失败必须返回 Err");
         // 用户接管：推进版本（g4）。
-        let _ = ctx.ops.submit(0, |s| {
-            s.filter_active = true;
-            bump_operation_generation(s)
-        }).unwrap();
+        let _ = ctx
+            .ops
+            .submit(0, |s| {
+                s.filter_active = true;
+                bump_operation_generation(s)
+            })
+            .unwrap();
         // 重试旧恢复 rgen2：版本已过期，必须 SkippedStale，不得写屏。
         let order_before = ctx.log_order().len();
         let r = restore_display_default_if_current_with(&ctx.ops, 0, rgen2).unwrap();
-        assert!(matches!(r, RunResult::SkippedStale),
-                "用户接管后旧重试必须 SkippedStale，实际 {:?}", r);
-        assert_eq!(ctx.log_order().len(), order_before,
-                   "旧重试不得产生新写屏: {:?}", ctx.log_order());
+        assert!(
+            matches!(r, RunResult::SkippedStale),
+            "用户接管后旧重试必须 SkippedStale，实际 {:?}",
+            r
+        );
+        assert_eq!(
+            ctx.log_order().len(),
+            order_before,
+            "旧重试不得产生新写屏: {:?}",
+            ctx.log_order()
+        );
         // 会话 2 条件弃权：slot 必须清空。
         assert!(auto_release_if_owned(&slot, 2));
         assert!(slot.lock().unwrap().is_none());
@@ -986,19 +1308,20 @@ mod coordination_tests {
         // 外层包成 Executed(SkippedStale) 的双层结构），同时不发生应用写屏。
         let mut ctx = TestContext::new(1);
         // 准备：登记意图（启用 filter + icc + 自定义 icc_ramp，模拟真实启用路径）。
-        let gen = ctx.ops.submit(0, |s| {
-            s.filter_active = true;
-            s.icc_active = true;
-            s.active_icc_id = Some("builtin_xxx".to_string());
-            s.icc_ramp = Some([[9u16; 256]; 3]);
-            bump_operation_generation(s)
-        }).unwrap();
+        let gen = ctx
+            .ops
+            .submit(0, |s| {
+                s.filter_active = true;
+                s.icc_active = true;
+                s.active_icc_id = Some("builtin_xxx".to_string());
+                s.icc_ramp = Some([[9u16; 256]; 3]);
+                bump_operation_generation(s)
+            })
+            .unwrap();
         // 在 Capture 暂停点制造时序：apply 内部捕获期间被用户推进版本。
         ctx.arm_pause(Op::Capture);
         let ops = ctx.ops;
-        let handle = thread::spawn(move || {
-            apply_filter_if_current_with(&ops, 0, gen)
-        });
+        let handle = thread::spawn(move || apply_filter_if_current_with(&ops, 0, gen));
         ctx.wait_paused();
         // 暂停期间推进版本（关闭意图）。
         let _ = ctx.ops.submit(0, |s| {
@@ -1009,12 +1332,17 @@ mod coordination_tests {
         // 结果必须精确为 Ok(RunResult::SkippedStale)——单层，不是 Ok(Executed(SkippedStale))。
         match handle.join().unwrap() {
             Ok(RunResult::SkippedStale) => {}
-            Ok(RunResult::Executed(_)) => panic!("生产包装层必须返回单层 SkippedStale，不得为 Executed(...)"),
+            Ok(RunResult::Executed(_)) => {
+                panic!("生产包装层必须返回单层 SkippedStale，不得为 Executed(...)")
+            }
             Err(e) => panic!("不应报错: {}", e),
         }
         // 未发生 ApplyIcc 写屏。
-        assert!(!ctx.log_order().contains(&Op::ApplyIcc),
-                "不得发生应用写屏: {:?}", ctx.log_order());
+        assert!(
+            !ctx.log_order().contains(&Op::ApplyIcc),
+            "不得发生应用写屏: {:?}",
+            ctx.log_order()
+        );
     }
 
     // ─── 第 3A 收尾：资格竞争 / 在途关闭 / 晚到接管 ───
@@ -1028,17 +1356,24 @@ mod coordination_tests {
         // 模拟自动逻辑预检查：初始为关闭。
         assert_eq!(ctx.ops.with_state(0, |s| s.filter_active), Some(false));
         // 用户先手动开启（提交意图并推进版本到 g1）。
-        let g1 = ctx.ops.submit(0, |s| {
-            s.filter_active = true;
-            bump_operation_generation(s)
-        }).unwrap();
+        let g1 = ctx
+            .ops
+            .submit(0, |s| {
+                s.filter_active = true;
+                bump_operation_generation(s)
+            })
+            .unwrap();
         // 自动逻辑的条件开启：当前已开启 → 必须拒绝，不得覆盖、不得推进版本。
         let g2 = conditional_set_active_with(&ctx.ops, 0, true);
         assert!(g2.is_none(), "用户已手动开启，条件开启必须返回 None");
         // 版本未被自动逻辑推进。
         assert_eq!(ctx.ops.with_state(0, |s| s.operation_generation), Some(g1));
         // 无后端调用（无 Capture/Write/Clear）。
-        assert!(ctx.log_order().is_empty(), "被拒绝的条件开启不得写屏: {:?}", ctx.log_order());
+        assert!(
+            ctx.log_order().is_empty(),
+            "被拒绝的条件开启不得写屏: {:?}",
+            ctx.log_order()
+        );
         // 手动意图保留。
         assert_eq!(ctx.ops.with_state(0, |s| s.filter_active), Some(true));
     }
@@ -1050,14 +1385,20 @@ mod coordination_tests {
     #[test]
     fn mark_applied_rejected_after_feature_disabled() {
         let ctx = TestContext::new(1);
-        let _g1 = ctx.ops.submit(0, |s| {
-            s.filter_active = true;
-            bump_operation_generation(s)
-        }).unwrap();
+        let _g1 = ctx
+            .ops
+            .submit(0, |s| {
+                s.filter_active = true;
+                bump_operation_generation(s)
+            })
+            .unwrap();
         // 应用写屏已成功、版本仍当前（g1）。
         // 功能刚被关闭 → abandon_auto_control_on_disable 已把归属槽置 None。
         let slot: AutoOwnershipSlot = StdMutex::new(None);
-        assert!(!auto_mark_applied(&slot, 1, &ctx.ops), "功能已关闭，不得登记 Applied");
+        assert!(
+            !auto_mark_applied(&slot, 1, &ctx.ops),
+            "功能已关闭，不得登记 Applied"
+        );
         assert!(slot.lock().unwrap().is_none(), "不留半截归属");
     }
 
@@ -1068,18 +1409,28 @@ mod coordination_tests {
     #[test]
     fn late_success_same_session_rejected_when_user_took_over() {
         let ctx = TestContext::new(1);
-        let g1 = ctx.ops.submit(0, |s| {
-            s.filter_active = true;
-            bump_operation_generation(s)
-        }).unwrap();
-        let slot: AutoOwnershipSlot = StdMutex::new(Some(make_record(1, 0, g1, AutoSessionState::Applying)));
+        let g1 = ctx
+            .ops
+            .submit(0, |s| {
+                s.filter_active = true;
+                bump_operation_generation(s)
+            })
+            .unwrap();
+        let slot: AutoOwnershipSlot =
+            StdMutex::new(Some(make_record(1, 0, g1, AutoSessionState::Applying)));
         // 用户手动操作推进版本到 g2（filter_active 仍 true）。
-        let _g2 = ctx.ops.submit(0, |s| {
-            s.filter_active = true;
-            bump_operation_generation(s)
-        }).unwrap();
+        let _g2 = ctx
+            .ops
+            .submit(0, |s| {
+                s.filter_active = true;
+                bump_operation_generation(s)
+            })
+            .unwrap();
         // 同一会话 1 的晚到成功：版本已过期 → 必须返回 false。
-        assert!(!auto_mark_applied(&slot, 1, &ctx.ops), "版本已被用户推进，不得登记 Applied");
+        assert!(
+            !auto_mark_applied(&slot, 1, &ctx.ops),
+            "版本已被用户推进，不得登记 Applied"
+        );
         // 条件弃权：不留半截归属。
         assert!(slot.lock().unwrap().is_none(), "归属必须被条件弃权清理");
     }
@@ -1090,13 +1441,17 @@ mod coordination_tests {
     fn auto_rollback_failure_keeps_restoring_and_caller_does_not_release() {
         let ctx = TestContext::new(1);
         // 自动开启提交版本 g1，登记 Applying 归属。
-        let g1 = ctx.ops.submit(0, |s| {
-            s.filter_active = true;
-            bump_operation_generation(s)
-        }).unwrap();
+        let g1 = ctx
+            .ops
+            .submit(0, |s| {
+                s.filter_active = true;
+                bump_operation_generation(s)
+            })
+            .unwrap();
         ctx.ops.capture(0).unwrap();
         ctx.ops.set_restore_pending(0, true);
-        let slot: AutoOwnershipSlot = StdMutex::new(Some(make_record(1, 0, g1, AutoSessionState::Applying)));
+        let slot: AutoOwnershipSlot =
+            StdMutex::new(Some(make_record(1, 0, g1, AutoSessionState::Applying)));
         // 应用失败后触发回滚：条件关闭成功（版本仍当前 g1），转 Restoring 执行恢复；
         // 恢复写回失败 → 必须返回 RestoreFailed，不得伪装成成功。
         *ctx.fail.lock().unwrap() = Some(Op::Write);
@@ -1106,48 +1461,84 @@ mod coordination_tests {
             other => panic!("恢复失败必须报告 RestoreFailed，实际 {:?}", other),
         }
         // slot 必须保留 Restoring 记录 + restore_generation（重试责任未丢失）。
-        let rec = slot.lock().unwrap().clone().expect("回滚恢复失败后归属必须保留");
-        assert_eq!(rec.state, AutoSessionState::Restoring, "失败后必须为 Restoring");
-        assert!(rec.restore_generation.is_some(), "restore_generation 必须保留以重试");
+        let rec = slot
+            .lock()
+            .unwrap()
+            .clone()
+            .expect("回滚恢复失败后归属必须保留");
+        assert_eq!(
+            rec.state,
+            AutoSessionState::Restoring,
+            "失败后必须为 Restoring"
+        );
+        assert!(
+            rec.restore_generation.is_some(),
+            "restore_generation 必须保留以重试"
+        );
         // 调用方收尾：生产路径（game_filter Err 分支）在 RestoreFailed 分支**不调用**
         // auto_release_if_owned，记录因此保留。这里直接验证记录未被清除。
-        assert!(slot.lock().unwrap().is_some(), "调用方收尾不得清除保留的恢复记录");
+        assert!(
+            slot.lock().unwrap().is_some(),
+            "调用方收尾不得清除保留的恢复记录"
+        );
         // 重试实际执行：解除失败，restore_display_default_if_current 恢复成功 → 收尾清空。
         *ctx.fail.lock().unwrap() = None;
         let rgen = rec.restore_generation.expect("已有恢复版本");
         let r = restore_display_default_if_current_with(&ctx.ops, 0, rgen).unwrap();
-        assert!(matches!(r, RunResult::Executed(RestoreOutcome::Restored)), "重试必须精确恢复");
+        assert!(
+            matches!(r, RunResult::Executed(RestoreOutcome::Restored)),
+            "重试必须精确恢复"
+        );
         assert!(auto_finish_restore(&slot, 1), "恢复成功后必须收尾清空归属");
         assert!(slot.lock().unwrap().is_none());
         // restore_pending 清除、屏幕恢复。
         assert_eq!(ctx.ops.with_state(0, |s| s.restore_pending), Some(false));
-        assert_eq!(*ctx.screen.lock().unwrap(), [[1u16; 256]; 3], "屏幕必须恢复为原始 ramp");
+        assert_eq!(
+            *ctx.screen.lock().unwrap(),
+            [[1u16; 256]; 3],
+            "屏幕必须恢复为原始 ramp"
+        );
     }
 
     // 场景 25：自动回滚 Superseded（新意图接管）→ 不写屏、不修改新会话状态。
     #[test]
     fn auto_rollback_superseded_does_not_touch_new_intent() {
         let ctx = TestContext::new(1);
-        let g1 = ctx.ops.submit(0, |s| {
-            s.filter_active = true;
-            bump_operation_generation(s)
-        }).unwrap();
-        let slot: AutoOwnershipSlot = StdMutex::new(Some(make_record(1, 0, g1, AutoSessionState::Applying)));
+        let g1 = ctx
+            .ops
+            .submit(0, |s| {
+                s.filter_active = true;
+                bump_operation_generation(s)
+            })
+            .unwrap();
+        let slot: AutoOwnershipSlot =
+            StdMutex::new(Some(make_record(1, 0, g1, AutoSessionState::Applying)));
         // 新意图提交，版本推进到 g2。
-        let g2 = ctx.ops.submit(0, |s| {
-            s.filter_active = true;
-            bump_operation_generation(s)
-        }).unwrap();
+        let g2 = ctx
+            .ops
+            .submit(0, |s| {
+                s.filter_active = true;
+                bump_operation_generation(s)
+            })
+            .unwrap();
         *slot.lock().unwrap() = Some(make_record(2, 0, g2, AutoSessionState::Applying));
         // 旧会话 1 的回滚：版本已过期 → Superseded，不写屏。
         let outcome = auto_rollback_failed_apply(&slot, 1, &ctx.ops);
-        assert_eq!(outcome, RollbackOutcome::Superseded, "旧会话回滚必须 Superseded");
+        assert_eq!(
+            outcome,
+            RollbackOutcome::Superseded,
+            "旧会话回滚必须 Superseded"
+        );
         // 新会话 2 的归属保留、状态未动。
         let rec = slot.lock().unwrap().clone().expect("会话 2 归属必须保留");
         assert_eq!(rec.session, 2);
         assert_eq!(rec.state, AutoSessionState::Applying);
         assert_eq!(ctx.ops.with_state(0, |s| s.filter_active), Some(true));
-        assert!(ctx.log_order().is_empty(), "Superseded 回滚不得写屏: {:?}", ctx.log_order());
+        assert!(
+            ctx.log_order().is_empty(),
+            "Superseded 回滚不得写屏: {:?}",
+            ctx.log_order()
+        );
     }
 
     // 场景 26：操作锁身份在显示器数量缩减再增加后保持不变
@@ -1166,8 +1557,10 @@ mod coordination_tests {
         assert_eq!(locks.len(), 3, "只增长不截断：数量不得因请求 1 而缩小");
         // 再增长回 3。
         grow_operation_locks(&mut locks, 3);
-        assert!(Arc::ptr_eq(&locks[2], &old_lock),
-                "2 号槽位锁身份必须保持不变（旧实现 truncate(1) 会在这里重建新锁）");
+        assert!(
+            Arc::ptr_eq(&locks[2], &old_lock),
+            "2 号槽位锁身份必须保持不变（旧实现 truncate(1) 会在这里重建新锁）"
+        );
         // 串行保证：同一锁句柄下互斥仍成立。
         let _g = old_lock.lock().unwrap();
         let second = locks[2].clone();
@@ -1186,7 +1579,10 @@ mod coordination_tests {
     fn registration_rejected_after_disable_completes_first() {
         let ctx = TestContext::new(1);
         // 初始控制状态：enabled=true, generation=7（旧线程持 N=7）。
-        let state: StdMutex<AutoControlState> = StdMutex::new(AutoControlState { enabled: true, generation: 7 });
+        let state: StdMutex<AutoControlState> = StdMutex::new(AutoControlState {
+            enabled: true,
+            generation: 7,
+        });
         let slot: AutoOwnershipSlot = StdMutex::new(None);
         let session_counter = AtomicU64::new(0);
         // 旧线程持有代次 7（尚未取得控制锁）。
@@ -1201,14 +1597,24 @@ mod coordination_tests {
         // 旧登记随后到达：锁内读取 enabled=false → 拒绝。
         let guard = state.lock().unwrap();
         let result = auto_register_owned_with(
-            guard, 0, expected_generation, &session_counter, &slot, &ctx.ops,
-            |i| Some((format!("DEV{}", i), 1)), None,
+            guard,
+            0,
+            expected_generation,
+            &session_counter,
+            &slot,
+            &ctx.ops,
+            |i| Some((format!("DEV{}", i), 1)),
+            None,
         );
         assert!(result.is_none(), "关闭后旧登记必须被拒绝");
         // 操作版本未因旧登记推进；无 Applying 记录；无写屏。
         assert_eq!(ctx.ops.with_state(0, |s| s.operation_generation), Some(0));
         assert!(slot.lock().unwrap().is_none(), "不得创建 Applying 记录");
-        assert!(ctx.log_order().is_empty(), "不得写屏: {:?}", ctx.log_order());
+        assert!(
+            ctx.log_order().is_empty(),
+            "不得写屏: {:?}",
+            ctx.log_order()
+        );
     }
 
     // 测试 B：关闭后重开，旧代次不能登记；当前代次可正常登记。
@@ -1216,7 +1622,10 @@ mod coordination_tests {
     fn stale_generation_rejected_after_reopen() {
         let ctx = TestContext::new(1);
         // 初始 enabled=true, generation=7（旧线程持 N=7）。
-        let state: StdMutex<AutoControlState> = StdMutex::new(AutoControlState { enabled: true, generation: 7 });
+        let state: StdMutex<AutoControlState> = StdMutex::new(AutoControlState {
+            enabled: true,
+            generation: 7,
+        });
         let slot: AutoOwnershipSlot = StdMutex::new(None);
         let session_counter = AtomicU64::new(0);
         let stale_generation = 7u64;
@@ -1231,35 +1640,60 @@ mod coordination_tests {
         };
         assert!(!reopen.0, "无 Restoring 归属");
         let current_generation = reopen.1; // 9
-        // 旧线程（N=7）尝试登记：即使当前 enabled=true，代次不匹配 → 拒绝。
+                                           // 旧线程（N=7）尝试登记：即使当前 enabled=true，代次不匹配 → 拒绝。
         let guard = state.lock().unwrap();
         let stale = auto_register_owned_with(
-            guard, 0, stale_generation, &session_counter, &slot, &ctx.ops,
-            |i| Some((format!("DEV{}", i), 1)), None,
+            guard,
+            0,
+            stale_generation,
+            &session_counter,
+            &slot,
+            &ctx.ops,
+            |i| Some((format!("DEV{}", i), 1)),
+            None,
         );
         assert!(stale.is_none(), "旧代次即使 enabled=true 也必须被拒绝");
         // 当前代次（9）的合法登记成功。
         let guard = state.lock().unwrap();
         let current = auto_register_owned_with(
-            guard, 0, current_generation, &session_counter, &slot, &ctx.ops,
-            |i| Some((format!("DEV{}", i), 1)), None,
+            guard,
+            0,
+            current_generation,
+            &session_counter,
+            &slot,
+            &ctx.ops,
+            |i| Some((format!("DEV{}", i), 1)),
+            None,
         )
-            .expect("当前代次登记必须成功");
+        .expect("当前代次登记必须成功");
         assert_eq!(current.1, 1, "第一个会话 id=1");
         // 成功登记必须推进传入 ctx.ops 的版本，且归属记录版本与它一致。
         let state_version = ctx.ops.with_state(0, |s| s.operation_generation).unwrap();
-        assert_eq!(state_version, current.2, "归属记录的操作版本必须与状态锁内版本一致");
+        assert_eq!(
+            state_version, current.2,
+            "归属记录的操作版本必须与状态锁内版本一致"
+        );
         // 旧任务不能覆盖当前会话归属。
         let guard = state.lock().unwrap();
         let stale_again = auto_register_owned_with(
-            guard, 0, stale_generation, &session_counter, &slot, &ctx.ops,
-            |i| Some((format!("DEV{}", i), 1)), None,
+            guard,
+            0,
+            stale_generation,
+            &session_counter,
+            &slot,
+            &ctx.ops,
+            |i| Some((format!("DEV{}", i), 1)),
+            None,
         );
         assert!(stale_again.is_none(), "旧代次不得覆盖当前会话归属");
         let rec = slot.lock().unwrap().clone().expect("当前会话归属保留");
         assert_eq!(rec.session, 1);
         // 未发生写屏（登记本身不写屏；版本推进因条件开启发生一次）。
-        assert!(ctx.log_order().is_empty(), "登记不得写屏: {:?}", ctx.log_order());
+        assert!(
+            ctx.log_order().is_empty(),
+            "登记不得写屏: {:?}",
+            ctx.log_order()
+        );
     }
 
     // 测试 C：登记通过控制状态检查后、条件开启前暂停（仍持控制锁）→
@@ -1268,7 +1702,10 @@ mod coordination_tests {
     fn disable_blocked_until_registration_completes() {
         let ctx = TestContext::new(1);
         // 独立控制状态（enabled=true, generation=1）与独立归属槽。
-        let state: StdMutex<AutoControlState> = StdMutex::new(AutoControlState { enabled: true, generation: 1 });
+        let state: StdMutex<AutoControlState> = StdMutex::new(AutoControlState {
+            enabled: true,
+            generation: 1,
+        });
         let slot: AutoOwnershipSlot = StdMutex::new(None);
         let session_counter = AtomicU64::new(0);
         let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
@@ -1286,7 +1723,12 @@ mod coordination_tests {
             thread::spawn(move || {
                 let guard = state.lock().unwrap();
                 auto_register_owned_with(
-                    guard, 0, 1, &counter, &slot, &ctx_ops,
+                    guard,
+                    0,
+                    1,
+                    &counter,
+                    &slot,
+                    &ctx_ops,
                     |i| Some((format!("DEV{}", i), 1)),
                     Some(Box::new(move || {
                         // 超时或通道断开不得自动放行登记——必须使测试失败。
@@ -1302,13 +1744,16 @@ mod coordination_tests {
         entered_rx
             .recv_timeout(Duration::from_secs(5))
             .expect("登记线程必须进入钩子");
-        assert_eq!(ctx.ops.with_state(0, |s| s.operation_generation), Some(0),
-                   "钩子在条件开启前，版本不得推进");
+        assert_eq!(
+            ctx.ops.with_state(0, |s| s.operation_generation),
+            Some(0),
+            "钩子在条件开启前，版本不得推进"
+        );
         // 用 try_lock 证明登记线程确实持有控制锁（WouldBlock），而非依赖调度推测。
-        assert!(matches!(
-            state_c.try_lock(),
-            Err(std::sync::TryLockError::WouldBlock)
-        ), "登记线程必须仍持有控制锁");
+        assert!(
+            matches!(state_c.try_lock(), Err(std::sync::TryLockError::WouldBlock)),
+            "登记线程必须仍持有控制锁"
+        );
         // 关闭线程：通过信号确认它已到达取锁前，再断言其被阻塞。
         let (close_started_tx, close_started_rx) = std::sync::mpsc::channel::<()>();
         let close_started_tx_c = close_started_tx.clone();
@@ -1316,7 +1761,9 @@ mod coordination_tests {
         let slot_for_close = std::sync::Arc::clone(&slot_c);
         let state_for_close = std::sync::Arc::clone(&state_c);
         let close_handle = thread::spawn(move || {
-            close_started_tx_c.send(()).expect("close started 信号发送失败");
+            close_started_tx_c
+                .send(())
+                .expect("close started 信号发送失败");
             let guard = state_for_close.lock().unwrap();
             auto_update_control_state_with(guard, &slot_for_close, false);
             close_done_tx.send(()).expect("close done 信号发送失败");
@@ -1325,30 +1772,46 @@ mod coordination_tests {
             .recv_timeout(Duration::from_secs(5))
             .expect("关闭线程必须到达取锁前");
         // 关闭线程已尝试取锁：登记仍持锁 → 关闭不得完成。
-        assert!(matches!(
-            close_done_rx.try_recv(),
-            Err(std::sync::mpsc::TryRecvError::Empty)
-        ), "关闭不得在登记完成前取得控制锁");
+        assert!(
+            matches!(
+                close_done_rx.try_recv(),
+                Err(std::sync::mpsc::TryRecvError::Empty)
+            ),
+            "关闭不得在登记完成前取得控制锁"
+        );
         // 放行登记（send 必须成功）。
         release_tx.send(()).expect("release 信号发送失败");
         let registered = register_handle
             .join()
             .expect("登记线程不得 panic")
             .expect("登记必须成功（代次有效）");
-        assert_eq!(registered.1, 1, "会话 id=1");        // 登记完成后，关闭线程取得控制锁并完成（close done 信号到达）。
+        assert_eq!(registered.1, 1, "会话 id=1"); // 登记完成后，关闭线程取得控制锁并完成（close done 信号到达）。
         close_handle.join().unwrap();
         close_done_rx
             .recv_timeout(Duration::from_secs(5))
             .expect("关闭必须在登记完成后完成");
         // 最终：开关状态已关闭（直接断言 enabled==false）、非 Restoring 归属已释放、
         // 无关闭完成后的重新登记。
-        assert!(!state_c.lock().unwrap().enabled, "关闭后控制状态 enabled 必须为 false");
-        assert!(slot_c.lock().unwrap().is_none(), "关闭处置必须清除非 Restoring 归属");
+        assert!(
+            !state_c.lock().unwrap().enabled,
+            "关闭后控制状态 enabled 必须为 false"
+        );
+        assert!(
+            slot_c.lock().unwrap().is_none(),
+            "关闭处置必须清除非 Restoring 归属"
+        );
         // 登记推进了 ctx.ops 的版本（条件开启发生一次）；无写屏。
-        assert_ne!(ctx.ops.with_state(0, |s| s.operation_generation), Some(0), "登记必须推进版本");
-        assert!(ctx.log_order().is_empty(), "登记与关闭都不得写屏: {:?}", ctx.log_order());
+        assert_ne!(
+            ctx.ops.with_state(0, |s| s.operation_generation),
+            Some(0),
+            "登记必须推进版本"
+        );
+        assert!(
+            ctx.log_order().is_empty(),
+            "登记与关闭都不得写屏: {:?}",
+            ctx.log_order()
+        );
     }
-
 
     // 场景：同型号同端口替换，系统身份依据无法区分（设备路径+目标 id 全同的
     // 两个槽位）→ 解析必须拒绝（Ambiguous），不写屏。
@@ -1394,14 +1857,14 @@ mod coordination_tests {
     /// 构造最小 ICC：头部 + 1 个标签。
     fn make_min_icc(tag: &[u8; 4], tag_data: &[u8]) -> Vec<u8> {
         let data_off = 132u32 + 12; // tag 表从 132，数据紧随其后（144）。
-        // 头部 128 字节：大小(0)、magic(36)、... 其余填充 0。
+                                    // 头部 128 字节：大小(0)、magic(36)、... 其余填充 0。
         let mut buf = vec![0u8; 128];
         buf[0..4].copy_from_slice(&(data_off + tag_data.len() as u32).to_be_bytes());
         buf[36..40].copy_from_slice(b"acsp");
         // 标签表（128 起）：tag_count=1（用 extend 追加，不做越界切片）。
         buf.extend_from_slice(&1u32.to_be_bytes());
         buf.extend_from_slice(tag);
-        buf.extend_from_slice(&data_off.to_be_bytes());   // ← 数据偏移（不是 132）
+        buf.extend_from_slice(&data_off.to_be_bytes()); // ← 数据偏移（不是 132）
         buf.extend_from_slice(&(tag_data.len() as u32).to_be_bytes());
         // 标签数据从 144 起。
         buf.extend_from_slice(tag_data);
@@ -1464,7 +1927,7 @@ mod coordination_tests {
         vcgt_bad.extend_from_slice(&2u16.to_be_bytes());
         // 两个标签：vcgt + rTRC（合法 curv）。
         let trc = make_curv_trc(0x0100); // gamma=1.0
-        // 回退路径需要 rTRC/gTRC/bTRC 三个（parse_icc_file 读三个通道）。
+                                         // 回退路径需要 rTRC/gTRC/bTRC 三个（parse_icc_file 读三个通道）。
         let tag_count = 4u32;
         let data_off = 132u32 + tag_count * 12; // 132 + 48 = 180
         let vcgt_off = data_off;
@@ -1480,7 +1943,11 @@ mod coordination_tests {
         buf.extend_from_slice(&vcgt_off.to_be_bytes());
         buf.extend_from_slice(&(vcgt_bad.len() as u32).to_be_bytes());
         // 标签 2-4: rTRC/gTRC/bTRC
-        for (sig, off) in [(b"rTRC", r_trc_off), (b"gTRC", g_trc_off), (b"bTRC", b_trc_off)] {
+        for (sig, off) in [
+            (b"rTRC", r_trc_off),
+            (b"gTRC", g_trc_off),
+            (b"bTRC", b_trc_off),
+        ] {
             buf.extend_from_slice(sig);
             buf.extend_from_slice(&off.to_be_bytes());
             buf.extend_from_slice(&(trc.len() as u32).to_be_bytes());
@@ -1491,9 +1958,13 @@ mod coordination_tests {
         buf.extend_from_slice(&trc);
         std::fs::write(&path, &buf).unwrap();
         // 当前行为：vcgt formula=1 不支持 → 回退 rTRC（curv count=1 gamma=1.0）→ 成功。
-        let preset = parse_icc_file(path.to_str().unwrap()).expect("当前行为回退 TRC 应成功（有告警）");
+        let preset =
+            parse_icc_file(path.to_str().unwrap()).expect("当前行为回退 TRC 应成功（有告警）");
         // gamma=1.0 → ramp[i] = (i/255)^1.0 * 65535。
-        assert_eq!(preset.ramp[0][255], 65535, "回退 TRC gamma=1.0 末端为 65535");
+        assert_eq!(
+            preset.ramp[0][255], 65535,
+            "回退 TRC gamma=1.0 末端为 65535"
+        );
         let _ = std::fs::remove_file(&path);
     }
 
@@ -1535,7 +2006,7 @@ mod coordination_tests {
         vcgt.extend_from_slice(&256u16.to_be_bytes());
         vcgt.extend_from_slice(&2u16.to_be_bytes());
         vcgt.extend_from_slice(&[0u8; 10]); // 只给 10 字节，远不足
-        // 截断到恰好缺尾巴
+                                            // 截断到恰好缺尾巴
         std::fs::write(&path, make_min_icc(b"vcgt", &vcgt[..vcgt.len() - 5])).unwrap();
         // 不 panic：Err（vcgt 解析失败且无 TRC → 整体 Err）或 Ok 都接受，只断言不崩溃。
         let r = parse_icc_file(path.to_str().unwrap());

@@ -61,8 +61,18 @@ export function LiquidGlassMenuItem({
 
   return (
     <Box
+      as="button"
+      type="button"
+      role="menuitem"
+      tabIndex={0}
       className={`jelly-bounce-menu-item${isReal ? " real-liquid-glass" : ""}${frostOn ? ` ${frost.className}` : ""}`}
       onClick={onClick}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onClick?.();
+        }
+      }}
       cursor="pointer"
       borderRadius="lg"
       px={3}
@@ -90,6 +100,7 @@ export function LiquidGlassMenuItem({
         outlineColor: outlineColor,
         outlineOffset: "2px"
       }}
+      _disabled={{ cursor: "not-allowed", opacity: 0.55 }}
     >
       {!isReal && (
         <Box

@@ -148,16 +148,23 @@ export default function PingMonitorPage() {
   const fillMinH = navPosition === "top" ? "calc(100vh - 152px)" : "calc(100vh - 88px)";
 
   const start = useCallback(
-    async (list: PingTargetInput[]) => {
-      if (list.length === 0) return;
+    async (list: PingTargetInput[]): Promise<boolean> => {
+      if (list.length === 0) {
+        await invoke("stop_ping_monitor").catch(() => {});
+        setSnap(null);
+        setRunning(false);
+        return true;
+      }
       setError(null);
       try {
         await invoke("start_ping_monitor", { targets: list });
         setRunning(true);
+        return true;
       } catch (err) {
         console.error("start ping monitor failed:", err);
         setError(String(err));
         setRunning(false);
+        return false;
       }
     },
     [],
@@ -204,11 +211,17 @@ export default function PingMonitorPage() {
   // 目标变了就重新下发一轮（先停再起，清空旧曲线）
   const applyTargets = useCallback(
     async (list: PingTargetInput[]) => {
+      const previous = targetsRef.current;
+      const wasRunning = running;
       setTargets(list);
       saveTargets(list);
-      if (running) {
-        await invoke("stop_ping_monitor").catch(() => {});
-        await start(list);
+      if (!wasRunning) return;
+      await invoke("stop_ping_monitor").catch(() => {});
+      const ok = await start(list);
+      if (!ok) {
+        setTargets(previous);
+        saveTargets(previous);
+        await start(previous);
       }
     },
     [running, start],
@@ -289,6 +302,7 @@ export default function PingMonitorPage() {
           {(snap?.targets.length ? snap.targets : targets).map((item) => {
             const s = item as PingTargetStatus;
             const last = typeof s.lastLatencyMs === "number" ? s.lastLatencyMs : null;
+            const hasLatency = s.sent > s.lost;
             const lossColor = s.lossPercent > 5 ? "#E53E3E" : s.lossPercent > 0 ? "#DD6B20" : "#38A169";
             return (
               <LiquidGlassCard key={s.id} p={3}>
@@ -342,10 +356,10 @@ export default function PingMonitorPage() {
                   </HStack>
 
                   <HStack spacing={0} align="stretch">
-                    <Stat label={t("pingMonitor.avg")} value={s.sent ? s.avgMs.toFixed(1) : "--"} color={mainTextColor} />
-                    <Stat label={t("pingMonitor.min")} value={s.sent ? s.minMs.toFixed(0) : "--"} color="#38A169" />
-                    <Stat label={t("pingMonitor.max")} value={s.sent ? s.maxMs.toFixed(0) : "--"} color="#DD6B20" />
-                    <Stat label={t("pingMonitor.jitter")} value={s.sent ? s.jitterMs.toFixed(1) : "--"} color={mainTextColor} />
+                    <Stat label={t("pingMonitor.avg")} value={hasLatency ? s.avgMs.toFixed(1) : "--"} color={mainTextColor} />
+                    <Stat label={t("pingMonitor.min")} value={hasLatency ? s.minMs.toFixed(0) : "--"} color="#38A169" />
+                    <Stat label={t("pingMonitor.max")} value={hasLatency ? s.maxMs.toFixed(0) : "--"} color="#DD6B20" />
+                    <Stat label={t("pingMonitor.jitter")} value={hasLatency ? s.jitterMs.toFixed(1) : "--"} color={mainTextColor} />
                     <Stat label={t("pingMonitor.loss")} value={s.sent ? `${s.lossPercent.toFixed(1)}%` : "--"} color={lossColor} />
                   </HStack>
 

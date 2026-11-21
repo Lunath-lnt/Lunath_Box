@@ -1,16 +1,15 @@
 mod advanced;
-mod app_paths;
 mod announcement;
-mod recommendations;
+mod anticheat;
 mod app_manager;
+mod app_paths;
 mod audio_engine;
 mod audio_eq;
 mod auto_start;
 mod autoclicker;
-mod macro_engine;
+mod bridge_server;
 mod bsod_bugcheck;
 mod bsod_log;
-mod music_api;
 mod cpu_scheduler;
 mod crosshair;
 mod crosshair_hold;
@@ -19,111 +18,116 @@ mod delta_force;
 mod df_stats;
 mod disk_benchmark;
 mod disk_optimize;
-mod external_player;
-mod spectrum;
 mod display_cache;
 mod display_filter;
-mod downloader;
-mod download_accelerator;
-mod bridge_server;
 mod dl_popup;
+mod download_accelerator;
+mod downloader;
+mod extension_pack;
 mod extension_policy;
-mod smtc;
-mod anticheat;
-mod game_fps;
+mod extension_shared;
+mod external_player;
+mod game_env;
+mod gpu_power;
 mod game_filter;
+mod game_fps;
 mod game_launcher;
 mod game_mode;
-mod game_process_optimize;
-mod startup_process_optimize;
-mod game_win_key;
 mod game_ping;
-mod game_env;
+mod game_process_optimize;
+mod game_win_key;
 mod gpu_rename;
 mod hardware;
 mod hardware_report;
 mod jedec;
+mod macro_engine;
+mod music_api;
+mod recommendations;
+mod smtc;
+mod spectrum;
+mod startup_process_optimize;
 
+mod dns_probe;
 mod feature_flags;
 mod hotkey;
+mod keyboard_probe;
 mod main_window;
 mod media_keys;
-mod keyboard_probe;
 mod mouse_probe;
 mod music;
-mod network_optimize;
-mod dns_probe;
 #[allow(dead_code, unused_imports)]
 mod netease_lyrics;
+mod network_optimize;
 mod nvapi;
 mod nvidia_driver_download;
 mod nvidia_recording;
-mod runtime_repair;
 mod optimization;
 mod overlay_panel;
-mod remote_monitor;
 mod power_settings;
-mod vertical_overlay;
+mod remote_monitor;
+mod runtime_repair;
 mod vac_repair;
+mod vertical_overlay;
 mod vtx_virtualization;
 
-mod sensor;
-mod sensor_monitor;
-mod screen_pick;
-mod ocr_text;
-mod screen_off;
-mod screenshot;
-mod long_screenshot;
+mod ads;
 mod agnes;
-mod window_topmost;
-mod shader_cache;
-mod pawnio_driver;
-mod peripheral_drivers;
-mod ping_monitor;
-mod monitor_center;
-mod security_center;
-mod threat_scan;
-mod battery_guard;
+mod ai_tools;
 mod auto_hub;
-mod script_gen;
-mod perf_report;
-mod game_boost;
-mod update_advisor;
+mod backup_strategy;
+mod battery_guard;
+mod community_tools;
+mod context_guard;
+mod context_menu;
+mod contributor;
 mod daily_brief;
 mod evidence_chain;
-mod backup_strategy;
-mod net_guard;
-mod ai_tools;
-mod push_bot;
-mod smart;
-mod site;
-mod sponsor;
-mod time_sync;
-mod contributor;
-mod qq_group;
-mod ads;
-mod startup_manager;
-mod service_manager;
-mod system_fonts;
-mod context_menu;
-mod context_guard;
-mod syscheck;
 mod filekit;
+mod game_boost;
 mod guardkit;
-mod steam;
+mod long_screenshot;
+mod monitor_center;
+mod net_guard;
+mod ocr_text;
+mod pawnio_driver;
+mod perf_report;
+mod peripheral_drivers;
+mod ping_monitor;
+mod push_bot;
+mod qq_group;
+mod screen_off;
+mod screen_pick;
+mod screenshot;
+mod script_gen;
+mod security_center;
+mod sensor;
+mod sensor_monitor;
+mod service_manager;
+mod shader_cache;
+mod site;
+mod smart;
 mod speedtest;
+mod sponsor;
+mod startup_manager;
+mod steam;
 mod storage_clean;
 mod storage_scan;
+mod syscheck;
+mod system_fonts;
 mod thirdparty_tools;
-mod community_tools;
+mod threat_scan;
+mod time_sync;
 mod tray;
+mod tutorial;
 mod uapi;
+mod update_advisor;
 mod utils;
 mod video_bg;
+mod window_topmost;
 // v13 桌面动态壁纸引擎：独立窗口 + 桌面底层贴附 + 性能策略
 mod wallpaper_engine;
-mod wmi_query;
 mod webview_guard;
+mod wmi_query;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::Manager;
 
@@ -244,14 +248,12 @@ async fn open_mood_window(app: tauri::AppHandle) -> Result<(), String> {
 #[cfg(windows)]
 fn set_efficiency_mode(enable: bool) {
     use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::Foundation::GetLastError;
     use windows::Win32::System::Threading::{
-        OpenProcess, SetProcessInformation,
-        ProcessPowerThrottling,
-        PROCESS_POWER_THROTTLING_STATE,
-        PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+        OpenProcess, ProcessPowerThrottling, SetProcessInformation,
+        PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_STATE,
         PROCESS_SET_INFORMATION,
     };
-    use windows::Win32::Foundation::GetLastError;
 
     let pid = std::process::id();
     unsafe {
@@ -277,7 +279,11 @@ fn set_efficiency_mode(enable: bool) {
                         EFFICIENCY_ON.store(enable, Ordering::SeqCst);
                         log::info!(
                             "[EcoQoS] 效能模式 {} 成功 (pid={})",
-                            if enable { "开启 (小绿叶)" } else { "关闭" },
+                            if enable {
+                                "开启 (小绿叶)"
+                            } else {
+                                "关闭"
+                            },
                             pid,
                         );
                     }
@@ -352,9 +358,8 @@ fn set_main_webview_memory_level<R: tauri::Runtime>(app: &tauri::AppHandle<R>, l
     #[cfg(windows)]
     {
         use webview2_com::Microsoft::Web::WebView2::Win32::{
-            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+            ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
             COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
-            ICoreWebView2_19,
         };
         use windows_core::Interface;
 
@@ -429,6 +434,7 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_os::init())
+        .plugin(tauri_plugin_http::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
@@ -616,6 +622,12 @@ pub fn run() {
             // 修的是"扩展被浏览器以未知来源禁用"的根子）。失败只记日志。
             tauri::async_runtime::spawn(async move {
                 extension_policy::ensure_allowlist_quiet();
+                // 共享扩展（Lunath_Download_Expand）就位：与下载器同密钥同 ID，
+                // 就位后清旧 ID 残留（防双扩展双重接管）。失败只记日志。
+                match crate::extension_shared::ensure_shared_extension() {
+                    Ok(id) => log::info!("[ext-shared] 就位完成 id={id}"),
+                    Err(e) => log::warn!("[ext-shared] 就位未完成: {e}"),
+                }
             });
 
             // 下载悬浮窗：设置里开着就恢复显示（鼠标穿透聚合条）
@@ -746,6 +758,7 @@ pub fn run() {
                     main_window::enforce_min_size(app.handle());
                     let _ = main_window.show();
                     emit_main_visibility(app.handle(), true);
+                    main_window::ensure_embedded_frontend(app.handle());
                     log::info!("正常启动：主窗口已显示");
                 }
             }
@@ -856,6 +869,7 @@ pub fn run() {
         webview_guard::webview_recovery_status,
         announcement::get_announcements,
         site::remote_sources,
+        site::fetch_update_api,
         announcement::get_important_announcements,
         recommendations::get_recommendations,
         auto_start::set_lunathbox_auto_start,
@@ -1022,6 +1036,11 @@ pub fn run() {
         bridge_server::bridge_get_port,
         bridge_server::bridge_set_port,
         // === 浏览器扩展授权（Edge/Chrome 白名单 + 外部安装注册表） ===
+        tutorial::extension_prepare_manual,
+        tutorial::extension_open_manager,
+        tutorial::extension_guide_export,
+        tutorial::guide_open_folder,
+        extension_shared::extension_install_shared,
         extension_policy::extension_policy_status,
         extension_policy::extension_policy_fix,
         extension_policy::extension_register_install,
@@ -1034,6 +1053,8 @@ pub fn run() {
         download_accelerator::accel_history_clear,
         optimization::optimize_memory,
         optimization::get_memory_status,
+    gpu_power::get_gpu_power_limit,
+        gpu_power::get_gpu_power_usage,
         optimization::kill_wallpaper_engine,
         optimization::flush_dns,
         optimization::clean_temp_files,
@@ -1574,6 +1595,8 @@ pub fn run() {
         wallpaper_engine::wallpaper_get_settings,
         wallpaper_engine::wallpaper_save_settings,
         wallpaper_engine::wallpaper_pick_video,
+        wallpaper_engine::wallpaper_prepare_video,
+        wallpaper_engine::wallpaper_cancel_video_preparation,
         wallpaper_engine::wallpaper_open_engine,
         wallpaper_engine::wallpaper_close_engine,
         wallpaper_engine::wallpaper_engine_running,
@@ -1582,6 +1605,7 @@ pub fn run() {
         wallpaper_engine::wallpaper_export_begin,
         wallpaper_engine::wallpaper_export_chunk,
         wallpaper_engine::wallpaper_export_finish,
+        wallpaper_engine::wallpaper_export_abort,
             sponsor::get_sponsors,
             contributor::get_contributors,
         qq_group::get_qq_groups,

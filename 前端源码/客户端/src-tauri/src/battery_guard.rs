@@ -19,7 +19,9 @@ fn data_dir() -> PathBuf {
     // 测试重定向：本机安全软件会拒写测试进程对用户配置目录的写入（os error 5），
     // 测试期改走可写临时目录；#[cfg(test)] 不参与发行编译，不影响产品行为。
     #[cfg(test)]
-    let base = std::env::temp_dir().join("lunathbox_test_data").join("LunathBox");
+    let base = std::env::temp_dir()
+        .join("lunathbox_test_data")
+        .join("LunathBox");
     #[cfg(not(test))]
     let base = dirs::data_local_dir()
         .unwrap_or_else(|| PathBuf::from("."))
@@ -114,14 +116,23 @@ fn collect_advisories(info: &BatteryInfo) -> Vec<String> {
     }
     if let Some(wear) = info.wear_pct {
         if wear >= 40.0 {
-            out.push(format!("设计容量已损耗 {:.0}%，续航下降明显，换电池通常比继续用更划算", wear));
+            out.push(format!(
+                "设计容量已损耗 {:.0}%，续航下降明显，换电池通常比继续用更划算",
+                wear
+            ));
         } else if wear >= 25.0 {
-            out.push(format!("设计容量已损耗 {:.0}%，属于正常使用区间，注意别长期高温与满电存放", wear));
+            out.push(format!(
+                "设计容量已损耗 {:.0}%，属于正常使用区间，注意别长期高温与满电存放",
+                wear
+            ));
         }
     }
     if let Some(t) = info.temperature_c {
         if t >= 45.0 {
-            out.push(format!("电池温度 {:.0} 摄氏度偏高，充电时发热会明显加快老化，先改善散热", t));
+            out.push(format!(
+                "电池温度 {:.0} 摄氏度偏高，充电时发热会明显加快老化，先改善散热",
+                t
+            ));
         }
     }
     if let Some(c) = info.cycles {
@@ -193,9 +204,17 @@ fn read_info() -> BatteryInfo {
 
     if let Some(row) = query_one("root\\cimv2", "SELECT * FROM Win32_Battery") {
         info.present = true;
-        info.name = row.get("Name").and_then(crate::wmi_query::v_str).unwrap_or_default();
-        info.device_id = row.get("DeviceID").and_then(crate::wmi_query::v_str).unwrap_or_default();
-        info.charge_pct = row.get("EstimatedChargeRemaining").and_then(crate::wmi_query::v_u32);
+        info.name = row
+            .get("Name")
+            .and_then(crate::wmi_query::v_str)
+            .unwrap_or_default();
+        info.device_id = row
+            .get("DeviceID")
+            .and_then(crate::wmi_query::v_str)
+            .unwrap_or_default();
+        info.charge_pct = row
+            .get("EstimatedChargeRemaining")
+            .and_then(crate::wmi_query::v_u32);
         if let Some(code) = row.get("BatteryStatus").and_then(crate::wmi_query::v_u32) {
             info.status = status_text(code).to_string();
             // 2 交流供电、3 已充满、6/7/8/9 充电中 都算接着电源
@@ -209,13 +228,17 @@ fn read_info() -> BatteryInfo {
 
     // 静态数据：设计容量与厂商
     if let Some(row) = query_one("root\\wmi", "SELECT * FROM BatteryStaticData") {
-        info.design_mwh = row.get("DesignedCapacity").and_then(crate::wmi_query::v_u64);
+        info.design_mwh = row
+            .get("DesignedCapacity")
+            .and_then(crate::wmi_query::v_u64);
         if let Some(m) = row.get("ManufactureName").and_then(crate::wmi_query::v_str) {
             info.manufacturer = m;
         }
     }
     if let Some(row) = query_one("root\\wmi", "SELECT * FROM BatteryFullChargedCapacity") {
-        info.full_mwh = row.get("FullChargedCapacity").and_then(crate::wmi_query::v_u64);
+        info.full_mwh = row
+            .get("FullChargedCapacity")
+            .and_then(crate::wmi_query::v_u64);
     }
     if info.full_mwh.is_none() {
         if let Some(row) = query_one("root\\cimv2", "SELECT * FROM Win32_Battery") {
@@ -270,7 +293,9 @@ fn read_info() -> BatteryInfo {
                         || lower.contains("conservation")
                 })
                 .cloned()
-                .unwrap_or_else(|| "（属性里没有明显的阈值字段，可能要通过厂商方法调用）".to_string());
+                .unwrap_or_else(|| {
+                    "（属性里没有明显的阈值字段，可能要通过厂商方法调用）".to_string()
+                });
             info.threshold_note = format!("在 {ns} 的 {class} 里探测到厂商接口；可读字段：{text}");
             break;
         }
@@ -303,7 +328,6 @@ pub fn battery_history() -> Vec<BatteryPoint> {
         .unwrap_or_default()
 }
 
-
 // ====================== 软件层充电阈值保护 ======================
 //
 // 实测结论（本机 Win32_Battery 属性列表核对过）：Windows 没有 ChargeRateThreshold /
@@ -327,7 +351,13 @@ pub struct ChargeGuard {
 
 impl Default for ChargeGuard {
     fn default() -> Self {
-        Self { enabled: false, warn_low: 20, stop_high: 80, last_notice: String::new(), last_at: 0 }
+        Self {
+            enabled: false,
+            warn_low: 20,
+            stop_high: 80,
+            last_notice: String::new(),
+            last_at: 0,
+        }
     }
 }
 
@@ -346,8 +376,11 @@ fn save_guard(g: &ChargeGuard) -> Result<(), String> {
     let dir = data_dir();
     std::fs::create_dir_all(&dir).map_err(|e| format!("创建电池目录失败：{e}"))?;
     let tmp = dir.join("charge_guard.json.tmp");
-    std::fs::write(&tmp, serde_json::to_string_pretty(g).map_err(|e| format!("序列化阈值配置失败：{e}"))?)
-        .map_err(|e| format!("写入阈值配置失败：{e}"))?;
+    std::fs::write(
+        &tmp,
+        serde_json::to_string_pretty(g).map_err(|e| format!("序列化阈值配置失败：{e}"))?,
+    )
+    .map_err(|e| format!("写入阈值配置失败：{e}"))?;
     std::fs::rename(&tmp, guard_path()).map_err(|e| format!("保存阈值配置失败：{e}"))
 }
 
@@ -366,7 +399,10 @@ fn judge_charge(info: &BatteryInfo, g: &ChargeGuard) -> String {
             g.stop_high, g.stop_high
         )
     } else if pct <= g.warn_low {
-        format!("只剩 {pct}%，已低于你设的 {}% 下限，建议尽快插上电源", g.warn_low)
+        format!(
+            "只剩 {pct}%，已低于你设的 {}% 下限，建议尽快插上电源",
+            g.warn_low
+        )
     } else {
         String::new()
     }
@@ -413,7 +449,6 @@ pub fn charge_guard_off() -> Result<serde_json::Value, String> {
     Ok(serde_json::json!({ "config": g }))
 }
 
-
 // ====================== 充电阈值判定自检 ======================
 
 #[cfg(test)]
@@ -445,9 +480,21 @@ mod guard_tests {
     /// 关掉开关或没接电源时不越界，不该打扰用户。
     #[test]
     fn quiet_when_disabled_or_on_battery() {
-        let off = ChargeGuard { enabled: false, warn_low: 20, stop_high: 80, last_notice: String::new(), last_at: 0 };
+        let off = ChargeGuard {
+            enabled: false,
+            warn_low: 20,
+            stop_high: 80,
+            last_notice: String::new(),
+            last_at: 0,
+        };
         assert_eq!(judge_charge(&info(95, true), &off), "", "关闭时不该提醒");
-        let on = ChargeGuard { enabled: true, warn_low: 20, stop_high: 80, last_notice: String::new(), last_at: 0 };
+        let on = ChargeGuard {
+            enabled: true,
+            warn_low: 20,
+            stop_high: 80,
+            last_notice: String::new(),
+            last_at: 0,
+        };
         assert_eq!(judge_charge(&info(95, false), &on), "", "放电时不该提醒");
         assert_eq!(judge_charge(&info(50, true), &on), "", "区间内不该提醒");
         // 没电池/读不到电量也不能瞎猜着提醒
@@ -462,7 +509,13 @@ mod guard_tests {
     /// 边界值：恰好等于上/下限按越界提醒，一格之差不打扰用户
     #[test]
     fn judge_charge_boundaries_are_inclusive() {
-        let g = ChargeGuard { enabled: true, warn_low: 20, stop_high: 80, last_notice: String::new(), last_at: 0 };
+        let g = ChargeGuard {
+            enabled: true,
+            warn_low: 20,
+            stop_high: 80,
+            last_notice: String::new(),
+            last_at: 0,
+        };
         assert!(
             judge_charge(&info(80, true), &g).contains("拔掉电源"),
             "恰好等于上限应提醒"
@@ -478,12 +531,24 @@ mod guard_tests {
     /// 越界要说清当前值、阈值和该做什么。
     #[test]
     fn notice_explains_action() {
-        let g = ChargeGuard { enabled: true, warn_low: 20, stop_high: 80, last_notice: String::new(), last_at: 0 };
+        let g = ChargeGuard {
+            enabled: true,
+            warn_low: 20,
+            stop_high: 80,
+            last_notice: String::new(),
+            last_at: 0,
+        };
         let high = judge_charge(&info(92, true), &g);
-        assert!(high.contains("92") && high.contains("80"), "要带上当前值与上限：{high}");
+        assert!(
+            high.contains("92") && high.contains("80"),
+            "要带上当前值与上限：{high}"
+        );
         assert!(high.contains("拔掉电源"), "要给出可执行动作：{high}");
         let low = judge_charge(&info(12, true), &g);
-        assert!(low.contains("12") && low.contains("20"), "要带上当前值与下限：{low}");
+        assert!(
+            low.contains("12") && low.contains("20"),
+            "要带上当前值与下限：{low}"
+        );
         assert!(low.contains("插上电源"), "要给出可执行动作：{low}");
     }
 
@@ -493,25 +558,36 @@ mod guard_tests {
     fn thresholds_clamped_on_set() {
         let path = guard_path();
         let existed = path.exists();
-        let backup = if existed { std::fs::read(&path).ok() } else { None };
+        let backup = if existed {
+            std::fs::read(&path).ok()
+        } else {
+            None
+        };
 
         // (输入下限, 输入上限, 期望下限, 期望上限)
         let cases: [(u32, u32, u32, u32); 4] = [
-            (999, 5, 95, 96),    // 下限溢出夹到 95，上限被顶到 lo+1
-            (5, 5, 20, 21),      // 双双过低：下限夹 20，上限顶到 21
-            (50, 500, 50, 100),  // 上限溢出夹到 100
-            (30, 80, 30, 80),    // 合法值原样保留
+            (999, 5, 95, 96),   // 下限溢出夹到 95，上限被顶到 lo+1
+            (5, 5, 20, 21),     // 双双过低：下限夹 20，上限顶到 21
+            (50, 500, 50, 100), // 上限溢出夹到 100
+            (30, 80, 30, 80),   // 合法值原样保留
         ];
         for (warn_low, stop_high, want_lo, want_hi) in cases {
             let r = charge_guard_set(warn_low, stop_high).expect("写入应成功");
             let g: ChargeGuard =
                 serde_json::from_value(r["config"].clone()).expect("配置应可反序列化");
             assert_eq!(g.warn_low, want_lo, "下限输入 {warn_low} 应夹到 {want_lo}");
-            assert_eq!(g.stop_high, want_hi, "上限输入 {stop_high} 应夹到 {want_hi}");
+            assert_eq!(
+                g.stop_high, want_hi,
+                "上限输入 {stop_high} 应夹到 {want_hi}"
+            );
             assert!(g.warn_low < g.stop_high, "下限必须严格小于上限");
             assert!(g.enabled, "设置阈值即视为开启保护");
         }
 
-        if let Some(prev) = backup { let _ = std::fs::write(&path, prev); } else { let _ = std::fs::remove_file(&path); }
+        if let Some(prev) = backup {
+            let _ = std::fs::write(&path, prev);
+        } else {
+            let _ = std::fs::remove_file(&path);
+        }
     }
 }

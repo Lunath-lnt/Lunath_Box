@@ -102,98 +102,103 @@ pub async fn get_crosshair_displays() -> Result<Vec<DisplayInfo>, String> {
     #[cfg(target_os = "windows")]
     {
         let result = tauri::async_runtime::spawn_blocking(|| {
-        use windows_sys::Win32::Graphics::Gdi::{
-            EnumDisplayMonitors, GetMonitorInfoW,
-            HDC, HMONITOR, MONITORINFOEXW,
-        };
+            use windows_sys::Win32::Graphics::Gdi::{
+                EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFOEXW,
+            };
 
-        struct MonitorData {
-            displays: Vec<DisplayInfo>,
-        }
+            struct MonitorData {
+                displays: Vec<DisplayInfo>,
+            }
 
-        unsafe extern "system" fn monitor_enum_proc(
-            hmonitor: HMONITOR,
-            _hdc: HDC,
-            _rect: *mut windows_sys::Win32::Foundation::RECT,
-            lparam: isize,
-        ) -> i32 {
-            let data = &mut *(lparam as *mut MonitorData);
-            let mut info: MONITORINFOEXW = std::mem::zeroed();
-            info.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
+            unsafe extern "system" fn monitor_enum_proc(
+                hmonitor: HMONITOR,
+                _hdc: HDC,
+                _rect: *mut windows_sys::Win32::Foundation::RECT,
+                lparam: isize,
+            ) -> i32 {
+                let data = &mut *(lparam as *mut MonitorData);
+                let mut info: MONITORINFOEXW = std::mem::zeroed();
+                info.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
 
-            if GetMonitorInfoW(hmonitor, &mut info as *mut _ as *mut _) != 0 {
-                let device_name = String::from_utf16_lossy(
-                    &info.szDevice[..info.szDevice.iter().position(|&c| c == 0).unwrap_or(info.szDevice.len())],
+                if GetMonitorInfoW(hmonitor, &mut info as *mut _ as *mut _) != 0 {
+                    let device_name = String::from_utf16_lossy(
+                        &info.szDevice[..info
+                            .szDevice
+                            .iter()
+                            .position(|&c| c == 0)
+                            .unwrap_or(info.szDevice.len())],
+                    );
+                    let is_primary = (info.monitorInfo.dwFlags & 1) != 0;
+                    let width = info.monitorInfo.rcMonitor.right - info.monitorInfo.rcMonitor.left;
+                    let height = info.monitorInfo.rcMonitor.bottom - info.monitorInfo.rcMonitor.top;
+
+                    let monitor_model = get_monitor_model_name(&device_name);
+                    let name = if !monitor_model.is_empty() {
+                        format!("{} ({}x{})", monitor_model, width, height)
+                    } else {
+                        format!("{} ({}x{})", device_name, width, height)
+                    };
+
+                    data.displays.push(DisplayInfo {
+                        index: data.displays.len(),
+                        name,
+                        device_name: device_name.clone(),
+                        is_primary,
+                        width,
+                        height,
+                    });
+                }
+                1
+            }
+
+            let mut data = MonitorData {
+                displays: Vec::new(),
+            };
+
+            unsafe {
+                EnumDisplayMonitors(
+                    std::ptr::null_mut(),
+                    std::ptr::null(),
+                    Some(monitor_enum_proc),
+                    &mut data as *mut _ as isize,
                 );
-                let is_primary = (info.monitorInfo.dwFlags & 1) != 0;
-                let width = info.monitorInfo.rcMonitor.right - info.monitorInfo.rcMonitor.left;
-                let height = info.monitorInfo.rcMonitor.bottom - info.monitorInfo.rcMonitor.top;
+            }
 
-                let monitor_model = get_monitor_model_name(&device_name);
-                let name = if !monitor_model.is_empty() {
-                    format!("{} ({}x{})", monitor_model, width, height)
-                } else {
-                    format!("{} ({}x{})", device_name, width, height)
-                };
-
+            if data.displays.is_empty() {
                 data.displays.push(DisplayInfo {
-                    index: data.displays.len(),
-                    name,
-                    device_name: device_name.clone(),
-                    is_primary,
-                    width,
-                    height,
+                    index: 0,
+                    name: "DISPLAY1 (Primary)".to_string(),
+                    device_name: "DISPLAY1".to_string(),
+                    is_primary: true,
+                    width: 0,
+                    height: 0,
                 });
             }
-            1
-        }
 
-        let mut data = MonitorData {
-            displays: Vec::new(),
-        };
-
-        unsafe {
-            EnumDisplayMonitors(
-                std::ptr::null_mut(),
-                std::ptr::null(),
-                Some(monitor_enum_proc),
-                &mut data as *mut _ as isize,
-            );
-        }
-
-        if data.displays.is_empty() {
-            data.displays.push(DisplayInfo {
-                index: 0,
-                name: "DISPLAY1 (Primary)".to_string(),
-                device_name: "DISPLAY1".to_string(),
-                is_primary: true,
-                width: 0,
-                height: 0,
-            });
-        }
-
-        // EDID 回退：EnumDisplayDevicesW 经常返回通用名称，尝试获取真实型号
-        // 使用 PNP ID 精确匹配，消除枚举顺序不一致导致的名称错乱
-        let is_fallback = |n: &str| n.starts_with('\\') || {
-            let prefix = n.split(" (").next().unwrap_or(n);
-            is_generic_monitor_name(prefix)
-        };
-        if data.displays.iter().any(|d| is_fallback(&d.name)) {
-            let edid_by_pnp = get_edid_pnp_map();
-            if !edid_by_pnp.is_empty() {
-                for d in data.displays.iter_mut() {
-                    if is_fallback(&d.name) {
-                        if let Some(pnp_id) = get_pnp_id_for_device(&d.device_name) {
-                            if let Some(edid_name) = edid_by_pnp.get(&pnp_id) {
-                                d.name = format!("{} ({}x{})", edid_name, d.width, d.height);
+            // EDID 回退：EnumDisplayDevicesW 经常返回通用名称，尝试获取真实型号
+            // 使用 PNP ID 精确匹配，消除枚举顺序不一致导致的名称错乱
+            let is_fallback = |n: &str| {
+                n.starts_with('\\') || {
+                    let prefix = n.split(" (").next().unwrap_or(n);
+                    is_generic_monitor_name(prefix)
+                }
+            };
+            if data.displays.iter().any(|d| is_fallback(&d.name)) {
+                let edid_by_pnp = get_edid_pnp_map();
+                if !edid_by_pnp.is_empty() {
+                    for d in data.displays.iter_mut() {
+                        if is_fallback(&d.name) {
+                            if let Some(pnp_id) = get_pnp_id_for_device(&d.device_name) {
+                                if let Some(edid_name) = edid_by_pnp.get(&pnp_id) {
+                                    d.name = format!("{} ({}x{})", edid_name, d.width, d.height);
+                                }
                             }
                         }
                     }
                 }
             }
-        }
 
-        Ok(data.displays)
+            Ok(data.displays)
         });
         result.await.map_err(|e| format!("枚举显示器失败: {}", e))?
     }
@@ -217,17 +222,24 @@ fn is_generic_monitor_name(name: &str) -> bool {
 
 #[cfg(target_os = "windows")]
 fn get_monitor_model_name(device_name: &str) -> String {
-    use windows_sys::Win32::Graphics::Gdi::{EnumDisplayDevicesW, DISPLAY_DEVICEW};
     use std::mem;
+    use windows_sys::Win32::Graphics::Gdi::{EnumDisplayDevicesW, DISPLAY_DEVICEW};
 
     unsafe {
-        let device_name_wide: Vec<u16> = device_name.encode_utf16().chain(std::iter::once(0)).collect();
+        let device_name_wide: Vec<u16> = device_name
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
 
         let mut disp_device: DISPLAY_DEVICEW = mem::zeroed();
         disp_device.cb = mem::size_of::<DISPLAY_DEVICEW>() as u32;
 
         if EnumDisplayDevicesW(device_name_wide.as_ptr(), 0, &mut disp_device, 0) != 0 {
-            let len = disp_device.DeviceString.iter().position(|&c| c == 0).unwrap_or(disp_device.DeviceString.len());
+            let len = disp_device
+                .DeviceString
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(disp_device.DeviceString.len());
             if len > 0 {
                 let model = String::from_utf16_lossy(&disp_device.DeviceString[..len]);
                 let trimmed = model.trim();
@@ -250,12 +262,19 @@ fn get_pnp_id_for_device(device_name: &str) -> Option<String> {
     use windows_sys::Win32::Graphics::Gdi::{EnumDisplayDevicesW, DISPLAY_DEVICEW};
 
     unsafe {
-        let device_name_wide: Vec<u16> = device_name.encode_utf16().chain(std::iter::once(0)).collect();
+        let device_name_wide: Vec<u16> = device_name
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
         let mut disp_device: DISPLAY_DEVICEW = mem::zeroed();
         disp_device.cb = mem::size_of::<DISPLAY_DEVICEW>() as u32;
 
         if EnumDisplayDevicesW(device_name_wide.as_ptr(), 0, &mut disp_device, 0) != 0 {
-            let len = disp_device.DeviceID.iter().position(|&c| c == 0).unwrap_or(disp_device.DeviceID.len());
+            let len = disp_device
+                .DeviceID
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(disp_device.DeviceID.len());
             if len > 0 {
                 let device_id = String::from_utf16_lossy(&disp_device.DeviceID[..len]);
                 // DeviceID 格式: "MONITOR\PNPID\..."，提取 PNPID
@@ -284,16 +303,16 @@ fn get_edid_pnp_map() -> std::collections::HashMap<String, String> {
 }
 #[cfg(target_os = "windows")]
 mod win32 {
+    use std::ptr;
+    use std::result::Result::Ok;
+    use std::sync::atomic::Ordering;
+    use std::sync::Mutex;
     use windows_sys::Win32::Foundation::*;
     use windows_sys::Win32::Graphics::Gdi::*;
     use windows_sys::Win32::Graphics::GdiPlus::*;
-    use windows_sys::Win32::UI::WindowsAndMessaging::*;
-    use windows_sys::Win32::UI::Accessibility::*;
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-    use std::ptr;
-    use std::sync::atomic::Ordering;
-    use std::sync::Mutex;
-    use std::result::Result::Ok;
+    use windows_sys::Win32::UI::Accessibility::*;
+    use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
     static GDIPLUS_TOKEN: Mutex<Option<usize>> = Mutex::new(None);
     static WIN_EVENT_HOOK: Mutex<Option<usize>> = Mutex::new(None);
@@ -407,15 +426,71 @@ mod win32 {
         }
         // 先画描边（更粗的笔），再画本体覆盖中心区域，留出描边边框
         if !outline_pen.is_null() {
-            GdipDrawLine(graphics, outline_pen, center_x, center_y - gap - size, center_x, center_y - gap);
-            GdipDrawLine(graphics, outline_pen, center_x, center_y + gap, center_x, center_y + gap + size);
-            GdipDrawLine(graphics, outline_pen, center_x - gap - size, center_y, center_x - gap, center_y);
-            GdipDrawLine(graphics, outline_pen, center_x + gap, center_y, center_x + gap + size, center_y);
+            GdipDrawLine(
+                graphics,
+                outline_pen,
+                center_x,
+                center_y - gap - size,
+                center_x,
+                center_y - gap,
+            );
+            GdipDrawLine(
+                graphics,
+                outline_pen,
+                center_x,
+                center_y + gap,
+                center_x,
+                center_y + gap + size,
+            );
+            GdipDrawLine(
+                graphics,
+                outline_pen,
+                center_x - gap - size,
+                center_y,
+                center_x - gap,
+                center_y,
+            );
+            GdipDrawLine(
+                graphics,
+                outline_pen,
+                center_x + gap,
+                center_y,
+                center_x + gap + size,
+                center_y,
+            );
         }
-        GdipDrawLine(graphics, pen, center_x, center_y - gap - size, center_x, center_y - gap);
-        GdipDrawLine(graphics, pen, center_x, center_y + gap, center_x, center_y + gap + size);
-        GdipDrawLine(graphics, pen, center_x - gap - size, center_y, center_x - gap, center_y);
-        GdipDrawLine(graphics, pen, center_x + gap, center_y, center_x + gap + size, center_y);
+        GdipDrawLine(
+            graphics,
+            pen,
+            center_x,
+            center_y - gap - size,
+            center_x,
+            center_y - gap,
+        );
+        GdipDrawLine(
+            graphics,
+            pen,
+            center_x,
+            center_y + gap,
+            center_x,
+            center_y + gap + size,
+        );
+        GdipDrawLine(
+            graphics,
+            pen,
+            center_x - gap - size,
+            center_y,
+            center_x - gap,
+            center_y,
+        );
+        GdipDrawLine(
+            graphics,
+            pen,
+            center_x + gap,
+            center_y,
+            center_x + gap + size,
+            center_y,
+        );
     }
 
     unsafe fn draw_style_circle(
@@ -458,10 +533,24 @@ mod win32 {
         // 描边：用描边颜色填充一个更大的圆，再画本体圆覆盖中心
         if !outline_brush.is_null() && outline_thickness > 0.0 {
             let r_out = (dot_size + outline_thickness * 2.0) / 2.0;
-            GdipFillEllipse(graphics, outline_brush, center_x - r_out, center_y - r_out, r_out * 2.0, r_out * 2.0);
+            GdipFillEllipse(
+                graphics,
+                outline_brush,
+                center_x - r_out,
+                center_y - r_out,
+                r_out * 2.0,
+                r_out * 2.0,
+            );
         }
         let r = dot_size / 2.0;
-        GdipFillEllipse(graphics, brush, center_x - r, center_y - r, r * 2.0, r * 2.0);
+        GdipFillEllipse(
+            graphics,
+            brush,
+            center_x - r,
+            center_y - r,
+            r * 2.0,
+            r * 2.0,
+        );
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -479,23 +568,48 @@ mod win32 {
     ) {
         // Draw outer rectangle (outline first, then original)
         if !outline_pen.is_null() {
-            GdipDrawRectangle(graphics, outline_pen, center_x - size, center_y - size, size * 2.0, size * 2.0);
+            GdipDrawRectangle(
+                graphics,
+                outline_pen,
+                center_x - size,
+                center_y - size,
+                size * 2.0,
+                size * 2.0,
+            );
         }
-        GdipDrawRectangle(graphics, pen, center_x - size, center_y - size, size * 2.0, size * 2.0);
+        GdipDrawRectangle(
+            graphics,
+            pen,
+            center_x - size,
+            center_y - size,
+            size * 2.0,
+            size * 2.0,
+        );
         // Draw center dot (outline first, then original)
         if !outline_brush.is_null() && outline_thickness > 0.0 {
             let r_out = (dot_size + outline_thickness * 2.0) / 2.0;
-            GdipFillEllipse(graphics, outline_brush, center_x - r_out, center_y - r_out, r_out * 2.0, r_out * 2.0);
+            GdipFillEllipse(
+                graphics,
+                outline_brush,
+                center_x - r_out,
+                center_y - r_out,
+                r_out * 2.0,
+                r_out * 2.0,
+            );
         }
         let r = dot_size / 2.0;
-        GdipFillEllipse(graphics, brush, center_x - r, center_y - r, r * 2.0, r * 2.0);
+        GdipFillEllipse(
+            graphics,
+            brush,
+            center_x - r,
+            center_y - r,
+            r * 2.0,
+            r * 2.0,
+        );
     }
 
     extern "system" {
-        fn GdipLoadImageFromFile(
-            filename: *const u16,
-            image: *mut *mut std::ffi::c_void,
-        ) -> i32;
+        fn GdipLoadImageFromFile(filename: *const u16, image: *mut *mut std::ffi::c_void) -> i32;
         fn GdipDrawImageRectI(
             graphics: *mut GpGraphics,
             image: *mut std::ffi::c_void,
@@ -548,7 +662,13 @@ mod win32 {
         if settings.use_custom_image {
             if let Some(ref image_path) = settings.custom_image_path {
                 if !image_path.is_empty() {
-                    draw_custom_image(graphics, image_path, center_x, center_y, settings.size as f32);
+                    draw_custom_image(
+                        graphics,
+                        image_path,
+                        center_x,
+                        center_y,
+                        settings.size as f32,
+                    );
                 }
             }
             return;
@@ -577,8 +697,10 @@ mod win32 {
         let mut outline_brush: *mut GpSolidFill = ptr::null_mut();
         if settings.outline_enabled && outline_thickness_f > 0.0 {
             let (or, og, ob) = parse_hex_color(&settings.outline_color);
-            let outline_argb: u32 =
-                ((settings.opacity as u32) << 24) | ((or as u32) << 16) | ((og as u32) << 8) | (ob as u32);
+            let outline_argb: u32 = ((settings.opacity as u32) << 24)
+                | ((or as u32) << 16)
+                | ((og as u32) << 8)
+                | (ob as u32);
             // 描边笔宽度 = 原始粗细 + 描边厚度 * 2，使得描边在原始线条两侧各延伸 outline_thickness 像素
             let outline_pen_width = settings.thickness as f32 + outline_thickness_f * 2.0;
             GdipCreatePen1(outline_argb, outline_pen_width, 2, &mut outline_pen);
@@ -596,21 +718,48 @@ mod win32 {
                 draw_style_cross(graphics, pen, outline_pen, center_x, center_y, gap, size);
             }
             "Dot" => {
-                draw_style_dot(graphics, brush as *mut GpBrush, outline_brush as *mut GpBrush, outline_thickness_f, center_x, center_y, dot_size);
+                draw_style_dot(
+                    graphics,
+                    brush as *mut GpBrush,
+                    outline_brush as *mut GpBrush,
+                    outline_thickness_f,
+                    center_x,
+                    center_y,
+                    dot_size,
+                );
             }
             "Circle" => {
                 draw_style_circle(graphics, pen, outline_pen, center_x, center_y, size);
             }
             "CrossDot" => {
                 draw_style_cross(graphics, pen, outline_pen, center_x, center_y, gap, size);
-                draw_style_dot(graphics, brush as *mut GpBrush, outline_brush as *mut GpBrush, outline_thickness_f, center_x, center_y, dot_size);
+                draw_style_dot(
+                    graphics,
+                    brush as *mut GpBrush,
+                    outline_brush as *mut GpBrush,
+                    outline_thickness_f,
+                    center_x,
+                    center_y,
+                    dot_size,
+                );
             }
             "CircleCross" => {
                 draw_style_circle(graphics, pen, outline_pen, center_x, center_y, size);
                 draw_style_cross(graphics, pen, outline_pen, center_x, center_y, gap, size);
             }
             "DotBox" => {
-                draw_style_dot_box(graphics, pen, brush as *mut GpBrush, outline_pen, outline_brush as *mut GpBrush, outline_thickness_f, center_x, center_y, size, dot_size);
+                draw_style_dot_box(
+                    graphics,
+                    pen,
+                    brush as *mut GpBrush,
+                    outline_pen,
+                    outline_brush as *mut GpBrush,
+                    outline_thickness_f,
+                    center_x,
+                    center_y,
+                    size,
+                    dot_size,
+                );
             }
             _ => {
                 draw_style_cross(graphics, pen, outline_pen, center_x, center_y, gap, size);
@@ -662,7 +811,11 @@ mod win32 {
             info.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
             if GetMonitorInfoW(hmonitor, &mut info as *mut _ as *mut _) != 0 {
                 let device_name = String::from_utf16_lossy(
-                    &info.szDevice[..info.szDevice.iter().position(|&c| c == 0).unwrap_or(info.szDevice.len())],
+                    &info.szDevice[..info
+                        .szDevice
+                        .iter()
+                        .position(|&c| c == 0)
+                        .unwrap_or(info.szDevice.len())],
                 );
                 data.device_names.push(device_name);
                 data.bounds.push((
@@ -712,7 +865,11 @@ mod win32 {
         let dib_size = if settings.use_custom_image {
             (settings.size + 16).max(64)
         } else {
-            let outline_extra = if settings.outline_enabled { settings.outline_thickness.max(0) } else { 0 };
+            let outline_extra = if settings.outline_enabled {
+                settings.outline_thickness.max(0)
+            } else {
+                0
+            };
             let extent = settings.size + settings.gap + settings.thickness + outline_extra;
             (extent * 2 + 16).max(64)
         };
@@ -854,17 +1011,17 @@ mod win32 {
         let dib_size = if settings.use_custom_image {
             (settings.size + 16).max(64)
         } else {
-            let outline_extra = if settings.outline_enabled { settings.outline_thickness.max(0) } else { 0 };
+            let outline_extra = if settings.outline_enabled {
+                settings.outline_thickness.max(0)
+            } else {
+                0
+            };
             let extent = settings.size + settings.gap + settings.thickness + outline_extra;
             (extent * 2 + 16).max(64)
         };
 
         let hwnd = CreateWindowExW(
-            WS_EX_TOPMOST
-                | WS_EX_LAYERED
-                | WS_EX_TRANSPARENT
-                | WS_EX_TOOLWINDOW
-                | WS_EX_NOACTIVATE,
+            WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
             class_name,
             windows_sys::core::w!("LunathBox Crosshair"),
             WS_POPUP,
@@ -1150,10 +1307,7 @@ pub async fn update_crosshair_settings(
 pub fn pick_crosshair_image() -> Result<Option<String>, String> {
     let file = rfd::FileDialog::new()
         .set_title("选择准心图片")
-        .add_filter(
-            "Images",
-            &["png", "jpg", "jpeg", "bmp", "gif", "webp"],
-        )
+        .add_filter("Images", &["png", "jpg", "jpeg", "bmp", "gif", "webp"])
         .pick_file();
     Ok(file.map(|f| f.to_string_lossy().to_string()))
 }
@@ -1178,8 +1332,8 @@ pub async fn get_preset_crosshair_path(
 #[tauri::command]
 pub async fn get_crosshair_presets(app: tauri::AppHandle) -> Result<Vec<CrosshairPreset>, String> {
     // 尝试查找 crosshair-presets 资源目录
-    let presets_dir = find_crosshair_presets_dir(&app)
-        .ok_or_else(|| "找不到准心预设资源目录".to_string())?;
+    let presets_dir =
+        find_crosshair_presets_dir(&app).ok_or_else(|| "找不到准心预设资源目录".to_string())?;
 
     let mut presets = Vec::new();
     if let Ok(entries) = std::fs::read_dir(&presets_dir) {
@@ -1188,10 +1342,15 @@ pub async fn get_crosshair_presets(app: tauri::AppHandle) -> Result<Vec<Crosshai
             if path.is_file() {
                 if let Some(ext) = path.extension() {
                     let ext_lower = ext.to_string_lossy().to_lowercase();
-                    if ext_lower == "png" || ext_lower == "jpg" || ext_lower == "jpeg"
-                        || ext_lower == "bmp" || ext_lower == "gif" || ext_lower == "webp"
+                    if ext_lower == "png"
+                        || ext_lower == "jpg"
+                        || ext_lower == "jpeg"
+                        || ext_lower == "bmp"
+                        || ext_lower == "gif"
+                        || ext_lower == "webp"
                     {
-                        let name = path.file_stem()
+                        let name = path
+                            .file_stem()
                             .unwrap_or_default()
                             .to_string_lossy()
                             .to_string();
@@ -1211,14 +1370,21 @@ pub async fn get_crosshair_presets(app: tauri::AppHandle) -> Result<Vec<Crosshai
 }
 
 fn find_crosshair_presets_dir(app: &tauri::AppHandle) -> Option<PathBuf> {
-
     // 1. 通过 Tauri resource_dir 查找
     if let Ok(resource_dir) = app.path().resource_dir() {
         let candidates = [
             resource_dir.join("crosshair-presets"),
             resource_dir.join("resources").join("crosshair-presets"),
-            resource_dir.join("_up_").join("resources").join("crosshair-presets"),
-            resource_dir.join("_up_").join("_up_").join("src-tauri").join("resources").join("crosshair-presets"),
+            resource_dir
+                .join("_up_")
+                .join("resources")
+                .join("crosshair-presets"),
+            resource_dir
+                .join("_up_")
+                .join("_up_")
+                .join("src-tauri")
+                .join("resources")
+                .join("crosshair-presets"),
         ];
         for path in &candidates {
             if path.exists() {
@@ -1233,8 +1399,18 @@ fn find_crosshair_presets_dir(app: &tauri::AppHandle) -> Option<PathBuf> {
             let candidates = [
                 parent.join("crosshair-presets"),
                 parent.join("resources").join("crosshair-presets"),
-                parent.join("..").join("..").join("resources").join("crosshair-presets"),
-                parent.join("..").join("..").join("..").join("src-tauri").join("resources").join("crosshair-presets"),
+                parent
+                    .join("..")
+                    .join("..")
+                    .join("resources")
+                    .join("crosshair-presets"),
+                parent
+                    .join("..")
+                    .join("..")
+                    .join("..")
+                    .join("src-tauri")
+                    .join("resources")
+                    .join("crosshair-presets"),
             ];
             for path in &candidates {
                 if path.exists() {

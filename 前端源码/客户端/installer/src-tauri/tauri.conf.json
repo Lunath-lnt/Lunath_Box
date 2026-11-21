@@ -1,7 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Lunath Box 安装程序",
-  "version": "13.0.1",
+  "version": "13.0.2",
+
 
 
 
@@ -58,6 +59,7 @@
     "windows": [
       {
         "title": "Lunath Box 安装程序",
+        "create": false,
         "width": 720,
         "height": 450,
         "minWidth": 720,

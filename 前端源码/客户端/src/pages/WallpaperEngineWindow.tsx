@@ -5,6 +5,7 @@ import {
   DEFAULT_WALLPAPER_SETTINGS,
   decidePolicyAction,
   effectiveFpsCap,
+  prepareWallpaperVideo,
   getWallpaperSettings,
   getWallpaperSystemState,
   wallpaperWindowReady,
@@ -44,24 +45,60 @@ export default function WallpaperEngineWindow() {
   }, []);
 
   // 视频源变化：重新加载
+  const [playbackPath, setPlaybackPath] = useState("");
+  const [preparationAttempt, setPreparationAttempt] = useState(0);
+
   useEffect(() => {
+    let disposed = false;
     const video = videoRef.current;
     if (!video) return;
     if (!settings.videoPath) {
+      setPlaybackPath("");
       setHint("还没有选择壁纸视频：请在「动态壁纸」页导入一段视频");
       return;
     }
     stoppedByPolicyRef.current = false;
-    video.src = convertFileSrc(settings.videoPath);
-    video.load();
-    setHint("");
+    setHint("正在检查视频编码…");
+    void prepareWallpaperVideo(settings.videoPath, preparationAttempt > 0)
+      .then((prepared) => {
+        if (disposed) return;
+        setPlaybackPath(prepared.videoPath);
+        video.src = convertFileSrc(prepared.videoPath);
+        video.load();
+        setHint("");
+      })
+      .catch((error) => {
+        if (!disposed) setHint("视频准备失败，可在「动态壁纸」页重试：" + String(error));
+      });
+    return () => {
+      disposed = true;
+    };
+  }, [settings.videoPath, preparationAttempt]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !playbackPath) return;
+    let recovered = false;
     const onCanPlay = () => {
       void wallpaperWindowReady().catch(() => {});
       void video.play().catch(() => setHint("自动播放被系统拦下，请在设置里重新启动壁纸"));
     };
-    video.addEventListener("canplay", onCanPlay, { once: true });
-    return () => video.removeEventListener("canplay", onCanPlay);
-  }, [settings.videoPath]);
+    const onError = () => {
+      if (recovered || preparationAttempt > 0) {
+        setHint("WebView2 无法播放此视频，请重试或更换源视频");
+        return;
+      }
+      recovered = true;
+      setHint("正在转换此视频为兼容 MP4…");
+      setPreparationAttempt(1);
+    };
+    video.addEventListener("canplay", onCanPlay);
+    video.addEventListener("error", onError);
+    return () => {
+      video.removeEventListener("canplay", onCanPlay);
+      video.removeEventListener("error", onError);
+    };
+  }, [playbackPath, preparationAttempt]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -97,7 +134,7 @@ export default function WallpaperEngineWindow() {
     };
     rafRef.current = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(rafRef.current);
-  }, [fpsCap, settings.videoPath]);
+  }, [fpsCap, playbackPath]);
 
   // 性能策略轮询：熄屏/全屏/电池/声音 四条件按优先级取一个动作
   useEffect(() => {
@@ -111,7 +148,7 @@ export default function WallpaperEngineWindow() {
         if (action === "keep") {
           if (stoppedByPolicyRef.current && settings.videoPath) {
             stoppedByPolicyRef.current = false;
-            video.src = convertFileSrc(settings.videoPath);
+            video.src = convertFileSrc(playbackPath || settings.videoPath);
             video.load();
           }
           if (video.paused) await video.play().catch(() => {});

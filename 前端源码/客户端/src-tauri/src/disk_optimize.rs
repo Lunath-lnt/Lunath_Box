@@ -90,7 +90,11 @@ fn run_defrag_sync(drive_letter: &str, operation: &str) -> Result<String, String
             tail
         })
     } else {
-        Err(if stderr.trim().is_empty() { stdout } else { stderr })
+        Err(if stderr.trim().is_empty() {
+            stdout
+        } else {
+            stderr
+        })
     }
 }
 

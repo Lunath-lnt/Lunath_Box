@@ -1,6 +1,20 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+  <script>
+    /* 主题先行：在 iframe（demo/）发起请求之前就把深浅写进共享 localStorage，
+       演示站首帧脚本读到的一定与官网当前模式一致，不再出现浅色页里
+       演示窗先铺黑底（旧键残留/竞态）的第二段观感。 */
+    (function () {
+      try {
+        var saved = localStorage.getItem('lunathbox-theme');
+        var m = saved || ((window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light');
+        localStorage.setItem('lunathbox-theme-mode', m);
+        localStorage.setItem('chakra-ui-color-mode', m);
+        document.documentElement.classList.toggle('dark', m === 'dark');
+      } catch (e) {}
+    })();
+  </script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Lunath Box · 为现代玩家打造的游戏工具箱</title>
@@ -8,9 +22,20 @@
   <link rel="canonical" href="https://lunath.top/">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.index.css?v=137">
-  <link rel="stylesheet" href="styles.home.css?v=137">
+  <!-- 字体非阻塞加载：media=print 先不阻塞渲染与 body 尾脚本（国内 fonts.googleapis
+       偶发长 stall 会把首屏显现脚本一起拖住），加载完成再切 all；失败则用字体栈回退 -->
+  <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet"></noscript>
+  <link rel="stylesheet" href="styles.index.css?v=155">
+  <link rel="stylesheet" href="styles.home.css?v=141">
+  <script>
+    /* 照原站：回到顶部并启用 .js 滚动显现，避免恢复滚动位置导致首屏动画乱序 */
+    (function () {
+      if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+      window.scrollTo(0, 0);
+      document.documentElement.classList.add('js');
+    })();
+  </script>
   <style>
     /* ===== 新境预告区（首页私有样式，不动 styles.index.css / styles.home.css）===== */
     .newworld { padding: 16vh 0; }
@@ -133,9 +158,23 @@
       <div class="hero-visual reveal" data-slot="hero">
         <div class="shot-glow"></div>
         <div class="shot-frame demo-live">
-          <!-- 静态实拍当占位：秒出、不糊；演示 iframe 加载完成后淡入接管交互 -->
-          <img class="shot-img shot-poster" src="assets/shots/hero-home.png" alt="Lunath Box 主界面" />
-          <iframe class="demo-frame" src="demo/" title="Lunath Box 在线体验（可直接操作）" loading="lazy" onload="this.classList.add('ready')"></iframe>
+          <!-- v13.0.2 单段加载：容器只铺同主题底色，转圈交给演示页自己的预挂载层（与应用启动页同款） -->
+          <iframe class="demo-frame" data-src="demo/" title="Lunath Box 在线体验（可直接操作）" loading="lazy" onload="this.classList.add('ready');"></iframe>
+          <div class="demo-loader" aria-label="正在加载在线体验"></div>
+          <script>
+            /* 演示框加载即带上当前主题：首帧与应用预挂载层同色，全程只有应用那一段加载动画。 */
+            (function () {
+              var f = document.querySelector('.demo-frame');
+              if (!f) return;
+              var dark = document.documentElement.classList.contains('dark');
+              f.src = 'demo/?theme=' + (dark ? 'dark' : 'light');
+              /* 演示页加载完成后补一次主题同步：切换后重载、或首帧解析偏差都能纠正 */
+              f.addEventListener('load', function () {
+                var d = document.documentElement.classList.contains('dark');
+                try { f.contentWindow.postMessage({ type: 'lunathbox-theme-sync', mode: d ? 'dark' : 'light' }, window.location.origin); } catch (e) {}
+              });
+            })();
+          </script>
         </div>
       </div>
     </div>
@@ -381,15 +420,28 @@
   </footer>
 
 <script>
-  /* 主题切换 */
+  /* 主题切换：官网、演示站与应用演示共用同一深浅状态 */
   (function () {
+    var root = document.documentElement;
     var btn = document.getElementById('themeToggle');
-    if (!btn) return;
-    btn.addEventListener('click', function () {
-      var dark = document.documentElement.classList.toggle('dark');
-      localStorage.setItem('lunathbox-theme', dark ? 'dark' : 'light');
-    });
-    if (localStorage.getItem('lunathbox-theme') === 'dark') document.documentElement.classList.add('dark');
+    function syncDemoFrames(mode) {
+      document.querySelectorAll('.demo-frame').forEach(function (frame) {
+        try { frame.contentWindow.postMessage({ type: 'lunathbox-theme-sync', mode: mode }, window.location.origin); } catch (e) {}
+      });
+    }
+    function applyTheme(mode, persist) {
+      root.classList.toggle('dark', mode === 'dark');
+      try {
+        localStorage.setItem('lunathbox-theme-mode', mode);
+        localStorage.setItem('chakra-ui-color-mode', mode);
+        if (persist) localStorage.setItem('lunathbox-theme', mode);
+      } catch (e) {}
+      syncDemoFrames(mode);
+    }
+    var saved = localStorage.getItem('lunathbox-theme');
+    var initial = saved || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    applyTheme(initial, false);
+    if (btn) btn.addEventListener('click', function () { applyTheme(root.classList.contains('dark') ? 'light' : 'dark', true); });
   })();
 
   /* 移动端抽屉 */
@@ -418,10 +470,22 @@
     if (!reduce) update();
   })();
 
-  /* 滚动显现 */
+  /* 载入显现（参考 nexbox.cn）：加载时首屏从上到下依次淡入，不依赖 IO——
+     嵌入/被遮挡窗口里 IO 或合成器被冻结时首屏也不会留白；
+     首屏以下保留 IO：滚到哪里淡入到哪里。 */
   (function () {
+    var els = [].slice.call(document.querySelectorAll('.reveal'));
+    var vh = window.innerHeight || document.documentElement.clientHeight;
+    var first = els.filter(function (el) {
+      var r = el.getBoundingClientRect();
+      return r.top < vh - 30 && r.bottom > 0;
+    });
+    first.forEach(function (el, i) {
+      setTimeout(function () { el.classList.add('in'); }, i * 90);
+    });
+    var rest = els.filter(function (el) { return first.indexOf(el) === -1; });
     if (!('IntersectionObserver' in window)) {
-      document.querySelectorAll('.reveal').forEach(function (el) { el.classList.add('in'); });
+      rest.forEach(function (el) { el.classList.add('in'); });
       return;
     }
     var io = new IntersectionObserver(function (entries) {
@@ -432,7 +496,7 @@
         }
       });
     }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
-    document.querySelectorAll('.reveal').forEach(function (el) { io.observe(el); });
+    rest.forEach(function (el) { io.observe(el); });
   })();
 </script>
 
@@ -572,6 +636,30 @@
     }
     fit();
     window.addEventListener('resize', fit);
+    /* v13.0.2 单段加载：只显示官网这一段加载动画（随明暗模式配色的单色转圈），
+       等 iframe 内应用真正挂载（#premount 被移除）后再淡出，
+       全程只有这一段原生加载动画。 */
+    var loader = frame.querySelector('.demo-loader');
+    var mountTries = 0;
+    var mountTimer = setInterval(function(){
+      mountTries += 1;
+      var mounted = false;
+      try {
+        var doc = iframe.contentDocument;
+        var sp = doc.querySelector('.lunathbox-splash');
+        mounted = !!doc && !!doc.getElementById('root') && !doc.getElementById('premount') && (!sp || parseFloat(sp.style.opacity || '1') <= 0.01);
+      } catch (e) {
+        mounted = true;
+      }
+      if (mounted || mountTries > 150) {
+        clearInterval(mountTimer);
+        if (loader) loader.classList.add('done');
+      }
+    }, 200);
+    /* v13.0.2 双击演示窗：新开标签页打开在线体验独立站，不覆盖当前页 */
+    frame.addEventListener('dblclick', function(){
+      window.open('https://www.lunath.top:8445/demo/', '_blank', 'noopener');
+    });
     // 演示里的公告弹窗是启动后才弹的，load 之后再轮询几次把它关掉，避免首屏被糊住
     function dismissNotice(){
       try {

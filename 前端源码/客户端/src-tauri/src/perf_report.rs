@@ -260,7 +260,9 @@ impl Sampler {
 /// 驱动版本；非 NVIDIA 或读取失败返回空串
 fn read_driver_version() -> String {
     match crate::nvapi::get_nvidia_driver_version() {
-        Ok(info) if info.version != 0 => format!("{}.{:02}", info.version / 100, info.version % 100),
+        Ok(info) if info.version != 0 => {
+            format!("{}.{:02}", info.version / 100, info.version % 100)
+        }
         _ => String::new(),
     }
 }
@@ -299,13 +301,29 @@ fn mean(values: &[f32]) -> Option<f32> {
 }
 
 /// 聚合结果：(均值帧, low1, low01, CPU 均值, 内存峰值, 温度峰值)；每项无样本时为 None。
-type PerfAggregates = (Option<f32>, Option<f32>, Option<f32>, Option<f32>, Option<f32>, Option<f32>);
+type PerfAggregates = (
+    Option<f32>,
+    Option<f32>,
+    Option<f32>,
+    Option<f32>,
+    Option<f32>,
+    Option<f32>,
+);
 
 /// 均值只统计有值的样本；一条都没有时返回 None
 fn aggregate(samples: &[PerfSample]) -> PerfAggregates {
-    let fps: Vec<f32> = samples.iter().filter_map(|s| s.fps.map(|v| v as f32)).collect();
-    let low1: Vec<f32> = samples.iter().filter_map(|s| s.low1.map(|v| v as f32)).collect();
-    let low01: Vec<f32> = samples.iter().filter_map(|s| s.low01.map(|v| v as f32)).collect();
+    let fps: Vec<f32> = samples
+        .iter()
+        .filter_map(|s| s.fps.map(|v| v as f32))
+        .collect();
+    let low1: Vec<f32> = samples
+        .iter()
+        .filter_map(|s| s.low1.map(|v| v as f32))
+        .collect();
+    let low01: Vec<f32> = samples
+        .iter()
+        .filter_map(|s| s.low01.map(|v| v as f32))
+        .collect();
     let cpu: Vec<f32> = samples.iter().filter_map(|s| s.cpu).collect();
     let mem_peak = samples
         .iter()
@@ -330,7 +348,8 @@ fn finalize(cap: Capture) -> PerfSession {
     let samples: Vec<PerfSample> = cap.samples.into_iter().collect();
     let (avg_fps, low1, low01, cpu_avg, mem_peak, temp_max) = aggregate(&samples);
     let notes = if avg_fps.is_none() {
-        "本次会话没有采到有效帧率（游戏可能未在前台或帧率监控未开启），CPU/内存/温度仍然有效".to_string()
+        "本次会话没有采到有效帧率（游戏可能未在前台或帧率监控未开启），CPU/内存/温度仍然有效"
+            .to_string()
     } else {
         String::new()
     };
@@ -422,7 +441,9 @@ pub async fn perf_start(
 ) -> Result<PerfSession, String> {
     let stage = stage.trim().to_ascii_lowercase();
     if !STAGES.contains(&stage.as_str()) {
-        return Err(format!("未知的会话阶段：{stage}（只支持 before / during / after）"));
+        return Err(format!(
+            "未知的会话阶段：{stage}（只支持 before / during / after）"
+        ));
     }
     let game = game.trim().to_string();
     if game.is_empty() {
@@ -491,7 +512,9 @@ pub async fn perf_stop() -> Result<PerfSession, String> {
     let mut session = finalize(cap);
     if let Err(e) = persist_session(&session) {
         log::warn!("性能会话写盘失败：{e}");
-        session.notes = format!("{}（写盘失败：{e}）", session.notes).trim().to_string();
+        session.notes = format!("{}（写盘失败：{e}）", session.notes)
+            .trim()
+            .to_string();
     }
     Ok(session)
 }
@@ -689,7 +712,12 @@ pub fn perf_remote_summary_line() -> Result<String, String> {
 mod tests {
     use super::*;
 
-    fn sample(fps: Option<u32>, low1: Option<u32>, cpu: Option<f32>, mem: Option<f32>) -> PerfSample {
+    fn sample(
+        fps: Option<u32>,
+        low1: Option<u32>,
+        cpu: Option<f32>,
+        mem: Option<f32>,
+    ) -> PerfSample {
         PerfSample {
             t: 0,
             fps,
@@ -706,8 +734,12 @@ mod tests {
     fn aggregate_handles_empty_and_missing() {
         let e = aggregate(&[]);
         assert!(
-            e.0.is_none() && e.1.is_none() && e.2.is_none()
-                && e.3.is_none() && e.4.is_none() && e.5.is_none(),
+            e.0.is_none()
+                && e.1.is_none()
+                && e.2.is_none()
+                && e.3.is_none()
+                && e.4.is_none()
+                && e.5.is_none(),
             "空样本的六项聚合结果必须全是 None"
         );
         let only_cpu = aggregate(&[sample(None, None, Some(12.0), Some(100.0))]);

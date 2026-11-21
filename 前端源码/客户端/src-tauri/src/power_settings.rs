@@ -14,9 +14,9 @@ use winreg::RegKey;
 
 use windows::Win32::Foundation::{LocalFree, HLOCAL};
 use windows::Win32::System::Power::{
-    GetSystemPowerStatus, PowerGetActiveScheme, PowerReadACValueIndex,
-    PowerReadDCValueIndex, PowerReadFriendlyName, PowerSetActiveScheme,
-    PowerWriteACValueIndex, PowerWriteDCValueIndex, SYSTEM_POWER_STATUS,
+    GetSystemPowerStatus, PowerGetActiveScheme, PowerReadACValueIndex, PowerReadDCValueIndex,
+    PowerReadFriendlyName, PowerSetActiveScheme, PowerWriteACValueIndex, PowerWriteDCValueIndex,
+    SYSTEM_POWER_STATUS,
 };
 
 /// 处理器子组 GUID（SUB_PROCESSOR）
@@ -227,10 +227,7 @@ fn read_scheme_name(scheme: &windows::core::GUID) -> String {
     if err.0 != 0 {
         return String::new();
     }
-    let len = buf
-        .iter()
-        .position(|&c| c == 0)
-        .unwrap_or(buf.len());
+    let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
     String::from_utf16_lossy(&buf[..len])
 }
 
@@ -394,17 +391,15 @@ pub async fn set_power_advanced_setting(
     let subgroup = guid(SUBGROUP_PROCESSOR);
     let setting = guid(def.setting_guid);
 
-    let err = unsafe {
-        PowerWriteACValueIndex(None, &scheme, Some(&subgroup), Some(&setting), ac_value)
-    };
+    let err =
+        unsafe { PowerWriteACValueIndex(None, &scheme, Some(&subgroup), Some(&setting), ac_value) };
     if err.0 != 0 {
         return Err(format!("写入 AC 值失败（错误码 {}）", err.0));
     }
 
     if let Some(dc) = dc_value {
-        let code = unsafe {
-            PowerWriteDCValueIndex(None, &scheme, Some(&subgroup), Some(&setting), dc)
-        };
+        let code =
+            unsafe { PowerWriteDCValueIndex(None, &scheme, Some(&subgroup), Some(&setting), dc) };
         if code != 0 {
             return Err(format!("写入 DC 值失败（错误码 {}）", code));
         }
@@ -452,7 +447,10 @@ pub async fn unhide_power_advanced_settings() -> Result<UnhidePowerSettingsResul
     }
 
     if !errors.is_empty() {
-        log::warn!("[PowerSettings] 部分设置解除隐藏失败: {}", errors.join("; "));
+        log::warn!(
+            "[PowerSettings] 部分设置解除隐藏失败: {}",
+            errors.join("; ")
+        );
         return Ok(UnhidePowerSettingsResult {
             success: false,
             message: format!("部分设置解除隐藏失败: {}", errors.join("; ")),

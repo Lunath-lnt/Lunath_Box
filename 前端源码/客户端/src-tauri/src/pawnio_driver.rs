@@ -22,8 +22,8 @@ fn check_pawnio_installed() -> bool {
     let path = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO";
 
     // 尝试 64 位注册表视图
-    if let Ok(key) = RegKey::predef(HKEY_LOCAL_MACHINE)
-        .open_subkey_with_flags(path, KEY_READ | KEY_WOW64_64KEY)
+    if let Ok(key) =
+        RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(path, KEY_READ | KEY_WOW64_64KEY)
     {
         if key.get_value::<String, _>("DisplayVersion").is_ok() {
             return true;
@@ -31,8 +31,8 @@ fn check_pawnio_installed() -> bool {
     }
 
     // 尝试 32 位注册表视图（WoW64）
-    if let Ok(key) = RegKey::predef(HKEY_LOCAL_MACHINE)
-        .open_subkey_with_flags(path, KEY_READ | KEY_WOW64_32KEY)
+    if let Ok(key) =
+        RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(path, KEY_READ | KEY_WOW64_32KEY)
     {
         if key.get_value::<String, _>("DisplayVersion").is_ok() {
             return true;
@@ -47,8 +47,8 @@ fn get_pawnio_info() -> (Option<String>, Option<String>) {
     let path = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO";
 
     for flag in &[KEY_WOW64_64KEY, KEY_WOW64_32KEY] {
-        if let Ok(key) = RegKey::predef(HKEY_LOCAL_MACHINE)
-            .open_subkey_with_flags(path, KEY_READ | *flag)
+        if let Ok(key) =
+            RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(path, KEY_READ | *flag)
         {
             let ver = key.get_value::<String, _>("DisplayVersion").ok();
             let loc = key.get_value::<String, _>("InstallLocation").ok();
@@ -87,7 +87,10 @@ fn locate_pawnio_setup(app: &tauri::AppHandle) -> Result<std::path::PathBuf, Str
         // 1. 打包模式：resources/binaries/ 被打包到同目录
         resource_dir.join("binaries").join("PawnIO_setup.exe"),
         // 2. dev 模式：src-tauri/resources/binaries/
-        resource_dir.join("resources").join("binaries").join("PawnIO_setup.exe"),
+        resource_dir
+            .join("resources")
+            .join("binaries")
+            .join("PawnIO_setup.exe"),
     ];
     // 3. 与 exe 同级目录
     if let Some(ref d) = exe_dir {
@@ -113,8 +116,7 @@ fn run_pawnio_setup(exe: &std::path::Path, flag: &str) -> Result<(), String> {
     let _ = std::fs::create_dir_all(&temp_dir);
     let temp_exe = temp_dir.join("PawnIO_setup.exe");
 
-    std::fs::copy(exe, &temp_exe)
-        .map_err(|e| format!("复制安装程序失败: {}", e))?;
+    std::fs::copy(exe, &temp_exe).map_err(|e| format!("复制安装程序失败: {}", e))?;
 
     let ps_script = format!(
         "Start-Process -FilePath '{}' -ArgumentList '{}' -Verb RunAs -Wait -WindowStyle Hidden",
@@ -123,7 +125,13 @@ fn run_pawnio_setup(exe: &std::path::Path, flag: &str) -> Result<(), String> {
     );
 
     let output = Command::new("powershell")
-        .args(["-WindowStyle", "Hidden", "-NoProfile", "-Command", &ps_script])
+        .args([
+            "-WindowStyle",
+            "Hidden",
+            "-NoProfile",
+            "-Command",
+            &ps_script,
+        ])
         .creation_flags(0x08000000) // CREATE_NO_WINDOW
         .output()
         .map_err(|e| format!("启动安装程序失败: {}", e))?;

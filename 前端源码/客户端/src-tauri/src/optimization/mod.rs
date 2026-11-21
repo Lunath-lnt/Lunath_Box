@@ -9,19 +9,19 @@ use std::{env, fs, path::Path, path::PathBuf};
 use sysinfo::System;
 use tauri::Manager;
 use tauri_plugin_store::StoreExt;
-use winreg::enums::*;
-use winreg::RegKey;
 use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, HANDLE};
+use windows_sys::Win32::System::Memory::SetSystemFileCacheSize;
 use windows_sys::Win32::System::ProcessStatus::{
     EmptyWorkingSet, K32EnumProcesses, K32GetProcessImageFileNameW, K32GetProcessMemoryInfo,
     PROCESS_MEMORY_COUNTERS,
 };
-use windows_sys::Win32::System::Memory::SetSystemFileCacheSize;
 use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
 use windows_sys::Win32::System::Threading::{
     GetCurrentProcess, OpenProcess, SetPriorityClass, SetProcessAffinityMask,
     SetProcessWorkingSetSize, PROCESS_QUERY_INFORMATION, PROCESS_SET_QUOTA, PROCESS_VM_READ,
 };
+use winreg::enums::*;
+use winreg::RegKey;
 
 pub(crate) const CREATE_NO_WINDOW: u32 = 0x08000000;
 
@@ -67,4 +67,3 @@ pub(crate) use memory::*;
 
 mod process;
 pub(crate) use process::*;
-

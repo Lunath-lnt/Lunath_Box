@@ -100,7 +100,11 @@ fn apply_topmost(hwnd_raw: usize, topmost: bool) -> Result<(), String> {
         if topmost && is_minimized(hwnd_raw as *mut c_void) {
             ShowWindow(hwnd_raw as *mut c_void, SW_RESTORE);
         }
-        let target = if topmost { HWND_TOPMOST } else { HWND_NOTOPMOST };
+        let target = if topmost {
+            HWND_TOPMOST
+        } else {
+            HWND_NOTOPMOST
+        };
         let ok = SetWindowPos(
             hwnd_raw as *mut c_void,
             target,

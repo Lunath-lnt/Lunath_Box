@@ -99,7 +99,10 @@ pub async fn clean_temp_files() -> Result<TempCleanupResult, String> {
 
     Ok(TempCleanupResult {
         success: true,
-        message: format!("临时文件清理完成：删除 {} 个文件，{} 个目录", deleted_files, deleted_dirs),
+        message: format!(
+            "临时文件清理完成：删除 {} 个文件，{} 个目录",
+            deleted_files, deleted_dirs
+        ),
         scanned_files,
         deleted_files,
         deleted_dirs,
@@ -113,7 +116,11 @@ pub async fn optimize_privacy_services() -> Result<PrivacyServiceOptimizeResult,
         return Err("此功能仅支持 Windows 系统".to_string());
     }
 
-    let target_services = ["DiagTrack", "dmwappushservice", "diagnosticshub.standardcollector.service"];
+    let target_services = [
+        "DiagTrack",
+        "dmwappushservice",
+        "diagnosticshub.standardcollector.service",
+    ];
     let mut stopped_services = Vec::new();
 
     for service in target_services {
@@ -234,4 +241,3 @@ mod tests {
         assert_eq!(r, (0, 0, 0, 1));
     }
 }
-

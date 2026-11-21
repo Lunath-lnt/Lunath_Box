@@ -27,8 +27,10 @@ use super::models::*;
 const QQ_MUSICU_URL: &str = "https://u.y.qq.com/cgi-bin/musicu.fcg";
 const QQ_SMARTBOX_URL: &str = "https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg";
 const QQ_PLAYLIST_CREATED_URL: &str = "https://c.y.qq.com/rsc/fcgi-bin/fcg_user_created_diss";
-const QQ_PLAYLIST_COLLECTED_URL: &str = "https://c.y.qq.com/fav/fcgi-bin/fcg_get_profile_order_asset.fcg";
-const QQ_PLAYLIST_TRACKS_URL: &str = "https://c.y.qq.com/qzone/fcg-bin/fcg_ucc_getcdinfo_byids_cp.fcg";
+const QQ_PLAYLIST_COLLECTED_URL: &str =
+    "https://c.y.qq.com/fav/fcgi-bin/fcg_get_profile_order_asset.fcg";
+const QQ_PLAYLIST_TRACKS_URL: &str =
+    "https://c.y.qq.com/qzone/fcg-bin/fcg_ucc_getcdinfo_byids_cp.fcg";
 const QQ_PROFILE_URL: &str = "https://c.y.qq.com/rsc/fcgi-bin/fcg_get_profile_homepage.fcg";
 const QQ_LYRIC_LEGACY_URL: &str = "https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg";
 const QQ_ALBUM_INFO_URL: &str = "https://c.y.qq.com/v8/fcg-bin/fcg_v8_album_info_cp.fcg";
@@ -69,7 +71,13 @@ pub(crate) fn build_client_with_timeout(timeout_ms: u64) -> reqwest::Client {
 }
 
 /// 发送请求并返回文本 (对照 requestText)
-async fn request_text(url: &str, method: &str, headers: &[(&str, &str)], body: Option<&str>, timeout_ms: u64) -> Result<String, String> {
+async fn request_text(
+    url: &str,
+    method: &str,
+    headers: &[(&str, &str)],
+    body: Option<&str>,
+    timeout_ms: u64,
+) -> Result<String, String> {
     let client = build_client_with_timeout(timeout_ms);
     let method = match method {
         "POST" => reqwest::Method::POST,
@@ -82,11 +90,21 @@ async fn request_text(url: &str, method: &str, headers: &[(&str, &str)], body: O
     if let Some(b) = body {
         req = req.body(b.to_string());
     }
-    let resp = req.send().await.map_err(|e| format!("Request failed: {e}"))?;
+    let resp = req
+        .send()
+        .await
+        .map_err(|e| format!("Request failed: {e}"))?;
     let status = resp.status();
-    let text = resp.text().await.map_err(|e| format!("Failed to read response: {e}"))?;
+    let text = resp
+        .text()
+        .await
+        .map_err(|e| format!("Failed to read response: {e}"))?;
     if !status.is_success() {
-        return Err(format!("HTTP {}: {}", status.as_u16(), &text[..text.len().min(200)]));
+        return Err(format!(
+            "HTTP {}: {}",
+            status.as_u16(),
+            &text[..text.len().min(200)]
+        ));
     }
     Ok(text)
 }
@@ -113,12 +131,20 @@ fn parse_json_text(text: &str) -> Result<Value, String> {
     } else {
         raw
     };
-    serde_json::from_str(json_str)
-        .map_err(|e| format!("Failed to parse JSON: {e}, body: {}", &text[..text.len().min(300)]))
+    serde_json::from_str(json_str).map_err(|e| {
+        format!(
+            "Failed to parse JSON: {e}, body: {}",
+            &text[..text.len().min(300)]
+        )
+    })
 }
 
 /// 发送 musicu.fcg 请求 (对照 qqMusicRequest)
-async fn qq_musicu_request(payload: &Value, cookie: &str, timeout_ms: u64) -> Result<Value, String> {
+async fn qq_musicu_request(
+    payload: &Value,
+    cookie: &str,
+    timeout_ms: u64,
+) -> Result<Value, String> {
     let body = serde_json::to_string(payload).map_err(|e| e.to_string())?;
     let mut headers = vec![
         ("Referer", QQ_HEADERS_REFERER),
@@ -129,15 +155,24 @@ async fn qq_musicu_request(payload: &Value, cookie: &str, timeout_ms: u64) -> Re
         headers.push(("Cookie", cookie));
     }
     let text = request_text(QQ_MUSICU_URL, "POST", &headers, Some(&body), timeout_ms).await?;
-    log::debug!("[QQMusicu] response preview: {}", &text[..text.len().min(500)]);
+    log::debug!(
+        "[QQMusicu] response preview: {}",
+        &text[..text.len().min(500)]
+    );
     parse_json_text(&text)
 }
 
 /// 发送 GET JSON 请求 (对照 qqGetJSON)
-async fn qq_get_json(url: &str, params: &[(&str, &str)], cookie: &str, extra_headers: &[(&str, &str)]) -> Result<Value, String> {
+async fn qq_get_json(
+    url: &str,
+    params: &[(&str, &str)],
+    cookie: &str,
+    extra_headers: &[(&str, &str)],
+) -> Result<Value, String> {
     let mut full_url = url.to_string();
     if !params.is_empty() {
-        let query: Vec<String> = params.iter()
+        let query: Vec<String> = params
+            .iter()
             .map(|(k, v)| format!("{}={}", urlencoding::encode(k), urlencoding::encode(v)))
             .collect();
         full_url = format!("{}?{}", full_url, query.join("&"));
@@ -162,7 +197,7 @@ async fn qq_get_json(url: &str, params: &[(&str, &str)], cookie: &str, extra_hea
 
 /// QQ 音乐搜索签名
 fn qq_search_sign(text: &str) -> String {
-    use sha1::{Sha1, Digest};
+    use sha1::{Digest, Sha1};
     let mut hasher = Sha1::new();
     hasher.update(text.as_bytes());
     let hash = hex::encode(hasher.finalize());
@@ -170,23 +205,31 @@ fn qq_search_sign(text: &str) -> String {
 
     let part1_indices = [23usize, 14, 6, 36, 16, 40, 7, 19];
     let part2_indices = [16usize, 1, 32, 12, 19, 27, 8, 5];
-    let scramble = [89u8, 39, 179, 150, 218, 82, 58, 252, 177, 52, 186, 123, 120, 64, 242, 133, 143, 161, 121, 179];
+    let scramble = [
+        89u8, 39, 179, 150, 218, 82, 58, 252, 177, 52, 186, 123, 120, 64, 242, 133, 143, 161, 121,
+        179,
+    ];
 
-    let part1: String = part1_indices.iter()
+    let part1: String = part1_indices
+        .iter()
         .filter_map(|&i| hash_bytes.get(i).map(|&b| b as char))
         .collect();
-    let part2: String = part2_indices.iter()
+    let part2: String = part2_indices
+        .iter()
         .filter_map(|&i| hash_bytes.get(i).map(|&b| b as char))
         .collect();
 
-    let bytes: Vec<u8> = scramble.iter().enumerate()
+    let bytes: Vec<u8> = scramble
+        .iter()
+        .enumerate()
         .map(|(i, &v)| {
             let hex_pair = &hash[i * 2..i * 2 + 2];
             v ^ u8::from_str_radix(hex_pair, 16).unwrap_or(0)
         })
         .collect();
 
-    let middle = base64::engine::general_purpose::STANDARD.encode(&bytes)
+    let middle = base64::engine::general_purpose::STANDARD
+        .encode(&bytes)
         .chars()
         .filter(|c| *c != '\\' && *c != '/' && *c != '+' && *c != '=')
         .collect::<String>();
@@ -331,7 +374,9 @@ pub fn decode_qq_cookie_value(value: &str) -> String {
 
     // 策略 5: Latin1 → UTF-8 (处理乱码 Ã×× 之类)
     for item in candidates.clone() {
-        if item.chars().any(|c| c == '\u{c3}' || c == '\u{c2}' || (('\u{c0}'..='\u{ff}').contains(&c) && c >= '\u{80}')) {
+        if item.chars().any(|c| {
+            c == '\u{c3}' || c == '\u{c2}' || (('\u{c0}'..='\u{ff}').contains(&c) && c >= '\u{80}')
+        }) {
             let bytes: Vec<u8> = item.chars().map(|c| c as u8).collect();
             if let Ok(utf8_text) = String::from_utf8(bytes) {
                 let trimmed = utf8_text.trim().to_string();
@@ -350,17 +395,32 @@ pub fn decode_qq_cookie_value(value: &str) -> String {
         s += text.matches('%').count() as f64 * 10.0;
         s += text.matches("\\u").count() as f64 * 8.0;
         s += text.matches(['\u{c3}', '\u{c2}']).count() as f64 * 34.0;
-        s += text.matches(|c: char| ('\u{80}'..='\u{9f}').contains(&c)).count() as f64 * 42.0;
-        s += text.matches(|c: char| ('\0'..='\u{8}').contains(&c) || ('\u{e}'..='\u{1f}').contains(&c) || c == '\u{7f}').count() as f64 * 50.0;
+        s += text
+            .matches(|c: char| ('\u{80}'..='\u{9f}').contains(&c))
+            .count() as f64
+            * 42.0;
+        s += text
+            .matches(|c: char| {
+                ('\0'..='\u{8}').contains(&c) || ('\u{e}'..='\u{1f}').contains(&c) || c == '\u{7f}'
+            })
+            .count() as f64
+            * 50.0;
         // 奖励: 中文字符
-        s -= text.matches(|c: char| ('\u{4e00}'..='\u{9fff}').contains(&c)).count() as f64 * 2.0;
+        s -= text
+            .matches(|c: char| ('\u{4e00}'..='\u{9fff}').contains(&c))
+            .count() as f64
+            * 2.0;
         s + (text.len().min(80) as f64) * 0.02
     }
 
     candidates
         .into_iter()
         .filter(|s| !s.is_empty())
-        .min_by(|a, b| score(a).partial_cmp(&score(b)).unwrap_or(std::cmp::Ordering::Equal))
+        .min_by(|a, b| {
+            score(a)
+                .partial_cmp(&score(b))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })
         .unwrap_or_else(|| raw.to_string())
         .trim()
         .to_string()
@@ -375,7 +435,10 @@ fn qq_album_cover(album_mid: &str, size: u32) -> String {
     if album_mid.is_empty() {
         return String::new();
     }
-    format!("https://y.qq.com/music/photo_new/T002R{}x{}M000{}.jpg?max_age=2592000", size, size, album_mid)
+    format!(
+        "https://y.qq.com/music/photo_new/T002R{}x{}M000{}.jpg?max_age=2592000",
+        size, size, album_mid
+    )
 }
 
 /// 歌手头像 URL (对照 qqSingerAvatar)
@@ -383,7 +446,10 @@ fn qq_singer_avatar(singer_mid: &str, size: u32) -> String {
     if singer_mid.is_empty() {
         return String::new();
     }
-    format!("https://y.qq.com/music/photo_new/T001R{}x{}M000{}.jpg?max_age=2592000", size, size, singer_mid)
+    format!(
+        "https://y.qq.com/music/photo_new/T001R{}x{}M000{}.jpg?max_age=2592000",
+        size, size, singer_mid
+    )
 }
 
 /// 映射 QQ 歌手列表 (对照 mapQQArtists)
@@ -394,7 +460,8 @@ fn map_qq_artists(raw: &Value) -> Vec<Artist> {
                 .map(|a| Artist {
                     id: a.get("id").and_then(|v| v.as_i64()).map(|n| n.to_string()),
                     mid: a.get("mid").and_then(|v| v.as_str()).map(|s| s.to_string()),
-                    name: a.get("name")
+                    name: a
+                        .get("name")
                         .or_else(|| a.get("title"))
                         .and_then(|v| v.as_str())
                         .unwrap_or("")
@@ -412,29 +479,37 @@ fn map_qq_artists(raw: &Value) -> Vec<Artist> {
 fn map_qq_track(track: &Value, fallback: &Song) -> Song {
     let album = track.get("album").unwrap_or(&Value::Null);
     let artists = map_qq_artists(track.get("singer").unwrap_or(&Value::Null));
-    let mid = track.get("mid")
+    let mid = track
+        .get("mid")
         .or_else(|| track.get("songmid"))
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .to_string();
     let fallback_mid = fallback.mid.as_deref().unwrap_or("");
-    let song_mid = if !mid.is_empty() { mid.as_str() } else { fallback_mid };
+    let song_mid = if !mid.is_empty() {
+        mid.as_str()
+    } else {
+        fallback_mid
+    };
 
-    let album_mid = album.get("mid")
+    let album_mid = album
+        .get("mid")
         .or_else(|| album.get("pmid"))
         .and_then(|v| v.as_str())
         .or_else(|| track.get("albummid").and_then(|v| v.as_str()))
         .unwrap_or("")
         .to_string();
 
-    let media_mid = track.get("file")
+    let media_mid = track
+        .get("file")
         .and_then(|f| f.get("media_mid"))
         .and_then(|v| v.as_str())
         .or_else(|| track.get("strMediaMid").and_then(|v| v.as_str()))
         .unwrap_or("")
         .to_string();
 
-    let name = track.get("name")
+    let name = track
+        .get("name")
         .or_else(|| track.get("title"))
         .or_else(|| track.get("songname"))
         .and_then(|v| v.as_str())
@@ -442,53 +517,77 @@ fn map_qq_track(track: &Value, fallback: &Song) -> Song {
         .to_string();
 
     let artist_str = if !artists.is_empty() {
-        artists.iter().map(|a| a.name.clone()).collect::<Vec<_>>().join(" / ")
+        artists
+            .iter()
+            .map(|a| a.name.clone())
+            .collect::<Vec<_>>()
+            .join(" / ")
     } else {
         fallback.artist.clone()
     };
 
-    let album_name = album.get("name")
+    let album_name = album
+        .get("name")
         .or_else(|| album.get("title"))
         .and_then(|v| v.as_str())
         .or_else(|| track.get("albumname").and_then(|v| v.as_str()))
         .unwrap_or(&fallback.album)
         .to_string();
 
-    let duration = track.get("interval")
-        .and_then(|v| v.as_u64())
-        .unwrap_or(0) * 1000;
+    let duration = track.get("interval").and_then(|v| v.as_u64()).unwrap_or(0) * 1000;
 
-    let fee = track.get("pay")
+    let fee = track
+        .get("pay")
         .and_then(|p| p.get("pay_play"))
         .and_then(|v| v.as_i64())
         .map(|n| if n > 0 { 1 } else { 0 })
         .unwrap_or(0);
 
-    let id = if !song_mid.is_empty() { song_mid.to_string() } else {
-        track.get("id")
+    let id = if !song_mid.is_empty() {
+        song_mid.to_string()
+    } else {
+        track
+            .get("id")
             .or_else(|| track.get("songid"))
             .and_then(|v| v.as_i64())
             .map(|n| n.to_string())
             .unwrap_or_else(|| fallback.id.clone())
     };
 
-    let qq_song_id = track.get("id")
+    let qq_song_id = track
+        .get("id")
         .or_else(|| track.get("songid"))
         .and_then(|v| v.as_i64());
 
     Song {
         provider: "qqmusic".into(),
         id,
-        mid: if !song_mid.is_empty() { Some(song_mid.into()) } else { fallback.mid.clone() },
-        media_mid: if !media_mid.is_empty() { Some(media_mid) } else { fallback.media_mid.clone() },
+        mid: if !song_mid.is_empty() {
+            Some(song_mid.into())
+        } else {
+            fallback.mid.clone()
+        },
+        media_mid: if !media_mid.is_empty() {
+            Some(media_mid)
+        } else {
+            fallback.media_mid.clone()
+        },
         name,
         artist: artist_str,
-        artists: if !artists.is_empty() { artists } else { fallback.artists.clone() },
+        artists: if !artists.is_empty() {
+            artists
+        } else {
+            fallback.artists.clone()
+        },
         album: album_name,
         cover: {
             // 800x800：封面渐染/大图场景需要高分辨率，300 会放大到模糊
             let c = qq_album_cover(&album_mid, 800);
-            if !c.is_empty() { c } else { fallback.cover.clone() }
+            if !c.is_empty() {
+                c
+            } else {
+                fallback.cover.clone()
+            }
         },
         duration,
         fee,
@@ -501,7 +600,10 @@ fn map_qq_track(track: &Value, fallback: &Song) -> Song {
 
 /// 映射 QQ 歌单曲目 (对照 mapQQPlaylistTrack)
 fn map_qq_playlist_track(raw: &Value) -> Song {
-    let track = if raw.get("songid").is_some() || raw.get("songmid").is_some() || raw.get("mid").is_some() {
+    let track = if raw.get("songid").is_some()
+        || raw.get("songmid").is_some()
+        || raw.get("mid").is_some()
+    {
         raw.clone()
     } else {
         raw.get("track_info")
@@ -513,9 +615,15 @@ fn map_qq_playlist_track(raw: &Value) -> Song {
     };
 
     let album = track.get("album").cloned().unwrap_or(Value::Null);
-    let artists = map_qq_artists(track.get("singer").or_else(|| track.get("singers")).unwrap_or(&Value::Null));
+    let artists = map_qq_artists(
+        track
+            .get("singer")
+            .or_else(|| track.get("singers"))
+            .unwrap_or(&Value::Null),
+    );
 
-    let mid = track.get("mid")
+    let mid = track
+        .get("mid")
         .or_else(|| track.get("songmid"))
         .or_else(|| raw.get("mid"))
         .or_else(|| raw.get("songmid"))
@@ -523,14 +631,16 @@ fn map_qq_playlist_track(raw: &Value) -> Song {
         .unwrap_or("")
         .to_string();
 
-    let album_mid = album.get("mid")
+    let album_mid = album
+        .get("mid")
         .or_else(|| track.get("albummid"))
         .or_else(|| raw.get("albummid"))
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .to_string();
 
-    let media_mid = track.get("file")
+    let media_mid = track
+        .get("file")
         .and_then(|f| f.get("media_mid"))
         .or_else(|| track.get("strMediaMid"))
         .or_else(|| track.get("media_mid"))
@@ -539,7 +649,8 @@ fn map_qq_playlist_track(raw: &Value) -> Song {
         .unwrap_or("")
         .to_string();
 
-    let name = track.get("name")
+    let name = track
+        .get("name")
         .or_else(|| track.get("songname"))
         .or_else(|| raw.get("songname"))
         .and_then(|v| v.as_str())
@@ -547,16 +658,22 @@ fn map_qq_playlist_track(raw: &Value) -> Song {
         .to_string();
 
     let artist_str = if !artists.is_empty() {
-        artists.iter().map(|a| a.name.clone()).collect::<Vec<_>>().join(" / ")
+        artists
+            .iter()
+            .map(|a| a.name.clone())
+            .collect::<Vec<_>>()
+            .join(" / ")
     } else {
-        track.get("singername")
+        track
+            .get("singername")
             .or_else(|| raw.get("singername"))
             .and_then(|v| v.as_str())
             .unwrap_or("")
             .to_string()
     };
 
-    let album_name = album.get("name")
+    let album_name = album
+        .get("name")
         .or_else(|| album.get("title"))
         .or_else(|| track.get("albumname"))
         .or_else(|| raw.get("albumname"))
@@ -564,19 +681,25 @@ fn map_qq_playlist_track(raw: &Value) -> Song {
         .unwrap_or("")
         .to_string();
 
-    let duration = track.get("interval")
+    let duration = track
+        .get("interval")
         .or_else(|| raw.get("interval"))
         .and_then(|v| v.as_u64())
-        .unwrap_or(0) * 1000;
+        .unwrap_or(0)
+        * 1000;
 
-    let fee = track.get("pay")
+    let fee = track
+        .get("pay")
         .and_then(|p| p.get("pay_play"))
         .and_then(|v| v.as_i64())
         .map(|n| if n > 0 { 1 } else { 0 })
         .unwrap_or(0);
 
-    let id = if !mid.is_empty() { mid.clone() } else {
-        track.get("id")
+    let id = if !mid.is_empty() {
+        mid.clone()
+    } else {
+        track
+            .get("id")
             .or_else(|| track.get("songid"))
             .or_else(|| raw.get("id"))
             .or_else(|| raw.get("songid"))
@@ -584,7 +707,8 @@ fn map_qq_playlist_track(raw: &Value) -> Song {
             .map(|n| n.to_string())
             .unwrap_or_default()
     };
-    let qq_song_id = track.get("id")
+    let qq_song_id = track
+        .get("id")
         .or_else(|| track.get("songid"))
         .or_else(|| raw.get("songid"))
         .and_then(|v| v.as_i64());
@@ -593,7 +717,11 @@ fn map_qq_playlist_track(raw: &Value) -> Song {
         provider: "qqmusic".into(),
         id,
         mid: if !mid.is_empty() { Some(mid) } else { None },
-        media_mid: if !media_mid.is_empty() { Some(media_mid) } else { None },
+        media_mid: if !media_mid.is_empty() {
+            Some(media_mid)
+        } else {
+            None
+        },
         name,
         artist: artist_str,
         artists,
@@ -610,7 +738,8 @@ fn map_qq_playlist_track(raw: &Value) -> Song {
 
 /// 映射 QQ 歌单 (对照 mapQQPlaylist)
 fn map_qq_playlist(pl: &Value, kind: &str) -> Playlist {
-    let dirid_num = pl.get("dirid")
+    let dirid_num = pl
+        .get("dirid")
         .or_else(|| pl.get("dir_id"))
         .or_else(|| pl.get("dirId"))
         .and_then(|v| v.as_i64())
@@ -634,7 +763,8 @@ fn map_qq_playlist(pl: &Value, kind: &str) -> Playlist {
             .unwrap_or_else(|| dirid_num.to_string())
     };
 
-    let raw_name = pl.get("diss_name")
+    let raw_name = pl
+        .get("diss_name")
         .or_else(|| pl.get("dissname"))
         .or_else(|| pl.get("name"))
         .or_else(|| pl.get("title"))
@@ -660,7 +790,8 @@ fn map_qq_playlist(pl: &Value, kind: &str) -> Playlist {
             .to_string()
     };
 
-    let track_count = pl.get("song_cnt")
+    let track_count = pl
+        .get("song_cnt")
         .or_else(|| pl.get("songCnt"))
         .or_else(|| pl.get("songnum"))
         .or_else(|| pl.get("songNum"))
@@ -670,13 +801,17 @@ fn map_qq_playlist(pl: &Value, kind: &str) -> Playlist {
         .and_then(|v| v.as_u64())
         .unwrap_or(0) as u32;
 
-    let creator = pl.get("hostname")
+    let creator = pl
+        .get("hostname")
         .or_else(|| pl.get("nick"))
         .or_else(|| pl.get("creator"))
         .or_else(|| pl.get("nickname"))
         .and_then(|v| match v {
             Value::String(s) => Some(s.clone()),
-            Value::Object(_) => v.get("name").and_then(|n| n.as_str()).map(|s| s.to_string()),
+            Value::Object(_) => v
+                .get("name")
+                .and_then(|n| n.as_str())
+                .map(|s| s.to_string()),
             _ => None,
         })
         .unwrap_or_else(|| "QQ 音乐".to_string());
@@ -701,7 +836,8 @@ fn is_qq_liked_playlist_id(id: &str) -> bool {
 /// 检查是否为 QQ 收藏歌单 (对照 isQQFavoritePlaylist)
 fn is_qq_favorite_playlist(pl: &Value) -> bool {
     // 检查 dirid (兼容 camelCase)
-    let dirid = pl.get("dirid")
+    let dirid = pl
+        .get("dirid")
         .or_else(|| pl.get("dir_id"))
         .or_else(|| pl.get("dirId"))
         .and_then(|v| v.as_i64())
@@ -716,32 +852,46 @@ fn is_qq_favorite_playlist(pl: &Value) -> bool {
         }
     }
     // 检查 tid / dissid
-    if let Some(tid_str) = pl.get("tid").or_else(|| pl.get("dissid")).and_then(|v| v.as_str()) {
+    if let Some(tid_str) = pl
+        .get("tid")
+        .or_else(|| pl.get("dissid"))
+        .and_then(|v| v.as_str())
+    {
         if is_qq_liked_playlist_id(tid_str) {
             return true;
         }
     }
     // 检查名称 (兼容更多字段名)
-    let name = pl.get("diss_name")
+    let name = pl
+        .get("diss_name")
         .or_else(|| pl.get("dissname"))
         .or_else(|| pl.get("name"))
         .or_else(|| pl.get("title"))
         .and_then(|v| v.as_str())
         .unwrap_or("");
-    let normalized = name.replace(['·', '•', '・', '_', '-', ' ', '\t', '\n'], "").to_lowercase();
-    matches!(normalized.as_str(),
-        "我喜欢" | "我的喜欢" | "喜欢的音乐" |
-        "qq音乐我喜欢" | "qq音乐我的喜欢" | "qq音乐喜欢的音乐"
+    let normalized = name
+        .replace(['·', '•', '・', '_', '-', ' ', '\t', '\n'], "")
+        .to_lowercase();
+    matches!(
+        normalized.as_str(),
+        "我喜欢"
+            | "我的喜欢"
+            | "喜欢的音乐"
+            | "qq音乐我喜欢"
+            | "qq音乐我的喜欢"
+            | "qq音乐喜欢的音乐"
     )
 }
 
 /// 检查是否为 QQ 空间背景音乐歌单 (对照 isQzoneBackgroundPlaylist)
 fn is_qzone_background_playlist(pl: &Value) -> bool {
-    let name = pl.get("name")
+    let name = pl
+        .get("name")
         .or_else(|| pl.get("diss_name"))
         .and_then(|v| v.as_str())
         .unwrap_or("");
-    let creator = pl.get("hostname")
+    let creator = pl
+        .get("hostname")
         .or_else(|| pl.get("creator"))
         .and_then(|v| v.as_str())
         .unwrap_or("");
@@ -772,47 +922,67 @@ async fn smartbox_search(keywords: &str, limit: u32) -> Result<Vec<Song>, String
         (REFERER.as_str(), QQ_HEADERS_REFERER),
         (USER_AGENT.as_str(), QQ_HEADERS_UA),
     ];
-    let full_url = format!("{}?{}", QQ_SMARTBOX_URL,
-        params.iter().map(|(k, v)| format!("{}={}", urlencoding::encode(k), urlencoding::encode(v))).collect::<Vec<_>>().join("&"));
+    let full_url = format!(
+        "{}?{}",
+        QQ_SMARTBOX_URL,
+        params
+            .iter()
+            .map(|(k, v)| format!("{}={}", urlencoding::encode(k), urlencoding::encode(v)))
+            .collect::<Vec<_>>()
+            .join("&")
+    );
     let text = request_text(&full_url, "GET", &headers, None, 10000).await?;
     let json = parse_json_text(&text)?;
-    let items = json.get("data")
+    let items = json
+        .get("data")
         .and_then(|d| d.get("song"))
         .and_then(|s| s.get("itemlist"))
         .and_then(|l| l.as_array());
 
-    let songs = items.map(|arr| {
-        arr.iter().take(limit as usize).map(|item| {
-            let mid = item.get("mid")
-                .or_else(|| item.get("songmid"))
-                .or_else(|| item.get("id"))
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            let name = strip_html_tags(
-                item.get("name")
-                    .or_else(|| item.get("title"))
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("")
-            );
-            let singer = item.get("singer")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            let id = mid.clone();
-            Song {
-                provider: "qqmusic".into(),
-                id,
-                mid: if !mid.is_empty() { Some(mid) } else { None },
-                name,
-                artist: singer.clone(),
-                artists: if !singer.is_empty() {
-                    vec![Artist { name: singer, ..Default::default() }]
-                } else { vec![] },
-                ..Default::default()
-            }
-        }).collect()
-    }).unwrap_or_default();
+    let songs = items
+        .map(|arr| {
+            arr.iter()
+                .take(limit as usize)
+                .map(|item| {
+                    let mid = item
+                        .get("mid")
+                        .or_else(|| item.get("songmid"))
+                        .or_else(|| item.get("id"))
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    let name = strip_html_tags(
+                        item.get("name")
+                            .or_else(|| item.get("title"))
+                            .and_then(|v| v.as_str())
+                            .unwrap_or(""),
+                    );
+                    let singer = item
+                        .get("singer")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    let id = mid.clone();
+                    Song {
+                        provider: "qqmusic".into(),
+                        id,
+                        mid: if !mid.is_empty() { Some(mid) } else { None },
+                        name,
+                        artist: singer.clone(),
+                        artists: if !singer.is_empty() {
+                            vec![Artist {
+                                name: singer,
+                                ..Default::default()
+                            }]
+                        } else {
+                            vec![]
+                        },
+                        ..Default::default()
+                    }
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     Ok(songs)
 }
 
@@ -874,28 +1044,35 @@ async fn full_song_search(keywords: &str, limit: u32, offset: u32) -> Result<Vec
     let text = request_text(&url, "POST", &headers, Some(&body_text), 10000).await?;
     let json = parse_json_text(&text)?;
 
-    let data = json.get("req")
+    let data = json
+        .get("req")
         .and_then(|r| r.get("data"))
         .unwrap_or(&Value::Null);
     let body = data.get("body").unwrap_or(data);
-    let items = body.get("item_song")
+    let items = body
+        .get("item_song")
         .or_else(|| body.get("song").and_then(|s| s.get("list")))
         .or_else(|| body.get("list"))
         .and_then(|l| l.as_array());
 
-    let songs = items.map(|arr| {
-        arr.iter().map(|item| {
-            let track = item.get("track_info")
-                .or_else(|| item.get("songInfo"))
-                .or_else(|| item.get("songinfo"))
-                .or_else(|| item.get("song"))
-                .unwrap_or(item);
-            let mut song = map_qq_track(track, &Song::default());
-            song.name = strip_html_tags(&song.name);
-            song
-        }).filter(|s| !s.name.is_empty() && (s.mid.is_some() || !s.id.is_empty()))
-        .collect()
-    }).unwrap_or_default();
+    let songs = items
+        .map(|arr| {
+            arr.iter()
+                .map(|item| {
+                    let track = item
+                        .get("track_info")
+                        .or_else(|| item.get("songInfo"))
+                        .or_else(|| item.get("songinfo"))
+                        .or_else(|| item.get("song"))
+                        .unwrap_or(item);
+                    let mut song = map_qq_track(track, &Song::default());
+                    song.name = strip_html_tags(&song.name);
+                    song
+                })
+                .filter(|s| !s.name.is_empty() && (s.mid.is_some() || !s.id.is_empty()))
+                .collect()
+        })
+        .unwrap_or_default();
     Ok(songs)
 }
 
@@ -914,7 +1091,8 @@ async fn song_detail(mid: &str, fallback: &Song) -> Song {
     });
     match qq_musicu_request(&payload, "", 10000).await {
         Ok(json) => {
-            let data = json.get("songinfo")
+            let data = json
+                .get("songinfo")
                 .and_then(|s| s.get("data"))
                 .unwrap_or(&Value::Null);
             let track_info = data.get("track_info").unwrap_or(&Value::Null);
@@ -946,22 +1124,26 @@ pub async fn search(keywords: &str, limit: u32, _cookie: &str) -> Result<Vec<Son
     }
 
     // 补全详情 (并行执行,避免串行等待拖慢搜索)
-    let futures: Vec<_> = base.iter().map(|item| {
-        let mid = item.mid.as_deref().unwrap_or("").to_string();
-        let fallback = item.clone();
-        async move {
-            if !mid.is_empty() {
-                song_detail(&mid, &fallback).await
-            } else {
-                fallback
+    let futures: Vec<_> = base
+        .iter()
+        .map(|item| {
+            let mid = item.mid.as_deref().unwrap_or("").to_string();
+            let fallback = item.clone();
+            async move {
+                if !mid.is_empty() {
+                    song_detail(&mid, &fallback).await
+                } else {
+                    fallback
+                }
             }
-        }
-    }).collect();
+        })
+        .collect();
     let detailed = futures_util::future::join_all(futures).await;
 
     // 去重
     let mut seen = std::collections::HashSet::new();
-    let songs: Vec<Song> = detailed.into_iter()
+    let songs: Vec<Song> = detailed
+        .into_iter()
         .filter(|s| {
             let key = s.mid.as_deref().unwrap_or(&s.id).to_string();
             let name_key = &s.name;
@@ -1007,13 +1189,16 @@ async fn probe_audio_url(audio_url: &str, timeout_ms: u64) -> bool {
         return false;
     }
 
-    let content_type = resp.headers()
+    let content_type = resp
+        .headers()
         .get("content-type")
         .and_then(|v| v.to_str().ok())
         .unwrap_or("")
         .to_lowercase();
-    if content_type.contains("text/html") || content_type.contains("application/json")
-        || content_type.contains("application/xml") || content_type.contains("text/plain")
+    if content_type.contains("text/html")
+        || content_type.contains("application/json")
+        || content_type.contains("application/xml")
+        || content_type.contains("text/plain")
     {
         return false;
     }
@@ -1043,7 +1228,12 @@ async fn probe_audio_url(audio_url: &str, timeout_ms: u64) -> bool {
 }
 
 /// 获取播放地址 (对照 handleQQSongUrl)
-pub async fn song_url(mid: &str, media_mid: &str, quality: &str, cookie: &str) -> Result<SongUrlResult, String> {
+pub async fn song_url(
+    mid: &str,
+    media_mid: &str,
+    quality: &str,
+    cookie: &str,
+) -> Result<SongUrlResult, String> {
     let songmid = mid.trim();
     if songmid.is_empty() {
         return Ok(SongUrlResult {
@@ -1054,7 +1244,11 @@ pub async fn song_url(mid: &str, media_mid: &str, quality: &str, cookie: &str) -
     }
 
     let auth = extract_qq_auth(cookie);
-    let uin = if auth.uin.is_empty() { "0".to_string() } else { auth.uin.clone() };
+    let uin = if auth.uin.is_empty() {
+        "0".to_string()
+    } else {
+        auth.uin.clone()
+    };
     let music_key = &auth.music_key;
     let _playback_key = &auth.playback_key;
 
@@ -1064,7 +1258,8 @@ pub async fn song_url(mid: &str, media_mid: &str, quality: &str, cookie: &str) -
 
     // 按音质模板构建 filename 候选列表
     let requested_quality = normalize_quality(quality);
-    let quality_start = QQ_QUALITY_TEMPLATES.iter()
+    let quality_start = QQ_QUALITY_TEMPLATES
+        .iter()
         .position(|(_, _, level, _)| *level == requested_quality)
         .unwrap_or(0);
     let templates = &QQ_QUALITY_TEMPLATES[quality_start..];
@@ -1130,24 +1325,35 @@ pub async fn song_url(mid: &str, media_mid: &str, quality: &str, cookie: &str) -
     });
 
     let json = qq_musicu_request(&payload, cookie, QQ_VKEY_REQUEST_TIMEOUT_MS).await?;
-    let data = json.get("req_0")
+    let data = json
+        .get("req_0")
         .and_then(|r| r.get("data"))
         .unwrap_or(&Value::Null);
 
-    let infos = data.get("midurlinfo")
+    let infos = data
+        .get("midurlinfo")
         .and_then(|m| m.as_array())
         .cloned()
         .unwrap_or_default();
-    let purl_infos: Vec<&Value> = infos.iter()
-        .filter(|item| item.get("purl").and_then(|v| v.as_str()).map(|s| !s.is_empty()).unwrap_or(false))
+    let purl_infos: Vec<&Value> = infos
+        .iter()
+        .filter(|item| {
+            item.get("purl")
+                .and_then(|v| v.as_str())
+                .map(|s| !s.is_empty())
+                .unwrap_or(false)
+        })
         .collect();
 
-    let sips: Vec<String> = data.get("sip")
+    let sips: Vec<String> = data
+        .get("sip")
         .and_then(|s| s.as_array())
-        .map(|arr| arr.iter()
-            .filter_map(|v| v.as_str().map(|s| s.to_string()))
-            .filter(|s| !s.is_empty())
-            .collect())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                .filter(|s| !s.is_empty())
+                .collect()
+        })
         .unwrap_or_else(|| vec!["https://ws.stream.qqmusic.qq.com/".into()]);
 
     // 探测音频 URL（快速版），参考 Mineradio 但大幅降低超时时间
@@ -1161,21 +1367,23 @@ pub async fn song_url(mid: &str, media_mid: &str, quality: &str, cookie: &str) -
             if start_time.elapsed().as_millis() as u64 > probe_deadline_ms - 200 {
                 break;
             }
-            let purl = candidate_info.get("purl")
+            let purl = candidate_info
+                .get("purl")
                 .and_then(|v| v.as_str())
                 .unwrap_or("");
             if purl.is_empty() {
                 continue;
             }
             let candidate_url = format!("{}{}", sip, purl);
-            let remaining_ms = probe_deadline_ms.saturating_sub(start_time.elapsed().as_millis() as u64);
+            let remaining_ms =
+                probe_deadline_ms.saturating_sub(start_time.elapsed().as_millis() as u64);
             let probe_timeout = probe_attempt_ms.min(remaining_ms);
             if probe_audio_url(&candidate_url, probe_timeout).await {
-                let filename = candidate_info.get("filename")
+                let filename = candidate_info
+                    .get("filename")
                     .and_then(|v| v.as_str())
                     .unwrap_or("");
-                let file_meta = file_candidates.iter()
-                    .find(|(f, _, _)| f == filename);
+                let file_meta = file_candidates.iter().find(|(f, _, _)| f == filename);
                 let level = file_meta.map(|(_, l, _)| l.clone()).unwrap_or_default();
                 let label = file_meta.map(|(_, _, lb)| lb.clone()).unwrap_or_default();
 
@@ -1197,9 +1405,15 @@ pub async fn song_url(mid: &str, media_mid: &str, quality: &str, cookie: &str) -
     if let Some(first_info) = purl_infos.first() {
         if let Some(purl) = first_info.get("purl").and_then(|v| v.as_str()) {
             if !purl.is_empty() {
-                let sip = sips.first().map(|s| s.as_str()).unwrap_or("https://ws.stream.qqmusic.qq.com/");
+                let sip = sips
+                    .first()
+                    .map(|s| s.as_str())
+                    .unwrap_or("https://ws.stream.qqmusic.qq.com/");
                 let fallback_url = format!("{}{}", sip, purl);
-                let filename = first_info.get("filename").and_then(|v| v.as_str()).unwrap_or("");
+                let filename = first_info
+                    .get("filename")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("");
                 let file_meta = file_candidates.iter().find(|(f, _, _)| f == filename);
                 let level = file_meta.map(|(_, l, _)| l.clone()).unwrap_or_default();
                 let label = file_meta.map(|(_, _, lb)| lb.clone()).unwrap_or_default();
@@ -1282,19 +1496,28 @@ fn decode_qq_lyric_text(text: &str) -> String {
     }
     // 检测是否像 Base64
     let compact = raw.replace(|c: char| c.is_whitespace(), "");
-    let looks_base64 = compact.len() >= 8 && compact.len() % 4 == 0
-        && compact.chars().all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '/' || c == '=');
+    let looks_base64 = compact.len() >= 8
+        && compact.len() % 4 == 0
+        && compact
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '/' || c == '=');
     if looks_base64 && !raw.starts_with('[') {
         if let Ok(decoded) = base64::engine::general_purpose::STANDARD.decode(&compact) {
             if let Ok(text) = String::from_utf8(decoded) {
                 let text = text.trim_start_matches('\u{feff}');
-                if text.contains('[') || text.chars().any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c)) {
-                    return decode_html_entities(&text.replace("\r\n", "\n")).trim().to_string();
+                if text.contains('[')
+                    || text.chars().any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c))
+                {
+                    return decode_html_entities(&text.replace("\r\n", "\n"))
+                        .trim()
+                        .to_string();
                 }
             }
         }
     }
-    decode_html_entities(&raw.replace("\r\n", "\n")).trim().to_string()
+    decode_html_entities(&raw.replace("\r\n", "\n"))
+        .trim()
+        .to_string()
 }
 
 /// 获取歌词 (对照 handleQQLyric)
@@ -1303,7 +1526,10 @@ pub async fn lyric(mid: &str, id: &str, cookie: &str) -> Result<Lyrics, String> 
     let song_id: i64 = id.trim().parse::<i64>().unwrap_or(0);
 
     if song_mid.is_empty() && song_id == 0 {
-        return Ok(Lyrics { lyric: String::new(), ..Default::default() });
+        return Ok(Lyrics {
+            lyric: String::new(),
+            ..Default::default()
+        });
     }
 
     let mut param = json!({});
@@ -1330,13 +1556,17 @@ pub async fn lyric(mid: &str, id: &str, cookie: &str) -> Result<Lyrics, String> 
 
     match qq_musicu_request(&payload, cookie, 10000).await {
         Ok(json) => {
-            let data = json.get("lyric")
+            let data = json
+                .get("lyric")
                 .and_then(|l| l.get("data"))
                 .unwrap_or(&Value::Null);
-            lyric_text = decode_qq_lyric_text(data.get("lyric").and_then(|v| v.as_str()).unwrap_or(""));
-            trans_text = decode_qq_lyric_text(data.get("trans").and_then(|v| v.as_str()).unwrap_or(""));
+            lyric_text =
+                decode_qq_lyric_text(data.get("lyric").and_then(|v| v.as_str()).unwrap_or(""));
+            trans_text =
+                decode_qq_lyric_text(data.get("trans").and_then(|v| v.as_str()).unwrap_or(""));
             qrc_text = decode_qq_lyric_text(data.get("qrc").and_then(|v| v.as_str()).unwrap_or(""));
-            roma_text = decode_qq_lyric_text(data.get("roma").and_then(|v| v.as_str()).unwrap_or(""));
+            roma_text =
+                decode_qq_lyric_text(data.get("roma").and_then(|v| v.as_str()).unwrap_or(""));
         }
         Err(e) => {
             log::warn!("[QQLyric] musicu failed: {e}");
@@ -1360,16 +1590,17 @@ pub async fn lyric(mid: &str, id: &str, cookie: &str) -> Result<Lyrics, String> 
             ("platform", "yqq.json"),
             ("needNewCode", "0"),
         ];
-        let headers: Vec<(&str, &str)> = vec![
-            ("Referer", "https://y.qq.com/portal/player.html"),
-        ];
+        let headers: Vec<(&str, &str)> = vec![("Referer", "https://y.qq.com/portal/player.html")];
         match qq_get_json(QQ_LYRIC_LEGACY_URL, &params, cookie, &headers).await {
             Ok(body) => {
-                lyric_text = decode_qq_lyric_text(body.get("lyric").and_then(|v| v.as_str()).unwrap_or(""));
+                lyric_text =
+                    decode_qq_lyric_text(body.get("lyric").and_then(|v| v.as_str()).unwrap_or(""));
                 if trans_text.is_empty() {
                     trans_text = decode_qq_lyric_text(
-                        body.get("trans").or_else(|| body.get("tlyric"))
-                            .and_then(|v| v.as_str()).unwrap_or("")
+                        body.get("trans")
+                            .or_else(|| body.get("tlyric"))
+                            .and_then(|v| v.as_str())
+                            .unwrap_or(""),
                     );
                 }
             }
@@ -1381,9 +1612,21 @@ pub async fn lyric(mid: &str, id: &str, cookie: &str) -> Result<Lyrics, String> 
 
     Ok(Lyrics {
         lyric: lyric_text,
-        translation: if trans_text.is_empty() { None } else { Some(trans_text) },
-        roma: if roma_text.is_empty() { None } else { Some(roma_text) },
-        yrc: if qrc_text.is_empty() { None } else { Some(qrc_text) },
+        translation: if trans_text.is_empty() {
+            None
+        } else {
+            Some(trans_text)
+        },
+        roma: if roma_text.is_empty() {
+            None
+        } else {
+            Some(roma_text)
+        },
+        yrc: if qrc_text.is_empty() {
+            None
+        } else {
+            Some(qrc_text)
+        },
     })
 }
 
@@ -1431,16 +1674,19 @@ pub async fn login_info(cookie: &str) -> Result<LoginInfo, String> {
     });
     match qq_musicu_request(&musicu_payload, cookie, 10000).await {
         Ok(json) => {
-            let data = json.get("req_0")
+            let data = json
+                .get("req_0")
                 .and_then(|r| r.get("data"))
                 .unwrap_or(&Value::Null);
             // 尝试多种字段名
-            let user = data.get("user_info")
+            let user = data
+                .get("user_info")
                 .or_else(|| data.get("userInfo"))
                 .or_else(|| data.get("user"))
                 .or_else(|| data.get("profile"))
                 .unwrap_or(data);
-            nickname = user.get("nick")
+            nickname = user
+                .get("nick")
                 .or_else(|| user.get("nickname"))
                 .or_else(|| user.get("name"))
                 .or_else(|| user.get("hostname"))
@@ -1448,7 +1694,8 @@ pub async fn login_info(cookie: &str) -> Result<LoginInfo, String> {
                 .and_then(|v| v.as_str())
                 .map(decode_qq_cookie_value)
                 .unwrap_or_default();
-            avatar = user.get("headpic")
+            avatar = user
+                .get("headpic")
                 .or_else(|| user.get("avatar"))
                 .or_else(|| user.get("avatarUrl"))
                 .or_else(|| user.get("head_url"))
@@ -1482,18 +1729,21 @@ pub async fn login_info(cookie: &str) -> Result<LoginInfo, String> {
         match request_text(&profile_url, "GET", &headers, None, 10000).await {
             Ok(text) => {
                 if let Ok(body) = parse_json_text(&text) {
-                    let data = body.get("data")
+                    let data = body
+                        .get("data")
                         .or_else(|| body.get("profile"))
                         .or_else(|| body.get("creator"))
                         .or_else(|| body.get("result"))
                         .unwrap_or(&Value::Null);
-                    let creator = data.get("creator")
+                    let creator = data
+                        .get("creator")
                         .or_else(|| data.get("user"))
                         .or_else(|| data.get("profile"))
                         .unwrap_or(data);
 
                     // 提取 profile 中的 VIP 信息 (对照 normalizeQQProfile)
-                    let vip_info = data.get("vipInfo")
+                    let vip_info = data
+                        .get("vipInfo")
                         .or_else(|| data.get("vipinfo"))
                         .or_else(|| data.get("vip"))
                         .or_else(|| creator.get("vipInfo"))
@@ -1524,7 +1774,8 @@ pub async fn login_info(cookie: &str) -> Result<LoginInfo, String> {
                     }
 
                     if nickname.is_empty() {
-                        nickname = creator.get("nick")
+                        nickname = creator
+                            .get("nick")
                             .or_else(|| creator.get("nickname"))
                             .or_else(|| creator.get("name"))
                             .or_else(|| creator.get("hostname"))
@@ -1534,7 +1785,8 @@ pub async fn login_info(cookie: &str) -> Result<LoginInfo, String> {
                             .unwrap_or_default();
                     }
                     if avatar.is_empty() {
-                        avatar = creator.get("headpic")
+                        avatar = creator
+                            .get("headpic")
                             .or_else(|| creator.get("avatar"))
                             .or_else(|| creator.get("avatarUrl"))
                             .or_else(|| creator.get("logo"))
@@ -1555,10 +1807,7 @@ pub async fn login_info(cookie: &str) -> Result<LoginInfo, String> {
         let obj = cookie_util::parse_cookie_string(cookie);
         // 优先精确匹配 ptnick_{uin} 和 ptnick_0{uin}
         let padded_uin = format!("0{}", uin);
-        let precise_keys = [
-            format!("ptnick_{}", uin),
-            format!("ptnick_{}", padded_uin),
-        ];
+        let precise_keys = [format!("ptnick_{}", uin), format!("ptnick_{}", padded_uin)];
         for key in &precise_keys {
             if let Some(val) = obj.get(key) {
                 let decoded = decode_qq_cookie_value(val);
@@ -1570,7 +1819,8 @@ pub async fn login_info(cookie: &str) -> Result<LoginInfo, String> {
         }
         // 模糊匹配 ptnick_*
         if nickname.is_empty() {
-            let ptnick_keys: Vec<String> = obj.keys()
+            let ptnick_keys: Vec<String> = obj
+                .keys()
                 .filter(|k| k.starts_with("ptnick_"))
                 .cloned()
                 .collect();
@@ -1586,7 +1836,8 @@ pub async fn login_info(cookie: &str) -> Result<LoginInfo, String> {
         }
         // 其他 cookie 字段
         if nickname.is_empty() {
-            nickname = obj.get("ptnick")
+            nickname = obj
+                .get("ptnick")
                 .or_else(|| obj.get("nick"))
                 .or_else(|| obj.get("nickname"))
                 .or_else(|| obj.get("qq_nickname"))
@@ -1596,7 +1847,8 @@ pub async fn login_info(cookie: &str) -> Result<LoginInfo, String> {
     }
     if avatar.is_empty() {
         let obj = cookie_util::parse_cookie_string(cookie);
-        avatar = obj.get("qqmusic_avatar")
+        avatar = obj
+            .get("qqmusic_avatar")
             .or_else(|| obj.get("avatar"))
             .or_else(|| obj.get("avatarUrl"))
             .or_else(|| obj.get("headpic"))
@@ -1614,22 +1866,52 @@ pub async fn login_info(cookie: &str) -> Result<LoginInfo, String> {
     let probe_result = fetch_qq_vip_multi_probe(cookie, &uin, &music_key).await;
 
     // 合并策略: 多探针 > profile VIP 信息 > 旧版单探针降级
-    let (is_vip, is_svip, vip_level, vip_type) = if probe_result.resolved && probe_result.membership_known {
-        log::info!("[QQLogin] multi-probe result: is_vip={}, is_svip={}, level={}",
-            probe_result.is_vip, probe_result.is_svip, probe_result.vip_level);
-        (probe_result.is_vip, probe_result.is_svip, probe_result.vip_level, probe_result.vip_type)
+    let (is_vip, is_svip, vip_level, vip_type) = if probe_result.resolved
+        && probe_result.membership_known
+    {
+        log::info!(
+            "[QQLogin] multi-probe result: is_vip={}, is_svip={}, level={}",
+            probe_result.is_vip,
+            probe_result.is_svip,
+            probe_result.vip_level
+        );
+        (
+            probe_result.is_vip,
+            probe_result.is_svip,
+            probe_result.vip_level,
+            probe_result.vip_type,
+        )
     } else if let Some(ref pvi) = profile_vip_info {
         // 从 profile homepage 提取的 VIP 信息作为降级
         let p_is_vip = pvi.get("isVip").and_then(|v| v.as_bool()).unwrap_or(false)
-            || pvi.get("vipType").and_then(|v| v.as_i64()).map(|n| n > 0).unwrap_or(false);
+            || pvi
+                .get("vipType")
+                .and_then(|v| v.as_i64())
+                .map(|n| n > 0)
+                .unwrap_or(false);
         let p_is_svip = pvi.get("isSvip").and_then(|v| v.as_bool()).unwrap_or(false)
-            || pvi.get("svipType").and_then(|v| v.as_i64()).map(|n| n > 0).unwrap_or(false);
+            || pvi
+                .get("svipType")
+                .and_then(|v| v.as_i64())
+                .map(|n| n > 0)
+                .unwrap_or(false);
         let p_vip_type = pvi.get("vipType").and_then(|v| v.as_i64()).unwrap_or(0) as i32;
-        let p_level = pvi.get("vipLevel").and_then(|v| v.as_str()).unwrap_or(
-            if p_is_svip { "svip" } else if p_is_vip { "vip" } else { "none" }
+        let p_level = pvi
+            .get("vipLevel")
+            .and_then(|v| v.as_str())
+            .unwrap_or(if p_is_svip {
+                "svip"
+            } else if p_is_vip {
+                "vip"
+            } else {
+                "none"
+            });
+        log::info!(
+            "[QQLogin] using profile VIP fallback: is_vip={}, is_svip={}, level={}",
+            p_is_vip,
+            p_is_svip,
+            p_level
         );
-        log::info!("[QQLogin] using profile VIP fallback: is_vip={}, is_svip={}, level={}",
-            p_is_vip, p_is_svip, p_level);
         (p_is_vip, p_is_svip, p_level, p_vip_type)
     } else {
         // 最后的降级: 旧版单探针 (兼容性)
@@ -1665,7 +1947,11 @@ struct QqVipResult {
 
 /// 规范化键名 (对照 canonicalQQVipKey)
 fn canonical_qq_vip_key(value: &str) -> String {
-    value.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect()
+    value
+        .to_lowercase()
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .collect()
 }
 
 /// 解析原始会员信号 (对照 primitiveMembershipSignal)
@@ -1675,19 +1961,64 @@ fn parse_qq_membership_signal(value: &Value) -> Option<i32> {
         Value::Bool(false) => Some(0),
         Value::Number(n) => {
             let f = n.as_f64().unwrap_or(0.0);
-            if f.is_finite() { Some(if f > 0.0 { 1 } else { 0 }) } else { None }
+            if f.is_finite() {
+                Some(if f > 0.0 { 1 } else { 0 })
+            } else {
+                None
+            }
         }
         Value::String(s) => {
             let text = s.trim().to_lowercase();
-            if text.is_empty() { return None; }
-            if let Ok(n) = text.parse::<f64>() {
-                if n.is_finite() { return Some(if n > 0.0 { 1 } else { 0 }); }
+            if text.is_empty() {
+                return None;
             }
-            if matches!(text.as_str(), "true" | "yes" | "active" | "valid" | "opened" | "open" | "vip" | "svip" | "premium" | "member") { return Some(1); }
-            if matches!(text.as_str(), "false" | "no" | "none" | "normal" | "ordinary" | "expired" | "inactive" | "closed" | "invalid") { return Some(0); }
+            if let Ok(n) = text.parse::<f64>() {
+                if n.is_finite() {
+                    return Some(if n > 0.0 { 1 } else { 0 });
+                }
+            }
+            if matches!(
+                text.as_str(),
+                "true"
+                    | "yes"
+                    | "active"
+                    | "valid"
+                    | "opened"
+                    | "open"
+                    | "vip"
+                    | "svip"
+                    | "premium"
+                    | "member"
+            ) {
+                return Some(1);
+            }
+            if matches!(
+                text.as_str(),
+                "false"
+                    | "no"
+                    | "none"
+                    | "normal"
+                    | "ordinary"
+                    | "expired"
+                    | "inactive"
+                    | "closed"
+                    | "invalid"
+            ) {
+                return Some(0);
+            }
             // 中文标签
-            if matches!(text.as_str(), "已开通" | "有效" | "会员" | "绿钻" | "豪华绿钻") { return Some(1); }
-            if matches!(text.as_str(), "未开通" | "已过期" | "过期" | "普通用户" | "普通账号" | "非会员") { return Some(0); }
+            if matches!(
+                text.as_str(),
+                "已开通" | "有效" | "会员" | "绿钻" | "豪华绿钻"
+            ) {
+                return Some(1);
+            }
+            if matches!(
+                text.as_str(),
+                "未开通" | "已过期" | "过期" | "普通用户" | "普通账号" | "非会员"
+            ) {
+                return Some(0);
+            }
             None
         }
         _ => None,
@@ -1698,57 +2029,112 @@ fn parse_qq_membership_signal(value: &Value) -> Option<i32> {
 fn parse_qq_expiry_ms(value: &Value) -> i64 {
     let raw = match value {
         Value::Number(n) => n.as_i64().unwrap_or(0),
-        Value::String(s) => {
-            s.trim().parse::<i64>().unwrap_or_default()
-        }
+        Value::String(s) => s.trim().parse::<i64>().unwrap_or_default(),
         _ => return 0,
     };
-    if raw <= 0 { return 0; }
+    if raw <= 0 {
+        return 0;
+    }
     // 秒级时间戳转为毫秒
     let ms = if raw < 10000000000 { raw * 1000 } else { raw };
-    if ms >= 946684800000 { ms } else { 0 }
+    if ms >= 946684800000 {
+        ms
+    } else {
+        0
+    }
 }
 
 // QQ VIP 类型键 (对照 VIP_TYPE_KEYS)
 const QQ_VIP_TYPE_KEYS: &[&str] = &[
-    "viptype", "viplevel", "musicviptype", "musicviplevel",
-    "greenviptype", "greenviplevel", "greenlevel",
-    "associatortype", "associatorlevel",
+    "viptype",
+    "viplevel",
+    "musicviptype",
+    "musicviplevel",
+    "greenviptype",
+    "greenviplevel",
+    "greenlevel",
+    "associatortype",
+    "associatorlevel",
 ];
 // QQ SVIP 类型键 (对照 SVIP_TYPE_KEYS)
 const QQ_SVIP_TYPE_KEYS: &[&str] = &[
-    "sviptype", "sviplevel", "superviptype", "superviplevel",
-    "luxuryviptype", "luxuryviplevel", "greensvip",
+    "sviptype",
+    "sviplevel",
+    "superviptype",
+    "superviplevel",
+    "luxuryviptype",
+    "luxuryviplevel",
+    "greensvip",
 ];
 // QQ VIP 标志键 (对照 VIP_FLAG_KEYS)
 const QQ_VIP_FLAG_KEYS: &[&str] = &[
-    "isvip", "ivipflag", "inewvip", "vip", "vipflag",
-    "isgreenvip", "greenvip", "ismember", "member",
-    "isassociator", "associator",
+    "isvip",
+    "ivipflag",
+    "inewvip",
+    "vip",
+    "vipflag",
+    "isgreenvip",
+    "greenvip",
+    "ismember",
+    "member",
+    "isassociator",
+    "associator",
 ];
 // QQ SVIP 标志键 (对照 SVIP_FLAG_KEYS)
 const QQ_SVIP_FLAG_KEYS: &[&str] = &[
-    "issvip", "isupervip", "inewsupervip", "svip",
-    "issupervip", "supervip", "isluxuryvip", "luxuryvip",
+    "issvip",
+    "isupervip",
+    "inewsupervip",
+    "svip",
+    "issupervip",
+    "supervip",
+    "isluxuryvip",
+    "luxuryvip",
 ];
 // QQ 过期时间键 (对照 MEMBERSHIP_EXPIRY_KEYS)
 const QQ_EXPIRY_KEYS: &[&str] = &[
-    "expire", "expires", "expireat", "expiretime",
-    "expiry", "expiryat", "expirytime", "endtime",
-    "validuntil", "validtime", "deadline", "duetime",
-    "vipexpireat", "vipexpiretime", "vipexpirytime", "vipendtime",
-    "musicvipexpiretime", "musicvipendtime",
-    "greenvipexpiretime", "greenvipendtime",
-    "associatorexpiretime", "associatorendtime",
-    "svipexpiretime", "svipendtime",
-    "supervipexpiretime", "supervipendtime", "superendtime",
-    "luxuryvipexpiretime", "luxuryvipendtime",
+    "expire",
+    "expires",
+    "expireat",
+    "expiretime",
+    "expiry",
+    "expiryat",
+    "expirytime",
+    "endtime",
+    "validuntil",
+    "validtime",
+    "deadline",
+    "duetime",
+    "vipexpireat",
+    "vipexpiretime",
+    "vipexpirytime",
+    "vipendtime",
+    "musicvipexpiretime",
+    "musicvipendtime",
+    "greenvipexpiretime",
+    "greenvipendtime",
+    "associatorexpiretime",
+    "associatorendtime",
+    "svipexpiretime",
+    "svipendtime",
+    "supervipexpiretime",
+    "supervipendtime",
+    "superendtime",
+    "luxuryvipexpiretime",
+    "luxuryvipendtime",
 ];
 
 /// 评估单个 QQ VIP 对象 (对照 assessQQVipObject)
 fn assess_qq_vip_object(obj: &Value) -> Option<QqVipResult> {
-    if !obj.is_object() { return None; }
-    let map = match obj.as_object() { Some(m) => m, None => { return None; } };
+    if !obj.is_object() {
+        return None;
+    }
+    let map = match obj.as_object() {
+        Some(m) => m,
+        None => {
+            return None;
+        }
+    };
 
     let mut vip_positive = false;
     let mut svip_positive = false;
@@ -1766,7 +2152,9 @@ fn assess_qq_vip_object(obj: &Value) -> Option<QqVipResult> {
         if QQ_EXPIRY_KEYS.contains(&normalized.as_str()) {
             let expiry = parse_qq_expiry_ms(val);
             if expiry > 0 {
-                let is_svip_expiry = normalized.starts_with("svip") || normalized.starts_with("supervip") || normalized.starts_with("luxuryvip")
+                let is_svip_expiry = normalized.starts_with("svip")
+                    || normalized.starts_with("supervip")
+                    || normalized.starts_with("luxuryvip")
                     || normalized.starts_with("superend");
                 if is_svip_expiry {
                     svip_expiry_values.push(expiry);
@@ -1780,48 +2168,74 @@ fn assess_qq_vip_object(obj: &Value) -> Option<QqVipResult> {
         if QQ_VIP_TYPE_KEYS.contains(&normalized.as_str()) {
             evidence = true;
             if let Some(n) = val.as_i64() {
-                if n > 0 { vip_type = vip_type.max(n); vip_positive = true; }
+                if n > 0 {
+                    vip_type = vip_type.max(n);
+                    vip_positive = true;
+                }
             }
             continue;
         }
         if QQ_SVIP_TYPE_KEYS.contains(&normalized.as_str()) {
             evidence = true;
             if let Some(n) = val.as_i64() {
-                if n > 0 { svip_type = svip_type.max(n); svip_positive = true; }
+                if n > 0 {
+                    svip_type = svip_type.max(n);
+                    svip_positive = true;
+                }
             }
             continue;
         }
         if QQ_VIP_FLAG_KEYS.contains(&normalized.as_str()) {
             if let Some(sig) = parse_qq_membership_signal(val) {
                 evidence = true;
-                if sig > 0 { vip_positive = true; }
+                if sig > 0 {
+                    vip_positive = true;
+                }
             }
             continue;
         }
         if QQ_SVIP_FLAG_KEYS.contains(&normalized.as_str()) {
             if let Some(sig) = parse_qq_membership_signal(val) {
                 evidence = true;
-                if sig > 0 { svip_positive = true; }
+                if sig > 0 {
+                    svip_positive = true;
+                }
             }
         }
     }
 
-    if !evidence { return None; }
+    if !evidence {
+        return None;
+    }
 
     // 过期时间覆盖
     let vip_expires_at = vip_expiry_values.iter().max().copied().unwrap_or(0);
     let svip_expires_at = svip_expiry_values.iter().max().copied().unwrap_or(0);
     if !vip_expiry_values.is_empty() && vip_expires_at > 0 && vip_expires_at <= now_ms {
-        vip_positive = false; vip_type = 0;
+        vip_positive = false;
+        vip_type = 0;
     }
     if !svip_expiry_values.is_empty() && svip_expires_at > 0 && svip_expires_at <= now_ms {
-        svip_positive = false; svip_type = 0;
+        svip_positive = false;
+        svip_type = 0;
     }
 
     let is_svip = svip_positive;
     let is_vip = is_svip || vip_positive;
-    let vip_level = if is_svip { "svip" } else if is_vip { "vip" } else { "none" };
-    let expires_at = if is_svip { svip_expires_at.max(vip_expires_at) } else if is_vip { vip_expires_at } else { 0 };
+    let vip_level = if is_svip {
+        "svip"
+    } else if is_vip {
+        "vip"
+    } else {
+        "none"
+    };
+    let expires_at = if is_svip {
+        svip_expires_at.max(vip_expires_at)
+    } else if is_vip {
+        vip_expires_at
+    } else {
+        0
+    };
 
     Some(QqVipResult {
         is_vip,
@@ -1836,19 +2250,29 @@ fn assess_qq_vip_object(obj: &Value) -> Option<QqVipResult> {
 }
 
 /// 递归收集 QQ VIP 评估 (对照 collectQQVipAssessments)
-fn collect_qq_vip_assessments(value: &Value, out: &mut Vec<QqVipResult>, depth: u32, expected_uin: &str) {
-    if depth > 8 || value.is_null() { return; }
+fn collect_qq_vip_assessments(
+    value: &Value,
+    out: &mut Vec<QqVipResult>,
+    depth: u32,
+    expected_uin: &str,
+) {
+    if depth > 8 || value.is_null() {
+        return;
+    }
     if let Some(arr) = value.as_array() {
         for item in arr {
             collect_qq_vip_assessments(item, out, depth + 1, expected_uin);
         }
         return;
     }
-    if !value.is_object() { return; }
+    if !value.is_object() {
+        return;
+    }
     if let Some(map) = value.as_object() {
         // 检查 uin 过滤
         if !expected_uin.is_empty() {
-            let obj_uin: String = map.get("uin")
+            let obj_uin: String = map
+                .get("uin")
                 .or_else(|| map.get("useruin"))
                 .or_else(|| map.get("userid"))
                 .or_else(|| map.get("qq"))
@@ -1859,8 +2283,12 @@ fn collect_qq_vip_assessments(value: &Value, out: &mut Vec<QqVipResult>, depth: 
                     _ => String::new(),
                 })
                 .unwrap_or_default()
-                .chars().filter(|c| c.is_ascii_digit()).collect();
-            if !obj_uin.is_empty() && obj_uin != expected_uin { return; }
+                .chars()
+                .filter(|c| c.is_ascii_digit())
+                .collect();
+            if !obj_uin.is_empty() && obj_uin != expected_uin {
+                return;
+            }
         }
 
         if let Some(assessment) = assess_qq_vip_object(value) {
@@ -1879,18 +2307,36 @@ fn collect_qq_vip_assessments(value: &Value, out: &mut Vec<QqVipResult>, depth: 
 fn combine_qq_vip_results(results: &[QqVipResult]) -> QqVipResult {
     let positives: Vec<&QqVipResult> = results.iter().filter(|r| r.is_vip || r.is_svip).collect();
     if positives.is_empty() {
-        return QqVipResult { resolved: true, ..Default::default() };
+        return QqVipResult {
+            resolved: true,
+            ..Default::default()
+        };
     }
     let is_svip = positives.iter().any(|r| r.is_svip);
     let is_vip = true;
     let vip_type = positives.iter().map(|r| r.vip_type).max().unwrap_or(0);
-    let svip_type = if is_svip { positives.iter().map(|r| r.svip_type).max().unwrap_or(0) } else { 0 };
+    let svip_type = if is_svip {
+        positives.iter().map(|r| r.svip_type).max().unwrap_or(0)
+    } else {
+        0
+    };
     let vip_level = if is_svip { "svip" } else { "vip" };
-    let expires_at = positives.iter().map(|r| r.expires_at).filter(|&e| e > 0).max().unwrap_or(0);
+    let expires_at = positives
+        .iter()
+        .map(|r| r.expires_at)
+        .filter(|&e| e > 0)
+        .max()
+        .unwrap_or(0);
 
     QqVipResult {
-        is_vip, is_svip, vip_level, vip_type, svip_type,
-        resolved: true, membership_known: true, expires_at,
+        is_vip,
+        is_svip,
+        vip_level,
+        vip_type,
+        svip_type,
+        resolved: true,
+        membership_known: true,
+        expires_at,
     }
 }
 
@@ -1956,31 +2402,36 @@ async fn fetch_qq_vip_multi_probe(cookie: &str, uin: &str, music_key: &str) -> Q
     ];
 
     // 并行执行所有探针
-    let futures: Vec<_> = probes.iter().map(|probe| {
-        let payload = probe.payload.clone();
-        let response_key = probe.response_key;
-        let uin_owned = uin.to_string();
-        let cookie_owned = cookie.to_string();
-        async move {
-            match qq_musicu_request(&payload, &cookie_owned, 4200).await {
-                Ok(json) => {
-                    let data = json.get(response_key)
-                        .and_then(|r| r.get("data"))
-                        .unwrap_or(&Value::Null);
-                    let mut assessments = Vec::new();
-                    collect_qq_vip_assessments(data, &mut assessments, 0, &uin_owned);
-                    if !assessments.is_empty() {
-                        Some(combine_qq_vip_results(&assessments))
-                    } else {
-                        None
+    let futures: Vec<_> = probes
+        .iter()
+        .map(|probe| {
+            let payload = probe.payload.clone();
+            let response_key = probe.response_key;
+            let uin_owned = uin.to_string();
+            let cookie_owned = cookie.to_string();
+            async move {
+                match qq_musicu_request(&payload, &cookie_owned, 4200).await {
+                    Ok(json) => {
+                        let data = json
+                            .get(response_key)
+                            .and_then(|r| r.get("data"))
+                            .unwrap_or(&Value::Null);
+                        let mut assessments = Vec::new();
+                        collect_qq_vip_assessments(data, &mut assessments, 0, &uin_owned);
+                        if !assessments.is_empty() {
+                            Some(combine_qq_vip_results(&assessments))
+                        } else {
+                            None
+                        }
                     }
+                    Err(_) => None,
                 }
-                Err(_) => None,
             }
-        }
-    }).collect();
+        })
+        .collect();
 
-    let results: Vec<QqVipResult> = futures_util::future::join_all(futures).await
+    let results: Vec<QqVipResult> = futures_util::future::join_all(futures)
+        .await
         .into_iter()
         .flatten()
         .collect();
@@ -1993,9 +2444,18 @@ async fn fetch_qq_vip_multi_probe(cookie: &str, uin: &str, music_key: &str) -> Q
 }
 
 // 保留旧版 fetch_vip_status 供兼容 (内部调用新多探针版本)
-async fn fetch_vip_status(cookie: &str, uin: &str, music_key: &str) -> (bool, bool, &'static str, i32) {
+async fn fetch_vip_status(
+    cookie: &str,
+    uin: &str,
+    music_key: &str,
+) -> (bool, bool, &'static str, i32) {
     let result = fetch_qq_vip_multi_probe(cookie, uin, music_key).await;
-    (result.is_vip, result.is_svip, result.vip_level, result.vip_type)
+    (
+        result.is_vip,
+        result.is_svip,
+        result.vip_level,
+        result.vip_type,
+    )
 }
 
 // ============================================================
@@ -2026,7 +2486,8 @@ async fn fetch_created_playlists(uin: &str, cookie: &str) -> Vec<Value> {
         let headers = vec![("Referer", "https://y.qq.com/portal/profile.html")];
         match qq_get_json(QQ_PLAYLIST_CREATED_URL, &params, cookie, &headers).await {
             Ok(body) => {
-                let rows = body.get("data")
+                let rows = body
+                    .get("data")
                     .and_then(|d| d.get("disslist"))
                     .and_then(|l| l.as_array())
                     .cloned()
@@ -2088,12 +2549,19 @@ async fn fetch_collected_playlists_musicu(uin: &str, cookie: &str) -> Vec<Value>
                 // 检查错误码
                 let code = req0.get("code").and_then(|v| v.as_i64()).unwrap_or(0);
                 if code != 0 {
-                    log::warn!("[QQPlaylist] collected musicu page {} code={}, data keys: {}",
-                        page, code, data.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>().join(",")).unwrap_or_default());
+                    log::warn!(
+                        "[QQPlaylist] collected musicu page {} code={}, data keys: {}",
+                        page,
+                        code,
+                        data.as_object()
+                            .map(|o| o.keys().cloned().collect::<Vec<_>>().join(","))
+                            .unwrap_or_default()
+                    );
                     break;
                 }
                 // 兼容多种响应字段名
-                let rows = data.get("v_playlist")
+                let rows = data
+                    .get("v_playlist")
                     .or_else(|| data.get("cdlist"))
                     .or_else(|| data.get("playlist"))
                     .or_else(|| data.get("disslist"))
@@ -2101,13 +2569,21 @@ async fn fetch_collected_playlists_musicu(uin: &str, cookie: &str) -> Vec<Value>
                     .cloned()
                     .unwrap_or_default();
                 let len = rows.len();
-                log::info!("[QQPlaylist] collected musicu page {} got {} playlists, data keys: {}",
-                    page, len, data.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>().join(",")).unwrap_or_default());
+                log::info!(
+                    "[QQPlaylist] collected musicu page {} got {} playlists, data keys: {}",
+                    page,
+                    len,
+                    data.as_object()
+                        .map(|o| o.keys().cloned().collect::<Vec<_>>().join(","))
+                        .unwrap_or_default()
+                );
                 if len == 0 {
                     // 如果是第一页且没有数据，记录完整响应用于调试
                     if page == 0 {
-                        log::warn!("[QQPlaylist] collected musicu page 0 empty, full req_0: {}",
-                            serde_json::to_string(req0).unwrap_or_default());
+                        log::warn!(
+                            "[QQPlaylist] collected musicu page 0 empty, full req_0: {}",
+                            serde_json::to_string(req0).unwrap_or_default()
+                        );
                     }
                     break;
                 }
@@ -2148,7 +2624,8 @@ async fn fetch_collected_playlists(uin: &str, cookie: &str) -> Vec<Value> {
             Ok(body) => {
                 let code = body.get("code").and_then(|v| v.as_i64()).unwrap_or(0);
                 let data = body.get("data").unwrap_or(&Value::Null);
-                let rows = data.get("cdlist")
+                let rows = data
+                    .get("cdlist")
                     .or_else(|| data.get("v_playlist"))
                     .or_else(|| data.get("playlist"))
                     .or_else(|| data.get("disslist"))
@@ -2156,12 +2633,22 @@ async fn fetch_collected_playlists(uin: &str, cookie: &str) -> Vec<Value> {
                     .cloned()
                     .unwrap_or_default();
                 let len = rows.len();
-                log::info!("[QQPlaylist] collected legacy page {} code={} got {} playlists, data keys: {}",
-                    page, code, len, data.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>().join(",")).unwrap_or_default());
+                log::info!(
+                    "[QQPlaylist] collected legacy page {} code={} got {} playlists, data keys: {}",
+                    page,
+                    code,
+                    len,
+                    data.as_object()
+                        .map(|o| o.keys().cloned().collect::<Vec<_>>().join(","))
+                        .unwrap_or_default()
+                );
                 if len == 0 && page == 0 {
                     let body_str = serde_json::to_string(&body).unwrap_or_default();
                     let preview = &body_str[..body_str.len().min(500)];
-                    log::warn!("[QQPlaylist] collected legacy page 0 empty, body preview: {}", preview);
+                    log::warn!(
+                        "[QQPlaylist] collected legacy page 0 empty, body preview: {}",
+                        preview
+                    );
                 }
                 out.extend(rows);
                 if len < QQ_PLAYLIST_SYNC_PAGE_SIZE as usize {
@@ -2180,7 +2667,10 @@ async fn fetch_collected_playlists(uin: &str, cookie: &str) -> Vec<Value> {
         log::info!("[QQPlaylist] legacy collected empty, trying musicu API");
         out = fetch_collected_playlists_musicu(uin, cookie).await;
         if !out.is_empty() {
-            log::info!("[QQPlaylist] collected via musicu fallback: {} playlists", out.len());
+            log::info!(
+                "[QQPlaylist] collected via musicu fallback: {} playlists",
+                out.len()
+            );
         }
     } else {
         log::info!("[QQPlaylist] collected via legacy: {} playlists", out.len());
@@ -2198,7 +2688,11 @@ async fn get_liked_playlist_card(cookie: &str) -> Playlist {
             name: QQ_LIKED_PLAYLIST_NAME.into(),
             cover: QQ_LIKED_PLAYLIST_COVER.into(),
             track_count: 0,
-            creator: if !auth.uin.is_empty() { auth.uin.clone() } else { "QQ 音乐".into() },
+            creator: if !auth.uin.is_empty() {
+                auth.uin.clone()
+            } else {
+                "QQ 音乐".into()
+            },
             subscribed: false,
         };
     }
@@ -2221,10 +2715,12 @@ async fn get_liked_playlist_card(cookie: &str) -> Playlist {
     });
     let mut count = 0u32;
     if let Ok(json) = qq_musicu_request(&payload, cookie, 10000).await {
-        let data = json.get("req_0")
+        let data = json
+            .get("req_0")
             .and_then(|r| r.get("data"))
             .unwrap_or(&Value::Null);
-        count = data.get("total_song_num")
+        count = data
+            .get("total_song_num")
             .and_then(|v| v.as_u64())
             .unwrap_or(0) as u32;
     }
@@ -2234,7 +2730,11 @@ async fn get_liked_playlist_card(cookie: &str) -> Playlist {
         name: QQ_LIKED_PLAYLIST_NAME.into(),
         cover: QQ_LIKED_PLAYLIST_COVER.into(),
         track_count: count,
-        creator: if !auth.uin.is_empty() { auth.uin.clone() } else { "QQ 音乐".into() },
+        creator: if !auth.uin.is_empty() {
+            auth.uin.clone()
+        } else {
+            "QQ 音乐".into()
+        },
         subscribed: false,
     }
 }
@@ -2247,7 +2747,12 @@ pub async fn user_playlists(cookie: &str) -> Result<Vec<Playlist>, String> {
         return Ok(vec![]);
     }
     let uin = auth.uin.clone();
-    log::info!("[QQPlaylist] user_playlists: uin={}, logged_in={}, playback_ready={}", uin, auth.logged_in, auth.playback_ready);
+    log::info!(
+        "[QQPlaylist] user_playlists: uin={}, logged_in={}, playback_ready={}",
+        uin,
+        auth.logged_in,
+        auth.playback_ready
+    );
 
     let created_cookie = cookie.to_string();
     let collected_cookie = cookie.to_string();
@@ -2259,33 +2764,53 @@ pub async fn user_playlists(cookie: &str) -> Result<Vec<Playlist>, String> {
         get_liked_playlist_card(&liked_cookie),
     );
 
-    log::info!("[QQPlaylist] raw counts: created={}, collected={}, liked_card.id={}",
-        created_raw.len(), collect_raw.len(), liked_card.id);
+    log::info!(
+        "[QQPlaylist] raw counts: created={}, collected={}, liked_card.id={}",
+        created_raw.len(),
+        collect_raw.len(),
+        liked_card.id
+    );
 
-    let created: Vec<Playlist> = created_raw.iter()
+    let created: Vec<Playlist> = created_raw
+        .iter()
         .map(|pl| map_qq_playlist(pl, "created"))
         .collect();
-    let collected: Vec<Playlist> = collect_raw.iter()
+    let collected: Vec<Playlist> = collect_raw
+        .iter()
         .map(|pl| map_qq_playlist(pl, "collect"))
         .collect();
 
-    log::info!("[QQPlaylist] mapped counts: created={}, collected={}", created.len(), collected.len());
+    log::info!(
+        "[QQPlaylist] mapped counts: created={}, collected={}",
+        created.len(),
+        collected.len()
+    );
 
     // 对照 Mineradio: 先过滤掉 created+collected 中的"我喜欢"歌单，再添加 liked_card
     // created.concat(collected).filter(pl => !isQQFavoritePlaylist(pl))
     // base.unshift(likedCard)
-    let mut base: Vec<Playlist> = created.into_iter().chain(collected)
+    let mut base: Vec<Playlist> = created
+        .into_iter()
+        .chain(collected)
         .filter(|pl| pl.id != QQ_LIKED_PLAYLIST_ID)
         .collect();
     base.insert(0, liked_card);
 
     // 记录去重前的 ID 列表
-    let before_ids: Vec<String> = base.iter().map(|pl| format!("{}:{}", pl.id, pl.name)).collect();
-    log::info!("[QQPlaylist] before dedup ({}): {}", base.len(), before_ids.join(", "));
+    let before_ids: Vec<String> = base
+        .iter()
+        .map(|pl| format!("{}:{}", pl.id, pl.name))
+        .collect();
+    log::info!(
+        "[QQPlaylist] before dedup ({}): {}",
+        base.len(),
+        before_ids.join(", ")
+    );
 
     // 过滤掉 QQ 空间背景音乐歌单和重复
     let mut seen = std::collections::HashSet::new();
-    let playlists: Vec<Playlist> = base.into_iter()
+    let playlists: Vec<Playlist> = base
+        .into_iter()
         .filter(|pl| {
             if pl.id.is_empty() || pl.name.is_empty() {
                 return false;
@@ -2299,7 +2824,10 @@ pub async fn user_playlists(cookie: &str) -> Result<Vec<Playlist>, String> {
         })
         .collect();
 
-    log::info!("[QQPlaylist] user_playlists result: {} playlists", playlists.len());
+    log::info!(
+        "[QQPlaylist] user_playlists result: {} playlists",
+        playlists.len()
+    );
     Ok(playlists)
 }
 
@@ -2325,7 +2853,11 @@ pub async fn playlist_tracks(id: &str, cookie: &str) -> Result<(Playlist, Vec<So
 /// 旧版 CGI 歌单曲目接口 (兜底, 无需登录可抓取公开歌单)
 async fn playlist_tracks_legacy(pid: &str, cookie: &str) -> Result<(Playlist, Vec<Song>), String> {
     let auth = extract_qq_auth(cookie);
-    let uin = if auth.uin.is_empty() { "0".to_string() } else { auth.uin.clone() };
+    let uin = if auth.uin.is_empty() {
+        "0".to_string()
+    } else {
+        auth.uin.clone()
+    };
     let params: Vec<(&str, &str)> = vec![
         ("type", "1"),
         ("utf8", "1"),
@@ -2345,29 +2877,47 @@ async fn playlist_tracks_legacy(pid: &str, cookie: &str) -> Result<(Playlist, Ve
 
     // 诊断: 输出接口返回, 便于排查"歌单打不开"
     let resp_subcode = body.get("subcode").and_then(|v| v.as_i64()).unwrap_or(0);
-    let resp_msg = body.get("msg").or_else(|| body.get("errmsg")).and_then(|v| v.as_str()).unwrap_or("");
-    let cdlist_len = body.get("cdlist").and_then(|c| c.as_array()).map(|a| a.len()).unwrap_or(0);
+    let resp_msg = body
+        .get("msg")
+        .or_else(|| body.get("errmsg"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let cdlist_len = body
+        .get("cdlist")
+        .and_then(|c| c.as_array())
+        .map(|a| a.len())
+        .unwrap_or(0);
     if resp_subcode != 0 || !resp_msg.is_empty() || cdlist_len == 0 {
-        log::warn!("[QQPlaylist] tracks subcode={} msg={} cdlist_len={} body={}", resp_subcode, resp_msg, cdlist_len, body);
+        log::warn!(
+            "[QQPlaylist] tracks subcode={} msg={} cdlist_len={} body={}",
+            resp_subcode,
+            resp_msg,
+            cdlist_len,
+            body
+        );
     }
 
-    let detail = body.get("cdlist")
+    let detail = body
+        .get("cdlist")
         .and_then(|c| c.as_array())
         .and_then(|arr| arr.first())
         .cloned()
         .unwrap_or(Value::Null);
 
-    let raw_tracks = detail.get("songlist")
+    let raw_tracks = detail
+        .get("songlist")
         .and_then(|s| s.as_array())
         .cloned()
         .unwrap_or_default();
 
-    let tracks: Vec<Song> = raw_tracks.iter()
+    let tracks: Vec<Song> = raw_tracks
+        .iter()
         .map(map_qq_playlist_track)
         .filter(|s| !s.name.is_empty() && (s.mid.is_some() || !s.id.is_empty()))
         .collect();
 
-    let total = detail.get("total_song_num")
+    let total = detail
+        .get("total_song_num")
         .or_else(|| detail.get("songnum"))
         .or_else(|| detail.get("song_cnt"))
         .or_else(|| detail.get("song_count"))
@@ -2377,13 +2927,15 @@ async fn playlist_tracks_legacy(pid: &str, cookie: &str) -> Result<(Playlist, Ve
     let playlist = Playlist {
         provider: "qqmusic".into(),
         id: pid.to_string(),
-        name: detail.get("dissname")
+        name: detail
+            .get("dissname")
             .or_else(|| detail.get("diss_name"))
             .or_else(|| detail.get("name"))
             .and_then(|v| v.as_str())
             .unwrap_or("")
             .to_string(),
-        cover: detail.get("logo")
+        cover: detail
+            .get("logo")
             .or_else(|| detail.get("diss_cover"))
             .and_then(|v| v.as_str())
             .unwrap_or("")
@@ -2397,7 +2949,12 @@ async fn playlist_tracks_legacy(pid: &str, cookie: &str) -> Result<(Playlist, Ve
 }
 
 /// 获取歌单曲目（分页）
-pub async fn playlist_tracks_range(id: &str, start: usize, count: usize, cookie: &str) -> Result<Vec<Song>, String> {
+pub async fn playlist_tracks_range(
+    id: &str,
+    start: usize,
+    count: usize,
+    cookie: &str,
+) -> Result<Vec<Song>, String> {
     let pid = id.trim();
     if pid.is_empty() {
         return Ok(vec![]);
@@ -2414,9 +2971,18 @@ pub async fn playlist_tracks_range(id: &str, start: usize, count: usize, cookie:
 }
 
 /// 旧版 CGI 歌单曲目接口（分页）
-async fn playlist_tracks_legacy_range(pid: &str, start: usize, count: usize, cookie: &str) -> Result<Vec<Song>, String> {
+async fn playlist_tracks_legacy_range(
+    pid: &str,
+    start: usize,
+    count: usize,
+    cookie: &str,
+) -> Result<Vec<Song>, String> {
     let auth = extract_qq_auth(cookie);
-    let uin = if auth.uin.is_empty() { "0".to_string() } else { auth.uin.clone() };
+    let uin = if auth.uin.is_empty() {
+        "0".to_string()
+    } else {
+        auth.uin.clone()
+    };
     let start_str = start.to_string();
     let limit_str = count.to_string();
     let params: Vec<(&str, &str)> = vec![
@@ -2436,18 +3002,21 @@ async fn playlist_tracks_legacy_range(pid: &str, start: usize, count: usize, coo
     let headers = vec![("Referer", "https://y.qq.com/n/yqq/playlist")];
     let body = qq_get_json(QQ_PLAYLIST_TRACKS_URL, &params, cookie, &headers).await?;
 
-    let detail = body.get("cdlist")
+    let detail = body
+        .get("cdlist")
         .and_then(|c| c.as_array())
         .and_then(|arr| arr.first())
         .cloned()
         .unwrap_or(Value::Null);
 
-    let raw_tracks = detail.get("songlist")
+    let raw_tracks = detail
+        .get("songlist")
         .and_then(|s| s.as_array())
         .cloned()
         .unwrap_or_default();
 
-    let tracks: Vec<Song> = raw_tracks.iter()
+    let tracks: Vec<Song> = raw_tracks
+        .iter()
         .map(map_qq_playlist_track)
         .filter(|s| !s.name.is_empty() && (s.mid.is_some() || !s.id.is_empty()))
         .collect();
@@ -2456,7 +3025,11 @@ async fn playlist_tracks_legacy_range(pid: &str, start: usize, count: usize, coo
 }
 
 /// 获取我喜欢歌单的曲目 (对照 handleQQLikedPlaylistTracks)，支持分页
-async fn liked_playlist_tracks(cookie: &str, start: usize, count: usize) -> Result<(Playlist, Vec<Song>), String> {
+async fn liked_playlist_tracks(
+    cookie: &str,
+    start: usize,
+    count: usize,
+) -> Result<(Playlist, Vec<Song>), String> {
     let auth = extract_qq_auth(cookie);
     if !auth.playback_ready {
         return Ok((
@@ -2466,7 +3039,11 @@ async fn liked_playlist_tracks(cookie: &str, start: usize, count: usize) -> Resu
                 name: QQ_LIKED_PLAYLIST_NAME.into(),
                 cover: QQ_LIKED_PLAYLIST_COVER.into(),
                 track_count: 0,
-                creator: if !auth.uin.is_empty() { auth.uin.clone() } else { "QQ 音乐".into() },
+                creator: if !auth.uin.is_empty() {
+                    auth.uin.clone()
+                } else {
+                    "QQ 音乐".into()
+                },
                 subscribed: false,
             },
             vec![],
@@ -2494,15 +3071,18 @@ async fn liked_playlist_tracks(cookie: &str, start: usize, count: usize) -> Resu
         Ok(json) => {
             let block = json.get("req_0").unwrap_or(&Value::Null);
             let data = block.get("data").unwrap_or(&Value::Null);
-            let raw_tracks = data.get("songlist")
+            let raw_tracks = data
+                .get("songlist")
                 .and_then(|s| s.as_array())
                 .cloned()
                 .unwrap_or_default();
-            let tracks: Vec<Song> = raw_tracks.iter()
+            let tracks: Vec<Song> = raw_tracks
+                .iter()
                 .map(map_qq_playlist_track)
                 .filter(|s| !s.name.is_empty() && (s.mid.is_some() || !s.id.is_empty()))
                 .collect();
-            let total = data.get("total_song_num")
+            let total = data
+                .get("total_song_num")
                 .and_then(|v| v.as_u64())
                 .unwrap_or(0) as u32;
 
@@ -2513,7 +3093,11 @@ async fn liked_playlist_tracks(cookie: &str, start: usize, count: usize) -> Resu
                     name: QQ_LIKED_PLAYLIST_NAME.into(),
                     cover: QQ_LIKED_PLAYLIST_COVER.into(),
                     track_count: total,
-                    creator: if !auth.uin.is_empty() { auth.uin.clone() } else { "QQ 音乐".into() },
+                    creator: if !auth.uin.is_empty() {
+                        auth.uin.clone()
+                    } else {
+                        "QQ 音乐".into()
+                    },
                     subscribed: false,
                 },
                 tracks,
@@ -2528,7 +3112,11 @@ async fn liked_playlist_tracks(cookie: &str, start: usize, count: usize) -> Resu
                     name: QQ_LIKED_PLAYLIST_NAME.into(),
                     cover: QQ_LIKED_PLAYLIST_COVER.into(),
                     track_count: 0,
-                    creator: if !auth.uin.is_empty() { auth.uin.clone() } else { "QQ 音乐".into() },
+                    creator: if !auth.uin.is_empty() {
+                        auth.uin.clone()
+                    } else {
+                        "QQ 音乐".into()
+                    },
                     subscribed: false,
                 },
                 vec![],
@@ -2541,7 +3129,8 @@ async fn liked_playlist_tracks(cookie: &str, start: usize, count: usize) -> Resu
 //  歌手 / 歌单搜索 (对照 handleQQArtistDetail / handleQQSearch)
 // ============================================================
 fn extract_toplist_item(item: &Value) -> Option<Playlist> {
-    let id = item.get("topId")
+    let id = item
+        .get("topId")
         .or_else(|| item.get("topID"))
         .and_then(|v| match v {
             Value::Number(n) => Some(n.to_string()),
@@ -2549,20 +3138,23 @@ fn extract_toplist_item(item: &Value) -> Option<Playlist> {
             _ => None,
         })
         .unwrap_or_default();
-    let name = item.get("topName")
+    let name = item
+        .get("topName")
         .or_else(|| item.get("title"))
         .or_else(|| item.get("name"))
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .to_string();
-    let cover = item.get("pic")
+    let cover = item
+        .get("pic")
         .or_else(|| item.get("headPic"))
         .or_else(|| item.get("frontPic"))
         .or_else(|| item.get("imgurl"))
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .to_string();
-    let track_count = item.get("songCount")
+    let track_count = item
+        .get("songCount")
         .or_else(|| item.get("songNum"))
         .or_else(|| item.get("song_count"))
         .and_then(|v| v.as_u64())
@@ -2587,7 +3179,8 @@ fn parse_toplist_list_from_json(json: &Value) -> Vec<Playlist> {
     let mut playlists = Vec::new();
 
     // 格式 1: data.topList[] (扁平数组)
-    let flat_list = json.get("data")
+    let flat_list = json
+        .get("data")
         .and_then(|d| d.get("topList"))
         .and_then(|t| t.as_array());
     if let Some(arr) = flat_list {
@@ -2600,7 +3193,8 @@ fn parse_toplist_list_from_json(json: &Value) -> Vec<Playlist> {
 
     // 格式 2: data.groupList[].topList[] (分组数组)
     if playlists.is_empty() {
-        if let Some(groups) = json.get("data")
+        if let Some(groups) = json
+            .get("data")
             .and_then(|d| d.get("groupList"))
             .and_then(|t| t.as_array())
         {
@@ -2618,7 +3212,8 @@ fn parse_toplist_list_from_json(json: &Value) -> Vec<Playlist> {
 
     // 格式 3: data.topGroup[].topList[]
     if playlists.is_empty() {
-        if let Some(groups) = json.get("data")
+        if let Some(groups) = json
+            .get("data")
             .and_then(|d| d.get("topGroup"))
             .and_then(|t| t.as_array())
         {
@@ -2651,7 +3246,8 @@ fn parse_toplist_list_from_json(json: &Value) -> Vec<Playlist> {
 /// 从 CGI/musicu 响应中解析歌曲列表
 fn parse_toplist_songs_from_json(json: &Value, limit: usize) -> Vec<Song> {
     // 尝试多种路径
-    let song_list = json.get("data")
+    let song_list = json
+        .get("data")
         .and_then(|d| d.get("songInfoList"))
         .and_then(|s| s.as_array())
         .or_else(|| {
@@ -2665,10 +3261,7 @@ fn parse_toplist_songs_from_json(json: &Value, limit: usize) -> Vec<Song> {
                 .and_then(|d| d.get("songlist"))
                 .and_then(|s| s.as_array())
         })
-        .or_else(|| {
-            json.get("songlist")
-                .and_then(|s| s.as_array())
-        })
+        .or_else(|| json.get("songlist").and_then(|s| s.as_array()))
         .or_else(|| {
             json.get("data")
                 .and_then(|d| d.get("song"))
@@ -2676,32 +3269,75 @@ fn parse_toplist_songs_from_json(json: &Value, limit: usize) -> Vec<Song> {
         });
 
     match song_list {
-        Some(arr) => {
-            arr.iter().take(limit).map(|item| {
-                let track = item.get("data")
+        Some(arr) => arr
+            .iter()
+            .take(limit)
+            .map(|item| {
+                let track = item
+                    .get("data")
                     .or_else(|| item.get("songInfo"))
                     .or_else(|| item.get("song"))
                     .unwrap_or(item);
                 map_qq_track(track, &Song::default())
-            }).filter(|s| !s.name.is_empty() && (s.mid.is_some() || !s.id.is_empty()))
-            .collect()
-        }
+            })
+            .filter(|s| !s.name.is_empty() && (s.mid.is_some() || !s.id.is_empty()))
+            .collect(),
         None => Vec::new(),
     }
 }
 
 /// QQ 音乐排行榜预设列表 (榜单列表接口已失效, 使用实测可用的 topid)
 const QQ_RANK_PRESETS: &[(&str, &str, &str)] = &[
-    ("26", "巅峰榜·热歌", "https://y.gtimg.cn/music/photo_new/T003R300x300M000003kErY34CR2zg.jpg"),
-    ("27", "巅峰榜·新歌", "https://y.gtimg.cn/music/photo_new/T003R300x300M000003lDPtw0sKXJK.jpg"),
-    ("4", "巅峰榜·流行指数", "https://y.gtimg.cn/music/photo_new/T003R300x300M000002aA7GQ0YoZYe.jpg"),
-    ("62", "飙升榜", "https://y.gtimg.cn/music/photo_new/T003R300x300M000002DWfWl0cjhjP.jpg"),
-    ("5", "巅峰榜·内地", "https://y.gtimg.cn/music/photo_new/T003R300x300M000003V5yNn4TIRVP.jpg"),
-    ("6", "巅峰榜·港台", "https://y.gtimg.cn/music/photo_new/T003R300x300M000000CLXb916ik5d.jpg"),
-    ("105", "日本公信榜", "https://y.gtimg.cn/music/photo_new/T003R300x300M000003EpI9F1a0tFY.jpg"),
-    ("51", "巅峰榜·明日之子", "https://y.gtimg.cn/music/common/upload/iphone_order_channel/toplist_51_300_203451421.jpg"),
-    ("52", "巅峰榜·腾讯音乐人原创榜", "https://y.gtimg.cn/music/photo_new/T003R300x300M000000UTVyf0BnyCn.jpg"),
-    ("53", "机车", "https://y.gtimg.cn/music/photo_new/T003R300x300M000002nNMsB2S520Y.jpg"),
+    (
+        "26",
+        "巅峰榜·热歌",
+        "https://y.gtimg.cn/music/photo_new/T003R300x300M000003kErY34CR2zg.jpg",
+    ),
+    (
+        "27",
+        "巅峰榜·新歌",
+        "https://y.gtimg.cn/music/photo_new/T003R300x300M000003lDPtw0sKXJK.jpg",
+    ),
+    (
+        "4",
+        "巅峰榜·流行指数",
+        "https://y.gtimg.cn/music/photo_new/T003R300x300M000002aA7GQ0YoZYe.jpg",
+    ),
+    (
+        "62",
+        "飙升榜",
+        "https://y.gtimg.cn/music/photo_new/T003R300x300M000002DWfWl0cjhjP.jpg",
+    ),
+    (
+        "5",
+        "巅峰榜·内地",
+        "https://y.gtimg.cn/music/photo_new/T003R300x300M000003V5yNn4TIRVP.jpg",
+    ),
+    (
+        "6",
+        "巅峰榜·港台",
+        "https://y.gtimg.cn/music/photo_new/T003R300x300M000000CLXb916ik5d.jpg",
+    ),
+    (
+        "105",
+        "日本公信榜",
+        "https://y.gtimg.cn/music/photo_new/T003R300x300M000003EpI9F1a0tFY.jpg",
+    ),
+    (
+        "51",
+        "巅峰榜·明日之子",
+        "https://y.gtimg.cn/music/common/upload/iphone_order_channel/toplist_51_300_203451421.jpg",
+    ),
+    (
+        "52",
+        "巅峰榜·腾讯音乐人原创榜",
+        "https://y.gtimg.cn/music/photo_new/T003R300x300M000000UTVyf0BnyCn.jpg",
+    ),
+    (
+        "53",
+        "机车",
+        "https://y.gtimg.cn/music/photo_new/T003R300x300M000002nNMsB2S520Y.jpg",
+    ),
 ];
 
 /// 获取 QQ 音乐排行榜列表
@@ -2724,12 +3360,16 @@ pub async fn get_rank_list(cookie: &str) -> Result<Vec<Playlist>, String> {
         let url = "https://c.y.qq.com/v8/fcg-bin/fcg_v8_toplist_cp.fcg?\
             g_tk=5381&loginUin=0&hostUin=0&inCharset=utf8&outCharset=utf-8&\
             notice=0&platform=yqq&needNewCode=0&\
-            type=top&page=index&format=json&tpl=3".to_string();
+            type=top&page=index&format=json&tpl=3"
+            .to_string();
 
         log::info!("[QQRank] fetching rank list from CGI (page=index)");
         match request_text(&url, "GET", &headers, None, 10000).await {
             Ok(text) => {
-                log::debug!("[QQRank] CGI response preview: {}", &text[..text.len().min(500)]);
+                log::debug!(
+                    "[QQRank] CGI response preview: {}",
+                    &text[..text.len().min(500)]
+                );
                 match parse_json_text(&text) {
                     Ok(json) => {
                         let code = json.get("code").and_then(|v| v.as_i64()).unwrap_or(-1);
@@ -2738,7 +3378,10 @@ pub async fn get_rank_list(cookie: &str) -> Result<Vec<Playlist>, String> {
                         log::info!("[QQRank] CGI list parsed {} playlists", playlists.len());
                         if playlists.is_empty() {
                             let preview = serde_json::to_string(&json).unwrap_or_default();
-                            log::warn!("[QQRank] CGI list empty, preview: {}", &preview[..preview.len().min(500)]);
+                            log::warn!(
+                                "[QQRank] CGI list empty, preview: {}",
+                                &preview[..preview.len().min(500)]
+                            );
                         }
                     }
                     Err(e) => log::warn!("[QQRank] CGI list parse failed: {e}"),
@@ -2788,15 +3431,18 @@ pub async fn get_rank_list(cookie: &str) -> Result<Vec<Playlist>, String> {
     // 策略 4: 预设列表
     if playlists.is_empty() {
         log::info!("[QQRank] All APIs failed, using preset list");
-        return Ok(QQ_RANK_PRESETS.iter().map(|(id, name, cover)| Playlist {
-            provider: "qqmusic".into(),
-            id: id.to_string(),
-            name: name.to_string(),
-            cover: cover.to_string(),
-            track_count: 0,
-            creator: "QQ 音乐".into(),
-            subscribed: false,
-        }).collect());
+        return Ok(QQ_RANK_PRESETS
+            .iter()
+            .map(|(id, name, cover)| Playlist {
+                provider: "qqmusic".into(),
+                id: id.to_string(),
+                name: name.to_string(),
+                cover: cover.to_string(),
+                track_count: 0,
+                creator: "QQ 音乐".into(),
+                subscribed: false,
+            })
+            .collect());
     }
 
     Ok(playlists)
@@ -2808,14 +3454,16 @@ pub async fn recommend_playlists() -> Result<Vec<Playlist>, String> {
     let url = "https://c.y.qq.com/splcloud/fcgi-bin/fcg_get_diss_by_tag.fcg?\
         g_tk=5381&loginUin=0&hostUin=0&inCharset=utf8&outCharset=utf-8&\
         notice=0&platform=yqq&needNewCode=0&\
-        categoryId=10000000&sin=0&size=20&order=play&format=json".to_string();
+        categoryId=10000000&sin=0&size=20&order=play&format=json"
+        .to_string();
     let headers = vec![
         (REFERER.as_str(), QQ_HEADERS_REFERER),
         (USER_AGENT.as_str(), QQ_HEADERS_UA),
     ];
     let text = request_text(&url, "GET", &headers, None, 10000).await?;
     let json = parse_json_text(&text)?;
-    let list = json.get("data")
+    let list = json
+        .get("data")
         .and_then(|d| d.get("list"))
         .and_then(|l| l.as_array())
         .cloned()
@@ -2824,27 +3472,47 @@ pub async fn recommend_playlists() -> Result<Vec<Playlist>, String> {
     Ok(list
         .iter()
         .filter_map(|item| {
-            let id = item.get("dissid")
+            let id = item
+                .get("dissid")
                 .and_then(|v| v.as_str())
                 .map(|s| s.to_string())
-                .or_else(|| item.get("dissid").and_then(|v| v.as_i64()).map(|n| n.to_string()))
+                .or_else(|| {
+                    item.get("dissid")
+                        .and_then(|v| v.as_i64())
+                        .map(|n| n.to_string())
+                })
                 .unwrap_or_default();
             if id.is_empty() {
                 return None;
             }
-            let creator = item.get("creator").map(|c| {
-                if let Some(s) = c.as_str() {
-                    s.to_string()
-                } else {
-                    c.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string()
-                }
-            }).unwrap_or_default();
+            let creator = item
+                .get("creator")
+                .map(|c| {
+                    if let Some(s) = c.as_str() {
+                        s.to_string()
+                    } else {
+                        c.get("name")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string()
+                    }
+                })
+                .unwrap_or_default();
             Some(Playlist {
                 provider: "qqmusic".into(),
                 id,
-                name: item.get("dissname").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-                cover: item.get("imgurl").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-                track_count: item.get("songnum")
+                name: item
+                    .get("dissname")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string(),
+                cover: item
+                    .get("imgurl")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string(),
+                track_count: item
+                    .get("songnum")
                     .and_then(|v| v.as_u64().or_else(|| v.as_i64().map(|n| n as u64)))
                     .map(|n| n as u32)
                     .unwrap_or(0),
@@ -2865,7 +3533,10 @@ async fn try_musicu_get_all_top(payload: &Value, cookie: &str) -> Vec<Playlist> 
             log::info!("[QQRank] musicu GetAllTop code={}", code);
             if code == 0 {
                 let playlists = parse_toplist_list_from_json(data);
-                log::info!("[QQRank] musicu GetAllTop parsed {} playlists", playlists.len());
+                log::info!(
+                    "[QQRank] musicu GetAllTop parsed {} playlists",
+                    playlists.len()
+                );
                 return playlists;
             }
         }
@@ -2899,21 +3570,24 @@ pub async fn get_rank_songs(cookie: &str, rank_id: &str, limit: u32) -> Result<V
 
         log::info!("[QQRank] fetching songs from CGI, rank_id={}", rank_id);
         match request_text(&url, "GET", &headers, None, 10000).await {
-            Ok(text) => {
-                match parse_json_text(&text) {
-                    Ok(json) => {
-                        let code = json.get("code").and_then(|v| v.as_i64()).unwrap_or(-1);
-                        log::info!("[QQRank] CGI songs code={}, rank_id={}", code, rank_id);
-                        songs = parse_toplist_songs_from_json(&json, limit);
-                        log::info!("[QQRank] CGI songs parsed {} songs", songs.len());
-                        if songs.is_empty() {
-                            let preview = serde_json::to_string(json.get("data").unwrap_or(&Value::Null)).unwrap_or_default();
-                            log::warn!("[QQRank] CGI songs empty, data: {}", &preview[..preview.len().min(500)]);
-                        }
+            Ok(text) => match parse_json_text(&text) {
+                Ok(json) => {
+                    let code = json.get("code").and_then(|v| v.as_i64()).unwrap_or(-1);
+                    log::info!("[QQRank] CGI songs code={}, rank_id={}", code, rank_id);
+                    songs = parse_toplist_songs_from_json(&json, limit);
+                    log::info!("[QQRank] CGI songs parsed {} songs", songs.len());
+                    if songs.is_empty() {
+                        let preview =
+                            serde_json::to_string(json.get("data").unwrap_or(&Value::Null))
+                                .unwrap_or_default();
+                        log::warn!(
+                            "[QQRank] CGI songs empty, data: {}",
+                            &preview[..preview.len().min(500)]
+                        );
                     }
-                    Err(e) => log::warn!("[QQRank] CGI songs parse failed: {e}"),
                 }
-            }
+                Err(e) => log::warn!("[QQRank] CGI songs parse failed: {e}"),
+            },
             Err(e) => log::warn!("[QQRank] CGI songs request failed: {e}"),
         }
     }
@@ -2922,7 +3596,10 @@ pub async fn get_rank_songs(cookie: &str, rank_id: &str, limit: u32) -> Result<V
     if songs.is_empty() && !cookie.is_empty() {
         let auth = extract_qq_auth(cookie);
         if auth.logged_in && !auth.music_key.is_empty() {
-            log::info!("[QQRank] Trying musicu GetDetail with auth, rank_id={}", rank_id);
+            log::info!(
+                "[QQRank] Trying musicu GetDetail with auth, rank_id={}",
+                rank_id
+            );
             let top_id: i64 = rank_id.parse().unwrap_or(0);
             let payload = json!({
                 "comm": {
@@ -2944,7 +3621,10 @@ pub async fn get_rank_songs(cookie: &str, rank_id: &str, limit: u32) -> Result<V
 
     // 策略 3: musicu 不带认证 (ct:24)
     if songs.is_empty() {
-        log::info!("[QQRank] Trying musicu GetDetail without auth, rank_id={}", rank_id);
+        log::info!(
+            "[QQRank] Trying musicu GetDetail without auth, rank_id={}",
+            rank_id
+        );
         let top_id: i64 = rank_id.parse().unwrap_or(0);
         let payload = json!({
             "comm": { "uin": "0", "format": "json", "ct": 24, "cv": 0 },
@@ -2970,7 +3650,8 @@ async fn try_musicu_get_detail(payload: &Value, cookie: &str, limit: usize) -> V
             log::info!("[QQRank] musicu GetDetail code={}", code);
             if code == 0 {
                 // musicu 返回格式: data.data.songInfoList[]
-                let song_list = data.get("data")
+                let song_list = data
+                    .get("data")
                     .and_then(|d| d.get("songInfoList"))
                     .and_then(|s| s.as_array())
                     .or_else(|| {
@@ -2984,19 +3665,21 @@ async fn try_musicu_get_detail(payload: &Value, cookie: &str, limit: usize) -> V
                             .and_then(|d| d.get("song"))
                             .and_then(|s| s.as_array())
                     })
-                    .or_else(|| {
-                        data.get("songInfoList")
-                            .and_then(|s| s.as_array())
-                    });
+                    .or_else(|| data.get("songInfoList").and_then(|s| s.as_array()));
 
                 if let Some(arr) = song_list {
-                    let songs: Vec<Song> = arr.iter().take(limit).map(|item| {
-                        let track = item.get("songInfo")
-                            .or_else(|| item.get("song"))
-                            .unwrap_or(item);
-                        map_qq_track(track, &Song::default())
-                    }).filter(|s| !s.name.is_empty() && (s.mid.is_some() || !s.id.is_empty()))
-                    .collect();
+                    let songs: Vec<Song> = arr
+                        .iter()
+                        .take(limit)
+                        .map(|item| {
+                            let track = item
+                                .get("songInfo")
+                                .or_else(|| item.get("song"))
+                                .unwrap_or(item);
+                            map_qq_track(track, &Song::default())
+                        })
+                        .filter(|s| !s.name.is_empty() && (s.mid.is_some() || !s.id.is_empty()))
+                        .collect();
                     log::info!("[QQRank] musicu GetDetail parsed {} songs", songs.len());
                     return songs;
                 }
@@ -3012,7 +3695,11 @@ async fn try_musicu_get_detail(payload: &Value, cookie: &str, limit: usize) -> V
 // ============================================================
 
 /// 歌手搜索
-pub async fn artist_search(keywords: &str, limit: u32, _cookie: &str) -> Result<Vec<Artist>, String> {
+pub async fn artist_search(
+    keywords: &str,
+    limit: u32,
+    _cookie: &str,
+) -> Result<Vec<Artist>, String> {
     let kw = keywords.trim();
     if kw.is_empty() {
         return Ok(vec![]);
@@ -3032,8 +3719,15 @@ pub async fn artist_search(keywords: &str, limit: u32, _cookie: &str) -> Result<
         ("platform", "yqq.json"),
         ("needNewCode", "0"),
     ];
-    let full_url = format!("{}?{}", QQ_SMARTBOX_URL,
-        params.iter().map(|(k, v)| format!("{}={}", urlencoding::encode(k), urlencoding::encode(v))).collect::<Vec<_>>().join("&"));
+    let full_url = format!(
+        "{}?{}",
+        QQ_SMARTBOX_URL,
+        params
+            .iter()
+            .map(|(k, v)| format!("{}={}", urlencoding::encode(k), urlencoding::encode(v)))
+            .collect::<Vec<_>>()
+            .join("&")
+    );
     let headers = vec![
         (REFERER.as_str(), QQ_HEADERS_REFERER),
         (USER_AGENT.as_str(), QQ_HEADERS_UA),
@@ -3041,39 +3735,59 @@ pub async fn artist_search(keywords: &str, limit: u32, _cookie: &str) -> Result<
     let text = request_text(&full_url, "GET", &headers, None, 10000).await?;
     let json = parse_json_text(&text)?;
 
-    let items = json.get("data")
+    let items = json
+        .get("data")
         .and_then(|d| d.get("singer"))
         .and_then(|s| s.get("itemlist"))
         .and_then(|l| l.as_array());
 
-    let artists = items.map(|arr| {
-        arr.iter().take(limit as usize).map(|item| {
-            let mid = item.get("mid")
-                .or_else(|| item.get("singerMid"))
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            let name = item.get("name")
-                .or_else(|| item.get("singerName"))
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            Artist {
-                id: None,
-                mid: if !mid.is_empty() { Some(mid.clone()) } else { None },
-                name,
-                pic_url: Some(qq_singer_avatar(item.get("mid").and_then(|v| v.as_str()).unwrap_or(""), 300)),
-                music_size: None,
-            }
-        }).filter(|a| !a.name.is_empty())
-        .collect()
-    }).unwrap_or_default();
+    let artists = items
+        .map(|arr| {
+            arr.iter()
+                .take(limit as usize)
+                .map(|item| {
+                    let mid = item
+                        .get("mid")
+                        .or_else(|| item.get("singerMid"))
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    let name = item
+                        .get("name")
+                        .or_else(|| item.get("singerName"))
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    Artist {
+                        id: None,
+                        mid: if !mid.is_empty() {
+                            Some(mid.clone())
+                        } else {
+                            None
+                        },
+                        name,
+                        pic_url: Some(qq_singer_avatar(
+                            item.get("mid").and_then(|v| v.as_str()).unwrap_or(""),
+                            300,
+                        )),
+                        music_size: None,
+                    }
+                })
+                .filter(|a| !a.name.is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
 
     Ok(artists)
 }
 
 /// 歌手歌曲 (对照 handleQQArtistDetail)
-pub async fn artist_songs(artist_mid: &str, limit: u32, offset: u32, cookie: &str) -> Result<Vec<Song>, String> {
+pub async fn artist_songs(
+    artist_mid: &str,
+    limit: u32,
+    offset: u32,
+    cookie: &str,
+) -> Result<Vec<Song>, String> {
     let singer_mid = artist_mid.trim();
     if singer_mid.is_empty() {
         return Ok(vec![]);
@@ -3098,14 +3812,17 @@ pub async fn artist_songs(artist_mid: &str, limit: u32, offset: u32, cookie: &st
         Ok(json) => {
             let block = json.get("singer").unwrap_or(&Value::Null);
             let data = block.get("data").unwrap_or(&Value::Null);
-            let raw_songs = data.get("songlist")
+            let raw_songs = data
+                .get("songlist")
                 .and_then(|s| s.as_array())
                 .cloned()
                 .unwrap_or_default();
 
-            let songs: Vec<Song> = raw_songs.iter()
+            let songs: Vec<Song> = raw_songs
+                .iter()
                 .map(|raw| {
-                    let track = raw.get("track_info")
+                    let track = raw
+                        .get("track_info")
                         .or_else(|| raw.get("songInfo"))
                         .or_else(|| raw.get("songinfo"))
                         .or_else(|| raw.get("song"))
@@ -3127,7 +3844,11 @@ pub async fn artist_songs(artist_mid: &str, limit: u32, offset: u32, cookie: &st
 /// 歌单搜索
 /// 优先使用与单曲搜索相同的通道 (DoSearchForQQMusicMobile + 搜索签名, search_type=1004 为歌单),
 /// 无结果时回退旧版 musicu UniformSearch
-pub async fn playlist_search(keywords: &str, limit: u32, cookie: &str) -> Result<Vec<Playlist>, String> {
+pub async fn playlist_search(
+    keywords: &str,
+    limit: u32,
+    cookie: &str,
+) -> Result<Vec<Playlist>, String> {
     let kw = keywords.trim();
     if kw.is_empty() {
         return Ok(vec![]);
@@ -3191,73 +3912,83 @@ pub async fn playlist_search(keywords: &str, limit: u32, cookie: &str) -> Result
 
     if let Ok(text) = request_text(&url, "POST", &headers, Some(&body_text), 10000).await {
         if let Ok(json) = parse_json_text(&text) {
-            let data = json.get("req")
+            let data = json
+                .get("req")
                 .and_then(|r| r.get("data"))
                 .unwrap_or(&Value::Null);
             let body = data.get("body").unwrap_or(data);
-            let items = body.get("item_songlist")
+            let items = body
+                .get("item_songlist")
                 .or_else(|| body.get("playlist"))
                 .or_else(|| body.get("songlist"))
                 .and_then(|l| l.as_array());
 
             if let Some(arr) = items {
-                playlists = arr.iter().filter_map(|item| {
-                    let id = item.get("dissid")
-                        .or_else(|| item.get("tid"))
-                        .or_else(|| item.get("id"))
-                        .and_then(|v| match v {
-                            Value::String(s) => Some(s.clone()),
-                            Value::Number(n) => Some(n.to_string()),
-                            _ => None,
-                        })
-                        .unwrap_or_default();
-                    if id.is_empty() {
-                        return None;
-                    }
-                    let name = strip_html_tags(
-                        item.get("dissname")
-                            .or_else(|| item.get("name"))
-                            .and_then(|v| v.as_str())
-                            .unwrap_or("")
-                    );
-                    if name.is_empty() {
-                        return None;
-                    }
-                    let creator = item.get("nickname")
-                        .and_then(|v| v.as_str())
-                        .map(|s| s.to_string())
-                        .or_else(|| {
-                            item.get("creator").map(|c| {
-                                if let Some(s) = c.as_str() {
-                                    s.to_string()
-                                } else {
-                                    c.get("name").or_else(|| c.get("nick"))
-                                        .and_then(|v| v.as_str())
-                                        .unwrap_or("QQ 音乐")
-                                        .to_string()
-                                }
+                playlists = arr
+                    .iter()
+                    .filter_map(|item| {
+                        let id = item
+                            .get("dissid")
+                            .or_else(|| item.get("tid"))
+                            .or_else(|| item.get("id"))
+                            .and_then(|v| match v {
+                                Value::String(s) => Some(s.clone()),
+                                Value::Number(n) => Some(n.to_string()),
+                                _ => None,
                             })
-                        })
-                        .unwrap_or_else(|| "QQ 音乐".to_string());
-                    Some(Playlist {
-                        provider: "qqmusic".into(),
-                        id,
-                        name,
-                        cover: item.get("pic_url")
-                            .or_else(|| item.get("picurl"))
-                            .or_else(|| item.get("logo"))
-                            .or_else(|| item.get("imgurl"))
+                            .unwrap_or_default();
+                        if id.is_empty() {
+                            return None;
+                        }
+                        let name = strip_html_tags(
+                            item.get("dissname")
+                                .or_else(|| item.get("name"))
+                                .and_then(|v| v.as_str())
+                                .unwrap_or(""),
+                        );
+                        if name.is_empty() {
+                            return None;
+                        }
+                        let creator = item
+                            .get("nickname")
                             .and_then(|v| v.as_str())
-                            .unwrap_or("")
-                            .to_string(),
-                        track_count: item.get("songnum")
-                            .or_else(|| item.get("song_count"))
-                            .and_then(|v| v.as_u64())
-                            .unwrap_or(0) as u32,
-                        creator,
-                        subscribed: false,
+                            .map(|s| s.to_string())
+                            .or_else(|| {
+                                item.get("creator").map(|c| {
+                                    if let Some(s) = c.as_str() {
+                                        s.to_string()
+                                    } else {
+                                        c.get("name")
+                                            .or_else(|| c.get("nick"))
+                                            .and_then(|v| v.as_str())
+                                            .unwrap_or("QQ 音乐")
+                                            .to_string()
+                                    }
+                                })
+                            })
+                            .unwrap_or_else(|| "QQ 音乐".to_string());
+                        Some(Playlist {
+                            provider: "qqmusic".into(),
+                            id,
+                            name,
+                            cover: item
+                                .get("pic_url")
+                                .or_else(|| item.get("picurl"))
+                                .or_else(|| item.get("logo"))
+                                .or_else(|| item.get("imgurl"))
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("")
+                                .to_string(),
+                            track_count: item
+                                .get("songnum")
+                                .or_else(|| item.get("song_count"))
+                                .and_then(|v| v.as_u64())
+                                .unwrap_or(0) as u32,
+                            creator,
+                            subscribed: false,
+                        })
                     })
-                }).collect();
+                    .collect();
             }
         }
     }
@@ -3279,61 +4010,74 @@ pub async fn playlist_search(keywords: &str, limit: u32, cookie: &str) -> Result
             }
         });
         if let Ok(json) = qq_musicu_request(&payload, cookie, 10000).await {
-            let data = json.get("req_0")
+            let data = json
+                .get("req_0")
                 .and_then(|r| r.get("data"))
                 .unwrap_or(&Value::Null);
             let body = data.get("body").unwrap_or(data);
-            let items = body.get("playlist")
+            let items = body
+                .get("playlist")
                 .or_else(|| body.get("item"))
                 .and_then(|l| l.as_array());
             if let Some(arr) = items {
-                playlists = arr.iter().filter_map(|item| {
-                    let id = item.get("dissid")
-                        .or_else(|| item.get("id"))
-                        .and_then(|v| match v {
-                            Value::String(s) => Some(s.clone()),
-                            Value::Number(n) => Some(n.to_string()),
-                            _ => None,
+                playlists = arr
+                    .iter()
+                    .filter_map(|item| {
+                        let id = item
+                            .get("dissid")
+                            .or_else(|| item.get("id"))
+                            .and_then(|v| match v {
+                                Value::String(s) => Some(s.clone()),
+                                Value::Number(n) => Some(n.to_string()),
+                                _ => None,
+                            })
+                            .unwrap_or_default();
+                        if id.is_empty() {
+                            return None;
+                        }
+                        let name = strip_html_tags(
+                            item.get("dissname")
+                                .or_else(|| item.get("name"))
+                                .and_then(|v| v.as_str())
+                                .unwrap_or(""),
+                        );
+                        if name.is_empty() {
+                            return None;
+                        }
+                        Some(Playlist {
+                            provider: "qqmusic".into(),
+                            id,
+                            name,
+                            cover: item
+                                .get("logo")
+                                .or_else(|| item.get("picurl"))
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("")
+                                .to_string(),
+                            track_count: item
+                                .get("song_count")
+                                .or_else(|| item.get("songnum"))
+                                .and_then(|v| v.as_u64())
+                                .unwrap_or(0) as u32,
+                            creator: item
+                                .get("creator")
+                                .and_then(|c| c.get("name"))
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("QQ 音乐")
+                                .to_string(),
+                            subscribed: false,
                         })
-                        .unwrap_or_default();
-                    if id.is_empty() {
-                        return None;
-                    }
-                    let name = strip_html_tags(
-                        item.get("dissname")
-                            .or_else(|| item.get("name"))
-                            .and_then(|v| v.as_str())
-                            .unwrap_or("")
-                    );
-                    if name.is_empty() {
-                        return None;
-                    }
-                    Some(Playlist {
-                        provider: "qqmusic".into(),
-                        id,
-                        name,
-                        cover: item.get("logo")
-                            .or_else(|| item.get("picurl"))
-                            .and_then(|v| v.as_str())
-                            .unwrap_or("")
-                            .to_string(),
-                        track_count: item.get("song_count")
-                            .or_else(|| item.get("songnum"))
-                            .and_then(|v| v.as_u64())
-                            .unwrap_or(0) as u32,
-                        creator: item.get("creator")
-                            .and_then(|c| c.get("name"))
-                            .and_then(|v| v.as_str())
-                            .unwrap_or("QQ 音乐")
-                            .to_string(),
-                        subscribed: false,
                     })
-                }).collect();
+                    .collect();
             }
         }
     }
 
-    log::info!("[QQPlaylistSearch] query={} results={}", kw, playlists.len());
+    log::info!(
+        "[QQPlaylistSearch] query={} results={}",
+        kw,
+        playlists.len()
+    );
     Ok(playlists)
 }
 
@@ -3369,18 +4113,22 @@ pub async fn liked_hashes(cookie: &str) -> Result<Vec<String>, String> {
         Ok(json) => {
             let block = json.get("req_0").unwrap_or(&Value::Null);
             let data = block.get("data").unwrap_or(&Value::Null);
-            let raw_tracks = data.get("songlist")
+            let raw_tracks = data
+                .get("songlist")
                 .and_then(|s| s.as_array())
                 .cloned()
                 .unwrap_or_default();
-            let mids: Vec<String> = raw_tracks.iter()
+            let mids: Vec<String> = raw_tracks
+                .iter()
                 .filter_map(|raw| {
-                    let track = raw.get("track_info")
+                    let track = raw
+                        .get("track_info")
                         .or_else(|| raw.get("songInfo"))
                         .or_else(|| raw.get("songinfo"))
                         .or_else(|| raw.get("song"))
                         .unwrap_or(raw);
-                    track.get("mid")
+                    track
+                        .get("mid")
                         .or_else(|| track.get("songmid"))
                         .and_then(|v| v.as_str())
                         .map(|s| s.to_string())
@@ -3398,9 +4146,14 @@ pub async fn liked_hashes(cookie: &str) -> Result<Vec<String>, String> {
 /// 喜欢/取消喜欢歌曲
 pub async fn like_toggle(song: &Song, like: bool, cookie: &str) -> Result<bool, String> {
     let auth = extract_qq_auth(cookie);
-    log::info!("[QQLike] toggle called: id={}, mid={:?}, like={}, playback_ready={}",
-        song.id, song.mid, like, auth.playback_ready);
-    
+    log::info!(
+        "[QQLike] toggle called: id={}, mid={:?}, like={}, playback_ready={}",
+        song.id,
+        song.mid,
+        like,
+        auth.playback_ready
+    );
+
     if !auth.playback_ready {
         log::warn!("[QQLike] playback not ready, rejecting");
         return Err("QQ 音乐需要完整授权才能操作喜欢".into());
@@ -3425,7 +4178,11 @@ pub async fn like_toggle(song: &Song, like: bool, cookie: &str) -> Result<bool, 
     }
 
     // 收藏/取消收藏歌曲到「我喜欢」
-    let method = if like { "CgiCollectSong" } else { "CgiRemoveCollectSong" };
+    let method = if like {
+        "CgiCollectSong"
+    } else {
+        "CgiRemoveCollectSong"
+    };
     let payload = json!({
         "comm": {
             "uin": auth.uin,
@@ -3443,12 +4200,16 @@ pub async fn like_toggle(song: &Song, like: bool, cookie: &str) -> Result<bool, 
 
     match qq_musicu_request(&payload, cookie, 10000).await {
         Ok(json) => {
-            let code = json.get("req_0")
+            let code = json
+                .get("req_0")
                 .and_then(|r| r.get("code"))
                 .and_then(|v| v.as_i64())
                 .unwrap_or(-1);
-            log::info!("[QQLike] API response code={}, payload_preview={}",
-                code, serde_json::to_string(&payload).unwrap_or_default());
+            log::info!(
+                "[QQLike] API response code={}, payload_preview={}",
+                code,
+                serde_json::to_string(&payload).unwrap_or_default()
+            );
             if code == 0 {
                 Ok(true)
             } else {

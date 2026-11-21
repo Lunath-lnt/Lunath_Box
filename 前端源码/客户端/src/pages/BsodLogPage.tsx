@@ -403,6 +403,7 @@ export default function BsodLogPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [eventFilter, setEventFilter] = useState<string>("all");
+  const [eventQuery, setEventQuery] = useState("");
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -430,9 +431,13 @@ export default function BsodLogPage() {
 
   const filteredEvents = useMemo(() => {
     if (!data) return [];
-    if (eventFilter === "all") return data.events;
-    return data.events.filter((e) => e.group === eventFilter);
-  }, [data, eventFilter]);
+    const query = eventQuery.trim().toLowerCase();
+    const byGroup = eventFilter === "all" ? data.events : data.events.filter((e) => e.group === eventFilter);
+    if (!query) return byGroup;
+    return byGroup.filter((e) =>
+      [e.t, String(e.id), e.prov, e.level, e.msg].some((value) => value.toLowerCase().includes(query)),
+    );
+  }, [data, eventFilter, eventQuery]);
 
   return (
     <Box pt={8} pb={8}>
@@ -597,7 +602,9 @@ export default function BsodLogPage() {
                       <IconSearch size={14} color={subTextColor} />
                       <Box as="input" borderWidth="1px" borderColor={borderColorValue2}
                         borderRadius="md" px={2} py={1} fontSize="xs" w="min(13.75rem, 100%)"
-                        placeholder={t("bsodLog.searchPlaceholder")} />
+                        placeholder={t("bsodLog.searchPlaceholder")}
+                        value={eventQuery}
+                        onChange={(e) => setEventQuery(e.target.value)} />
                     </HStack>
                   </HStack>
                   <LiquidGlassCard p={0} overflow="hidden">

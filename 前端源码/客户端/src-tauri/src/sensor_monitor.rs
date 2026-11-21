@@ -6,9 +6,7 @@ use crate::sensor::{read_lhm_sensors, SensorsResponse};
 
 /// 按需创建传感器监控窗口（不常驻，打开时创建、关闭时销毁）。
 /// 如果窗口已存在，直接返回。
-pub fn ensure_sensor_monitor_window(
-    app: &AppHandle,
-) -> Option<tauri::WebviewWindow> {
+pub fn ensure_sensor_monitor_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
     let label = "sensor-monitor";
     if let Some(win) = app.get_webview_window(label) {
         return Some(win);

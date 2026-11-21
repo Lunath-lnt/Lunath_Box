@@ -22,7 +22,11 @@ pub struct AutoClickerStatus {
 }
 
 fn current_button_label() -> &'static str {
-    if BUTTON.load(Ordering::SeqCst) == 1 { "right" } else { "left" }
+    if BUTTON.load(Ordering::SeqCst) == 1 {
+        "right"
+    } else {
+        "left"
+    }
 }
 
 fn simulate_click() {
@@ -84,7 +88,10 @@ pub fn get_status() -> AutoClickerStatus {
 
 /// 更新键位与间隔（运行中也会实时生效）。button 支持 "left"/"right"/"key:<VK 十进制>"
 pub fn update_settings(button: &str, interval_ms: u64) {
-    if let Some(vk) = button.strip_prefix("key:").and_then(|s| s.parse::<u32>().ok()) {
+    if let Some(vk) = button
+        .strip_prefix("key:")
+        .and_then(|s| s.parse::<u32>().ok())
+    {
         BUTTON.store(2, Ordering::SeqCst);
         KEY_VK.store(vk, Ordering::SeqCst);
     } else {

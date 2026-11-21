@@ -102,6 +102,18 @@ export function ThemeModeProvider({ children }: { children: ReactNode }) {
     return () => mql.removeEventListener("change", onChange);
   }, [themeMode, setColorMode]);
 
+  // 官网演示 iframe 的深浅模式同步：不落盘，仅响应同源父页面消息
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; mode?: unknown } | null;
+      if (data?.type !== "lunathbox-theme-sync" || !isThemeMode(data.mode)) return;
+      userChangedRef.current = false;
+      setThemeModeState(data.mode);
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+
   // 持久化：仅在用户显式切换时写盘（启动恢复不回写，消除挂载即写盘的竞态）
   useEffect(() => {
     try {

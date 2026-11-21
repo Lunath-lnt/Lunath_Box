@@ -105,7 +105,9 @@ fn row_signature(rgba: &[u8], w: u32, h: u32) -> Vec<f32> {
                 let i = row_base + x * 4;
                 if i + 2 < rgba.len() {
                     // Rec.601 亮度，避免颜色深浅被判成"变化"
-                    sum += 0.299 * rgba[i] as f64 + 0.587 * rgba[i + 1] as f64 + 0.114 * rgba[i + 2] as f64;
+                    sum += 0.299 * rgba[i] as f64
+                        + 0.587 * rgba[i + 1] as f64
+                        + 0.114 * rgba[i + 2] as f64;
                     n += 1;
                 }
                 x += step;
@@ -209,7 +211,8 @@ fn find_shift(prev: &Frame, cur: &Frame) -> (usize, f64) {
             if !fixed[i] && !fixed[shift + i] {
                 let w = ep[i].max(ec[shift + i]);
                 if w >= 0.8 {
-                    num += w as f64 * sig_distance(sig_at(&prev.sig, i), sig_at(&cur.sig, shift + i));
+                    num +=
+                        w as f64 * sig_distance(sig_at(&prev.sig, i), sig_at(&cur.sig, shift + i));
                     den += w as f64;
                 }
             }
@@ -230,11 +233,19 @@ fn find_shift(prev: &Frame, cur: &Frame) -> (usize, f64) {
 /// 按帧拼接：第一帧整张收下，之后每帧只接它新露出来的底部若干行。
 fn canvas_from_frames(frames: &[Frame], new_rows: &[usize]) -> (Vec<u8>, u32, u32) {
     let w = frames[0].w;
-    let total: usize = frames.iter().enumerate().map(|(i, f)| if i == 0 { f.h as usize } else { new_rows[i] }).sum();
+    let total: usize = frames
+        .iter()
+        .enumerate()
+        .map(|(i, f)| if i == 0 { f.h as usize } else { new_rows[i] })
+        .sum();
     let mut out = vec![0u8; (w as usize) * total * 4];
     let mut yoff = 0usize;
     for (i, f) in frames.iter().enumerate() {
-        let take = if i == 0 { f.h as usize } else { new_rows[i].min(f.h as usize) };
+        let take = if i == 0 {
+            f.h as usize
+        } else {
+            new_rows[i].min(f.h as usize)
+        };
         if take == 0 {
             continue;
         }
@@ -260,10 +271,15 @@ fn save_png(rgba: Vec<u8>, w: u32, h: u32, frames: usize) -> Result<LongShotResu
     std::fs::create_dir_all(dir_path).map_err(|e| format!("创建截图目录失败: {e}"))?;
 
     let stamp = crate::screenshot::local_stamp();
-    let stem = format!("LunathBox_长截图_{}", stamp.replace(' ', "_").replace(':', "-"));
+    let stem = format!(
+        "LunathBox_长截图_{}",
+        stamp.replace(' ', "_").replace(':', "-")
+    );
     let file = crate::screenshot::unique_path(dir_path, &stem, "png");
 
-    let mut buf = std::io::BufWriter::new(std::fs::File::create(&file).map_err(|e| format!("创建文件失败: {e}"))?);
+    let mut buf = std::io::BufWriter::new(
+        std::fs::File::create(&file).map_err(|e| format!("创建文件失败: {e}"))?,
+    );
     image::codecs::png::PngEncoder::new(&mut buf)
         .write_image(&rgba, w, h, image::ExtendedColorType::Rgba8)
         .map_err(|e| format!("PNG 编码失败: {e}"))?;
@@ -272,7 +288,10 @@ fn save_png(rgba: Vec<u8>, w: u32, h: u32, frames: usize) -> Result<LongShotResu
 
     let size = std::fs::metadata(&file).map(|m| m.len()).unwrap_or(0);
     Ok(LongShotResult {
-        file_name: file.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default(),
+        file_name: file
+            .file_name()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_default(),
         full_path: file.to_string_lossy().replace('/', "\\"),
         width: w,
         height: h,
@@ -285,11 +304,12 @@ fn save_png(rgba: Vec<u8>, w: u32, h: u32, frames: usize) -> Result<LongShotResu
 
 /// 长截图主流程。前端拿到的错误串可直接展示。
 #[tauri::command]
-pub async fn take_long_screenshot(max_frames: Option<u32>, wheel_clicks: Option<i32>) -> Result<LongShotResult, String> {
+pub async fn take_long_screenshot(
+    max_frames: Option<u32>,
+    wheel_clicks: Option<i32>,
+) -> Result<LongShotResult, String> {
     let job = tauri::async_runtime::spawn_blocking(move || run(max_frames, wheel_clicks));
-    job
-        .await
-        .map_err(|e| format!("长截图线程异常: {e}"))?
+    job.await.map_err(|e| format!("长截图线程异常: {e}"))?
 }
 
 fn run(max_frames: Option<u32>, wheel_clicks: Option<i32>) -> Result<LongShotResult, String> {
@@ -313,15 +333,21 @@ fn run(max_frames: Option<u32>, wheel_clicks: Option<i32>) -> Result<LongShotRes
 #[cfg(windows)]
 fn target_rect() -> Result<(RECT, String), String> {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetForegroundWindow, GetWindowTextLengthW, GetWindowTextW, GetWindowRect, IsWindowVisible,
+        GetForegroundWindow, GetWindowRect, GetWindowTextLengthW, GetWindowTextW, IsWindowVisible,
     };
     unsafe {
         let hwnd = GetForegroundWindow();
         if hwnd.is_null() || IsWindowVisible(hwnd) == 0 {
-            return Err("没有前台窗口。请先切到要长截的窗口（网页、聊天、文档），再点开始。".to_string());
+            return Err(
+                "没有前台窗口。请先切到要长截的窗口（网页、聊天、文档），再点开始。".to_string(),
+            );
         }
         let mut cls = [0u16; 256];
-        let cls_len = windows_sys::Win32::UI::WindowsAndMessaging::GetClassNameW(hwnd, cls.as_mut_ptr(), cls.len() as i32);
+        let cls_len = windows_sys::Win32::UI::WindowsAndMessaging::GetClassNameW(
+            hwnd,
+            cls.as_mut_ptr(),
+            cls.len() as i32,
+        );
         let name: String = String::from_utf16_lossy(&cls[..cls_len.max(0) as usize]);
         if name == "WorkerW" || name == "Progman" {
             return Err("当前前台是桌面本身，长截图需要的是一个能滚动的窗口。".to_string());
@@ -330,7 +356,12 @@ fn target_rect() -> Result<(RECT, String), String> {
         let mut buf = vec![0u16; (len + 1) as usize];
         GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32);
         let title = String::from_utf16_lossy(&buf[..len.max(0) as usize]);
-        let mut rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+        let mut rc = RECT {
+            left: 0,
+            top: 0,
+            right: 0,
+            bottom: 0,
+        };
         if GetWindowRect(hwnd, &mut rc) == 0 {
             return Err("读不到窗口位置".to_string());
         }
@@ -342,7 +373,14 @@ fn target_rect() -> Result<(RECT, String), String> {
         if w > 6000 || h > 6000 {
             return Err("窗口尺寸异常，长截图已取消。".to_string());
         }
-        Ok((rc, if title.trim().is_empty() { "未命名窗口".to_string() } else { title }))
+        Ok((
+            rc,
+            if title.trim().is_empty() {
+                "未命名窗口".to_string()
+            } else {
+                title
+            },
+        ))
     }
 }
 
@@ -366,7 +404,11 @@ fn scroll_down(clicks: i32) -> Result<(), String> {
                 },
             },
         };
-        let sent = SendInput(1, &input as *const INPUT as *const _, std::mem::size_of::<INPUT>() as i32);
+        let sent = SendInput(
+            1,
+            &input as *const INPUT as *const _,
+            std::mem::size_of::<INPUT>() as i32,
+        );
         if sent == 0 {
             return Err(format!(
                 "滚轮注入失败（Windows 错误码 {}）",
@@ -378,7 +420,10 @@ fn scroll_down(clicks: i32) -> Result<(), String> {
 }
 
 #[cfg(windows)]
-fn capture_inner(max_frames: Option<u32>, wheel_clicks: Option<i32>) -> Result<LongShotResult, String> {
+fn capture_inner(
+    max_frames: Option<u32>,
+    wheel_clicks: Option<i32>,
+) -> Result<LongShotResult, String> {
     use windows_sys::Win32::Foundation::POINT;
     use windows_sys::Win32::UI::WindowsAndMessaging::{GetCursorPos, SetCursorPos};
 
@@ -426,7 +471,8 @@ fn capture_inner(max_frames: Option<u32>, wheel_clicks: Option<i32>) -> Result<L
         std::thread::sleep(std::time::Duration::from_millis(SETTLE_MS));
 
         let (rc2, _) = target_rect()?;
-        if rc2.right - rc2.left != rc.right - rc.left || rc2.bottom - rc2.top != rc.bottom - rc.top {
+        if rc2.right - rc2.left != rc.right - rc.left || rc2.bottom - rc2.top != rc.bottom - rc.top
+        {
             note = "截取过程中窗口尺寸变了，已停止拼接".to_string();
             break;
         }
@@ -442,7 +488,10 @@ fn capture_inner(max_frames: Option<u32>, wheel_clicks: Option<i32>) -> Result<L
             fail_stitch += 1;
             // 接不上就先记下这一帧的差异段，连续失败才放弃，避免一次动画就把整条流程打死
             if fail_stitch >= 3 {
-                note = format!("连续 {} 帧接不上（页面有动画、虚拟列表或整页刷新），已在能拼的位置结束", fail_stitch);
+                note = format!(
+                    "连续 {} 帧接不上（页面有动画、虚拟列表或整页刷新），已在能拼的位置结束",
+                    fail_stitch
+                );
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(SETTLE_MS));

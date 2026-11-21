@@ -200,11 +200,7 @@ async fn run_ping_test(
         let mut round: Vec<f64> = Vec::new();
         for url in urls {
             let start = Instant::now();
-            let result = client
-                .get(url)
-                .timeout(Duration::from_secs(3))
-                .send()
-                .await;
+            let result = client.get(url).timeout(Duration::from_secs(3)).send().await;
             match result {
                 Ok(resp) => {
                     // 消费响应体确保连接真正建立
@@ -253,11 +249,8 @@ async fn run_ping_test(
 
     // 抖动 = RTT 标准差
     let mean = ping;
-    let variance = effective
-        .iter()
-        .map(|v| (v - mean).powi(2))
-        .sum::<f64>()
-        / effective.len() as f64;
+    let variance =
+        effective.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / effective.len() as f64;
     let jitter = variance.sqrt();
 
     (ping, jitter, packet_loss_pct)
@@ -293,10 +286,7 @@ async fn run_download_test(
                     break;
                 }
                 let url = &urls[idx];
-                let send_fut = client
-                    .get(url)
-                    .timeout(Duration::from_secs(8))
-                    .send();
+                let send_fut = client.get(url).timeout(Duration::from_secs(8)).send();
                 let resp = tokio::select! {
                     res = send_fut => res,
                     _ = tokio::time::sleep_until(deadline.into()) => break,
@@ -365,7 +355,17 @@ async fn run_download_test(
 
             // 预热期内不发前端，避免 TCP 慢启动造成的初始虚高
             if elapsed >= WARMUP_SECS {
-                emit_progress(app, "download", ping, jitter, loss, smooth_mbps, 0.0, server, "");
+                emit_progress(
+                    app,
+                    "download",
+                    ping,
+                    jitter,
+                    loss,
+                    smooth_mbps,
+                    0.0,
+                    server,
+                    "",
+                );
             }
         }
         last_bytes = current;
@@ -485,7 +485,17 @@ async fn run_upload_test(
 
             // 预热期内不发前端，避免 TCP 发送缓冲区初始堆积造成的虚高
             if elapsed >= UPLOAD_WARMUP_SECS {
-                emit_progress(app, "upload", ping, jitter, loss, download, smooth_mbps, server, "");
+                emit_progress(
+                    app,
+                    "upload",
+                    ping,
+                    jitter,
+                    loss,
+                    download,
+                    smooth_mbps,
+                    server,
+                    "",
+                );
             }
         }
         last_bytes = current;
@@ -513,7 +523,10 @@ async fn run_upload_test(
 }
 
 #[tauri::command]
-pub async fn start_speedtest(app: AppHandle, config: Option<SpeedTestConfig>) -> Result<(), String> {
+pub async fn start_speedtest(
+    app: AppHandle,
+    config: Option<SpeedTestConfig>,
+) -> Result<(), String> {
     if TEST_RUNNING.load(Ordering::SeqCst) {
         return Err("测速正在进行中".to_string());
     }
@@ -536,7 +549,11 @@ pub async fn start_speedtest(app: AppHandle, config: Option<SpeedTestConfig>) ->
         .iter()
         .map(|s| s.to_string())
         .collect();
-    let upload_urls: Vec<String> = server_cfg.upload_urls.iter().map(|s| s.to_string()).collect();
+    let upload_urls: Vec<String> = server_cfg
+        .upload_urls
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
     let ping_urls: Vec<String> = server_cfg.ping_urls.iter().map(|s| s.to_string()).collect();
 
     TEST_RUNNING.store(true, Ordering::SeqCst);
@@ -567,10 +584,30 @@ pub async fn start_speedtest(app: AppHandle, config: Option<SpeedTestConfig>) ->
         };
 
         // 1. 延迟/抖动/丢包
-        emit_progress(&app, "ping", 0.0, 0.0, 0.0, 0.0, 0.0, &server, "正在测试延迟...");
+        emit_progress(
+            &app,
+            "ping",
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            &server,
+            "正在测试延迟...",
+        );
         let (ping, jitter, loss) = run_ping_test(&client, &app, &ping_urls, &server).await;
         if TEST_STOP.load(Ordering::SeqCst) {
-            emit_progress(&app, "done", ping, jitter, loss, 0.0, 0.0, &server, "已停止");
+            emit_progress(
+                &app,
+                "done",
+                ping,
+                jitter,
+                loss,
+                0.0,
+                0.0,
+                &server,
+                "已停止",
+            );
             TEST_RUNNING.store(false, Ordering::SeqCst);
             return;
         }
@@ -600,7 +637,17 @@ pub async fn start_speedtest(app: AppHandle, config: Option<SpeedTestConfig>) ->
         )
         .await;
         if TEST_STOP.load(Ordering::SeqCst) {
-            emit_progress(&app, "done", ping, jitter, loss, download, 0.0, &server, "已停止");
+            emit_progress(
+                &app,
+                "done",
+                ping,
+                jitter,
+                loss,
+                download,
+                0.0,
+                &server,
+                "已停止",
+            );
             TEST_RUNNING.store(false, Ordering::SeqCst);
             return;
         }

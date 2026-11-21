@@ -428,7 +428,11 @@ mod imp {
                 Ok(was_cancelled) => write_state(|s| {
                     s.state = if was_cancelled { "cancelled" } else { "done" }.to_string();
                     s.phase = String::new();
-                    s.phase_index = if was_cancelled { s.phase_index } else { phase_count };
+                    s.phase_index = if was_cancelled {
+                        s.phase_index
+                    } else {
+                        phase_count
+                    };
                     s.progress = 1.0;
                     s.speed_mbps = 0.0;
                     s.elapsed_ms = started.elapsed().as_millis() as u64;
@@ -633,7 +637,14 @@ mod imp {
 
         // 6. SLC 缓存衰减：连续写一段（默认 30s），每秒采样一次吞吐看掉速
         if slc_seconds > 0 {
-            match slc_phase(file_path, block_size, slc_seconds, slc_budget, started, slc_idx)? {
+            match slc_phase(
+                file_path,
+                block_size,
+                slc_seconds,
+                slc_budget,
+                started,
+                slc_idx,
+            )? {
                 Some(_) => {}
                 None => {
                     finish_cleanup(file_path, dir, created_dir);
@@ -898,9 +909,8 @@ mod imp {
             total_written += block_size as u64;
 
             if sec_start.elapsed().as_millis() >= 1000 {
-                let mbps = sec_bytes as f64
-                    / sec_start.elapsed().as_secs_f64().max(0.001)
-                    / 1_048_576.0;
+                let mbps =
+                    sec_bytes as f64 / sec_start.elapsed().as_secs_f64().max(0.001) / 1_048_576.0;
                 samples.push(mbps);
                 sec_bytes = 0;
                 sec_start = Instant::now();

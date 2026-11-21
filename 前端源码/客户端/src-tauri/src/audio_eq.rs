@@ -6,12 +6,13 @@ use std::process::Command;
 use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, Manager};
 
-use crate::audio_engine::{AudioEngine, BandParam, SoundEffectParams, get_device_name, get_device_id};
-use windows::core::{GUID, HRESULT, PCWSTR, HSTRING, IUnknown, Interface};
+use crate::audio_engine::{
+    get_device_id, get_device_name, AudioEngine, BandParam, SoundEffectParams,
+};
+use windows::core::{IUnknown, Interface, GUID, HRESULT, HSTRING, PCWSTR};
 use windows::Win32::Media::Audio as wa;
 use windows::Win32::System::Com::{
-    CoCreateInstance, CoInitializeEx, CoUninitialize,
-    CLSCTX_ALL, COINIT_MULTITHREADED,
+    CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_ALL, COINIT_MULTITHREADED,
 };
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
@@ -86,7 +87,13 @@ pub fn fx_params() -> &'static Mutex<SoundEffectParams> {
 
 /// 更新音效参数
 #[tauri::command]
-pub fn update_eq_effects(clarity: f64, ambience: f64, width: f64, dynamics: f64, bass: f64) -> Result<(), String> {
+pub fn update_eq_effects(
+    clarity: f64,
+    ambience: f64,
+    width: f64,
+    dynamics: f64,
+    bass: f64,
+) -> Result<(), String> {
     let mut params = fx_params().lock().map_err(|e| format!("锁错误: {}", e))?;
     params.clarity = clarity.clamp(0.0, 1.0);
     params.ambience = ambience.clamp(0.0, 1.0);
@@ -94,7 +101,14 @@ pub fn update_eq_effects(clarity: f64, ambience: f64, width: f64, dynamics: f64,
     params.dynamics = dynamics.clamp(0.0, 1.0);
     params.bass = bass.clamp(0.0, 1.0);
     params.version = params.version.wrapping_add(1);
-    log::info!("[eq] Effects updated: clarity={:.2} ambience={:.2} width={:.2} dynamics={:.2} bass={:.2}", params.clarity, params.ambience, params.width, params.dynamics, params.bass);
+    log::info!(
+        "[eq] Effects updated: clarity={:.2} ambience={:.2} width={:.2} dynamics={:.2} bass={:.2}",
+        params.clarity,
+        params.ambience,
+        params.width,
+        params.dynamics,
+        params.bass
+    );
     Ok(())
 }
 
@@ -111,9 +125,22 @@ fn get_fxvad_resource_dir(app: &AppHandle) -> Option<PathBuf> {
     if let Ok(resource_dir) = app.path().resource_dir() {
         let candidates = [
             resource_dir.join("binaries").join("fxvad"),
-            resource_dir.join("resources").join("binaries").join("fxvad"),
-            resource_dir.join("_up_").join("resources").join("binaries").join("fxvad"),
-            resource_dir.join("_up_").join("_up_").join("src-tauri").join("resources").join("binaries").join("fxvad"),
+            resource_dir
+                .join("resources")
+                .join("binaries")
+                .join("fxvad"),
+            resource_dir
+                .join("_up_")
+                .join("resources")
+                .join("binaries")
+                .join("fxvad"),
+            resource_dir
+                .join("_up_")
+                .join("_up_")
+                .join("src-tauri")
+                .join("resources")
+                .join("binaries")
+                .join("fxvad"),
         ];
         for path in &candidates {
             if path.exists() {
@@ -129,9 +156,21 @@ fn get_fxvad_resource_dir(app: &AppHandle) -> Option<PathBuf> {
                 parent.join("binaries").join("fxvad"),
                 parent.join("resources").join("binaries").join("fxvad"),
                 // dev: target/debug -> src-tauri/resources/binaries/fxvad
-                parent.join("..").join("..").join("resources").join("binaries").join("fxvad"),
+                parent
+                    .join("..")
+                    .join("..")
+                    .join("resources")
+                    .join("binaries")
+                    .join("fxvad"),
                 // dev: target/debug -> LunathBox/src-tauri/resources/binaries/fxvad
-                parent.join("..").join("..").join("..").join("src-tauri").join("resources").join("binaries").join("fxvad"),
+                parent
+                    .join("..")
+                    .join("..")
+                    .join("..")
+                    .join("src-tauri")
+                    .join("resources")
+                    .join("binaries")
+                    .join("fxvad"),
             ];
             for path in &candidates {
                 if path.exists() {
@@ -146,7 +185,10 @@ fn get_fxvad_resource_dir(app: &AppHandle) -> Option<PathBuf> {
 
     // 3. 编译时路径（开发环境最可靠：CARGO_MANIFEST_DIR = src-tauri 目录）
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let dev_path = manifest_dir.join("resources").join("binaries").join("fxvad");
+    let dev_path = manifest_dir
+        .join("resources")
+        .join("binaries")
+        .join("fxvad");
     if dev_path.exists() {
         return Some(dev_path);
     }
@@ -266,11 +308,11 @@ fn parse_fac_file(content: &str, file_id: &str) -> Option<EqPreset> {
     let effects = if has_effects {
         Some(FxPresetParams {
             clarity: main_vals[0] / 127.0,
-            width:   main_vals[1] / 127.0,
+            width: main_vals[1] / 127.0,
             // main_vals[2] 未使用（Main 2 = 0）
             ambience: main_vals[3] / 127.0,
             dynamics: main_vals[4] / 127.0,
-            bass:     main_vals[5] / 127.0,
+            bass: main_vals[5] / 127.0,
         })
     } else {
         None
@@ -356,8 +398,8 @@ pub async fn install_virtual_audio_driver(app: AppHandle) -> Result<String, Stri
         return Err("需要管理员权限才能安装驱动。请以管理员身份运行 LunathBox".to_string());
     }
 
-    let fxvad_dir = get_fxvad_resource_dir(&app)
-        .ok_or_else(|| "无法找到驱动资源目录".to_string())?;
+    let fxvad_dir =
+        get_fxvad_resource_dir(&app).ok_or_else(|| "无法找到驱动资源目录".to_string())?;
 
     let inf_path = fxvad_dir.join("fxvad.inf");
     let sys_path = fxvad_dir.join("fxvad.sys");
@@ -374,32 +416,31 @@ pub async fn install_virtual_audio_driver(app: AppHandle) -> Result<String, Stri
     }
 
     // 安装前记录当前默认音频设备
-    let prev_device = run_com_thread(|| {
-        unsafe {
-            let enumerator: wa::IMMDeviceEnumerator = CoCreateInstance(
-                &wa::MMDeviceEnumerator,
-                None,
-                CLSCTX_ALL,
-            ).map_err(|e| format!("CoCreateInstance MMDeviceEnumerator failed: {}", e))?;
-            native_get_default_name(&enumerator)
-                .ok_or_else(|| "无法获取当前默认设备".to_string())
-        }
-    }).unwrap_or_default();
+    let prev_device = run_com_thread(|| unsafe {
+        let enumerator: wa::IMMDeviceEnumerator =
+            CoCreateInstance(&wa::MMDeviceEnumerator, None, CLSCTX_ALL)
+                .map_err(|e| format!("CoCreateInstance MMDeviceEnumerator failed: {}", e))?;
+        native_get_default_name(&enumerator).ok_or_else(|| "无法获取当前默认设备".to_string())
+    })
+    .unwrap_or_default();
 
     // Step 1: 复制驱动文件到 system32\drivers
     let sys_dst = "C:\\Windows\\System32\\drivers\\fxvad.sys";
     if std::path::Path::new(sys_dst).exists() {
         log::info!("[install] fxvad.sys already exists in system32\\drivers");
     } else {
-        fs::copy(&sys_path, sys_dst)
-            .map_err(|e| format!("复制 fxvad.sys 失败: {}", e))?;
+        fs::copy(&sys_path, sys_dst).map_err(|e| format!("复制 fxvad.sys 失败: {}", e))?;
         log::info!("[install] Copied fxvad.sys to system32\\drivers");
     }
 
     // Step 2: pnputil 注册到 Driver Store
     log::info!("[install] Running pnputil /add-driver ...");
     let pnputil_output = Command::new("pnputil")
-        .args(["/add-driver", inf_path.to_string_lossy().as_ref(), "/install"])
+        .args([
+            "/add-driver",
+            inf_path.to_string_lossy().as_ref(),
+            "/install",
+        ])
         .creation_flags(CREATE_NO_WINDOW)
         .output()
         .map_err(|e| format!("启动 pnputil 失败: {}", e))?;
@@ -413,15 +454,24 @@ pub async fn install_virtual_audio_driver(app: AppHandle) -> Result<String, Stri
     // Step 3: fxdevcon64.exe 创建设备并安装驱动
     log::info!("[install] Running fxdevcon64.exe install ...");
     let devcon_output = Command::new(devcon_path.to_string_lossy().as_ref())
-        .args(["install", inf_path.to_string_lossy().as_ref(), "Root\\FXVAD"])
+        .args([
+            "install",
+            inf_path.to_string_lossy().as_ref(),
+            "Root\\FXVAD",
+        ])
         .creation_flags(CREATE_NO_WINDOW)
         .output()
         .map_err(|e| format!("启动 fxdevcon64.exe 失败: {}", e))?;
 
     if !devcon_output.status.success() {
-        let stdout = String::from_utf8_lossy(&devcon_output.stdout).trim().to_string();
-        log::warn!("[install] fxdevcon64.exe 退出码非零: code={}, output={}",
-            devcon_output.status.code().unwrap_or(-1), stdout);
+        let stdout = String::from_utf8_lossy(&devcon_output.stdout)
+            .trim()
+            .to_string();
+        log::warn!(
+            "[install] fxdevcon64.exe 退出码非零: code={}, output={}",
+            devcon_output.status.code().unwrap_or(-1),
+            stdout
+        );
         // fxdevcon64 可能因需要重启而返回 -1，但驱动可能已装好
         // 以实际驱动状态为准，不中断流程
     }
@@ -431,7 +481,10 @@ pub async fn install_virtual_audio_driver(app: AppHandle) -> Result<String, Stri
 
     // 如果系统自动切换到了 FxSound 虚拟声卡，恢复为之前的物理设备
     if !prev_device.is_empty() && !prev_device.to_lowercase().contains("fxsound") {
-        log::info!("[install] Restoring default audio device to: {}", prev_device);
+        log::info!(
+            "[install] Restoring default audio device to: {}",
+            prev_device
+        );
         restore_default_audio_device(&prev_device);
     }
 
@@ -473,7 +526,11 @@ fn native_remove_fxvad_devnode() -> Result<bool, String> {
                         return Ok(true);
                     }
                 }
-                log::warn!("[uninstall] Saved instance id '{}' not found (CR={:?}), falling back to enum", id, cr);
+                log::warn!(
+                    "[uninstall] Saved instance id '{}' not found (CR={:?}), falling back to enum",
+                    id,
+                    cr
+                );
             }
         }
     }
@@ -486,14 +543,15 @@ fn native_remove_fxvad_devnode() -> Result<bool, String> {
 fn native_find_and_remove_by_hwid(hwid_keyword: &str) -> Result<bool, String> {
     use windows::core::w;
     use windows::Win32::Devices::DeviceAndDriverInstallation::{
-        SetupDiGetClassDevsW, SetupDiEnumDeviceInfo, SetupDiGetDeviceRegistryPropertyW,
-        SetupDiCallClassInstaller, SetupDiDestroyDeviceInfoList,
-        SP_DEVINFO_DATA, DIGCF_PRESENT, DIGCF_ALLCLASSES, SPDRP_HARDWAREID, DIF_REMOVE,
+        SetupDiCallClassInstaller, SetupDiDestroyDeviceInfoList, SetupDiEnumDeviceInfo,
+        SetupDiGetClassDevsW, SetupDiGetDeviceRegistryPropertyW, DIF_REMOVE, DIGCF_ALLCLASSES,
+        DIGCF_PRESENT, SPDRP_HARDWAREID, SP_DEVINFO_DATA,
     };
 
     unsafe {
-        let dev_info_set = SetupDiGetClassDevsW(None, w!("ROOT"), None, DIGCF_PRESENT | DIGCF_ALLCLASSES)
-            .map_err(|e| format!("SetupDiGetClassDevsW failed: {}", e))?;
+        let dev_info_set =
+            SetupDiGetClassDevsW(None, w!("ROOT"), None, DIGCF_PRESENT | DIGCF_ALLCLASSES)
+                .map_err(|e| format!("SetupDiGetClassDevsW failed: {}", e))?;
 
         let mut index = 0u32;
         loop {
@@ -507,10 +565,7 @@ fn native_find_and_remove_by_hwid(hwid_keyword: &str) -> Result<bool, String> {
 
             let mut buf = [0u16; 512];
             let mut required = 0u32;
-            let bytes = std::slice::from_raw_parts_mut(
-                buf.as_mut_ptr() as *mut u8,
-                buf.len() * 2,
-            );
+            let bytes = std::slice::from_raw_parts_mut(buf.as_mut_ptr() as *mut u8, buf.len() * 2);
             let got = SetupDiGetDeviceRegistryPropertyW(
                 dev_info_set,
                 &data,
@@ -518,9 +573,14 @@ fn native_find_and_remove_by_hwid(hwid_keyword: &str) -> Result<bool, String> {
                 None,
                 Some(bytes),
                 Some(&mut required),
-            ).is_ok();
+            )
+            .is_ok();
 
-            if got && String::from_utf16_lossy(&buf).to_lowercase().contains(&hwid_keyword.to_lowercase()) {
+            if got
+                && String::from_utf16_lossy(&buf)
+                    .to_lowercase()
+                    .contains(&hwid_keyword.to_lowercase())
+            {
                 let ok = SetupDiCallClassInstaller(DIF_REMOVE, dev_info_set, Some(&data)).is_ok();
                 log::info!("[uninstall] DIF_REMOVE by HWID match -> {}", ok);
                 let _ = SetupDiDestroyDeviceInfoList(dev_info_set);
@@ -568,7 +628,10 @@ fn is_admin() -> bool {
             return false;
         }
 
-        log::info!("[is_admin] TokenElevation: {}", elevation.TokenIsElevated != 0);
+        log::info!(
+            "[is_admin] TokenElevation: {}",
+            elevation.TokenIsElevated != 0
+        );
         elevation.TokenIsElevated != 0
     }
 }
@@ -593,19 +656,27 @@ pub async fn uninstall_virtual_audio_driver(_app: AppHandle) -> Result<String, S
     // 2. 设备节点已摘除，现在安全删除驱动包
     let pnp_output = run_hidden_output("pnputil", &["/enum-drivers"]);
     let oem_list = find_all_oem_infs(&pnp_output, "fxvad");
-    log::info!("[uninstall] Found {} FXVAD OEM INF(s): {:?}", oem_list.len(), oem_list);
+    log::info!(
+        "[uninstall] Found {} FXVAD OEM INF(s): {:?}",
+        oem_list.len(),
+        oem_list
+    );
     for oem in &oem_list {
-        let del_out = run_hidden_output("pnputil", &["/delete-driver", oem, "/uninstall", "/force"]);
-        log::info!("[uninstall] pnputil /delete-driver {}: {}", oem, del_out.trim());
+        let del_out =
+            run_hidden_output("pnputil", &["/delete-driver", oem, "/uninstall", "/force"]);
+        log::info!(
+            "[uninstall] pnputil /delete-driver {}: {}",
+            oem,
+            del_out.trim()
+        );
     }
 
     // 3. 保险清理：删除服务项、.sys 文件
     run_hidden_command("sc", &["delete", "FXVAD"]);
     let sys_path = std::path::Path::new(r"C:\Windows\System32\drivers\fxvad.sys");
-    if sys_path.exists()
-        && fs::remove_file(sys_path).is_err() {
-            schedule_reboot_delete(sys_path);
-        }
+    if sys_path.exists() && fs::remove_file(sys_path).is_err() {
+        schedule_reboot_delete(sys_path);
+    }
 
     // 4. 清理实例 ID 存档
     let _ = fs::remove_file(fxvad_instance_id_file());
@@ -638,7 +709,12 @@ fn run_hidden_output(cmd: &str, args: &[&str]) -> String {
     {
         Ok(o) => String::from_utf8_lossy(&o.stdout).to_string(),
         Err(e) => {
-            log::warn!("[uninstall] Command failed: {} {}: {}", cmd, args.join(" "), e);
+            log::warn!(
+                "[uninstall] Command failed: {} {}: {}",
+                cmd,
+                args.join(" "),
+                e
+            );
             String::new()
         }
     }
@@ -648,24 +724,27 @@ fn run_hidden_output(cmd: &str, args: &[&str]) -> String {
 fn find_all_oem_infs(pnp_output: &str, keyword: &str) -> Vec<String> {
     let mut results = Vec::new();
     // 方法1: 搜索包含关键词的 OEM INF
-    let re = match regex::bytes::Regex::new(r"(?m)^(?:Published Name|发布名称):\s+(oem\d+\.inf)\s*$") {
-        Ok(r) => r,
-        Err(_) => return results,
-    };
+    let re =
+        match regex::bytes::Regex::new(r"(?m)^(?:Published Name|发布名称):\s+(oem\d+\.inf)\s*$")
+        {
+            Ok(r) => r,
+            Err(_) => return results,
+        };
     for caps in re.captures_iter(pnp_output.as_bytes()) {
         let oem = String::from_utf8_lossy(&caps[1]).to_string();
         // 在找到的 oem.inf 行后面搜索关键词
         let start = caps.get(0).unwrap().end();
         let end = (start + 500).min(pnp_output.len());
         let tail = &pnp_output[start..end];
-        if tail.to_lowercase().contains(&keyword.to_lowercase())
-            && !results.contains(&oem) {
-                results.push(oem);
-            }
+        if tail.to_lowercase().contains(&keyword.to_lowercase()) && !results.contains(&oem) {
+            results.push(oem);
+        }
     }
     // 方法2（兜底）: 直接搜索整个输出中的 oemNN.inf 及其所在区块
     if results.is_empty() {
-        let re2 = match regex::bytes::Regex::new(r"(?m)^(?:Published Name|发布名称):\s+(oem\d+\.inf)\s*$") {
+        let re2 = match regex::bytes::Regex::new(
+            r"(?m)^(?:Published Name|发布名称):\s+(oem\d+\.inf)\s*$",
+        ) {
             Ok(r) => r,
             Err(_) => return results,
         };
@@ -717,7 +796,10 @@ fn schedule_reboot_delete(path: &std::path::Path) {
 /// `device_name` 可选：指定要应用 EQ 的物理输出设备名称；
 /// 未指定时使用启动前的系统默认设备。
 #[tauri::command]
-pub async fn start_eq_engine(_app: AppHandle, device_name: Option<String>) -> Result<String, String> {
+pub async fn start_eq_engine(
+    _app: AppHandle,
+    device_name: Option<String>,
+) -> Result<String, String> {
     // 检查是否已在运行
     {
         let guard = eq_engine().lock().map_err(|e| format!("锁错误: {}", e))?;
@@ -769,7 +851,9 @@ pub async fn start_eq_engine(_app: AppHandle, device_name: Option<String>) -> Re
                 log::info!("[eq] Restoring audio device to: {}", physical_device_name);
                 restore_default_audio_device(&physical_device_name);
             }
-            let _ = fs::remove_file(crate::app_paths::safe_temp_dir().join("lunathbox_eq_prev_device.txt"));
+            let _ = fs::remove_file(
+                crate::app_paths::safe_temp_dir().join("lunathbox_eq_prev_device.txt"),
+            );
             return Err(e);
         }
     };
@@ -799,7 +883,11 @@ const IID_IPOLICY_CONFIG: GUID = GUID::from_u128(0xf8679f50_850a_41cf_9c72_430f2
 /// IUnknown vtable（COM 接口的头 3 个方法）
 #[repr(C)]
 struct IUnknownVtbl {
-    query_interface: unsafe extern "system" fn(*mut std::ffi::c_void, *const GUID, *mut *mut std::ffi::c_void) -> HRESULT,
+    query_interface: unsafe extern "system" fn(
+        *mut std::ffi::c_void,
+        *const GUID,
+        *mut *mut std::ffi::c_void,
+    ) -> HRESULT,
     add_ref: unsafe extern "system" fn(*mut std::ffi::c_void) -> u32,
     release: unsafe extern "system" fn(*mut std::ffi::c_void) -> u32,
 }
@@ -808,22 +896,60 @@ struct IUnknownVtbl {
 #[repr(C)]
 struct IPolicyConfigVtbl {
     // IUnknown
-    query_interface: unsafe extern "system" fn(*mut std::ffi::c_void, *const GUID, *mut *mut std::ffi::c_void) -> HRESULT,
+    query_interface: unsafe extern "system" fn(
+        *mut std::ffi::c_void,
+        *const GUID,
+        *mut *mut std::ffi::c_void,
+    ) -> HRESULT,
     add_ref: unsafe extern "system" fn(*mut std::ffi::c_void) -> u32,
     release: unsafe extern "system" fn(*mut std::ffi::c_void) -> u32,
     // IPolicyConfig
-    get_mix_format: unsafe extern "system" fn(*mut std::ffi::c_void, PCWSTR, *mut *mut std::ffi::c_void) -> HRESULT,
-    get_device_format: unsafe extern "system" fn(*mut std::ffi::c_void, PCWSTR, i32, *mut *mut std::ffi::c_void) -> HRESULT,
+    get_mix_format: unsafe extern "system" fn(
+        *mut std::ffi::c_void,
+        PCWSTR,
+        *mut *mut std::ffi::c_void,
+    ) -> HRESULT,
+    get_device_format: unsafe extern "system" fn(
+        *mut std::ffi::c_void,
+        PCWSTR,
+        i32,
+        *mut *mut std::ffi::c_void,
+    ) -> HRESULT,
     reset_device_format: unsafe extern "system" fn(*mut std::ffi::c_void, PCWSTR) -> HRESULT,
-    set_device_format: unsafe extern "system" fn(*mut std::ffi::c_void, PCWSTR, *mut std::ffi::c_void, *mut std::ffi::c_void) -> HRESULT,
-    get_processing_period: unsafe extern "system" fn(*mut std::ffi::c_void, PCWSTR, i32, *mut i64, *mut i64) -> HRESULT,
-    set_processing_period: unsafe extern "system" fn(*mut std::ffi::c_void, PCWSTR, *mut i64) -> HRESULT,
-    get_share_mode: unsafe extern "system" fn(*mut std::ffi::c_void, PCWSTR, *mut std::ffi::c_void) -> HRESULT,
-    set_share_mode: unsafe extern "system" fn(*mut std::ffi::c_void, PCWSTR, *mut std::ffi::c_void) -> HRESULT,
-    get_property_value: unsafe extern "system" fn(*mut std::ffi::c_void, PCWSTR, *const std::ffi::c_void, *mut std::ffi::c_void) -> HRESULT,
-    set_property_value: unsafe extern "system" fn(*mut std::ffi::c_void, PCWSTR, *const std::ffi::c_void, *mut std::ffi::c_void) -> HRESULT,
+    set_device_format: unsafe extern "system" fn(
+        *mut std::ffi::c_void,
+        PCWSTR,
+        *mut std::ffi::c_void,
+        *mut std::ffi::c_void,
+    ) -> HRESULT,
+    get_processing_period: unsafe extern "system" fn(
+        *mut std::ffi::c_void,
+        PCWSTR,
+        i32,
+        *mut i64,
+        *mut i64,
+    ) -> HRESULT,
+    set_processing_period:
+        unsafe extern "system" fn(*mut std::ffi::c_void, PCWSTR, *mut i64) -> HRESULT,
+    get_share_mode:
+        unsafe extern "system" fn(*mut std::ffi::c_void, PCWSTR, *mut std::ffi::c_void) -> HRESULT,
+    set_share_mode:
+        unsafe extern "system" fn(*mut std::ffi::c_void, PCWSTR, *mut std::ffi::c_void) -> HRESULT,
+    get_property_value: unsafe extern "system" fn(
+        *mut std::ffi::c_void,
+        PCWSTR,
+        *const std::ffi::c_void,
+        *mut std::ffi::c_void,
+    ) -> HRESULT,
+    set_property_value: unsafe extern "system" fn(
+        *mut std::ffi::c_void,
+        PCWSTR,
+        *const std::ffi::c_void,
+        *mut std::ffi::c_void,
+    ) -> HRESULT,
     set_default_endpoint: unsafe extern "system" fn(*mut std::ffi::c_void, PCWSTR, i32) -> HRESULT,
-    set_endpoint_visibility: unsafe extern "system" fn(*mut std::ffi::c_void, PCWSTR, i32) -> HRESULT,
+    set_endpoint_visibility:
+        unsafe extern "system" fn(*mut std::ffi::c_void, PCWSTR, i32) -> HRESULT,
 }
 
 #[repr(C)]
@@ -856,7 +982,10 @@ fn native_set_default_device(device_id: &str) -> Result<(), String> {
             let hr = ((*policy.vtbl).set_default_endpoint)(policy_ptr, pcwstr, role);
             if hr.is_err() {
                 ((*policy.vtbl).release)(policy_ptr);
-                return Err(format!("SetDefaultEndpoint failed (role {}): {:?}", role, hr));
+                return Err(format!(
+                    "SetDefaultEndpoint failed (role {}): {:?}",
+                    role, hr
+                ));
             }
         }
 
@@ -868,9 +997,14 @@ fn native_set_default_device(device_id: &str) -> Result<(), String> {
 
 /// 查找渲染设备（名称包含匹配，大小写不敏感）
 /// 返回 (device_id, device_name)
-fn native_find_device(enumerator: &wa::IMMDeviceEnumerator, name_contains: &str) -> Option<(String, String)> {
+fn native_find_device(
+    enumerator: &wa::IMMDeviceEnumerator,
+    name_contains: &str,
+) -> Option<(String, String)> {
     unsafe {
-        let collection = enumerator.EnumAudioEndpoints(wa::eRender, wa::DEVICE_STATE_ACTIVE).ok()?;
+        let collection = enumerator
+            .EnumAudioEndpoints(wa::eRender, wa::DEVICE_STATE_ACTIVE)
+            .ok()?;
         let count = collection.GetCount().ok()?;
         let search = name_contains.to_lowercase();
         for i in 0..count {
@@ -889,7 +1023,9 @@ fn native_find_device(enumerator: &wa::IMMDeviceEnumerator, name_contains: &str)
 /// 获取当前默认渲染设备名称
 fn native_get_default_name(enumerator: &wa::IMMDeviceEnumerator) -> Option<String> {
     unsafe {
-        let device = enumerator.GetDefaultAudioEndpoint(wa::eRender, wa::eConsole).ok()?;
+        let device = enumerator
+            .GetDefaultAudioEndpoint(wa::eRender, wa::eConsole)
+            .ok()?;
         Some(get_device_name(&device))
     }
 }
@@ -911,7 +1047,9 @@ where
             result
         }
     });
-    handle.join().map_err(|_| "COM thread panicked".to_string())?
+    handle
+        .join()
+        .map_err(|_| "COM thread panicked".to_string())?
 }
 
 /// 切换 Windows 默认音频播放设备到 FxSound Audio Enhancer
@@ -919,18 +1057,24 @@ where
 /// 同时将前一个设备名写入临时文件（供 stop_eq_engine 恢复用）
 fn switch_default_audio_to_fxsound() -> Result<String, String> {
     run_com_thread(|| {
-        let enumerator: wa::IMMDeviceEnumerator = unsafe {
-            CoCreateInstance(&wa::MMDeviceEnumerator, None, CLSCTX_ALL)
-        }.map_err(|e| format!("CoCreateInstance MMDeviceEnumerator failed: {}", e))?;
+        let enumerator: wa::IMMDeviceEnumerator =
+            unsafe { CoCreateInstance(&wa::MMDeviceEnumerator, None, CLSCTX_ALL) }
+                .map_err(|e| format!("CoCreateInstance MMDeviceEnumerator failed: {}", e))?;
 
         // 获取当前默认设备名（保存供恢复用）
         let prev_name = native_get_default_name(&enumerator).unwrap_or_default();
         log::info!("[audio_switch] Previous default device: '{}'", prev_name);
 
         // 查找 FxSound 设备
-        let (fxsound_id, fxsound_name) = native_find_device(&enumerator, "fxsound")
-            .ok_or_else(|| "找不到 FxSound Audio Enhancer 设备，请确认驱动已安装并在声音设置中可见".to_string())?;
-        log::info!("[audio_switch] Found FxSound: '{}' (id={})", fxsound_name, fxsound_id);
+        let (fxsound_id, fxsound_name) =
+            native_find_device(&enumerator, "fxsound").ok_or_else(|| {
+                "找不到 FxSound Audio Enhancer 设备，请确认驱动已安装并在声音设置中可见".to_string()
+            })?;
+        log::info!(
+            "[audio_switch] Found FxSound: '{}' (id={})",
+            fxsound_name,
+            fxsound_id
+        );
 
         // 切换到 FxSound
         native_set_default_device(&fxsound_id)?;
@@ -948,13 +1092,17 @@ fn switch_default_audio_to_fxsound() -> Result<String, String> {
 fn restore_default_audio_device(device_name: &str) {
     let name = device_name.to_string();
     let result = run_com_thread(move || {
-        let enumerator: wa::IMMDeviceEnumerator = unsafe {
-            CoCreateInstance(&wa::MMDeviceEnumerator, None, CLSCTX_ALL)
-        }.map_err(|e| format!("CoCreateInstance failed: {}", e))?;
+        let enumerator: wa::IMMDeviceEnumerator =
+            unsafe { CoCreateInstance(&wa::MMDeviceEnumerator, None, CLSCTX_ALL) }
+                .map_err(|e| format!("CoCreateInstance failed: {}", e))?;
 
         // 按名称查找设备
         if let Some((device_id, found_name)) = native_find_device(&enumerator, &name) {
-            log::info!("[audio_restore] Found device '{}' (id={}), switching...", found_name, device_id);
+            log::info!(
+                "[audio_restore] Found device '{}' (id={}), switching...",
+                found_name,
+                device_id
+            );
             native_set_default_device(&device_id)?;
             log::info!("[audio_restore] Restored to: {}", found_name);
         } else {
@@ -972,9 +1120,9 @@ fn restore_default_audio_device(device_name: &str) {
 #[tauri::command]
 pub fn get_default_audio_device() -> Result<String, String> {
     run_com_thread(|| {
-        let enumerator: wa::IMMDeviceEnumerator = unsafe {
-            CoCreateInstance(&wa::MMDeviceEnumerator, None, CLSCTX_ALL)
-        }.map_err(|e| format!("CoCreateInstance failed: {}", e))?;
+        let enumerator: wa::IMMDeviceEnumerator =
+            unsafe { CoCreateInstance(&wa::MMDeviceEnumerator, None, CLSCTX_ALL) }
+                .map_err(|e| format!("CoCreateInstance failed: {}", e))?;
 
         native_get_default_name(&enumerator)
             .ok_or_else(|| "No default audio device found".to_string())
@@ -986,9 +1134,9 @@ pub fn get_default_audio_device() -> Result<String, String> {
 #[tauri::command]
 pub fn list_audio_devices() -> Result<Vec<AudioDevice>, String> {
     run_com_thread(|| {
-        let enumerator: wa::IMMDeviceEnumerator = unsafe {
-            CoCreateInstance(&wa::MMDeviceEnumerator, None, CLSCTX_ALL)
-        }.map_err(|e| format!("CoCreateInstance failed: {}", e))?;
+        let enumerator: wa::IMMDeviceEnumerator =
+            unsafe { CoCreateInstance(&wa::MMDeviceEnumerator, None, CLSCTX_ALL) }
+                .map_err(|e| format!("CoCreateInstance failed: {}", e))?;
 
         unsafe {
             let collection = enumerator
@@ -1088,7 +1236,10 @@ pub fn update_eq_bands(bands: Vec<(f64, f64)>) -> Result<(), String> {
     if let Some(ref engine) = *guard {
         let band_params: Vec<BandParam> = bands
             .iter()
-            .map(|(freq, gain)| BandParam { freq: *freq, gain: *gain })
+            .map(|(freq, gain)| BandParam {
+                freq: *freq,
+                gain: *gain,
+            })
             .collect();
         engine.update_bands(band_params);
         log::info!("[eq] Updated {} bands", bands.len());
@@ -1122,7 +1273,6 @@ pub fn get_eq_presets(app: AppHandle) -> Result<Vec<EqPreset>, String> {
     let user_dir = get_user_presets_dir();
     load_presets_from_dir(&user_dir, &mut presets);
 
-
     // 按 ID 排序
     presets.sort_by_key(|p| p.id.parse::<i32>().unwrap_or(999));
 
@@ -1133,7 +1283,9 @@ fn load_presets_from_dir(dir: &PathBuf, presets: &mut Vec<EqPreset>) {
     if !dir.exists() {
         return;
     }
-    let Ok(entries) = fs::read_dir(dir) else { return };
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
     let mut files: Vec<_> = entries.filter_map(|e| e.ok()).collect();
     files.sort_by_key(|e| {
         e.file_name()
@@ -1191,12 +1343,20 @@ pub fn apply_eq_preset(app: AppHandle, preset_id: String) -> Result<(), String> 
     if let Some(p) = &preset {
         let guard = eq_engine().lock().map_err(|e| format!("锁错误: {}", e))?;
         if let Some(ref engine) = *guard {
-            let band_params: Vec<BandParam> = p.bands
+            let band_params: Vec<BandParam> = p
+                .bands
                 .iter()
-                .map(|b| BandParam { freq: b.freq, gain: b.gain })
+                .map(|b| BandParam {
+                    freq: b.freq,
+                    gain: b.gain,
+                })
                 .collect();
             engine.update_bands(band_params);
-            log::info!("[eq] Applied preset '{}' with {} bands", p.name, p.bands.len());
+            log::info!(
+                "[eq] Applied preset '{}' with {} bands",
+                p.name,
+                p.bands.len()
+            );
         }
     }
 
@@ -1231,12 +1391,10 @@ pub fn import_eq_preset(app: AppHandle, content: String) -> Result<EqPreset, Str
 
     // 写入 .fac 文件
     let new_path = presets_dir.join(format!("{}.fac", new_id));
-    fs::write(&new_path, &content)
-        .map_err(|e| format!("写入预设文件失败: {}", e))?;
+    fs::write(&new_path, &content).map_err(|e| format!("写入预设文件失败: {}", e))?;
 
     // 解析并返回
-    parse_fac_file(&content, &new_id)
-        .ok_or_else(|| "解析预设文件失败".to_string())
+    parse_fac_file(&content, &new_id).ok_or_else(|| "解析预设文件失败".to_string())
 }
 
 /// 删除导入的 FAC 预设文件（从用户目录）
@@ -1244,8 +1402,7 @@ pub fn import_eq_preset(app: AppHandle, content: String) -> Result<EqPreset, Str
 pub fn delete_eq_preset(preset_id: String) -> Result<(), String> {
     let preset_file = get_user_presets_dir().join(format!("{}.fac", preset_id));
     if preset_file.exists() {
-        fs::remove_file(&preset_file)
-            .map_err(|e| format!("删除预设失败: {}", e))?;
+        fs::remove_file(&preset_file).map_err(|e| format!("删除预设失败: {}", e))?;
         log::info!("[eq] Deleted user preset file: {:?}", preset_file);
     }
     Ok(())
@@ -1255,7 +1412,8 @@ pub fn delete_eq_preset(preset_id: String) -> Result<(), String> {
 #[tauri::command]
 pub fn get_spectrum() -> Result<[f64; 10], String> {
     let guard = crate::audio_engine::spectrum_bands()
-        .read().map_err(|e| format!("{}", e))?;
+        .read()
+        .map_err(|e| format!("{}", e))?;
     Ok(*guard)
 }
 
@@ -1270,8 +1428,7 @@ pub fn get_audio_levels() -> Result<(f32, f32), String> {
 #[tauri::command]
 pub fn save_eq_preset(preset_id: String, content: String) -> Result<(), String> {
     let preset_file = get_user_presets_dir().join(format!("{}.fac", preset_id));
-    fs::write(&preset_file, &content)
-        .map_err(|e| format!("保存预设失败: {}", e))?;
+    fs::write(&preset_file, &content).map_err(|e| format!("保存预设失败: {}", e))?;
     log::info!("[eq] Saved preset: {:?}", preset_file);
     Ok(())
 }
@@ -1279,8 +1436,7 @@ pub fn save_eq_preset(preset_id: String, content: String) -> Result<(), String> 
 /// 导出 .fac 文件到指定路径
 #[tauri::command]
 pub fn export_fac_file(path: String, content: String) -> Result<(), String> {
-    fs::write(&path, &content)
-        .map_err(|e| format!("写入失败: {}", e))?;
+    fs::write(&path, &content).map_err(|e| format!("写入失败: {}", e))?;
     log::info!("[eq] Exported .fac to: {}", path);
     Ok(())
 }

@@ -86,7 +86,10 @@ unsafe extern "system" fn session_watch_proc(
         WM_QUERYENDSESSION | WM_ENDSESSION => {
             if !SYSTEM_SHUTTING_DOWN.load(Ordering::SeqCst) {
                 SYSTEM_SHUTTING_DOWN.store(true, Ordering::SeqCst);
-                log::info!("会话结束消息(0x{:X})：标记系统关机/注销，跳过退出时的 xcalib 恢复", msg);
+                log::info!(
+                    "会话结束消息(0x{:X})：标记系统关机/注销，跳过退出时的 xcalib 恢复",
+                    msg
+                );
             }
             // WM_QUERYENDSESSION 返回 TRUE(1) 允许结束会话；WM_ENDSESSION 走默认处理
             if msg == WM_QUERYENDSESSION {
@@ -114,7 +117,10 @@ pub fn cleanup() {
 /// ICC applied to display).  Otherwise only the in-memory state is restored and the
 /// frontend highlights the correct card with the toggle OFF.
 #[tauri::command]
-pub async fn restore_filter_state(display_index: Option<usize>, auto_apply: bool) -> Result<FilterResult, String> {
+pub async fn restore_filter_state(
+    display_index: Option<usize>,
+    auto_apply: bool,
+) -> Result<FilterResult, String> {
     ensure_not_shutting_down()?;
     let idx = resolve_display_index(display_index);
     log::info!("restore_filter_state[{}]: auto_apply={}", idx, auto_apply);
@@ -128,14 +134,18 @@ pub async fn restore_filter_state(display_index: Option<usize>, auto_apply: bool
             s.filter_active = true;
             bump_operation_generation(s)
         });
-        log::info!("restore_filter_state[{}]: auto-apply enabled, re-applying filter", idx);
+        log::info!(
+            "restore_filter_state[{}]: auto-apply enabled, re-applying filter",
+            idx
+        );
         let idx_move = idx;
-        let outcome = tauri::async_runtime::spawn_blocking(move || apply_filter_to_display_if_current(idx_move, operation_generation))
-            .await.map_err(|e| format!("Startup filter apply error: {}", e))?;
+        let outcome = tauri::async_runtime::spawn_blocking(move || {
+            apply_filter_to_display_if_current(idx_move, operation_generation)
+        })
+        .await
+        .map_err(|e| format!("Startup filter apply error: {}", e))?;
         let (message, skipped_stale) = match outcome {
-            Ok(RunResult::Executed(())) => {
-                ("滤镜已自动开启".to_string(), false)
-            }
+            Ok(RunResult::Executed(())) => ("滤镜已自动开启".to_string(), false),
             Ok(RunResult::SkippedStale) => {
                 log::info!("restore_filter_state[{}]: 启动应用已过期，未执行写屏", idx);
                 ("操作已被更新的操作取代，未执行".to_string(), true)
@@ -144,10 +154,18 @@ pub async fn restore_filter_state(display_index: Option<usize>, auto_apply: bool
                 // 统一条件回滚：状态锁内原子核验版本，仍当前才关闭并恢复默认显示。
                 match rollback_failed_apply(idx, operation_generation) {
                     RollbackOutcome::Restored => {
-                        log::warn!("restore_filter_state[{}]: 应用失败，已精确恢复默认显示: {}", idx, e);
+                        log::warn!(
+                            "restore_filter_state[{}]: 应用失败，已精确恢复默认显示: {}",
+                            idx,
+                            e
+                        );
                     }
                     RollbackOutcome::DegradedCleared => {
-                        log::warn!("restore_filter_state[{}]: 应用失败，已降级清除滤镜: {}", idx, e);
+                        log::warn!(
+                            "restore_filter_state[{}]: 应用失败，已降级清除滤镜: {}",
+                            idx,
+                            e
+                        );
                     }
                     RollbackOutcome::NoRestoreNeeded => {}
                     RollbackOutcome::Superseded => {
@@ -167,7 +185,9 @@ pub async fn restore_filter_state(display_index: Option<usize>, auto_apply: bool
             skipped_stale: skipped_stale_result,
             degraded: false,
             settings: Some(FilterSettings::from_display_state(state)),
-            preview_filter: None, preview_tint_color: None, preview_tint_opacity: None,
+            preview_filter: None,
+            preview_tint_color: None,
+            preview_tint_opacity: None,
         }));
     }
 
@@ -177,7 +197,8 @@ pub async fn restore_filter_state(display_index: Option<usize>, auto_apply: bool
         degraded: false,
         message: "滤镜状态已恢复".to_string(),
         settings: Some(FilterSettings::from_display_state(state)),
-        preview_filter: None, preview_tint_color: None, preview_tint_opacity: None,
+        preview_filter: None,
+        preview_tint_color: None,
+        preview_tint_opacity: None,
     }))
 }
-

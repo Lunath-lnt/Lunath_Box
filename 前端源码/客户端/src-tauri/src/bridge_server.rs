@@ -18,7 +18,6 @@ use axum::{
     routing::{get, post},
     Router,
 };
-use tower_http::cors::{Any, CorsLayer};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -28,15 +27,42 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::AppHandle;
+use tower_http::cors::{Any, CorsLayer};
 
 /// 固定监听端口（仅回环，供浏览器扩展发现）
-pub static BRIDGE_PORT: std::sync::atomic::AtomicU16 =
-    std::sync::atomic::AtomicU16::new(5212);
+pub static BRIDGE_PORT: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(5212);
+
+/// 与共享扩展 1.2.2 相同的默认端口和自动回退范围。
+pub const DEFAULT_BRIDGE_PORT: u16 = 5212;
+pub const PORT_RANGE_END: u16 = 5232;
+
+/// 端口候选公开契约：自定义端口只优先尝试一次，随后扫描完整默认范围。
+pub fn port_candidates(custom: u16) -> Vec<u16> {
+    let mut candidates = Vec::new();
+    let mut push = |port: u16| {
+        if !candidates.contains(&port) {
+            candidates.push(port);
+        }
+    };
+    if (1024..=65535).contains(&custom) {
+        push(custom);
+    }
+    for port in DEFAULT_BRIDGE_PORT..=PORT_RANGE_END {
+        push(port);
+    }
+    candidates
+}
+
+/// 与参考下载器一致：扩展只提交网络下载，不接受 file:// 等本机协议。
+fn valid_download_url(url: &str) -> bool {
+    let lower = url.trim().to_ascii_lowercase();
+    lower.starts_with("http://") || lower.starts_with("https://")
+}
 
 /// 服务器还没放扩展配置时用的兜底包地址（同一台自建服务器，仍然受主机白名单约束）
 const EXTENSION_FALLBACK_URL: &str =
-    "https://lunath.top:8445/downloads/LunathBox-Extension-1.2.1.crx";
-const EXTENSION_FALLBACK_VERSION: &str = "1.2.1";
+    "https://lunath.top:8445/downloads/Lunath_Download_Expand-1.2.2.zip";
+const EXTENSION_FALLBACK_VERSION: &str = crate::extension_pack::EXT_VERSION;
 
 /// 云端扩展信息缓存时长：弹窗与设置页会反复问，别把服务器打爆
 const EXTENSION_CACHE_TTL: Duration = Duration::from_secs(60);
@@ -342,8 +368,7 @@ fn detect_extension_install() -> ExtensionInstallInfo {
 
 /// 云端扩展信息的缓存槽：(取回时刻, 内容)
 type ExtensionCacheSlot = Option<(Instant, Option<ExtensionPackageInfo>)>;
-static EXTENSION_CACHE: LazyLock<Mutex<ExtensionCacheSlot>> =
-    LazyLock::new(|| Mutex::new(None));
+static EXTENSION_CACHE: LazyLock<Mutex<ExtensionCacheSlot>> = LazyLock::new(|| Mutex::new(None));
 
 fn parse_package(text: &str) -> Option<ExtensionPackageInfo> {
     let value: Value = serde_json::from_str(text).ok()?;
@@ -396,7 +421,9 @@ async fn fetch_extension_package() -> Option<ExtensionPackageInfo> {
     {
         // 锁只在这一小段里持有：网络请求不能握在锁里，否则并发探测会互相堵住
         let cached = EXTENSION_CACHE.lock().ok().and_then(|guard| {
-            guard.as_ref().map(|(at, value)| (at.elapsed(), value.clone()))
+            guard
+                .as_ref()
+                .map(|(at, value)| (at.elapsed(), value.clone()))
         });
         if let Some((elapsed, value)) = cached {
             if elapsed < EXTENSION_CACHE_TTL {
@@ -432,10 +459,9 @@ fn fallback_package() -> ExtensionPackageInfo {
 /// BASES 不带尾斜杠，纯前缀匹配会被 https://lunath.top:8445.evil.com 绕过，
 /// 所以后面必须紧跟 "/" 或行尾（查询串/路径都以 / 起头）。
 fn url_allowed(url: &str) -> bool {
-    crate::site::BASES.iter().any(|base| {
-        url.starts_with(base)
-            && url[base.len()..].starts_with('/')
-    })
+    crate::site::BASES
+        .iter()
+        .any(|base| url.starts_with(base) && url[base.len()..].starts_with('/'))
 }
 
 /// 从 URL 里取文件名。
@@ -497,7 +523,10 @@ fn download_client() -> &'static reqwest::Client {
 }
 
 /// 普通单连接流式下载（不走多线程加速引擎），落到系统下载目录
-async fn download_to_downloads(url: &str, file_name: &str) -> Result<ExtensionDownloadResult, String> {
+async fn download_to_downloads(
+    url: &str,
+    file_name: &str,
+) -> Result<ExtensionDownloadResult, String> {
     if !url_allowed(url) {
         return Err("扩展包地址不在允许的服务器范围内".into());
     }
@@ -509,15 +538,24 @@ async fn download_to_downloads(url: &str, file_name: &str) -> Result<ExtensionDo
         .map_err(|_| "网络不通，暂时连不上服务器".to_string())?;
 
     if !response.status().is_success() {
-        return Err(format!("服务器没有返回扩展包（{}）", response.status().as_u16()));
+        return Err(format!(
+            "服务器没有返回扩展包（{}）",
+            response.status().as_u16()
+        ));
     }
 
     let dir = dirs::download_dir().ok_or_else(|| "找不到系统下载目录".to_string())?;
     std::fs::create_dir_all(&dir).map_err(|_| "无法创建下载目录".to_string())?;
     // 目标重名时追加序号（下载(1).crx），不覆盖用户已有的同名文件
     let base = file_name.trim_end_matches('.').to_string();
-    let stem = match base.rfind('.') { Some(i) => base[..i].to_string(), None => base.clone() };
-    let ext = match base.rfind('.') { Some(i) => base[i..].to_string(), None => String::new() };
+    let stem = match base.rfind('.') {
+        Some(i) => base[..i].to_string(),
+        None => base.clone(),
+    };
+    let ext = match base.rfind('.') {
+        Some(i) => base[i..].to_string(),
+        None => String::new(),
+    };
     let mut target_path = dir.join(file_name);
     let mut n = 1u32;
     while target_path.exists() {
@@ -525,7 +563,10 @@ async fn download_to_downloads(url: &str, file_name: &str) -> Result<ExtensionDo
         n += 1;
     }
     let target = target_path.clone();
-    let _used_name = target.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| file_name.to_string());
+    let _used_name = target
+        .file_name()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| file_name.to_string());
 
     let mut file = std::fs::File::create(&target).map_err(|_| "无法写入下载目录".to_string())?;
     let mut hasher = Sha256::new();
@@ -539,7 +580,8 @@ async fn download_to_downloads(url: &str, file_name: &str) -> Result<ExtensionDo
         hasher.update(&chunk);
         total += chunk.len() as u64;
     }
-    file.sync_all().map_err(|_| "写入下载文件失败".to_string())?;
+    file.sync_all()
+        .map_err(|_| "写入下载文件失败".to_string())?;
     drop(file);
 
     let digest = format!("{:x}", hasher.finalize());
@@ -598,16 +640,30 @@ pub fn write_custom_port(app: &AppHandle, port: u16) -> Result<(), String> {
     Ok(())
 }
 
-/// 启动桥接服务（优先用户自定义端口；默认 5212）
+/// 启动桥接服务：自定义端口优先；被占时与参考一致顺延扫描 5212–5232。
 pub async fn start(app: AppHandle) -> Result<u16, String> {
-    let port = if read_custom_port(&app) > 0 { read_custom_port(&app) } else { 5212 };
     if BRIDGE_RUNNING.load(Ordering::SeqCst) {
-        return Ok(port);
+        return Ok(current_port());
     }
 
-    let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
-        .await
-        .map_err(|e| format!("绑定 127.0.0.1:{} 失败: {}", port, e))?;
+    let candidates = port_candidates(read_custom_port(&app));
+    let mut chosen = None;
+    let mut last_err = String::new();
+    for port in candidates {
+        match tokio::net::TcpListener::bind(("127.0.0.1", port)).await {
+            Ok(listener) => {
+                chosen = Some((port, listener));
+                break;
+            }
+            Err(e) => {
+                last_err = format!("绑定 127.0.0.1:{} 失败: {}", port, e);
+                log::warn!("[Bridge] {last_err}，尝试下一个端口");
+            }
+        }
+    }
+    let Some((port, listener)) = chosen else {
+        return Err(format!("找不到可用端口（5212-5232）：{last_err}"));
+    };
 
     // 监听句柄禁止子进程继承：自重启（app.restart/restart_app）派生的新实例、
     // 监视器子进程等会继承旧监听句柄，旧实例退出后端口仍被"孤儿句柄"钉死
@@ -696,6 +752,9 @@ async fn handle_download(
     if req.url.trim().is_empty() {
         return Err((StatusCode::BAD_REQUEST, "URL 不能为空".into()));
     }
+    if !valid_download_url(&req.url) {
+        return Err((StatusCode::BAD_REQUEST, "仅支持 http(s) 链接".into()));
+    }
 
     match crate::download_accelerator::accel_start_impl(
         state.app,
@@ -769,7 +828,10 @@ async fn handle_extension_config(State(state): State<BridgeState>) -> Json<serde
     let enabled = crate::hotkey::read_settings_value(&state.app, "extension_takeover_enabled")
         .and_then(|v| v.as_bool())
         .unwrap_or(true);
-    Json(serde_json::json!({ "enabled": enabled }))
+    Json(serde_json::json!({
+        "enabled": enabled,
+        "app_version": env!("CARGO_PKG_VERSION"),
+    }))
 }
 
 /// 扩展与桌面端共用的扩展信息：云端最新包 + 本机安装情况 + 连接状态
@@ -831,23 +893,7 @@ async fn handle_extension_download() -> Json<ExtensionDownloadResult> {
             if !package.sha256.is_empty() {
                 result.verified = result.sha256.eq_ignore_ascii_case(&package.sha256);
             }
-            // 校验通过的包才进一键安装链（空 sha 的包不复制）：
-            // 「一键安装到浏览器」从固定路径注册外部安装，Downloads 里的
-            // 带版本文件名会随升级漂移，不适合做注册表 path。
-            if result.verified {
-                let dest = extension_install_dir().join("LunathBox-Extension.crx");
-                // 临时文件 + 原子替换：复制中途被读不会拿到半个包
-                let tmp = extension_install_dir().join("LunathBox-Extension.crx.tmp");
-                match std::fs::copy(&result.path, &tmp).and_then(|_| std::fs::rename(&tmp, &dest)) {
-                    Ok(_) => {
-                        log::info!("[Bridge] 扩展包已就位: {}", dest.display());
-                    }
-                    Err(e) => {
-                        log::warn!("[Bridge] 扩展包复制到安装目录失败: {}", e);
-                        let _ = std::fs::remove_file(&tmp);
-                    }
-                }
-            }
+            // 共享扩展安装走内嵌 extension_install_shared，不从云端下载包注册旧 CRX。
             Json(result)
         }
         Err(reason) => Json(ExtensionDownloadResult {
@@ -889,6 +935,29 @@ async fn handle_extension_reveal(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn 端口候选与共享扩展扫描顺序一致() {
+        assert_eq!(port_candidates(0), (5212..=5232).collect::<Vec<_>>());
+        let custom = port_candidates(5299);
+        assert_eq!(custom[0], 5299);
+        assert_eq!(&custom[1..4], &[5212, 5213, 5214]);
+        assert_eq!(custom.len(), 22);
+        // 自定义端口落在默认范围时不重复扫描。
+        let inside = port_candidates(5215);
+        assert_eq!(inside[0], 5215);
+        assert_eq!(inside.len(), 21);
+        assert!(!inside[1..].contains(&5215));
+    }
+
+    #[test]
+    fn 下载地址只接受网络协议() {
+        assert!(valid_download_url(" https://example.com/a.bin "));
+        assert!(valid_download_url("HTTP://example.com/a.bin"));
+        assert!(!valid_download_url("file:///C:/private.txt"));
+        assert!(!valid_download_url("javascript:alert(1)"));
+        assert!(!valid_download_url(""));
+    }
 
     #[test]
     fn 解析正常的扩展配置() {
@@ -949,9 +1018,15 @@ mod tests {
             "b.crx"
         );
         // 路径穿越字符被过滤掉
-        assert_eq!(file_name_from_url("https://lunath.top:8445/a/..%5C..%5Cevil.crx"), "evil.crx");
+        assert_eq!(
+            file_name_from_url("https://lunath.top:8445/a/..%5C..%5Cevil.crx"),
+            "evil.crx"
+        );
         // 空名字有兜底
-        assert_eq!(file_name_from_url("https://lunath.top:8445/"), "LunathBox-Extension.zip");
+        assert_eq!(
+            file_name_from_url("https://lunath.top:8445/"),
+            "LunathBox-Extension.zip"
+        );
     }
 
     #[test]
@@ -1000,4 +1075,3 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
-

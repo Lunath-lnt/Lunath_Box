@@ -87,8 +87,14 @@ fn save_cover_file(cache_dir: &Path, id: &str, data: &[u8], mime: &str) -> Strin
 
 /// 常见的同目录专辑封面文件名（小写）
 const FOLDER_COVER_NAMES: [&str; 8] = [
-    "cover.jpg", "folder.jpg", "album.jpg", "front.jpg",
-    "cover.png", "folder.png", "album.png", "front.png",
+    "cover.jpg",
+    "folder.jpg",
+    "album.jpg",
+    "front.jpg",
+    "cover.png",
+    "folder.png",
+    "album.png",
+    "front.png",
 ];
 
 /// 在某个目录下查找同目录封面图片，写入封面缓存并返回缓存文件路径。
@@ -169,7 +175,11 @@ fn extract_song_cover(
                     for ext in ["jpg", "png", "jpeg", "webp", "bmp"] {
                         let candidate = dir.join(format!("{stem}.{ext}"));
                         if candidate.is_file() {
-                            cover_path = save_cover_from_file(cache_dir, &candidate.to_string_lossy(), &candidate);
+                            cover_path = save_cover_from_file(
+                                cache_dir,
+                                &candidate.to_string_lossy(),
+                                &candidate,
+                            );
                             if !cover_path.is_empty() {
                                 cover_source = "folder".to_string();
                                 break;
@@ -201,7 +211,9 @@ fn read_audio_metadata(
         duration_ms = secs.saturating_mul(1000);
 
         // 标签字段：优先主标签，回退到第一个标签
-        let tag = tagged_file.primary_tag().or_else(|| tagged_file.first_tag());
+        let tag = tagged_file
+            .primary_tag()
+            .or_else(|| tagged_file.first_tag());
         if let Some(tag) = tag {
             title = tag.title().map(|v| v.to_string()).unwrap_or_default();
             artist = tag.artist().map(|v| v.to_string()).unwrap_or_default();
@@ -282,13 +294,23 @@ fn downscale_cover(data: &[u8], mime: &str) -> (Vec<u8>, String) {
     let out_mime = if mime == "image/png" {
         let mut w = std::io::Cursor::new(&mut out);
         image::codecs::png::PngEncoder::new(&mut w)
-            .write_image(resized.as_bytes(), resized.width(), resized.height(), resized.color().into())
+            .write_image(
+                resized.as_bytes(),
+                resized.width(),
+                resized.height(),
+                resized.color().into(),
+            )
             .map_err(|_| ())
             .map(|_| "image/png")
     } else {
         let mut w = std::io::Cursor::new(&mut out);
         image::codecs::jpeg::JpegEncoder::new_with_quality(&mut w, 80)
-            .write_image(resized.as_bytes(), resized.width(), resized.height(), resized.color().into())
+            .write_image(
+                resized.as_bytes(),
+                resized.width(),
+                resized.height(),
+                resized.color().into(),
+            )
             .map_err(|_| ())
             .map(|_| "image/jpeg")
     };
@@ -405,9 +427,7 @@ fn build_local_song_info(
                 .unwrap_or_default()
         });
 
-    let size = std::fs::metadata(path)
-        .map(|meta| meta.len())
-        .unwrap_or(0);
+    let size = std::fs::metadata(path).map(|meta| meta.len()).unwrap_or(0);
 
     // 以绝对路径作为唯一 id，确保不同位置的同名文件可区分
     let id = match std::fs::canonicalize(path) {
@@ -442,7 +462,10 @@ fn build_local_song_info(
 /// 采用多线程并行解析 + mpsc 通道收集结果；封面只返回缓存文件路径（小字符串），
 /// 避免超大 base64 payload 经 IPC 传输导致前端卡顿。
 #[tauri::command]
-pub async fn import_local_music(app: AppHandle, paths: Vec<String>) -> Result<Vec<LocalSongInfo>, String> {
+pub async fn import_local_music(
+    app: AppHandle,
+    paths: Vec<String>,
+) -> Result<Vec<LocalSongInfo>, String> {
     if paths.is_empty() {
         return Ok(Vec::new());
     }
@@ -474,7 +497,9 @@ pub async fn import_local_music(app: AppHandle, paths: Vec<String>) -> Result<Ve
             scope.spawn(move || {
                 let mut local_cache = HashMap::new();
                 for raw_path in chunk {
-                    if let Some(info) = build_local_song_info(&raw_path, &mut local_cache, cache_dir) {
+                    if let Some(info) =
+                        build_local_song_info(&raw_path, &mut local_cache, cache_dir)
+                    {
                         let _ = tx.send(info);
                     }
                     let n = done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
@@ -530,7 +555,10 @@ fn collect_audio_files(dir: &std::path::Path, out: &mut Vec<String>) {
 
 /// 导入整个文件夹（递归）下的音频文件：收集文件后复用单文件导入逻辑
 #[tauri::command]
-pub async fn import_local_music_folder(app: AppHandle, folder: String) -> Result<Vec<LocalSongInfo>, String> {
+pub async fn import_local_music_folder(
+    app: AppHandle,
+    folder: String,
+) -> Result<Vec<LocalSongInfo>, String> {
     let mut paths = Vec::new();
     collect_audio_files(Path::new(&folder), &mut paths);
     import_local_music(app, paths).await
@@ -692,7 +720,9 @@ mod tests {
         let mut pixels = vec![0u8; 2048 * 2048 * 3];
         let mut seed = 0x12345678u64;
         for chunk in pixels.chunks_mut(3) {
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             chunk[0] = (seed >> 33) as u8;
             chunk[1] = (seed >> 41) as u8;
             chunk[2] = (seed >> 49) as u8;
@@ -701,7 +731,12 @@ mod tests {
         let img = image::DynamicImage::ImageRgb8(img);
         let mut raw = Vec::new();
         image::codecs::png::PngEncoder::new(&mut std::io::Cursor::new(&mut raw))
-            .write_image(img.as_bytes(), img.width(), img.height(), img.color().into())
+            .write_image(
+                img.as_bytes(),
+                img.width(),
+                img.height(),
+                img.color().into(),
+            )
             .unwrap();
         assert!(raw.len() > 1024 * 1024, "测试前置条件：原始封面应大于 1MB");
 

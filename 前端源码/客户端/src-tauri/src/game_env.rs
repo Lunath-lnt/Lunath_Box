@@ -229,9 +229,7 @@ fn read_value(path: &str, name: &str) -> Option<OwnedVal> {
     if let Ok(v) = key.get_value::<u32, _>(name) {
         return Some(OwnedVal::Dword(v));
     }
-    key.get_value::<String, _>(name)
-        .ok()
-        .map(OwnedVal::Sz)
+    key.get_value::<String, _>(name).ok().map(OwnedVal::Sz)
 }
 
 fn write_target(e: &Entry) -> Result<(), String> {
@@ -243,8 +241,7 @@ fn write_target(e: &Entry) -> Result<(), String> {
 }
 
 fn delete_value(e: &Entry) {
-    if let Ok(key) =
-        RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(e.path, KEY_SET_VALUE)
+    if let Ok(key) = RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(e.path, KEY_SET_VALUE)
     {
         let _ = key.delete_value(e.name);
     }
@@ -296,20 +293,23 @@ pub async fn apply_game_env_tweaks(app: tauri::AppHandle, ids: Vec<String>) -> R
         .collect();
 
     crate::optimization::with_reg_key_locks(&lock_keys, || -> Result<(), String> {
-    for id in &ids {
-        let s = spec_of(id).ok_or_else(|| format!("未知的优化项: {id}"))?;
-        let slot = backup.entry(s.id.to_string()).or_default();
-        for e in s.entries {
-            let key = format!("{}\\{}", e.path, e.name);
-            // 只在第一次应用时记录原值，重复点击不会把「已优化值」当成原值存下来
-            slot.entry(key).or_insert_with(|| {
-                let current = read_value(e.path, e.name);
-                BackupEntry { existed: current.is_some(), value: current }
-            });
-            write_target(e)?;
+        for id in &ids {
+            let s = spec_of(id).ok_or_else(|| format!("未知的优化项: {id}"))?;
+            let slot = backup.entry(s.id.to_string()).or_default();
+            for e in s.entries {
+                let key = format!("{}\\{}", e.path, e.name);
+                // 只在第一次应用时记录原值，重复点击不会把「已优化值」当成原值存下来
+                slot.entry(key).or_insert_with(|| {
+                    let current = read_value(e.path, e.name);
+                    BackupEntry {
+                        existed: current.is_some(),
+                        value: current,
+                    }
+                });
+                write_target(e)?;
+            }
         }
-    }
-    Ok(())
+        Ok(())
     })?;
     save_backup(&app, &backup)?;
     log::info!("游戏环境精修：已应用 {} 项", ids.len());
@@ -328,37 +328,37 @@ pub async fn revert_game_env_tweaks(app: tauri::AppHandle, ids: Vec<String>) -> 
         .collect();
 
     crate::optimization::with_reg_key_locks(&lock_keys, || -> Result<(), String> {
-    for id in &ids {
-        let s = spec_of(id).ok_or_else(|| format!("未知的优化项: {id}"))?;
-        let Some(slot) = backup.remove(s.id) else {
-            return Err(format!("「{}」没有可还原的备份", s.title));
-        };
-        for e in s.entries {
-            let key = format!("{}\\{}", e.path, e.name);
-            match slot.get(&key) {
-                Some(b) if b.existed => {
-                    if let Some(v) = &b.value {
-                        let root = RegKey::predef(HKEY_CURRENT_USER);
-                        let (hk, _) = root
-                            .create_subkey(e.path)
-                            .map_err(|err| format!("打开 {} 失败: {err}", e.path))?;
-                        match v {
-                            OwnedVal::Dword(n) => hk
-                                .set_value(e.name, n)
-                                .map_err(|err| format!("还原 {} 失败: {err}", e.name))?,
-                            OwnedVal::Sz(text) => hk
-                                .set_value(e.name, text)
-                                .map_err(|err| format!("还原 {} 失败: {err}", e.name))?,
+        for id in &ids {
+            let s = spec_of(id).ok_or_else(|| format!("未知的优化项: {id}"))?;
+            let Some(slot) = backup.remove(s.id) else {
+                return Err(format!("「{}」没有可还原的备份", s.title));
+            };
+            for e in s.entries {
+                let key = format!("{}\\{}", e.path, e.name);
+                match slot.get(&key) {
+                    Some(b) if b.existed => {
+                        if let Some(v) = &b.value {
+                            let root = RegKey::predef(HKEY_CURRENT_USER);
+                            let (hk, _) = root
+                                .create_subkey(e.path)
+                                .map_err(|err| format!("打开 {} 失败: {err}", e.path))?;
+                            match v {
+                                OwnedVal::Dword(n) => hk
+                                    .set_value(e.name, n)
+                                    .map_err(|err| format!("还原 {} 失败: {err}", e.name))?,
+                                OwnedVal::Sz(text) => hk
+                                    .set_value(e.name, text)
+                                    .map_err(|err| format!("还原 {} 失败: {err}", e.name))?,
+                            }
                         }
                     }
+                    // 原本不存在 → 删掉，交回系统默认值
+                    Some(_) => delete_value(e),
+                    None => {}
                 }
-                // 原本不存在 → 删掉，交回系统默认值
-                Some(_) => delete_value(e),
-                None => {}
             }
         }
-    }
-    Ok(())
+        Ok(())
     })?;
     save_backup(&app, &backup)?;
     log::info!("游戏环境精修：已还原 {} 项", ids.len());

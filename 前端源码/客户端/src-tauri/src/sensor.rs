@@ -53,8 +53,7 @@ impl SensorBridge {
         }
 
         // 发送命令
-        writeln!(self.writer, r#"{{"cmd":"read"}}"#)
-            .map_err(|e| format!("写入管道失败: {}", e))?;
+        writeln!(self.writer, r#"{{"cmd":"read"}}"#).map_err(|e| format!("写入管道失败: {}", e))?;
         self.writer
             .flush()
             .map_err(|e| format!("刷新管道失败: {}", e))?;
@@ -190,7 +189,8 @@ pub static SENSOR_BRIDGE: Mutex<Option<SensorBridge>> = Mutex::new(None);
 /// LHML 是否至少成功读取过一次传感器。
 /// 静态硬件缓存用它判断 LunathBoxMonitor 是否已就绪：
 /// 未就绪时构建的 GPU 列表可能是 WMI 兜底/NVML 单来源，不写入缓存，等就绪后重建。
-pub static LHM_EVER_SUCCEEDED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub static LHM_EVER_SUCCEEDED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 
 /// 重启冷却（秒）：子进程崩溃后至少等待 30s 才尝试重启
 const RESTART_COOLDOWN_SECS: u64 = 30;
@@ -198,7 +198,8 @@ const RESTART_COOLDOWN_SECS: u64 = 30;
 const MAX_RESTART_ATTEMPTS: u32 = 5;
 static LAST_RESTART_TIME: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static RESTART_ATTEMPT_COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-pub static SENSOR_CHILD_EXE_PATH: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
+pub static SENSOR_CHILD_EXE_PATH: std::sync::Mutex<Option<std::path::PathBuf>> =
+    std::sync::Mutex::new(None);
 
 /// 串行化「查活 → 拉起子进程 → 装回全局槽」。
 /// 老代码是 drop(锁) → spawn → 覆盖，两个并发命令（CPU 负载 + GPU 温度同时到）
@@ -246,9 +247,7 @@ fn ensure_bridge() -> Result<bool, String> {
 
     // 拿锁后必须重新看一眼：可能已经被先到的线程建好了
     {
-        let mut guard = SENSOR_BRIDGE
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
+        let mut guard = SENSOR_BRIDGE.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(bridge) = guard.as_mut() {
             if bridge.is_alive() {
                 return Ok(false);
@@ -277,7 +276,8 @@ pub fn start_sensor_process(app: &App) {
     match ensure_bridge() {
         Ok(_) => {
             app.manage(SensorChild(Mutex::new(None))); // 保持兼容
-        }        Err(e) => {
+        }
+        Err(e) => {
             if e.contains("未找到") {
                 log::info!("LunathBoxMonitor 未找到，跳过启动");
             } else {
@@ -312,7 +312,10 @@ pub fn stop_sensor_process(app: &AppHandle) {
 
     // 关闭新的 SensorBridge
     if let Some(mut bridge) = SENSOR_BRIDGE.lock().unwrap().take() {
-        log::info!("正在关闭 LunathBoxMonitor 子进程 (pid={})", bridge.child.id());
+        log::info!(
+            "正在关闭 LunathBoxMonitor 子进程 (pid={})",
+            bridge.child.id()
+        );
         bridge.shutdown();
     }
 }
@@ -350,21 +353,27 @@ pub async fn get_lhm_cpu_status() -> Result<(Option<u16>, Option<f64>), String> 
             let mut temp = None;
             for s in &response.sensors {
                 if s.hardware_type.eq_ignore_ascii_case("CPU")
-                    && s.sensor_type == "Load" && (s.name == "CPU Total" || s.name == "Total") {
-                        load = Some(s.value as u16);
-                    }
+                    && s.sensor_type == "Load"
+                    && (s.name == "CPU Total" || s.name == "Total")
+                {
+                    load = Some(s.value as u16);
+                }
                 // 温度可能来自 CPU/SuperIO/Motherboard 硬件类型（老AMD A系列通过SuperIO报告）
                 if s.sensor_type == "Temperature"
                     && (s.hardware_type.eq_ignore_ascii_case("CPU")
                         || s.hardware_type.eq_ignore_ascii_case("SuperIO")
                         || s.hardware_type.eq_ignore_ascii_case("Motherboard"))
-                    && (s.name == "Core (Tctl/Tdie)" || s.name == "CPU Package"
-                        || s.name == "Tctl" || s.name == "Core"
-                        || s.name == "CPU" || s.name == "CPU Core"
+                    && (s.name == "Core (Tctl/Tdie)"
+                        || s.name == "CPU Package"
+                        || s.name == "Tctl"
+                        || s.name == "Core"
+                        || s.name == "CPU"
+                        || s.name == "CPU Core"
                         || s.name == "CPU Temperature")
-                    && temp.is_none() {
-                        temp = Some(s.value);
-                    }
+                    && temp.is_none()
+                {
+                    temp = Some(s.value);
+                }
             }
             Ok((load, temp))
         }
@@ -384,7 +393,9 @@ pub async fn get_lhm_gpu_status() -> Result<Vec<(Option<f64>, Option<u32>)>, Str
     match read_lhm_sensors() {
         Ok(response) => {
             let gpu_hardware_types: Vec<_> = {
-                let mut types: Vec<_> = response.sensors.iter()
+                let mut types: Vec<_> = response
+                    .sensors
+                    .iter()
                     .filter(|s| s.hardware_type.to_lowercase().starts_with("gpu"))
                     .map(|s| s.hardware_type.clone())
                     .collect();
@@ -393,9 +404,9 @@ pub async fn get_lhm_gpu_status() -> Result<Vec<(Option<f64>, Option<u32>)>, Str
             };
 
             // 判断是否存在 NVIDIA 独显（仅 NVIDIA 明确是独显，AMD 可能是 APU 核显）
-            let has_nvidia = gpu_hardware_types.iter().any(|t| {
-                t.eq_ignore_ascii_case("GpuNvidia")
-            });
+            let has_nvidia = gpu_hardware_types
+                .iter()
+                .any(|t| t.eq_ignore_ascii_case("GpuNvidia"));
 
             let mut results = Vec::new();
             for hw_type in &gpu_hardware_types {
@@ -404,15 +415,31 @@ pub async fn get_lhm_gpu_status() -> Result<Vec<(Option<f64>, Option<u32>)>, Str
                     log::info!("跳过核显(LHML): 存在 NVIDIA 独显，忽略 GpuIntel");
                     continue;
                 }
-                let temp = response.sensors.iter()
-                    .filter(|s| s.hardware_type == *hw_type && s.sensor_type == "Temperature"
-                        && (s.name == "GPU Core" || s.name == "GPU" || s.name == "Core" || s.name == "GPU Temperature"))
+                let temp = response
+                    .sensors
+                    .iter()
+                    .filter(|s| {
+                        s.hardware_type == *hw_type
+                            && s.sensor_type == "Temperature"
+                            && (s.name == "GPU Core"
+                                || s.name == "GPU"
+                                || s.name == "Core"
+                                || s.name == "GPU Temperature")
+                    })
                     .map(|s| s.value)
                     .next();
-                let usage = response.sensors.iter()
-                    .filter(|s| s.hardware_type == *hw_type && s.sensor_type == "Load"
-                        && (s.name == "GPU Core" || s.name == "D3D 3D" || s.name == "GPU"
-                            || s.name == "D3D Usage" || s.name == "Core"))
+                let usage = response
+                    .sensors
+                    .iter()
+                    .filter(|s| {
+                        s.hardware_type == *hw_type
+                            && s.sensor_type == "Load"
+                            && (s.name == "GPU Core"
+                                || s.name == "D3D 3D"
+                                || s.name == "GPU"
+                                || s.name == "D3D Usage"
+                                || s.name == "Core")
+                    })
                     .map(|s| s.value as u32)
                     .next();
                 results.push((temp, usage));
@@ -462,7 +489,10 @@ fn read_lhm_sensors_inner() -> Result<SensorsResponse, String> {
                     return Err("LunathBoxMonitor 冷却中，请稍后重试".to_string());
                 }
 
-                log::warn!("LunathBoxMonitor 子进程已退出，尝试重启（第 {} 次）...", attempts + 1);
+                log::warn!(
+                    "LunathBoxMonitor 子进程已退出，尝试重启（第 {} 次）...",
+                    attempts + 1
+                );
                 *guard = None;
                 LAST_RESTART_TIME.store(now, std::sync::atomic::Ordering::Relaxed);
                 RESTART_ATTEMPT_COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -582,7 +612,10 @@ fn find_monitor_exe() -> Option<std::path::PathBuf> {
     // 方案G: 通过 CARGO_MANIFEST_DIR 编译期路径（仅 debug 构建，纯备用）
     #[cfg(debug_assertions)]
     {
-        let base = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_path_buf();
+        let base = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .to_path_buf();
         let dev_path = base
             .join("monitor")
             .join("bin")
@@ -608,7 +641,10 @@ fn find_monitor_exe() -> Option<std::path::PathBuf> {
     log::warn!(
         "未找到 LunathBoxMonitor.exe (exe_dir: {}), 已尝试路径: {:?}",
         exe_dir.display(),
-        candidates.iter().map(|p| p.display().to_string()).collect::<Vec<_>>()
+        candidates
+            .iter()
+            .map(|p| p.display().to_string())
+            .collect::<Vec<_>>()
     );
     None
 }
@@ -682,7 +718,10 @@ pub fn restart_sensor_process_internal() -> Result<(), String> {
 
     // 1. 强制终止旧的子进程（用 kill 而非 shutdown，更快更可靠）
     if let Some(mut bridge) = SENSOR_BRIDGE.lock().unwrap().take() {
-        log::info!("[restart_monitor] 正在终止旧进程 (pid={})", bridge.child.id());
+        log::info!(
+            "[restart_monitor] 正在终止旧进程 (pid={})",
+            bridge.child.id()
+        );
         let _ = bridge.child.kill();
         let _ = bridge.child.wait();
         log::info!("[restart_monitor] 旧进程已终止");
@@ -707,7 +746,10 @@ pub fn restart_sensor_process_internal() -> Result<(), String> {
                 return Ok(());
             }
             Ok(None) => {
-                log::warn!("[restart_monitor] spawn_sensor 返回 None (第{}次)", attempt + 1);
+                log::warn!(
+                    "[restart_monitor] spawn_sensor 返回 None (第{}次)",
+                    attempt + 1
+                );
                 // 尝试使用缓存的路径直接启动
                 let cached = SENSOR_CHILD_EXE_PATH.lock().unwrap().clone();
                 if let Some(ref exe_path) = cached {
@@ -745,7 +787,11 @@ pub fn restart_sensor_process_internal() -> Result<(), String> {
                 }
             }
             Err(e) => {
-                log::error!("[restart_monitor] spawn_sensor 出错 (第{}次): {}", attempt + 1, e);
+                log::error!(
+                    "[restart_monitor] spawn_sensor 出错 (第{}次): {}",
+                    attempt + 1,
+                    e
+                );
             }
         }
         // 两次尝试之间等待 500ms

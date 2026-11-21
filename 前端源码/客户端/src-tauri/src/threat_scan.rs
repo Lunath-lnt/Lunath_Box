@@ -66,8 +66,16 @@ fn judge_command(command: &str, args: &str, hidden: bool, run_level: &str) -> (b
         }
     }
     let hosts = [
-        "powershell", "pwsh", "cmd.exe", "mshta", "wscript", "cscript", "rundll32", "regsvr32",
-        "bitsadmin", "curl",
+        "powershell",
+        "pwsh",
+        "cmd.exe",
+        "mshta",
+        "wscript",
+        "cscript",
+        "rundll32",
+        "regsvr32",
+        "bitsadmin",
+        "curl",
     ];
     let host_hit = hosts.iter().find(|h| cmd.contains(*h));
     if let Some(h) = host_hit {
@@ -124,7 +132,11 @@ fn scan_task_files() -> Vec<TaskRow> {
                 stack.push(path);
                 continue;
             }
-            if path.extension().map(|x| x != "xml" && x != "XML").unwrap_or(true) {
+            if path
+                .extension()
+                .map(|x| x != "xml" && x != "XML")
+                .unwrap_or(true)
+            {
                 continue;
             }
             let Ok(text) = std::fs::read_to_string(&path) else {
@@ -171,15 +183,25 @@ fn scan_task_files() -> Vec<TaskRow> {
 fn scan_wmi_persistence() -> Vec<TaskRow> {
     let mut rows: Vec<TaskRow> = Vec::new();
     let mut consumer_names: BTreeMap<String, (String, String)> = BTreeMap::new();
-    if let Ok(list) = crate::wmi_query::wmi_query_ns("root\\subscription", "SELECT * FROM __EventConsumer") {
+    if let Ok(list) =
+        crate::wmi_query::wmi_query_ns("root\\subscription", "SELECT * FROM __EventConsumer")
+    {
         for item in list {
-            let name = item.get("Name").and_then(crate::wmi_query::v_str).unwrap_or_default();
+            let name = item
+                .get("Name")
+                .and_then(crate::wmi_query::v_str)
+                .unwrap_or_default();
             let class = item
                 .get("__CLASS")
                 .and_then(crate::wmi_query::v_str)
                 .unwrap_or_default();
             let mut detail = String::new();
-            for key in ["CommandLineTemplate", "ScriptText", "ExecutablePath", "ScriptFileName"] {
+            for key in [
+                "CommandLineTemplate",
+                "ScriptText",
+                "ExecutablePath",
+                "ScriptFileName",
+            ] {
                 if let Some(v) = item.get(key).and_then(crate::wmi_query::v_str) {
                     detail = v;
                     break;
@@ -206,10 +228,18 @@ fn scan_wmi_persistence() -> Vec<TaskRow> {
             consumer_names.insert(name.clone(), (class.clone(), detail));
         }
     }
-    if let Ok(list) = crate::wmi_query::wmi_query_ns("root\\subscription", "SELECT * FROM __EventFilter") {
+    if let Ok(list) =
+        crate::wmi_query::wmi_query_ns("root\\subscription", "SELECT * FROM __EventFilter")
+    {
         for item in list {
-            let name = item.get("Name").and_then(crate::wmi_query::v_str).unwrap_or_default();
-            let query = item.get("Query").and_then(crate::wmi_query::v_str).unwrap_or_default();
+            let name = item
+                .get("Name")
+                .and_then(crate::wmi_query::v_str)
+                .unwrap_or_default();
+            let query = item
+                .get("Query")
+                .and_then(crate::wmi_query::v_str)
+                .unwrap_or_default();
             rows.push(TaskRow {
                 name: format!("WMI 过滤器 {name}"),
                 source: "wmi".into(),
@@ -225,12 +255,19 @@ fn scan_wmi_persistence() -> Vec<TaskRow> {
             });
         }
     }
-    if let Ok(list) =
-        crate::wmi_query::wmi_query_ns("root\\subscription", "SELECT * FROM __FilterToConsumerBinding")
-    {
+    if let Ok(list) = crate::wmi_query::wmi_query_ns(
+        "root\\subscription",
+        "SELECT * FROM __FilterToConsumerBinding",
+    ) {
         for item in list {
-            let filter = item.get("Filter").and_then(crate::wmi_query::v_str).unwrap_or_default();
-            let consumer = item.get("Consumer").and_then(crate::wmi_query::v_str).unwrap_or_default();
+            let filter = item
+                .get("Filter")
+                .and_then(crate::wmi_query::v_str)
+                .unwrap_or_default();
+            let consumer = item
+                .get("Consumer")
+                .and_then(crate::wmi_query::v_str)
+                .unwrap_or_default();
             rows.push(TaskRow {
                 name: "WMI 绑定".into(),
                 source: "wmi".into(),
@@ -301,7 +338,9 @@ const BROWSER_ROOTS: [(&str, &str); 5] = [
 
 fn risk_of(permissions: &[String], hosts: &[String]) -> (String, bool, Vec<String>) {
     let mut reasons: Vec<String> = Vec::new();
-    let all_urls = hosts.iter().any(|h| h.contains("<all_urls>") || h == "*://*/*")
+    let all_urls = hosts
+        .iter()
+        .any(|h| h.contains("<all_urls>") || h == "*://*/*")
         || permissions.iter().any(|p| p.contains("<all_urls>"));
     let has = |name: &str| permissions.iter().any(|p| p.eq_ignore_ascii_case(name));
     if has("debugger") {
@@ -342,7 +381,8 @@ fn risk_of(permissions: &[String], hosts: &[String]) -> (String, bool, Vec<Strin
         || has("proxy")
         || has("webRequestBlocking")
         || (all_urls && (has("cookies") || has("webRequest") || has("scripting")));
-    let medium = !high && (all_urls || has("cookies") || has("history") || has("management") || has("privacy"));
+    let medium = !high
+        && (all_urls || has("cookies") || has("history") || has("management") || has("privacy"));
     let risk = if high {
         "high"
     } else if medium {
@@ -406,12 +446,20 @@ fn collect_profile(rows: &mut Vec<ExtRow>, browser: &str, profile: &Path) {
             let perms: Vec<String> = json
                 .get("permissions")
                 .and_then(|v| v.as_array())
-                .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                        .collect()
+                })
                 .unwrap_or_default();
             let mut hosts: Vec<String> = json
                 .get("host_permissions")
                 .and_then(|v| v.as_array())
-                .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                        .collect()
+                })
                 .unwrap_or_default();
             // manifest v2 把域名权限混在 permissions 里
             if manifest_version == 2 {
@@ -454,7 +502,11 @@ fn collect_profile(rows: &mut Vec<ExtRow>, browser: &str, profile: &Path) {
                 host_permissions: hosts_sorted,
                 all_urls,
                 unpacked,
-                risk: if unpacked && risk == "low" { "medium".to_string() } else { risk },
+                risk: if unpacked && risk == "low" {
+                    "medium".to_string()
+                } else {
+                    risk
+                },
                 reasons,
             });
         }

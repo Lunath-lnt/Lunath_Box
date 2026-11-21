@@ -74,10 +74,7 @@ mod windows_api {
             if result != 0 {
                 Ok(())
             } else {
-                Err(format!(
-                    "标记重启删除失败，错误代码: {}",
-                    GetLastError()
-                ))
+                Err(format!("标记重启删除失败，错误代码: {}", GetLastError()))
             }
         }
     }
@@ -197,7 +194,10 @@ impl DeleteEngine {
     fn delete_recycle_paths(&self, targets: &[&DeleteTarget], result: &mut DeleteResult) {
         #[cfg(windows)]
         {
-            info!("检测到 {} 个回收站条目，按盘符调用 Shell API 清空", targets.len());
+            info!(
+                "检测到 {} 个回收站条目，按盘符调用 Shell API 清空",
+                targets.len()
+            );
 
             // 必须在 Shell API 运行前读取大小,否则成功清空后路径已不存在,只能得到 0 字节。
             let mut recycle_by_drive: BTreeMap<String, Vec<(String, u64)>> = BTreeMap::new();
@@ -226,7 +226,10 @@ impl DeleteEngine {
                         warn!("Shell API 清空回收站失败 ({}): {}", drive_root, error);
                         for (path, logical_size) in entries {
                             let _ = logical_size;
-                            result.add_failure(path, format!("清空回收站失败 ({}): {}", drive_root, error));
+                            result.add_failure(
+                                path,
+                                format!("清空回收站失败 ({}): {}", drive_root, error),
+                            );
                         }
                     }
                 }
@@ -249,9 +252,8 @@ impl DeleteEngine {
         }
 
         // 根据删除时点是否为目录划分。目录数量通常极少,串行删除即可。
-        let (dir_targets, file_targets): (Vec<&DeleteTarget>, Vec<&DeleteTarget>) = targets
-            .iter()
-            .partition(|t| Path::new(&t.path).is_dir());
+        let (dir_targets, file_targets): (Vec<&DeleteTarget>, Vec<&DeleteTarget>) =
+            targets.iter().partition(|t| Path::new(&t.path).is_dir());
 
         // ---- 阶段1:并行删除文件 ----
         const PARALLEL_THRESHOLD: usize = 256;
@@ -354,9 +356,10 @@ impl DeleteEngine {
                     {
                         let path_str = path.to_string_lossy();
                         if windows_api::remove_protection_attributes(&path_str).is_ok()
-                            && fs::remove_file(path).is_ok() {
-                                return Ok((size, false));
-                            }
+                            && fs::remove_file(path).is_ok()
+                        {
+                            return Ok((size, false));
+                        }
                     }
                     #[cfg(not(windows))]
                     {

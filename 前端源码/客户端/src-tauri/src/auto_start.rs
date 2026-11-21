@@ -40,7 +40,11 @@ fn get_startup_folder() -> Result<PathBuf, String> {
 /// 小窗口（NDM 式），不加载完整主界面。
 /// start_mode = "music" 时追加 --music：开机只拉起独立在线音乐窗口，同样不出主界面。
 #[cfg(windows)]
-fn create_scheduled_task(exe_path: &str, minimized_start: bool, start_mode: &str) -> Result<(), String> {
+fn create_scheduled_task(
+    exe_path: &str,
+    minimized_start: bool,
+    start_mode: &str,
+) -> Result<(), String> {
     let mut args = format!("\"{}\"", exe_path);
     if start_mode == "downloader" {
         // 下载器模式本身就是可见的小窗口，--autostart 的"隐藏到托盘"语义不适用
@@ -57,15 +61,13 @@ fn create_scheduled_task(exe_path: &str, minimized_start: bool, start_mode: &str
     // 若立刻以最高权限拉起 WebView2 主窗口，个别机器会出现前端初始化失败、
     // 界面打不开（只启动后端）、托盘无响应的问题。延迟 5 秒待桌面就绪后再启动，
     // 从根源规避该时序脆弱点，同时基本不影响开机可用感。
-    let output = exec_hidden("schtasks", &[
-        "/create",
-        "/tn", TASK_NAME,
-        "/tr", &run_cmd,
-        "/sc", "onlogon",
-        "/rl", "highest",
-        "/delay", "0000:05",
-        "/f",
-    ])?;
+    let output = exec_hidden(
+        "schtasks",
+        &[
+            "/create", "/tn", TASK_NAME, "/tr", &run_cmd, "/sc", "onlogon", "/rl", "highest",
+            "/delay", "0000:05", "/f",
+        ],
+    )?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -91,11 +93,7 @@ fn check_registry_run() -> bool {
 /// 删除任务计划（用于清理旧版方案残留）
 #[cfg(windows)]
 fn remove_scheduled_task() -> Result<(), String> {
-    let output = exec_hidden("schtasks", &[
-        "/delete",
-        "/tn", TASK_NAME,
-        "/f",
-    ])?;
+    let output = exec_hidden("schtasks", &["/delete", "/tn", TASK_NAME, "/f"])?;
 
     if output.status.success() {
         log::info!("计划任务已删除: {}", TASK_NAME);
@@ -120,7 +118,11 @@ fn remove_scheduled_task() -> Result<(), String> {
         return Ok(());
     }
 
-    if lower.contains("denied") || lower.contains("access denied") || lower.contains("拒绝访问") || lower.contains("权限") {
+    if lower.contains("denied")
+        || lower.contains("access denied")
+        || lower.contains("拒绝访问")
+        || lower.contains("权限")
+    {
         return Err("需要管理员权限，请以管理员身份运行后重试".to_string());
     }
 
@@ -170,8 +172,7 @@ fn remove_startup_shortcut() -> Result<(), String> {
     let lnk_path = startup_dir.join("LunathBox.lnk");
 
     if lnk_path.exists() {
-        std::fs::remove_file(&lnk_path)
-            .map_err(|e| format!("删除快捷方式失败: {}", e))?;
+        std::fs::remove_file(&lnk_path).map_err(|e| format!("删除快捷方式失败: {}", e))?;
         log::info!("启动文件夹快捷方式已删除");
     }
     Ok(())

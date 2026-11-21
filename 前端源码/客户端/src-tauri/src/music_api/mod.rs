@@ -15,10 +15,10 @@ pub mod music_window;
 use std::collections::HashMap;
 use std::time::Duration;
 
+use models::*;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_store::StoreExt;
 use url::Url;
-use models::*;
 
 // ============================================================
 //  Tauri Commands - 网易云
@@ -98,17 +98,27 @@ pub async fn music_logout(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 pub async fn music_user_playlist(app: AppHandle) -> Result<Vec<Playlist>, String> {
     let app_cookie = load_app_cookie(&app).await;
-    log::info!("[MusicAPI] music_user_playlist: cookie length={}, has MUSIC_U={}", 
-        app_cookie.len(), cookie::netease_cookie_has_login(&app_cookie));
-    
+    log::info!(
+        "[MusicAPI] music_user_playlist: cookie length={}, has MUSIC_U={}",
+        app_cookie.len(),
+        cookie::netease_cookie_has_login(&app_cookie)
+    );
+
     let info = netease::login_status(&app_cookie).await?;
-    log::info!("[MusicAPI] music_user_playlist: logged_in={}, user_id={}", info.logged_in, info.user_id);
-    
+    log::info!(
+        "[MusicAPI] music_user_playlist: logged_in={}, user_id={}",
+        info.logged_in,
+        info.user_id
+    );
+
     if !info.logged_in || info.user_id.is_empty() {
         return Ok(vec![]);
     }
     let result = netease::user_playlist(&info.user_id, &app_cookie).await;
-    log::info!("[MusicAPI] music_user_playlist: result count={}", result.as_ref().map(|v| v.len()).unwrap_or(0));
+    log::info!(
+        "[MusicAPI] music_user_playlist: result count={}",
+        result.as_ref().map(|v| v.len()).unwrap_or(0)
+    );
     result
 }
 
@@ -119,13 +129,19 @@ pub async fn music_playlist_tracks(id: String) -> Result<(Playlist, Vec<Song>), 
 }
 
 #[tauri::command]
-pub async fn music_playlist_tracks_range(id: String, start: usize, count: usize) -> Result<Vec<Song>, String> {
+pub async fn music_playlist_tracks_range(
+    id: String,
+    start: usize,
+    count: usize,
+) -> Result<Vec<Song>, String> {
     let app_cookie = get_app_cookie().await;
     netease::playlist_tracks_range(&id, start, count, &app_cookie).await
 }
 
 #[tauri::command]
-pub async fn music_playlist_info_with_track_ids(id: String) -> Result<(Playlist, Vec<String>), String> {
+pub async fn music_playlist_info_with_track_ids(
+    id: String,
+) -> Result<(Playlist, Vec<String>), String> {
     let app_cookie = get_app_cookie().await;
     netease::playlist_info_with_track_ids(&id, &app_cookie).await
 }
@@ -162,7 +178,11 @@ pub async fn music_lyric(id: String) -> Result<Lyrics, String> {
 }
 
 #[tauri::command]
-pub async fn music_song_comments(id: String, page: Option<u32>, page_size: Option<u32>) -> Result<CommentPage, String> {
+pub async fn music_song_comments(
+    id: String,
+    page: Option<u32>,
+    page_size: Option<u32>,
+) -> Result<CommentPage, String> {
     let app_cookie = get_app_cookie().await;
     netease::song_comments(&id, page.unwrap_or(1), page_size.unwrap_or(20), &app_cookie).await
 }
@@ -199,21 +219,37 @@ pub async fn music_simi_song(id: String, limit: Option<u32>) -> Result<Vec<Song>
 }
 
 #[tauri::command]
-pub async fn music_artist_search(keywords: String, limit: Option<u32>) -> Result<Vec<Artist>, String> {
+pub async fn music_artist_search(
+    keywords: String,
+    limit: Option<u32>,
+) -> Result<Vec<Artist>, String> {
     let app_cookie = get_app_cookie().await;
     netease::artist_search(&keywords, limit.unwrap_or(30), &app_cookie).await
 }
 
 #[tauri::command]
-pub async fn music_playlist_search(keywords: String, limit: Option<u32>) -> Result<Vec<Playlist>, String> {
+pub async fn music_playlist_search(
+    keywords: String,
+    limit: Option<u32>,
+) -> Result<Vec<Playlist>, String> {
     let app_cookie = get_app_cookie().await;
     netease::playlist_search(&keywords, limit.unwrap_or(30), &app_cookie).await
 }
 
 #[tauri::command]
-pub async fn music_artist_songs(artist_id: String, limit: Option<u32>, offset: Option<u32>) -> Result<Vec<Song>, String> {
+pub async fn music_artist_songs(
+    artist_id: String,
+    limit: Option<u32>,
+    offset: Option<u32>,
+) -> Result<Vec<Song>, String> {
     let app_cookie = get_app_cookie().await;
-    netease::artist_songs(&artist_id, limit.unwrap_or(50), offset.unwrap_or(0), &app_cookie).await
+    netease::artist_songs(
+        &artist_id,
+        limit.unwrap_or(50),
+        offset.unwrap_or(0),
+        &app_cookie,
+    )
+    .await
 }
 
 #[tauri::command]
@@ -223,15 +259,35 @@ pub async fn music_artist_detail(artist_id: String) -> Result<ArtistDetail, Stri
 }
 
 #[tauri::command]
-pub async fn music_artist_albums(artist_id: String, limit: Option<u32>, offset: Option<u32>) -> Result<Vec<Album>, String> {
+pub async fn music_artist_albums(
+    artist_id: String,
+    limit: Option<u32>,
+    offset: Option<u32>,
+) -> Result<Vec<Album>, String> {
     let app_cookie = get_app_cookie().await;
-    netease::artist_albums(&artist_id, limit.unwrap_or(50), offset.unwrap_or(0), &app_cookie).await
+    netease::artist_albums(
+        &artist_id,
+        limit.unwrap_or(50),
+        offset.unwrap_or(0),
+        &app_cookie,
+    )
+    .await
 }
 
 #[tauri::command]
-pub async fn music_artist_mvs(artist_id: String, limit: Option<u32>, offset: Option<u32>) -> Result<Vec<Mv>, String> {
+pub async fn music_artist_mvs(
+    artist_id: String,
+    limit: Option<u32>,
+    offset: Option<u32>,
+) -> Result<Vec<Mv>, String> {
     let app_cookie = get_app_cookie().await;
-    netease::artist_mvs(&artist_id, limit.unwrap_or(50), offset.unwrap_or(0), &app_cookie).await
+    netease::artist_mvs(
+        &artist_id,
+        limit.unwrap_or(50),
+        offset.unwrap_or(0),
+        &app_cookie,
+    )
+    .await
 }
 
 #[tauri::command]
@@ -251,27 +307,50 @@ pub async fn music_mv_url(mv_id: String, resolution: Option<u32>) -> Result<Stri
 // ============================================================
 
 #[tauri::command]
-pub async fn kugou_search(app: AppHandle, keywords: String, limit: Option<u32>) -> Result<Vec<Song>, String> {
+pub async fn kugou_search(
+    app: AppHandle,
+    keywords: String,
+    limit: Option<u32>,
+) -> Result<Vec<Song>, String> {
     let cookie = load_provider_cookie(&app, "kugou").await;
     kugou::search(&keywords, limit.unwrap_or(30), &cookie).await
 }
 
 #[tauri::command]
-pub async fn kugou_artist_search(app: AppHandle, keywords: String, limit: Option<u32>) -> Result<Vec<Artist>, String> {
+pub async fn kugou_artist_search(
+    app: AppHandle,
+    keywords: String,
+    limit: Option<u32>,
+) -> Result<Vec<Artist>, String> {
     let cookie = load_provider_cookie(&app, "kugou").await;
     kugou::artist_search(&keywords, limit.unwrap_or(30), &cookie).await
 }
 
 #[tauri::command]
-pub async fn kugou_playlist_search(app: AppHandle, keywords: String, limit: Option<u32>) -> Result<Vec<Playlist>, String> {
+pub async fn kugou_playlist_search(
+    app: AppHandle,
+    keywords: String,
+    limit: Option<u32>,
+) -> Result<Vec<Playlist>, String> {
     let cookie = load_provider_cookie(&app, "kugou").await;
     kugou::playlist_search(&keywords, limit.unwrap_or(30), &cookie).await
 }
 
 #[tauri::command]
-pub async fn kugou_artist_songs(app: AppHandle, artist_id: String, limit: Option<u32>, offset: Option<u32>) -> Result<Vec<Song>, String> {
+pub async fn kugou_artist_songs(
+    app: AppHandle,
+    artist_id: String,
+    limit: Option<u32>,
+    offset: Option<u32>,
+) -> Result<Vec<Song>, String> {
     let cookie = load_provider_cookie(&app, "kugou").await;
-    kugou::artist_songs(&artist_id, limit.unwrap_or(50), offset.unwrap_or(0), &cookie).await
+    kugou::artist_songs(
+        &artist_id,
+        limit.unwrap_or(50),
+        offset.unwrap_or(0),
+        &cookie,
+    )
+    .await
 }
 
 #[tauri::command]
@@ -306,7 +385,12 @@ pub async fn kugou_lyric(
     album_audio_id: Option<String>,
     duration: Option<u64>,
 ) -> Result<Lyrics, String> {
-    kugou::lyric(&hash, &album_audio_id.unwrap_or_default(), duration.unwrap_or(0)).await
+    kugou::lyric(
+        &hash,
+        &album_audio_id.unwrap_or_default(),
+        duration.unwrap_or(0),
+    )
+    .await
 }
 
 #[tauri::command]
@@ -344,13 +428,21 @@ pub async fn kugou_user_playlists(app: AppHandle) -> Result<Vec<Playlist>, Strin
 }
 
 #[tauri::command]
-pub async fn kugou_playlist_tracks(app: AppHandle, id: String) -> Result<(Playlist, Vec<Song>), String> {
+pub async fn kugou_playlist_tracks(
+    app: AppHandle,
+    id: String,
+) -> Result<(Playlist, Vec<Song>), String> {
     let cookie = load_provider_cookie(&app, "kugou").await;
     kugou::playlist_tracks(&id, &cookie).await
 }
 
 #[tauri::command]
-pub async fn kugou_playlist_tracks_range(app: AppHandle, id: String, start: usize, count: usize) -> Result<Vec<Song>, String> {
+pub async fn kugou_playlist_tracks_range(
+    app: AppHandle,
+    id: String,
+    start: usize,
+    count: usize,
+) -> Result<Vec<Song>, String> {
     let cookie = load_provider_cookie(&app, "kugou").await;
     kugou::playlist_tracks_paged(&id, &cookie, start, count).await
 }
@@ -368,7 +460,11 @@ pub async fn kugou_rank_list(app: AppHandle) -> Result<Vec<Playlist>, String> {
 }
 
 #[tauri::command]
-pub async fn kugou_rank_songs(app: AppHandle, rank_id: String, limit: Option<u32>) -> Result<Vec<Song>, String> {
+pub async fn kugou_rank_songs(
+    app: AppHandle,
+    rank_id: String,
+    limit: Option<u32>,
+) -> Result<Vec<Song>, String> {
     let cookie = load_provider_cookie(&app, "kugou").await;
     kugou::get_rank_songs(&cookie, &rank_id, limit.unwrap_or(30)).await
 }
@@ -390,7 +486,11 @@ pub async fn kugou_liked_hashes(app: AppHandle) -> Result<Vec<String>, String> {
 // ============================================================
 
 #[tauri::command]
-pub async fn qq_search(app: AppHandle, keywords: String, limit: Option<u32>) -> Result<Vec<Song>, String> {
+pub async fn qq_search(
+    app: AppHandle,
+    keywords: String,
+    limit: Option<u32>,
+) -> Result<Vec<Song>, String> {
     let cookie = load_provider_cookie(&app, "qqmusic").await;
     qqmusic::search(&keywords, limit.unwrap_or(30), &cookie).await
 }
@@ -403,7 +503,13 @@ pub async fn qq_song_url(
     quality: Option<String>,
 ) -> Result<SongUrlResult, String> {
     let cookie = load_provider_cookie(&app, "qqmusic").await;
-    qqmusic::song_url(&mid, &media_mid.unwrap_or_default(), &quality.unwrap_or_else(|| "hires".into()), &cookie).await
+    qqmusic::song_url(
+        &mid,
+        &media_mid.unwrap_or_default(),
+        &quality.unwrap_or_else(|| "hires".into()),
+        &cookie,
+    )
+    .await
 }
 
 #[tauri::command]
@@ -447,31 +553,58 @@ pub async fn qq_user_playlists(app: AppHandle) -> Result<Vec<Playlist>, String> 
 }
 
 #[tauri::command]
-pub async fn qq_playlist_tracks(app: AppHandle, id: String) -> Result<(Playlist, Vec<Song>), String> {
+pub async fn qq_playlist_tracks(
+    app: AppHandle,
+    id: String,
+) -> Result<(Playlist, Vec<Song>), String> {
     let cookie = load_provider_cookie(&app, "qqmusic").await;
     qqmusic::playlist_tracks(&id, &cookie).await
 }
 
 #[tauri::command]
-pub async fn qq_playlist_tracks_range(app: AppHandle, id: String, start: usize, count: usize) -> Result<Vec<Song>, String> {
+pub async fn qq_playlist_tracks_range(
+    app: AppHandle,
+    id: String,
+    start: usize,
+    count: usize,
+) -> Result<Vec<Song>, String> {
     let cookie = load_provider_cookie(&app, "qqmusic").await;
     qqmusic::playlist_tracks_range(&id, start, count, &cookie).await
 }
 
 #[tauri::command]
-pub async fn qq_artist_search(app: AppHandle, keywords: String, limit: Option<u32>) -> Result<Vec<Artist>, String> {
+pub async fn qq_artist_search(
+    app: AppHandle,
+    keywords: String,
+    limit: Option<u32>,
+) -> Result<Vec<Artist>, String> {
     let cookie = load_provider_cookie(&app, "qqmusic").await;
     qqmusic::artist_search(&keywords, limit.unwrap_or(30), &cookie).await
 }
 
 #[tauri::command]
-pub async fn qq_artist_songs(app: AppHandle, artist_id: String, limit: Option<u32>, offset: Option<u32>) -> Result<Vec<Song>, String> {
+pub async fn qq_artist_songs(
+    app: AppHandle,
+    artist_id: String,
+    limit: Option<u32>,
+    offset: Option<u32>,
+) -> Result<Vec<Song>, String> {
     let cookie = load_provider_cookie(&app, "qqmusic").await;
-    qqmusic::artist_songs(&artist_id, limit.unwrap_or(50), offset.unwrap_or(0), &cookie).await
+    qqmusic::artist_songs(
+        &artist_id,
+        limit.unwrap_or(50),
+        offset.unwrap_or(0),
+        &cookie,
+    )
+    .await
 }
 
 #[tauri::command]
-pub async fn qq_playlist_search(app: AppHandle, keywords: String, limit: Option<u32>) -> Result<Vec<Playlist>, String> {
+pub async fn qq_playlist_search(
+    app: AppHandle,
+    keywords: String,
+    limit: Option<u32>,
+) -> Result<Vec<Playlist>, String> {
     let cookie = load_provider_cookie(&app, "qqmusic").await;
     qqmusic::playlist_search(&keywords, limit.unwrap_or(30), &cookie).await
 }
@@ -483,7 +616,11 @@ pub async fn qq_rank_list(app: AppHandle) -> Result<Vec<Playlist>, String> {
 }
 
 #[tauri::command]
-pub async fn qq_rank_songs(app: AppHandle, rank_id: String, limit: Option<u32>) -> Result<Vec<Song>, String> {
+pub async fn qq_rank_songs(
+    app: AppHandle,
+    rank_id: String,
+    limit: Option<u32>,
+) -> Result<Vec<Song>, String> {
     let cookie = load_provider_cookie(&app, "qqmusic").await;
     qqmusic::get_rank_songs(&cookie, &rank_id, limit.unwrap_or(30)).await
 }
@@ -510,24 +647,39 @@ pub async fn qq_like_toggle(app: AppHandle, song: Song, like: bool) -> Result<bo
 // ============================================================
 
 #[tauri::command]
-pub async fn migu_search(app: AppHandle, keywords: String, limit: Option<u32>) -> Result<Vec<Song>, String> {
+pub async fn migu_search(
+    app: AppHandle,
+    keywords: String,
+    limit: Option<u32>,
+) -> Result<Vec<Song>, String> {
     let cookie = load_provider_cookie(&app, "migu").await;
     migu::search(&keywords, limit.unwrap_or(30), &cookie).await
 }
 
 #[tauri::command]
-pub async fn migu_playlist_search(app: AppHandle, keywords: String, limit: Option<u32>) -> Result<Vec<Playlist>, String> {
+pub async fn migu_playlist_search(
+    app: AppHandle,
+    keywords: String,
+    limit: Option<u32>,
+) -> Result<Vec<Playlist>, String> {
     let _ = load_provider_cookie(&app, "migu").await;
     migu::playlist_search(&keywords, limit.unwrap_or(30)).await
 }
 
 #[tauri::command]
-pub async fn migu_artist_search(keywords: String, limit: Option<u32>) -> Result<Vec<Artist>, String> {
+pub async fn migu_artist_search(
+    keywords: String,
+    limit: Option<u32>,
+) -> Result<Vec<Artist>, String> {
     migu::artist_search(&keywords, limit.unwrap_or(30)).await
 }
 
 #[tauri::command]
-pub async fn migu_artist_songs(artist_name: String, limit: Option<u32>, offset: Option<u32>) -> Result<Vec<Song>, String> {
+pub async fn migu_artist_songs(
+    artist_name: String,
+    limit: Option<u32>,
+    offset: Option<u32>,
+) -> Result<Vec<Song>, String> {
     migu::artist_songs(&artist_name, limit.unwrap_or(50), offset.unwrap_or(0)).await
 }
 
@@ -551,7 +703,11 @@ pub async fn migu_song_url(
 }
 
 #[tauri::command]
-pub async fn migu_lyric(app: AppHandle, content_id: String, copyright_id: String) -> Result<Lyrics, String> {
+pub async fn migu_lyric(
+    app: AppHandle,
+    content_id: String,
+    copyright_id: String,
+) -> Result<Lyrics, String> {
     let cookie = load_provider_cookie(&app, "migu").await;
     let uid = load_migu_uid(&app).await;
     migu::lyric(&cookie, &uid, &content_id, &copyright_id).await
@@ -583,7 +739,11 @@ pub async fn migu_playlist_tracks(id: String) -> Result<(Playlist, Vec<Song>), S
 }
 
 #[tauri::command]
-pub async fn migu_playlist_tracks_range(id: String, start: usize, count: usize) -> Result<Vec<Song>, String> {
+pub async fn migu_playlist_tracks_range(
+    id: String,
+    start: usize,
+    count: usize,
+) -> Result<Vec<Song>, String> {
     migu::playlist_tracks_range(&id, start, count).await
 }
 
@@ -617,7 +777,11 @@ pub struct LoginStatusEntry {
 
 /// 单平台登录状态查询：cookie 为空→未登录；联网成功→真实结果；联网失败→本地缓存兜底。
 /// 返回 (登录信息, 是否来自缓存兜底)。
-async fn resolve_login_status<F>(provider: &str, cookie: &str, fetch: F) -> (Option<LoginInfo>, bool)
+async fn resolve_login_status<F>(
+    provider: &str,
+    cookie: &str,
+    fetch: F,
+) -> (Option<LoginInfo>, bool)
 where
     F: std::future::Future<Output = Result<LoginInfo, String>>,
 {
@@ -640,7 +804,9 @@ where
 
 /// 获取所有平台登录状态 (并行执行，避免酷狗/VIP等慢速接口阻塞整体登录)
 #[tauri::command]
-pub async fn music_get_login_statuses(app: AppHandle) -> Result<HashMap<String, LoginStatusEntry>, String> {
+pub async fn music_get_login_statuses(
+    app: AppHandle,
+) -> Result<HashMap<String, LoginStatusEntry>, String> {
     let netease_cookie = load_provider_cookie(&app, "netease").await;
     let kugou_cookie = load_provider_cookie(&app, "kugou").await;
     let qq_cookie = load_provider_cookie(&app, "qqmusic").await;
@@ -649,7 +815,11 @@ pub async fn music_get_login_statuses(app: AppHandle) -> Result<HashMap<String, 
 
     // 四家平台照汽水的做法：联网失败时用上次缓存兜底，冷启动断网也显示「已登录（离线）」
     let (netease_result, kugou_result, qq_result, migu_result, qishui_result) = tokio::join!(
-        resolve_login_status("netease", &netease_cookie, netease::login_status(&netease_cookie)),
+        resolve_login_status(
+            "netease",
+            &netease_cookie,
+            netease::login_status(&netease_cookie)
+        ),
         resolve_login_status("kugou", &kugou_cookie, kugou::login_info(&kugou_cookie)),
         resolve_login_status("qqmusic", &qq_cookie, qqmusic::login_info(&qq_cookie)),
         resolve_login_status("migu", &migu_cookie, migu::login_info(&migu_cookie)),
@@ -735,15 +905,7 @@ const NETEASE_COOKIE_PRIORITY: &[&str] = &[
 
 /// 酷狗登录 cookie 优先级 (参考 Mineradio KUGOU_LOGIN_COOKIE_PRIORITY)
 const KUGOU_COOKIE_PRIORITY: &[&str] = &[
-    "KuGoo",
-    "token",
-    "userid",
-    "KugooID",
-    "kugouID",
-    "UserId",
-    "kg_mid",
-    "kg_dfid",
-    "Kugou",
+    "KuGoo", "token", "userid", "KugooID", "kugouID", "UserId", "kg_mid", "kg_dfid", "Kugou",
     "NickName",
 ];
 
@@ -785,9 +947,12 @@ const MIGU_COOKIE_PRIORITY: &[&str] = &[
 /// 检查域名是否属于网易云
 fn is_netease_domain(domain: &str) -> bool {
     let d = domain.trim_start_matches('.').to_lowercase();
-    d == "163.com" || d.ends_with(".163.com") ||
-    d == "music.163.com" || d.ends_with(".music.163.com") ||
-    d == "netease.com" || d.ends_with(".netease.com")
+    d == "163.com"
+        || d.ends_with(".163.com")
+        || d == "music.163.com"
+        || d.ends_with(".music.163.com")
+        || d == "netease.com"
+        || d.ends_with(".netease.com")
 }
 
 /// 检查域名是否属于酷狗 (参考 Mineradio isKugouCookieDomain)
@@ -807,7 +972,6 @@ fn is_migu_domain(domain: &str) -> bool {
     let d = domain.trim_start_matches('.').to_lowercase();
     d == "migu.cn" || d.ends_with(".migu.cn")
 }
-
 
 /// 为登录窗口安装第三方登录弹窗处理 (`window.open`)
 ///
@@ -838,7 +1002,10 @@ fn attach_login_popup_handler<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
 
     let app_handle = app.clone();
     builder.on_new_window(move |url, _features| {
-        let label = format!("music-login-popup-{}", POPUP_SEQ.fetch_add(1, Ordering::Relaxed));
+        let label = format!(
+            "music-login-popup-{}",
+            POPUP_SEQ.fetch_add(1, Ordering::Relaxed)
+        );
         log::info!("[MusicLogin] window.open intercepted: {url}");
         let builder = tauri::WebviewWindowBuilder::new(
             &app_handle,
@@ -883,10 +1050,7 @@ fn attach_login_popup_handler<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
 /// OAuth 回跳到平台域名时自己关闭 (见 `login_popup_should_close`)，
 /// 但如果用户中途取消授权、或第三方页面停在某个未知域名上，
 /// 子窗口就会残留。登录成功后统一清一次，保证不留孤儿窗口。
-fn close_login_window_with_popups<R: tauri::Runtime>(
-    app: &AppHandle<R>,
-    login_label: &str,
-) {
+fn close_login_window_with_popups<R: tauri::Runtime>(app: &AppHandle<R>, login_label: &str) {
     for (_label, win) in app.webview_windows() {
         if _label.starts_with("music-login-popup-") {
             log::info!("[MusicLogin] closing leftover popup: {_label}");
@@ -924,17 +1088,20 @@ fn login_popup_should_close(url: &Url) -> bool {
         "openapi.weibo.com",
         "passport.",
     ];
-    if THIRD_PARTY.iter().any(|d| host == *d || host.ends_with(&format!(".{d}"))) {
+    if THIRD_PARTY
+        .iter()
+        .any(|d| host == *d || host.ends_with(&format!(".{d}")))
+    {
         return false;
     }
 
     // 回到平台域名 = 授权完成
     const PLATFORM: &[&str] = &[
-        "163.com",              // 网易云
-        "kugou.com",            // 酷狗
+        "163.com",   // 网易云
+        "kugou.com", // 酷狗
         "kugoucdn.com",
-        "qq.com",               // QQ 音乐 (y.qq.com 等)
-        "migu.cn",              // 咪咕
+        "qq.com",  // QQ 音乐 (y.qq.com 等)
+        "migu.cn", // 咪咕
         "migucdn.com",
     ];
     PLATFORM
@@ -943,7 +1110,11 @@ fn login_popup_should_close(url: &Url) -> bool {
 }
 
 /// 从 webview cookies 构建指定平台的 cookie 字符串
-fn build_cookie_from_webview(cookies: &[tauri::webview::Cookie], priority: &[&str], domain_check: fn(&str) -> bool) -> String {
+fn build_cookie_from_webview(
+    cookies: &[tauri::webview::Cookie],
+    priority: &[&str],
+    domain_check: fn(&str) -> bool,
+) -> String {
     use std::collections::HashMap;
     let mut picked: HashMap<String, String> = HashMap::new();
     for c in cookies {
@@ -1005,7 +1176,11 @@ async fn open_netease_login_window(app: &AppHandle) -> Result<String, String> {
         tauri::WebviewWindowBuilder::new(
             app,
             label,
-            WebviewUrl::External("about:blank".parse().map_err(|e: url::ParseError| e.to_string())?),
+            WebviewUrl::External(
+                "about:blank"
+                    .parse()
+                    .map_err(|e: url::ParseError| e.to_string())?,
+            ),
         )
         .title("网易云音乐登录")
         // 与其它窗口保持一致的 WebView2 参数（禁用 Chromium 自动媒体会话，避免与 smtc.rs 会话重复）
@@ -1029,10 +1204,17 @@ async fn open_netease_login_window(app: &AppHandle) -> Result<String, String> {
         for _ in 0..150 {
             match win.cookies() {
                 Ok(cookies) => {
-                    let cookie_str = build_cookie_from_webview(&cookies, NETEASE_COOKIE_PRIORITY, is_netease_domain);
+                    let cookie_str = build_cookie_from_webview(
+                        &cookies,
+                        NETEASE_COOKIE_PRIORITY,
+                        is_netease_domain,
+                    );
 
                     if cookie::netease_cookie_has_login(&cookie_str) {
-                        log::info!("[MusicAPI] MUSIC_U cookie found, cookie length: {}", cookie_str.len());
+                        log::info!(
+                            "[MusicAPI] MUSIC_U cookie found, cookie length: {}",
+                            cookie_str.len()
+                        );
                         // 这里必须落盘，失败由 cookie::save_cookie 统一 log::warn：
                         // 吞掉的话用户会看到「本次登录成功、重启又要重新登录」而日志里毫无线索
                         let _ = cookie::save_cookie(&app_handle, "netease", &cookie_str);
@@ -1044,7 +1226,8 @@ async fn open_netease_login_window(app: &AppHandle) -> Result<String, String> {
                                 if info.logged_in {
                                     let _ = app_handle.emit("netease-login-success", &info);
                                 } else {
-                                    let _ = app_handle.emit("netease-login-failed", "Cookie 无效或已过期");
+                                    let _ = app_handle
+                                        .emit("netease-login-failed", "Cookie 无效或已过期");
                                 }
                             }
                             Err(e) => {
@@ -1093,7 +1276,11 @@ async fn open_kugou_login_window(app: &AppHandle) -> Result<String, String> {
         tauri::WebviewWindowBuilder::new(
             app,
             label,
-            WebviewUrl::External("about:blank".parse().map_err(|e: url::ParseError| e.to_string())?),
+            WebviewUrl::External(
+                "about:blank"
+                    .parse()
+                    .map_err(|e: url::ParseError| e.to_string())?,
+            ),
         )
         .title("酷狗音乐登录")
         // 与其它窗口保持一致的 WebView2 参数（禁用 Chromium 自动媒体会话，避免与 smtc.rs 会话重复）
@@ -1120,11 +1307,15 @@ async fn open_kugou_login_window(app: &AppHandle) -> Result<String, String> {
         for _ in 0..150 {
             match win.cookies() {
                 Ok(cookies) => {
-                    let cookie_str = build_cookie_from_webview(&cookies, KUGOU_COOKIE_PRIORITY, is_kugou_domain);
+                    let cookie_str =
+                        build_cookie_from_webview(&cookies, KUGOU_COOKIE_PRIORITY, is_kugou_domain);
 
                     if kugou::kugou_cookie_has_playback(&cookie_str) {
                         // 登录完成 (playbackReady: userid + token)
-                        log::info!("[KugouLogin] playbackReady cookie found, length: {}", cookie_str.len());
+                        log::info!(
+                            "[KugouLogin] playbackReady cookie found, length: {}",
+                            cookie_str.len()
+                        );
                         let _ = cookie::save_cookie(&app_handle, "kugou", &cookie_str);
                         set_provider_cookie("kugou", cookie_str).await;
                         close_login_window_with_popups(&app_handle, "kugou-login");
@@ -1134,7 +1325,8 @@ async fn open_kugou_login_window(app: &AppHandle) -> Result<String, String> {
                                 if info.logged_in {
                                     let _ = app_handle.emit("kugou-login-success", &info);
                                 } else {
-                                    let _ = app_handle.emit("kugou-login-failed", "Cookie 无效或已过期");
+                                    let _ = app_handle
+                                        .emit("kugou-login-failed", "Cookie 无效或已过期");
                                 }
                             }
                             Err(e) => {
@@ -1146,7 +1338,9 @@ async fn open_kugou_login_window(app: &AppHandle) -> Result<String, String> {
                         // 有登录态但 token 不完整 → warmup
                         // 参考 Mineradio: 导航到 warmup URL 触发更多 cookie 写入
                         warmup_started = true;
-                        log::info!("[KugouLogin] loggedIn but not playbackReady, starting warmup...");
+                        log::info!(
+                            "[KugouLogin] loggedIn but not playbackReady, starting warmup..."
+                        );
                         if let Ok(warmup) = warmup_url.parse::<Url>() {
                             let _ = win.navigate(warmup);
                         }
@@ -1166,7 +1360,8 @@ async fn open_kugou_login_window(app: &AppHandle) -> Result<String, String> {
 
         // 超时 — 最后检查一次 cookie
         if let Ok(cookies) = win.cookies() {
-            let cookie_str = build_cookie_from_webview(&cookies, KUGOU_COOKIE_PRIORITY, is_kugou_domain);
+            let cookie_str =
+                build_cookie_from_webview(&cookies, KUGOU_COOKIE_PRIORITY, is_kugou_domain);
             if kugou::kugou_cookie_has_login(&cookie_str) {
                 log::info!("[KugouLogin] Timeout but found partial login, saving cookie");
                 let _ = cookie::save_cookie(&app_handle, "kugou", &cookie_str);
@@ -1206,7 +1401,11 @@ async fn open_qq_login_window(app: &AppHandle) -> Result<String, String> {
         tauri::WebviewWindowBuilder::new(
             app,
             label,
-            WebviewUrl::External("about:blank".parse().map_err(|e: url::ParseError| e.to_string())?),
+            WebviewUrl::External(
+                "about:blank"
+                    .parse()
+                    .map_err(|e: url::ParseError| e.to_string())?,
+            ),
         )
         .title("QQ 音乐登录")
         // 与其它窗口保持一致的 WebView2 参数（禁用 Chromium 自动媒体会话，避免与 smtc.rs 会话重复）
@@ -1233,10 +1432,14 @@ async fn open_qq_login_window(app: &AppHandle) -> Result<String, String> {
         for _ in 0..150 {
             match win.cookies() {
                 Ok(cookies) => {
-                    let cookie_str = build_cookie_from_webview(&cookies, QQ_COOKIE_PRIORITY, is_qq_domain);
+                    let cookie_str =
+                        build_cookie_from_webview(&cookies, QQ_COOKIE_PRIORITY, is_qq_domain);
 
                     if cookie::qq_cookie_has_playback(&cookie_str) {
-                        log::info!("[QQLogin] playbackReady cookie found, length: {}", cookie_str.len());
+                        log::info!(
+                            "[QQLogin] playbackReady cookie found, length: {}",
+                            cookie_str.len()
+                        );
                         let _ = cookie::save_cookie(&app_handle, "qqmusic", &cookie_str);
                         set_provider_cookie("qqmusic", cookie_str).await;
                         close_login_window_with_popups(&app_handle, "qqmusic-login");
@@ -1246,7 +1449,8 @@ async fn open_qq_login_window(app: &AppHandle) -> Result<String, String> {
                                 if info.logged_in {
                                     let _ = app_handle.emit("qqmusic-login-success", &info);
                                 } else {
-                                    let _ = app_handle.emit("qqmusic-login-failed", "Cookie 无效或已过期");
+                                    let _ = app_handle
+                                        .emit("qqmusic-login-failed", "Cookie 无效或已过期");
                                 }
                             }
                             Err(e) => {
@@ -1315,7 +1519,11 @@ async fn open_migu_login_window(app: &AppHandle) -> Result<String, String> {
         tauri::WebviewWindowBuilder::new(
             app,
             label,
-            WebviewUrl::External("about:blank".parse().map_err(|e: url::ParseError| e.to_string())?),
+            WebviewUrl::External(
+                "about:blank"
+                    .parse()
+                    .map_err(|e: url::ParseError| e.to_string())?,
+            ),
         )
         .title("咪咕音乐登录")
         // 与其它窗口保持一致的 WebView2 参数（禁用 Chromium 自动媒体会话，避免与 smtc.rs 会话重复）
@@ -1342,7 +1550,8 @@ async fn open_migu_login_window(app: &AppHandle) -> Result<String, String> {
         for _ in 0..150 {
             match win.cookies() {
                 Ok(cookies) => {
-                    let cookie_str = build_cookie_from_webview(&cookies, MIGU_COOKIE_PRIORITY, is_migu_domain);
+                    let cookie_str =
+                        build_cookie_from_webview(&cookies, MIGU_COOKIE_PRIORITY, is_migu_domain);
 
                     // 仅在 cookie 串变化时调接口校验，避免轮询打爆 queryUserInfo
                     if !cookie_str.is_empty() && cookie_str != last_cookie {
@@ -1376,7 +1585,8 @@ async fn open_migu_login_window(app: &AppHandle) -> Result<String, String> {
 
         // 超时 — 最后再校验一次
         if let Ok(cookies) = win.cookies() {
-            let cookie_str = build_cookie_from_webview(&cookies, MIGU_COOKIE_PRIORITY, is_migu_domain);
+            let cookie_str =
+                build_cookie_from_webview(&cookies, MIGU_COOKIE_PRIORITY, is_migu_domain);
             if !cookie_str.is_empty() {
                 if let Ok(info) = migu::login_info(&cookie_str).await {
                     if info.logged_in {
@@ -1607,9 +1817,7 @@ mod login_popup_tests {
         // 2) 平台收 code 的中间页 —— 已回到平台域名，可以关
         //    (票据已经写进 cookie，继续停留没有意义)
         assert!(
-            login_popup_should_close(&u(
-                "https://music.163.com/back/qq?code=xxx"
-            )),
+            login_popup_should_close(&u("https://music.163.com/back/qq?code=xxx")),
             "回到网易云域名后应关闭"
         );
 
@@ -1656,10 +1864,7 @@ mod login_popup_tests {
             "https://notkugou.com/callback",
             "https://fakemigu.cn.evil.com/callback",
         ] {
-            assert!(
-                !login_popup_should_close(&u(c)),
-                "相似域名不应被误判: {c}"
-            );
+            assert!(!login_popup_should_close(&u(c)), "相似域名不应被误判: {c}");
         }
     }
 }

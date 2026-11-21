@@ -105,7 +105,13 @@ pub struct BriefConfig {
 }
 
 impl Default for BriefConfig {
-    fn default() -> Self { Self { auto_enabled: false, hour: 9, push_enabled: false } }
+    fn default() -> Self {
+        Self {
+            auto_enabled: false,
+            hour: 9,
+            push_enabled: false,
+        }
+    }
 }
 
 // ====================== 配置落盘 ======================
@@ -124,7 +130,8 @@ fn save_config(cfg: &BriefConfig) -> Result<(), String> {
     // 越界会让「到点」永远不成立，自动生成静默失效。
     let mut safe = cfg.clone();
     safe.hour = cfg.hour.min(23);
-    let text = serde_json::to_string_pretty(&safe).map_err(|e| format!("序列化简报配置失败：{e}"))?;
+    let text =
+        serde_json::to_string_pretty(&safe).map_err(|e| format!("序列化简报配置失败：{e}"))?;
     let tmp = dir.join("config.json.tmp");
     std::fs::write(&tmp, text).map_err(|e| format!("写入简报配置失败：{e}"))?;
     std::fs::rename(&tmp, config_path()).map_err(|e| format!("保存简报配置失败：{e}"))
@@ -263,8 +270,12 @@ fn cpu_item(snap: &Snapshot) -> BriefItem {
         Some(v) => {
             let level = level_high(v, 60.0, 85.0);
             let advice = match level {
-                "bad" => "空闲时 CPU 已接近满载：到任务管理器看占用最高的进程，或用「进程优化」体检一次",
-                "warn" => "CPU 占用偏高，先确认是否有后台更新或全盘扫描在跑；长期偏高会拖低游戏帧率",
+                "bad" => {
+                    "空闲时 CPU 已接近满载：到任务管理器看占用最高的进程，或用「进程优化」体检一次"
+                }
+                "warn" => {
+                    "CPU 占用偏高，先确认是否有后台更新或全盘扫描在跑；长期偏高会拖低游戏帧率"
+                }
                 _ => "CPU 占用正常，无需处理",
             };
             item("cpu", "CPU 占用", level, format!("{v:.1}%"), advice)
@@ -307,7 +318,11 @@ fn memory_item(snap: &Snapshot) -> BriefItem {
 }
 
 fn disk_item(snap: &Snapshot) -> BriefItem {
-    match (snap.disk_free_bytes, snap.disk_total_bytes, snap.disk_free_pct) {
+    match (
+        snap.disk_free_bytes,
+        snap.disk_total_bytes,
+        snap.disk_free_pct,
+    ) {
         (Some(free), Some(total), Some(pct)) => {
             let free_gb = free as f32 / 1_073_741_824.0;
             let total_gb = total as f32 / 1_073_741_824.0;
@@ -403,7 +418,13 @@ fn startup_item(count: Option<usize>, fallback: Option<usize>, err: &str) -> Bri
         "warn" => "启动项偏多，建议到「启动项管理」关掉不常用的，开机速度与后台占用都会更好",
         _ => "启动项数量正常，无需处理",
     };
-    item("startup", "启动项数量", level, format!("{n} 项{extra}"), advice)
+    item(
+        "startup",
+        "启动项数量",
+        level,
+        format!("{n} 项{extra}"),
+        advice,
+    )
 }
 
 /// 安全告警；返回条目与额外的扣分
@@ -665,7 +686,11 @@ pub async fn brief_list(limit: Option<usize>) -> Result<Vec<DailyBrief>, String>
             list.push(b);
         }
     }
-    list.sort_by(|a, b| b.date.cmp(&a.date).then_with(|| b.generated_at.cmp(&a.generated_at)));
+    list.sort_by(|a, b| {
+        b.date
+            .cmp(&a.date)
+            .then_with(|| b.generated_at.cmp(&a.generated_at))
+    });
     let n = limit.unwrap_or(30).clamp(1, LIST_MAX);
     list.truncate(n);
     Ok(list)
@@ -680,7 +705,11 @@ pub async fn brief_config(app: AppHandle) -> Result<BriefConfig, String> {
 
 /// 开关自动生成并设置小时（0-23，超出按 23 处理）；push_enabled 沿用磁盘上的值
 #[tauri::command]
-pub async fn brief_set_auto(app: AppHandle, enabled: bool, hour: u8) -> Result<BriefConfig, String> {
+pub async fn brief_set_auto(
+    app: AppHandle,
+    enabled: bool,
+    hour: u8,
+) -> Result<BriefConfig, String> {
     let mut cfg = load_config();
     cfg.auto_enabled = enabled;
     cfg.hour = hour.min(23);
@@ -696,8 +725,12 @@ pub fn brief_summary_line() -> Result<String, String> {
         return Ok("今天还没有生成体检简报".to_string());
     }
     match read_brief(&path) {
-        Ok(b) => Ok(format!("今日体检 {} 分，共 {} 项，异常 {} 项", b.score, b.items.len(),
-            b.items.iter().filter(|i| i.level == "bad").count())),
+        Ok(b) => Ok(format!(
+            "今日体检 {} 分，共 {} 项，异常 {} 项",
+            b.score,
+            b.items.len(),
+            b.items.iter().filter(|i| i.level == "bad").count()
+        )),
         Err(e) => Err(format!("读取今日简报失败：{e}")),
     }
 }
@@ -718,13 +751,23 @@ mod tests {
             value: String::new(),
             advice: String::new(),
         };
-        let bad = build_summary(72, &[item("内存", "ok"), item("磁盘", "bad"), item("温度", "warn")]);
+        let bad = build_summary(
+            72,
+            &[
+                item("内存", "ok"),
+                item("磁盘", "bad"),
+                item("温度", "warn"),
+            ],
+        );
         assert!(bad.contains("1 项异常"), "有 bad 时要点明异常项数：{bad}");
         assert!(bad.contains("磁盘"), "要点名异常项：{bad}");
         assert!(bad.contains("72"), "要带上得分：{bad}");
 
         let warn = build_summary(93, &[item("内存", "ok"), item("温度", "warn")]);
-        assert!(warn.contains("1 项需要留意"), "只有 warn 时用需要留意的说法：{warn}");
+        assert!(
+            warn.contains("1 项需要留意"),
+            "只有 warn 时用需要留意的说法：{warn}"
+        );
         assert!(warn.contains("温度"), "要点名需要留意的项：{warn}");
 
         let ok = build_summary(100, &[item("内存", "ok"), item("磁盘", "ok")]);
@@ -735,7 +778,11 @@ mod tests {
     /// 配置里的生成时刻必须夹在 0-23，否则「到点」永远不成立。
     #[test]
     fn config_hour_is_clamped() {
-        let mut cfg = BriefConfig { auto_enabled: true, hour: 200, push_enabled: false };
+        let mut cfg = BriefConfig {
+            auto_enabled: true,
+            hour: 200,
+            push_enabled: false,
+        };
         cfg.hour = cfg.hour.min(23);
         assert_eq!(cfg.hour, 23, "越界的小时数必须被夹住");
     }
