@@ -5,7 +5,7 @@
 
 ## v13.0.2 · 2026-11-20
 
-> 安装包 Lunath_Box_13.0.2.exe ｜ 160,112,640 字节 ｜ SHA256 3866CA5F4B8C38E963B7453D7F18E6F1D92C49FC1C9CA6405A59D8D2E00F7BC3 ｜ 官网下载页 https://www.lunath.top/download.html
+> 下载：主 https://dl.lunath.top:8445/lzyyx/lunathbox1302 ｜ 备 https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.0.2/Lunath_Box_13.0.2.exe ｜ 安装包 160,112,640 字节 ｜ SHA256 3866CA5F4B8C38E963B7453D7F18E6F1D92C49FC1C9CA6405A59D8D2E00F7BC3
 
 **新增**
 - 动态壁纸支持常见格式视频导入：MP4、WebM、MKV、MOV、AVI、WMV、FLV、M4V、TS、M2TS、MTS、VOB、MPG、MPEG、3GP、3G2、ASF、RM、RMVB 都能选；不兼容时自动转换成可播放格式，不覆盖原视频。

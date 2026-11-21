@@ -248,7 +248,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File installer/build-release.ps1 
 | 安装包 | Lunath_Box_13.0.2.exe |
 | 大小 | 160,112,640 字节（152.7 MB） |
 | SHA256 | `3866CA5F4B8C38E963B7453D7F18E6F1D92C49FC1C9CA6405A59D8D2E00F7BC3` |
-| 下载 | 官网 [下载页](https://www.lunath.top/download.html)（主链 10 秒不可达自动切备用） |
+| 主链 | https://dl.lunath.top:8445/lzyyx/lunathbox1302 |
+| 备用 | https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.0.2/Lunath_Box_13.0.2.exe |
+| 下载页 | https://www.lunath.top/download.html（主链 10 秒不可达自动切备用） |
 
 校验命令：
 
