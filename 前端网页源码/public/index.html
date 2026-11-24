@@ -144,7 +144,7 @@
     <div class="hero-inner">
       <div class="hero-copy">
         <!-- 照抄原作者的 .hero-chip（绿点 + 版本），版本号从副标题里挪出来 -->
-        <div class="hero-chip reveal"><span class="dot"></span>v13.0.2 已发布</div>
+        <div class="hero-chip reveal"><span class="dot"></span>v13.1.0 已发布</div>
         <h1 class="hero-title reveal">为现代玩家打造的<em>游戏工具箱</em></h1>
         <p class="hero-sub reveal">硬件监控 · 系统优化 · 显示增强 · 游戏辅助 · 影音娱乐</p>
         <div class="hero-actions reveal">
@@ -219,7 +219,7 @@
           </ul>
         </div>
         <div class="split-visual reveal">
-          <img class="split-img" src="assets/shots/hardware.webp?v=prism" alt="Lunath Box 硬件信息界面" width="1280" height="800" loading="lazy" decoding="async" />
+          <img class="split-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1280' height='800'%3E%3C/svg%3E" data-src="assets/shots/hardware.webp?v=prism" alt="Lunath Box 硬件信息界面" width="1280" height="800" loading="lazy" decoding="async" />
         </div>
       </div>
     </div>
@@ -246,7 +246,7 @@
           </div>
         </div>
         <div class="split-visual reveal">
-          <img class="split-img" src="assets/shots/optimize.webp?v=prism" alt="Lunath Box 系统优化界面" width="1280" height="800" loading="lazy" decoding="async" />
+          <img class="split-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1280' height='800'%3E%3C/svg%3E" data-src="assets/shots/optimize.webp?v=prism" alt="Lunath Box 系统优化界面" width="1280" height="800" loading="lazy" decoding="async" />
         </div>
       </div>
     </div>
@@ -268,7 +268,7 @@
           </ul>
         </div>
         <div class="split-visual reveal">
-          <img class="split-img" src="assets/shots/display.webp?v=prism" alt="Lunath Box 显示滤镜界面" width="1280" height="800" loading="lazy" decoding="async" />
+          <img class="split-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1280' height='800'%3E%3C/svg%3E" data-src="assets/shots/display.webp?v=prism" alt="Lunath Box 显示滤镜界面" width="1280" height="800" loading="lazy" decoding="async" />
         </div>
       </div>
     </div>
@@ -290,7 +290,7 @@
           </ul>
         </div>
         <div class="split-visual reveal">
-          <img class="split-img" src="assets/shots/music.webp?v=prism" alt="Lunath Box 音乐播放器界面" width="1280" height="800" loading="lazy" decoding="async" />
+          <img class="split-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1280' height='800'%3E%3C/svg%3E" data-src="assets/shots/music.webp?v=prism" alt="Lunath Box 音乐播放器界面" width="1280" height="800" loading="lazy" decoding="async" />
         </div>
       </div>
     </div>
@@ -372,7 +372,7 @@
       <div class="cta-side" aria-hidden="true"></div>
       <div class="cta-tile reveal">
         <h2 class="cta-title">立即体验 Lunath Box</h2>
-        <p class="cta-desc">免费使用，即刻下载。v13.0.2 · 已发布</p>
+        <p class="cta-desc">免费使用，即刻下载。v13.1.0 · 已发布</p>
         <a class="btn btn-white btn-lg" href="download.html">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
           立即下载
@@ -510,5 +510,18 @@
   <script src="assets/hidden-links.js?v=3" defer></script>
 
 
+
+<script>
+(function(){
+  var imgs=[].slice.call(document.querySelectorAll('img[data-src]'));
+  if(!imgs.length) return;
+  function load(img){ if(img.dataset.src){ img.src=img.dataset.src; img.removeAttribute('data-src'); } }
+  if(!('IntersectionObserver' in window)){ imgs.forEach(load); return; }
+  var io=new IntersectionObserver(function(es){
+    es.forEach(function(e){ if(e.isIntersecting){ load(e.target); io.unobserve(e.target); } });
+  },{rootMargin:'320px 0px'});
+  imgs.forEach(function(i){ io.observe(i); });
+})();
+</script>
 </body>
 </html>
