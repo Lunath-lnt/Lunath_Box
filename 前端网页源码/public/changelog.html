@@ -21,6 +21,12 @@
       if (dark) document.documentElement.classList.add('dark');
     })();
   </script>
+<style>
+  .log-loading { min-height: 360px; display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--text-3); font-size: 13px; }
+  .log-spin { width: 16px; height: 16px; border: 2px solid var(--border-strong); border-top-color: var(--text); border-radius: 50%; animation: log-spin .8s linear infinite; }
+  @keyframes log-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .log-spin { animation: none; } }
+</style>
 </head>
 <body class="has-pager">
 
@@ -70,6 +76,9 @@
     <li><a href="love.html">新境</a></li>
   </ul>
 </div>
+<script>
+(function(){var as=document.querySelectorAll('a[href]');for(var i=0;i<as.length;i++){var a=as[i],h=a.getAttribute('href');if(!h||h==='#'||/^(javascript|mailto|tel):/i.test(h))continue;a.setAttribute('data-nav',h);a.removeAttribute('href');}})();
+</script>
 
 <!-- ░░ CHANGELOG ░░ -->
 <section>
@@ -80,7 +89,7 @@
       <p class="sec-desc">记录 Lunath Box 每个版本的发展历程</p>
     </div>
 
-        <div class="log" id="logList"></div>
+        <div class="log" id="logList"><div class="log-loading"><span class="log-spin"></span>正在加载更新日志…</div></div>
     <div class="log-pager" id="logPager"></div>
   </div>
 </section>
@@ -202,7 +211,7 @@
         if(dl&&dl.exe_url){data.forEach(function(e){if(e.latest){e.asset=e.asset||{};e.asset.url=dl.exe_url;e.asset.name=e.asset.name||(dl.version||'')+'.exe';}});}
         render();
       });
-    }).catch(function(){list.innerHTML='<div class="log-entry in"><div class="log-body"><div class="log-group"><ul><li>更新日志加载失败</li></ul></div></div></div>';});
+    }).catch(function(){list.innerHTML='<div class="log-loading">更新日志加载失败，请稍后刷新。</div>';});
   })();
 
 </script>
