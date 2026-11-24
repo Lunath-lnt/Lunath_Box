@@ -31,6 +31,14 @@ Lunath Box 是一个 Windows 桌面游戏工具箱：把硬件监控、系统优
 - 运行时：WebView2（Win11 自带，Win10 由安装器补齐）
 - 发行形态：EXE 安装包 + 免安装扩展套件
 
+## 下载 v13.1.0
+
+- 主用：https://dl.lunath.top:8445/lzyyx/lunathbox1310
+- 备用：https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.1.0/Lunath_Box_13.1.0.exe
+- 安装包：`Lunath_Box_13.1.0.exe`，158,127,104 字节
+- SHA256：`65088D1F67A68BD98A21F3821A691481417B9E0A402B014C6BAC2B6070668B68`
+
+
 ---
 
 ## 核心亮点
@@ -248,8 +256,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File installer/build-release.ps1 
 | 安装包 | Lunath_Box_13.1.0.exe |
 | 大小 | 158,127,104 字节（150.8 MB） |
 | SHA256 | `65088D1F67A68BD98A21F3821A691481417B9E0A402B014C6BAC2B6070668B68` |
-| 主链 | 待回填（发布后更新） |
-| 备用 | 待上传（Release 附件） |
+| 主链 | https://dl.lunath.top:8445/lzyyx/lunathbox1310 |
+| 备用 | https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.1.0/Lunath_Box_13.1.0.exe |
 | 下载页 | https://www.lunath.top/download.html（主链 10 秒不可达自动切备用） |
 
 校验命令：

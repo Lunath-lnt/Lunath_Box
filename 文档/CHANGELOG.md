@@ -5,7 +5,7 @@
 
 ## v13.1.0 · 2026-11-24
 
-> 下载链接待回填 ｜ 安装包 158,127,104 字节 ｜ SHA256 65088D1F67A68BD98A21F3821A691481417B9E0A402B014C6BAC2B6070668B68
+> 下载：主 https://dl.lunath.top:8445/lzyyx/lunathbox1310 ｜ 备 https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.1.0/Lunath_Box_13.1.0.exe ｜ 安装包 158,127,104 字节 ｜ SHA256 65088D1F67A68BD98A21F3821A691481417B9E0A402B014C6BAC2B6070668B68
 
 **新增**
 - 启动进程优化支持整文件夹导入：递归扫描所选目录内的全部程序，自动跳过重复项并按默认方案加入，重启客户端后仍然保留。
