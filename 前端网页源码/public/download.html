@@ -134,57 +134,8 @@
 </section>
 
 <!-- ░░ DOWNLOAD ░░ -->
-<section>
-  <div class="container page-head dlp-page-head">
-    <!-- 主下载卡：平台标识 / 版本 大小 日期 / 主下载按钮 -->
-    <div class="dlp-hero reveal">
-      <div class="dlp-hero-main">
-        <div class="dlp-plat">
-          <span class="dlp-plat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.4 10.3 4.4v7.2H3V5.4Zm0 13.2 7.3 1v-7.1H3v6.1Zm8.5 1.2L21 21v-8.6h-9.5v7.4Zm0-15.6v7.3H21V3l-9.5 1.2Z"/></svg></span>
-          <span class="dlp-plat-name">Windows</span>
-          <span class="dlp-plat-badge">正式版</span>
-          <span class="dlp-plat-arch">x64</span>
-        </div>
+<button id="dlMainBtn" type="button" hidden></button>
 
-        <h2 class="dlp-title">Lunath Box <span id="dlVer">待公布</span></h2>
-        <p class="dlp-sub">官方安装包，双击安装并自动创建快捷方式；安装完成后即可使用全部内置工具。</p>
-
-        <dl class="dlp-meta">
-          <div><dt>版本</dt><dd id="dlMetaVer">待公布</dd></div>
-          <div><dt>文件大小</dt><dd id="dlSize">—</dd></div>
-          <div><dt>发布日期</dt><dd id="dlDate">—</dd></div>
-          <div><dt>系统要求</dt><dd id="dlReq">Windows 10 / 11 · x86_64</dd></div>
-        </dl>
-
-        <p class="dlp-hint"><span id="dlNote">官方直链，不经第三方下载器；主地址 10 秒不可达自动切换备用地址。</span><a class="dlp-hint-link" href="changelog.html">查看更新日志 →</a></p>
-        <button id="dlMainBtn" type="button" hidden></button>
-        <p class="dlp-hint dlp-hint--fail" id="dlFail" hidden></p>
-      </div>
-
-      <aside class="dlp-hero-side">
-        <div class="dlp-file">
-          <svg class="dlp-file-mark" viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M50 4 90 27v46L50 96 10 73V27L50 4Z"/><path d="M10 27 50 50l40-23M50 50v46"/></svg>
-          <div class="dlp-file-head">
-            <span class="dlp-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>
-            <div>
-              <b>安装包</b>
-              <span>Windows Installer</span>
-            </div>
-          </div>
-          <div class="dlp-file-name" id="dlFileName">Lunath_Box_x.x.x.exe</div>
-          <ul class="dlp-file-spec">
-            <li><span>平台</span><b>Windows 10 / 11</b></li>
-            <li><span>架构</span><b>x86_64</b></li>
-            <li><span>大小</span><b id="dlSize2">—</b></li>
-            <li><span>格式</span><b>EXE 安装程序</b></li>
-          </ul>
-          <div class="dlp-file-foot"><span class="dlp-dot" aria-hidden="true"></span><span id="dlSrcText">官方直链 · 失败自动切换备用</span></div>
-        </div>
-      </aside>
-    </div>
-
-  </div>
-</section>
 <!-- ░░ FOOTER ░░ -->
 <footer>
   <div class="container footer-inner">
@@ -506,6 +457,9 @@
         
             applyVersion(dl, rel);
             applySize(cl);
+            var hv = document.getElementById('dlHeroVer'), hs = document.getElementById('dlHeroSize');
+            if (hv && dl.version) hv.textContent = 'v' + String(dl.version).replace(/^v/i, '');
+            if (hs && dl.size) hs.textContent = fmtSize(dl.size);
             renderChannels();
             renderChangelog(cl);
 
