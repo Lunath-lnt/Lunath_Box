@@ -161,7 +161,7 @@ const CMD_BY_ID: Record<string, string> = { gpulink: "syscheck_gpu_link" };
 
 function useColors() {
   return {
-    sub: useColorModeValue("gray.500", "#888888"),
+    sub: useColorModeValue("gray.600", "gray.300"),
     label: useColorModeValue("gray.700", "#cccccc"),
     main: useColorModeValue("#000000", "#ffffff"),
     border: useColorModeValue("gray.200", "whiteAlpha.200"),

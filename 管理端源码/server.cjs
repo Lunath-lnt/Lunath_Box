@@ -21,7 +21,6 @@ const ADMIN = path.join(ROOT, "admin");
 const DOWNLOADS = path.join(ROOT, "downloads");
 const PORT = parseInt(process.env.PORT || "5216", 10);
 const HOST = process.env.HOST || "127.0.0.1";
-const PAGE_SIZE = 12;
 
 // 可对外提供/可编辑的配置白名单。/config/<name> 以前不做校验，
 // 任何 .json（含 changelog.draft 等未发布草稿）都能被匿名枚举读取。
@@ -72,7 +71,7 @@ function clientIp(req) {
 }
 
 // ---------- 频率限制（内存态，重启即清空）----------
-// key 带用途前缀（feedback:/mood:/loadout:/admin:），各用途互不占用配额。
+// key 带用途前缀（feedback:/mood:/admin:），各用途互不占用配额。
 const rateHits = new Map();
 function rateLimited(key, max, windowMs) {
   const now = Date.now();
@@ -151,15 +150,6 @@ function writeData(file, obj) {
   writeFileAtomic(path.join(DATA, file), obj);
 }
 
-function loadCategories() {
-  return readJSON("categories.json", []) || [];
-}
-function loadWeapons() {
-  return readJSON("weapons.json", []) || [];
-}
-function loadLoadouts() {
-  return readJSON("loadouts.json", []) || [];
-}
 function loadReleases() {
   return readJSON("releases.json", []) || [];
 }
@@ -183,12 +173,21 @@ function toRelease(entry) {
     .map((g) => (g.label ? "## " + g.label + "\n" : "") + (g.items || []).filter(Boolean).map((it) => "- " + it).join("\n"))
     .filter((s) => s.trim())
     .join("\n\n");
+  const assetSize = Number(entry.asset?.size);
+  const assetSha = typeof entry.asset?.sha256 === "string" && /^[0-9a-f]{64}$/i.test(entry.asset.sha256)
+    ? entry.asset.sha256.toLowerCase()
+    : undefined;
   return {
     tag_name: entry.version || "",
     name: entry.version || "",
     body: body || entry.description || "",
     assets: entry.asset
-      ? [{ name: entry.asset.name || entry.version + ".exe", browser_download_url: entry.asset.url, size: entry.asset.size || 0 }]
+      ? [{
+          name: entry.asset.name || entry.version + ".exe",
+          browser_download_url: entry.asset.url,
+          size: Number.isFinite(assetSize) && assetSize > 0 ? Math.floor(assetSize) : 0,
+          ...(assetSha ? { sha256: assetSha } : {}),
+        }]
       : [],
     published_at: String(entry.date || "").split(" · ")[0],
     html_url: "https://lunath.top:8445/changelog.html",
@@ -197,16 +196,6 @@ function toRelease(entry) {
 function releasesFromChangelog() {
   const cl = loadChangelog();
   return cl.length ? cl.map(toRelease) : loadReleases();
-}
-
-// 计算每个 category 的 loadout_count
-function categoriesWithCount() {
-  const loadouts = loadLoadouts();
-  const cats = loadCategories();
-  return cats.map((c) => ({
-    ...c,
-    loadout_count: loadouts.filter((l) => Number(l.category_id) === Number(c.id)).length,
-  }));
 }
 
 // ---------- HTTP 工具 ----------
@@ -456,47 +445,6 @@ const server = http.createServer(async (req, res) => {
       return sendJSON(req, res, 200, obj);
     }
 
-    // ===== DeltaForce API =====
-    if (m === "GET" && p === "/api/categories") {
-      return sendJSON(req, res, 200, categoriesWithCount());
-    }
-    if (m === "GET" && p.startsWith("/api/weapons/")) {
-      const catId = safeName(p.split("/").pop());
-      const weapons = loadWeapons().filter((w) => String(w.category_id) === String(catId));
-      return sendJSON(req, res, 200, weapons.map((w) => ({ weapon_name: w.weapon_name, count: w.count })));
-    }
-    if (m === "GET" && p === "/api/loadouts") {
-      const q = url.searchParams;
-      const categoryId = q.get("category_id");
-      const weaponName = q.get("weapon_name");
-      const search = (q.get("search") || "").toLowerCase();
-      let page = parseInt(q.get("page") || "1", 10) || 1;
-      let list = loadLoadouts();
-      if (categoryId && categoryId !== "all") list = list.filter((l) => String(l.category_id) === String(categoryId));
-      if (weaponName) list = list.filter((l) => String(l.weapon_name) === String(weaponName));
-      if (search) {
-        list = list.filter(
-          (l) =>
-            (l.weapon_name || "").toLowerCase().includes(search) ||
-            (l.code || "").toLowerCase().includes(search) ||
-            (l.description || "").toLowerCase().includes(search)
-        );
-      }
-      const total = list.length;
-      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-      if (page > totalPages) page = totalPages;
-      if (page < 1) page = 1;
-      const start = (page - 1) * PAGE_SIZE;
-      // 分类表只读一次并建索引（原实现把 loadCategories() 放进 .map() 里，
-      // 每页 12 条就是 12 次读盘 + JSON.parse）
-      const nameById = new Map(loadCategories().map((c) => [String(c.id), c.name || ""]));
-      const data = list.slice(start, start + PAGE_SIZE).map((l) => ({
-        ...l,
-        category_name: nameById.get(String(l.category_id)) || "",
-      }));
-      return sendJSON(req, res, 200, { data, total, page, totalPages });
-    }
-
     // ===== releases(更新检查, 由 changelog.json 派生) =====
     if (m === "GET" && p === "/api/releases/latest") {
       const list = releasesFromChangelog();
@@ -514,76 +462,6 @@ const server = http.createServer(async (req, res) => {
     if (m === "GET" && p.startsWith("/releases/tag/")) {
       res.writeHead(302, { Location: "/changelog.html" });
       return res.end();
-    }
-
-    // ===== 配装互动与投稿 =====
-    if (m === "POST" && p.startsWith("/api/loadouts/")) {
-      const parts = p.split("/");
-      const id = parseInt(parts[parts.length - 2], 10);
-      const action = parts[parts.length - 1]; // like / report
-      if (action === "like" || action === "report") {
-        if (!Number.isInteger(id)) return sendText(res, 400, "bad id");
-        // 公开接口，按 IP 限频，避免脚本刷赞/刷标记
-        if (rateLimited("loadout:" + action + ":" + clientIp(req), 60, 10 * 60 * 1000)) {
-          return sendText(res, 429, "操作太频繁，休息一下");
-        }
-        const loadouts = loadLoadouts();
-        const item = loadouts.find((l) => Number(l.id) === id);
-        if (!item) return sendText(res, 404, "loadout not found");
-        if (action === "like") {
-          item.likes = (item.likes || 0) + 1;
-        } else {
-          item.status = "reported";
-        }
-        writeData("loadouts.json", loadouts);
-        return sendJSON(req, res, 200, { id: item.id, likes: item.likes || 0, status: item.status });
-      }
-    }
-    if (m === "POST" && p === "/api/loadouts") {
-      // 社区投稿：App 内「上传配装」面向普通用户, 开放写入(无密钥);
-      // 滥用治理由 审核删除(DELETE 需密钥) + report 标记 承担。
-      // 公开写入必须自带护栏（长度上限 + 每 IP 限频 + 总量上限），否则一条脚本即可撑爆 JSON 文件。
-      const b = await readJson(req, res, 64e3);
-      if (b === undefined) return;
-      // 投稿是公开写入：去掉尖括号，作为渲染端转义之外的第二道防线。
-      const strip = (v) => String(v || "").replace(/[<>]/g, "").trim();
-      const weapon = strip(b.weapon_name).slice(0, 60);
-      const code = strip(b.code).slice(0, 120);
-      const desc = strip(b.description).slice(0, 500);
-      const author = strip(b.author).slice(0, 40) || "Lunath";
-      if (!weapon || !code) return sendText(res, 400, "weapon_name and code required");
-      const ip = clientIp(req);
-      if (rateLimited("loadout:post:" + ip, 3, 10 * 60 * 1000)) {
-        return sendText(res, 429, "提交太快，请 10 分钟后再来");
-      }
-      const loadouts = loadLoadouts();
-      if (loadouts.length >= 5000) return sendText(res, 507, "配装库已满，请稍后再试");
-      const catId = Number(b.category_id) || 0;
-      if (!loadCategories().some((c) => Number(c.id) === catId)) {
-        return sendText(res, 400, "unknown category_id");
-      }
-      const item = {
-        id: loadouts.reduce((mx, l) => Math.max(mx, Number(l.id) || 0), 0) + 1,
-        category_id: catId,
-        weapon_name: weapon,
-        code,
-        description: desc,
-        cost: Math.max(0, Number(b.cost) || 0),
-        author,
-        likes: 0,
-        status: "active",
-        created_at: new Date().toISOString(),
-      };
-      loadouts.unshift(item);
-      writeData("loadouts.json", loadouts);
-      return sendJSON(req, res, 200, item);
-    }
-    if (m === "DELETE" && p.startsWith("/api/loadouts/")) {
-      const id = parseInt(p.split("/").pop(), 10);
-      if (!needAdmin(req, res)) return;
-      if (!Number.isInteger(id)) return sendText(res, 400, "bad id");
-      writeData("loadouts.json", loadLoadouts().filter((l) => Number(l.id) !== id));
-      return sendJSON(req, res, 200, { ok: true, id });
     }
 
     // ===== 用户反馈 =====
@@ -774,18 +652,6 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ===== 管理端数据读(全量, 需 admin key) =====
-    if (m === "GET" && p === "/api/admin/loadouts") {
-      if (!needAdmin(req, res)) return;
-      return sendJSON(req, res, 200, loadLoadouts());
-    }
-    if (m === "GET" && p === "/api/admin/categories") {
-      if (!needAdmin(req, res)) return;
-      return sendJSON(req, res, 200, loadCategories());
-    }
-    if (m === "GET" && p === "/api/admin/weapons") {
-      if (!needAdmin(req, res)) return;
-      return sendJSON(req, res, 200, loadWeapons());
-    }
 
     // ===== 心声墙路由 =====
     if (m === "GET" && p === "/api/mood/posts") {

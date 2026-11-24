@@ -71,12 +71,12 @@ export function CustomSelect({
     const above = rect.top - viewportPadding - gap;
     const opensUp = direction === "up" || (direction === "auto" && below < 220 && above > below);
     const available = opensUp ? above : below;
-    const top = opensUp ? Math.max(viewportPadding, rect.top - gap - Math.min(280, available)) : rect.bottom + gap;
+    const top = opensUp ? Math.max(viewportPadding, rect.top - gap - Math.min(420, available)) : rect.bottom + gap;
     setPosition({
       top,
       left: Math.max(viewportPadding, Math.min(rect.left, window.innerWidth - rect.width - viewportPadding)),
       width: Math.min(rect.width, window.innerWidth - viewportPadding * 2),
-      maxHeight: Math.max(48, Math.min(280, available)),
+      maxHeight: Math.max(48, Math.min(420, available)),
       opensUp,
     });
   }, [direction]);
@@ -236,7 +236,13 @@ export function CustomSelect({
           overflowY="auto"
           overscrollBehavior="contain"
           onKeyDown={onListKeyDown}
-          sx={{ WebkitOverflowScrolling: "touch", scrollbarWidth: "thin", scrollbarColor: `${getActiveColor()} transparent` }}
+          sx={{
+            WebkitOverflowScrolling: "touch",
+            // 不显示任何滚动条：仍可滚轮/键盘滚动，但视觉上只保留干净的面板
+            scrollbarWidth: "none",
+            msOverflowStyle: "none",
+            "&::-webkit-scrollbar": { display: "none", width: 0, height: 0 },
+          }}
         >
           {options.map((option, index) => {
             const selected = option.value === value;
@@ -249,9 +255,11 @@ export function CustomSelect({
               tabIndex={-1}
               key={option.value}
               w="100%"
-              minH="2.25rem"
+              h="2.5rem"
+              flexShrink={0}
+              display="flex"
+              alignItems="center"
               px={3}
-              py={2}
               borderRadius="lg"
               cursor="pointer"
               bg={selected || activeIndex === index ? itemBgActive : "transparent"}
@@ -265,12 +273,12 @@ export function CustomSelect({
               onClick={() => choose(index)}
               transition="background-color 0.14s ease-out, color 0.14s ease-out"
             >
-              <HStack justify="space-between" spacing={2}>
-                <HStack spacing={2} align="start" minW={0}>
-                  <Text fontSize="sm" minW={0} whiteSpace="normal" wordBreak="break-word" lineHeight="1.4">{option.label}</Text>
-                  {option.badge && <Badge fontSize="xs" colorScheme="purple" variant="subtle" px={1.5} borderRadius="full">{option.badge}</Badge>}
+              <HStack justify="space-between" spacing={2} w="100%" align="center">
+                <HStack spacing={2} align="center" minW={0} flex={1}>
+                  <Text fontSize="sm" minW={0} noOfLines={1} title={option.label} lineHeight="1.4">{option.label}</Text>
+                  {option.badge && <Badge fontSize="xs" colorScheme="purple" variant="subtle" px={1.5} borderRadius="full" flexShrink={0}>{option.badge}</Badge>}
                 </HStack>
-                {selected && <LuCheck size={16} color={getActiveColor()} aria-hidden="true" />}
+                {selected && <LuCheck size={16} color={getActiveColor()} aria-hidden="true" style={{ flexShrink: 0 }} />}
               </HStack>
             </Box>;
           })}

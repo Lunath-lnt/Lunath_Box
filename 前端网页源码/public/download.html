@@ -21,6 +21,49 @@
       if (dark) document.documentElement.classList.add('dark');
     })();
   </script>
+  <style>
+    .page-head.dlp-page-head { padding-top: 28px; }
+    /* 下载页首屏：参考 nexbox.cn 的「大标题 + 胶囊按钮 + 设备预览」，仅本页使用 */
+    .dl-hero { padding: calc(var(--nav-h) + 64px) 0 10px; }
+    .dl-hero .page-head { max-width: 1080px; margin: 0 auto; padding: 0 24px; text-align: center; }
+    .dl-hero .sec-title { font-size: clamp(36px, 5.4vw, 62px); letter-spacing: -.03em; line-height: 1.06; }
+    .dl-hero .sec-desc { margin: 14px auto 0; max-width: 640px; }
+    .dl-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; margin-top: 28px; }
+    .dl-btn {
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 14px 28px; border-radius: 999px; border: 1px solid transparent;
+      font-weight: 700; font-size: 15px; cursor: pointer; text-decoration: none;
+      background: var(--text); color: var(--bg);
+      transition: transform .28s cubic-bezier(.22,1,.36,1), box-shadow .28s cubic-bezier(.22,1,.36,1), background-color .2s ease;
+    }
+    .dl-btn:hover { transform: translateY(-2px); box-shadow: 0 16px 34px -20px rgba(0,0,0,.55); }
+    .dl-btn svg { width: 19px; height: 19px; }
+    .dl-btn--ghost { background: transparent; color: var(--text); border-color: var(--border-strong); }
+    .dl-btn--ghost:hover { background: var(--surface-2); }
+    .dl-preview { position: relative; max-width: 960px; margin: clamp(30px, 4.6vw, 54px) auto 0; padding: 0 24px; }
+    .dl-monitor {
+      position: relative; padding: 12px 12px 0; border-radius: 20px 20px 12px 12px;
+      background: var(--surface); border: 1px solid var(--border-strong);
+      box-shadow: 0 46px 90px -56px rgba(0,0,0,.62), 0 0 0 1px rgba(255,255,255,.03) inset;
+    }
+    .dl-monitor-screen { border-radius: 11px; overflow: hidden; aspect-ratio: 16 / 10; background: #0b0b0f; }
+    .dl-monitor-screen img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .dl-monitor-neck {
+      display: block; width: 88px; height: 46px; margin: 0 auto;
+      background: linear-gradient(var(--surface), var(--border-strong));
+      clip-path: polygon(30% 0, 70% 0, 86% 100%, 14% 100%);
+    }
+    .dl-monitor-base { display: block; width: 250px; max-width: 60%; height: 12px; margin: 0 auto; border-radius: 999px; background: var(--border-strong); }
+    .dl-hero-meta { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 22px; color: var(--text-3); font-size: 13px; }
+    .dl-hero-meta span { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); }
+    @media (max-width: 640px) {
+      .dl-hero { padding-top: calc(var(--nav-h) + 40px); }
+      .dl-monitor { padding: 8px 8px 0; }
+      .dl-monitor-neck { height: 30px; width: 66px; }
+      .dl-monitor-base { height: 9px; }
+      .dl-btn { padding: 12px 20px; }
+    }
+  </style>
 </head>
 <body>
 
@@ -71,15 +114,39 @@
   </ul>
 </div>
 
+
+<!-- ░░ DOWNLOAD HERO: 大标题 + 胶囊按钮 + 设备预览 ░░ -->
+<section class="dl-hero">
+  <div class="page-head">
+    <div class="sec-head reveal">
+      <h1 class="sec-title">下载 Lunath Box</h1>
+      <p class="sec-desc">Windows 10 / 11 · 免费 · 纯本地运行 · 无广告无捆绑</p>
+    </div>
+    <div class="dl-actions reveal">
+      <button class="dl-btn" id="dlHeroBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+        Windows 版下载
+      </button>
+      <a class="dl-btn dl-btn--ghost" href="#dl-channels">备用地址</a>
+    </div>
+    <div class="dl-hero-meta reveal">
+      <span>EXE 安装程序</span><span>x86_64</span><span id="dlHeroVer">v13.0.2</span><span id="dlHeroSize">读取中…</span>
+    </div>
+    <div class="dl-preview reveal">
+      <div class="dl-monitor">
+        <div class="dl-monitor-screen">
+          <img src="assets/shots/hero-home.webp?v=prism" alt="Lunath Box 主界面" width="1280" height="800" loading="lazy" decoding="async" />
+        </div>
+        <span class="dl-monitor-neck" aria-hidden="true"></span>
+        <span class="dl-monitor-base" aria-hidden="true"></span>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- ░░ DOWNLOAD ░░ -->
 <section>
   <div class="container page-head dlp-page-head">
-    <div class="sec-head reveal">
-      <div class="sec-eyebrow">Download</div>
-      <h1 class="sec-title">下载 Lunath Box</h1>
-      <p class="sec-desc">为现代玩家打造的游戏工具箱 · 免费使用 · 纯本地运行 · 无广告无捆绑</p>
-    </div>
-
     <!-- 主下载卡：平台标识 / 版本 大小 日期 / 主下载按钮 -->
     <div class="dlp-hero reveal">
       <div class="dlp-hero-main">
@@ -264,7 +331,7 @@
   })();
 </script>
 
-<script>document.addEventListener("contextmenu",function(e){e.preventDefault();});</script>
+
 
 <script>
   /* 下载链接运行时解析 + 主卡信息渲染（下载页）
@@ -538,5 +605,24 @@
 <!-- 导航「极速下载」按钮：链接由 assets/dl-nav.js 运行时解析（与其它页面一致） -->
 <script src="assets/dl-nav.js?v=2" defer></script>
 <script src="assets/hidden-links.js?v=3" defer></script>
+
+<script>
+  window.addEventListener('DOMContentLoaded', function () {
+    var heroBtn = document.getElementById('dlHeroBtn');
+    var mainBtn = document.getElementById('dlMainBtn');
+    if (heroBtn && mainBtn) heroBtn.addEventListener('click', function () { mainBtn.click(); });
+    function sync() {
+      var v = (document.getElementById('dlVer') || {}).textContent;
+      var sz = (document.getElementById('dlSize') || {}).textContent;
+      var hv = document.getElementById('dlHeroVer');
+      var hs = document.getElementById('dlHeroSize');
+      if (hv && v && v !== '待公布') hv.textContent = v;
+      if (hs && sz && sz !== '—') hs.textContent = sz;
+    }
+    sync();
+    setInterval(sync, 1200);
+  });
+</script>
+
 </body>
 </html>

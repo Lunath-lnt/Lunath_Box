@@ -585,7 +585,6 @@ pub async fn save_game_optimize_configs(
     let old_configs = get_configs();
     let cleaned: Vec<GameOptimizeConfig> = configs
         .into_iter()
-        .filter(|c| !c.name.trim().is_empty() && !c.process_names.is_empty())
         .map(|mut c| {
             c.name = c.name.trim().to_string();
             c.process_names = c
@@ -599,8 +598,14 @@ pub async fn save_game_optimize_configs(
                 })
                 .filter(|s| !s.is_empty())
                 .collect();
+            // 名称为空时用进程名兜底：前端个别入口（批量扫描）可能没带展示名，
+            // 直接丢弃会让用户看到条目但保存后消失。
+            if c.name.is_empty() {
+                c.name = c.process_names.first().cloned().unwrap_or_default();
+            }
             c
         })
+        .filter(|c| !c.name.is_empty() && !c.process_names.is_empty())
         .collect();
 
     {
@@ -621,6 +626,20 @@ pub async fn save_game_optimize_configs(
     sync_ifeo_registry(&cleaned, &old_configs);
     ensure_auto_thread();
     Ok(())
+}
+
+/// 清除本模块写入的全部游戏 IFEO 优化（供「一键清空永久项」调用）。
+pub async fn clear_all_game_ifeo(app: tauri::AppHandle) -> Result<usize, String> {
+    let mut configs = get_configs();
+    let count = configs.iter().filter(|c| c.auto_optimize_ifeo).count();
+    if count == 0 {
+        return Ok(0);
+    }
+    for config in &mut configs {
+        config.auto_optimize_ifeo = false;
+    }
+    save_game_optimize_configs(app, configs).await?;
+    Ok(count)
 }
 
 /// 手动应用指定游戏的进程优先级优化

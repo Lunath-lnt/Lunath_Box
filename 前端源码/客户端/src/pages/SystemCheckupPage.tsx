@@ -89,7 +89,7 @@ export default function SystemCheckupPage() {
   const { getActiveColor } = useThemeColor();
   const activeColor = getActiveColor();
 
-  const subColor = useColorModeValue("gray.500", "#888888");
+  const subColor = useColorModeValue("gray.600", "gray.300");
   const mainTextColor = useColorModeValue("#000000", "#ffffff");
   const adaptiveTitle = useAdaptiveTextColor();
   const navPosition = useNavPosition();
@@ -246,11 +246,15 @@ export default function SystemCheckupPage() {
     }
 
     if (data.game) {
+      const preset = (data.game.effective_preset || "").toLowerCase();
+      const localizedPreset = ["default", "regular", "competitive"].includes(preset)
+        ? t(`checkup.gamePreset.${preset}`)
+        : (data.game.effective_preset || "--");
       list.push({
         id: "game",
         icon: Activity,
         level: "pass",
-        value: data.game.effective_preset || "--",
+        value: localizedPreset,
         hint: t("checkup.gameHint"),
       });
     }

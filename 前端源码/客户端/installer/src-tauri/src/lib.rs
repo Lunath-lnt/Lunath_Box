@@ -58,6 +58,35 @@ fn prepare_webview_data_dir() -> Result<std::path::PathBuf, String> {
     Ok(fallback)
 }
 
+/// Tauri/tao 默认只给窗口设置 16px 的小图标，任务栏在 125%/150% 缩放下会把它放大，显得糊。
+/// 这里按 48px/32px 重新取 exe 原始应用图标（32512），只提升清晰度，不改图标配色与造型。
+#[cfg(target_os = "windows")]
+unsafe fn apply_taskbar_icon(hwnd: isize) {
+    #[link(name = "user32")]
+    extern "system" {
+        fn LoadImageW(hinst: isize, name: *const u16, typ: u32, cx: i32, cy: i32, fuload: u32) -> isize;
+        fn SendMessageW(hwnd: isize, msg: u32, wparam: usize, lparam: isize) -> isize;
+    }
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetModuleHandleW(name: *const u16) -> isize;
+    }
+    const IMAGE_ICON: u32 = 1;
+    const LR_SHARED: u32 = 0x0000_8000;
+    const WM_SETICON: u32 = 0x0080;
+    const ICON_BIG: usize = 1;
+    const ICON_SMALL: usize = 0;
+    let hinst = GetModuleHandleW(std::ptr::null());
+    let big = LoadImageW(hinst, 32512 as *const u16, IMAGE_ICON, 48, 48, LR_SHARED);
+    if big != 0 {
+        SendMessageW(hwnd, WM_SETICON, ICON_BIG, big);
+    }
+    let small = LoadImageW(hinst, 32512 as *const u16, IMAGE_ICON, 32, 32, LR_SHARED);
+    if small != 0 {
+        SendMessageW(hwnd, WM_SETICON, ICON_SMALL, small);
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let data_dir = prepare_webview_data_dir().expect("failed to prepare WebView2 data directory");
@@ -82,6 +111,10 @@ pub fn run() {
             .map_err(|e| e.to_string())?;
             window.show().map_err(|e| e.to_string())?;
             window.set_focus().map_err(|e| e.to_string())?;
+            #[cfg(target_os = "windows")]
+            if let Ok(hwnd) = window.hwnd() {
+                unsafe { apply_taskbar_icon(hwnd.0 as isize) };
+            }
             Ok(())
         })
         .plugin(tauri_plugin_dialog::init())

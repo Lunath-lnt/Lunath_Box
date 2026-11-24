@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <script>
-    /* 主题先行：在 iframe（demo/）发起请求之前就把深浅写进共享 localStorage，
+    /* 主题先行：在页面脚本执行前就把深浅写进 localStorage，
        演示站首帧脚本读到的一定与官网当前模式一致，不再出现浅色页里
        演示窗先铺黑底（旧键残留/竞态）的第二段观感。 */
     (function () {
@@ -112,7 +112,7 @@
         <li><a href="author.html">作者</a></li>
         <li><a href="feedback/">问题反馈</a></li>
         <li><a href="docs.html">使用文档</a></li>
-        <li><a href="love.html">新境</a></li>
+      <li><a href="love.html">新境</a></li>
       </ul>
       <div class="nav-right">
         <button class="theme-toggle" id="themeToggle" aria-label="切换主题">
@@ -144,7 +144,7 @@
     <div class="hero-inner">
       <div class="hero-copy">
         <!-- 照抄原作者的 .hero-chip（绿点 + 版本），版本号从副标题里挪出来 -->
-        <div class="hero-chip reveal"><span class="dot"></span>v13.0.1 已发布</div>
+        <div class="hero-chip reveal"><span class="dot"></span>v13.0.2 已发布</div>
         <h1 class="hero-title reveal">为现代玩家打造的<em>游戏工具箱</em></h1>
         <p class="hero-sub reveal">硬件监控 · 系统优化 · 显示增强 · 游戏辅助 · 影音娱乐</p>
         <div class="hero-actions reveal">
@@ -157,24 +157,8 @@
       </div>
       <div class="hero-visual reveal" data-slot="hero">
         <div class="shot-glow"></div>
-        <div class="shot-frame demo-live">
-          <!-- v13.0.2 单段加载：容器只铺同主题底色，转圈交给演示页自己的预挂载层（与应用启动页同款） -->
-          <iframe class="demo-frame" data-src="demo/" title="Lunath Box 在线体验（可直接操作）" loading="lazy" onload="this.classList.add('ready');"></iframe>
-          <div class="demo-loader" aria-label="正在加载在线体验"></div>
-          <script>
-            /* 演示框加载即带上当前主题：首帧与应用预挂载层同色，全程只有应用那一段加载动画。 */
-            (function () {
-              var f = document.querySelector('.demo-frame');
-              if (!f) return;
-              var dark = document.documentElement.classList.contains('dark');
-              f.src = 'demo/?theme=' + (dark ? 'dark' : 'light');
-              /* 演示页加载完成后补一次主题同步：切换后重载、或首帧解析偏差都能纠正 */
-              f.addEventListener('load', function () {
-                var d = document.documentElement.classList.contains('dark');
-                try { f.contentWindow.postMessage({ type: 'lunathbox-theme-sync', mode: d ? 'dark' : 'light' }, window.location.origin); } catch (e) {}
-              });
-            })();
-          </script>
+        <div class="shot-frame">
+          <img class="shot-img" src="assets/shots/hero-home.webp?v=prism" alt="Lunath Box 主界面截图" width="1280" height="800" loading="eager" fetchpriority="high" decoding="async" />
         </div>
       </div>
     </div>
@@ -235,7 +219,7 @@
           </ul>
         </div>
         <div class="split-visual reveal">
-          <img class="split-img" src="assets/shots/hardware.png" alt="Lunath Box 硬件信息界面" loading="lazy" />
+          <img class="split-img" src="assets/shots/hardware.webp?v=prism" alt="Lunath Box 硬件信息界面" width="1280" height="800" loading="lazy" decoding="async" />
         </div>
       </div>
     </div>
@@ -262,7 +246,7 @@
           </div>
         </div>
         <div class="split-visual reveal">
-          <img class="split-img" src="assets/shots/optimize.png" alt="Lunath Box 系统优化界面" loading="lazy" />
+          <img class="split-img" src="assets/shots/optimize.webp?v=prism" alt="Lunath Box 系统优化界面" width="1280" height="800" loading="lazy" decoding="async" />
         </div>
       </div>
     </div>
@@ -284,7 +268,7 @@
           </ul>
         </div>
         <div class="split-visual reveal">
-          <img class="split-img" src="assets/shots/display.png" alt="Lunath Box 显示滤镜界面" loading="lazy" />
+          <img class="split-img" src="assets/shots/display.webp?v=prism" alt="Lunath Box 显示滤镜界面" width="1280" height="800" loading="lazy" decoding="async" />
         </div>
       </div>
     </div>
@@ -306,7 +290,7 @@
           </ul>
         </div>
         <div class="split-visual reveal">
-          <img class="split-img" src="assets/shots/music.png" alt="Lunath Box 音乐播放器界面" loading="lazy" />
+          <img class="split-img" src="assets/shots/music.webp?v=prism" alt="Lunath Box 音乐播放器界面" width="1280" height="800" loading="lazy" decoding="async" />
         </div>
       </div>
     </div>
@@ -360,12 +344,12 @@
   <!-- 新境：同一内容源，两种入口（官网版 iframe / 客户端「心境」） -->
   <section class="newworld" data-home-section="newworld" aria-label="新境">
     <div class="container">
-      <div class="nw-head">
+      <div class="nw-head reveal">
         <div class="nw-kicker">New World · 新境</div>
         <h2 class="nw-title">同一个内容源，<br>两种打开方式</h2>
         <p class="nw-desc">官网里直接读，或装进客户端的「心境」独立窗口。两版都只引用同一个地址，页面里不复制任何文案。</p>
       </div>
-      <div class="nw-grid">
+      <div class="nw-grid reveal">
         <a class="nw-card nw-card--web" href="love.html">
           <div class="nw-card-top"><span class="nw-tag">官网版 · WEB</span><span class="nw-hex" aria-hidden="true"></span></div>
           <h3>在网页里直接体验</h3>
@@ -388,7 +372,7 @@
       <div class="cta-side" aria-hidden="true"></div>
       <div class="cta-tile reveal">
         <h2 class="cta-title">立即体验 Lunath Box</h2>
-        <p class="cta-desc">免费使用，即刻下载。v13.0.1 · 已发布</p>
+        <p class="cta-desc">免费使用，即刻下载。v13.0.2 · 已发布</p>
         <a class="btn btn-white btn-lg" href="download.html">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
           立即下载
@@ -420,15 +404,10 @@
   </footer>
 
 <script>
-  /* 主题切换：官网、演示站与应用演示共用同一深浅状态 */
+  /* 主题切换：官网与独立演示站共用同一深浅状态 */
   (function () {
     var root = document.documentElement;
     var btn = document.getElementById('themeToggle');
-    function syncDemoFrames(mode) {
-      document.querySelectorAll('.demo-frame').forEach(function (frame) {
-        try { frame.contentWindow.postMessage({ type: 'lunathbox-theme-sync', mode: mode }, window.location.origin); } catch (e) {}
-      });
-    }
     function applyTheme(mode, persist) {
       root.classList.toggle('dark', mode === 'dark');
       try {
@@ -436,7 +415,6 @@
         localStorage.setItem('chakra-ui-color-mode', mode);
         if (persist) localStorage.setItem('lunathbox-theme', mode);
       } catch (e) {}
-      syncDemoFrames(mode);
     }
     var saved = localStorage.getItem('lunathbox-theme');
     var initial = saved || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -500,187 +478,37 @@
   })();
 </script>
 
-<script>document.addEventListener("contextmenu",function(e){e.preventDefault();});</script>
+
   <script src="assets/dl-nav.js?v=2" defer></script>
   <!-- 顶部「极速下载」按钮: 下载链接由 assets/dl-nav.js 运行时解析, HTML 中不暴露 -->
 
-  <script>
-  (function(){
-    /* 版本徽标动态化: 跟随更新日志最新版, 加载失败保持页面内硬编码回退值 */
-    fetch('/api/releases/latest').then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}).then(function(rel){
-      var v=(rel&&rel.tag_name)?String(rel.tag_name).replace(/^v/,''):'';
-      if(!v)return;
-      var chips=document.querySelectorAll('.hero-kicker,.cta-desc');
-      chips.forEach(function(el){
-        el.innerHTML=el.innerHTML.replace(/v\d+\.\d+\.\d+/g,'v'+v);
-      });
-    });
-    fetch('/config/site.json').then(function(r){return r.json();}).then(function(c){
-      if(!c)return;
-      if(c.home_background_url){document.body.style.setProperty('--lunath-home-bg', 'url("'+c.home_background_url+'")');document.body.classList.add('managed-home-background');}
-      document.querySelectorAll('[data-slot]').forEach(function(el){
-        var k=el.getAttribute('data-slot');var u=c[k];
-        if(u){var im=el.querySelector('.slot-img');if(im){im.src=u;el.classList.add('has-img');}}
-      });
-      function set(id,v){var e=document.getElementById(id);if(e&&v)e.textContent=v;}
-      set('author-name',c.author_name);set('author-role',c.author_role);set('author-desc',c.author_desc);
-      var av=document.getElementById('author-avatar');if(av&&c.author_avatar){av.src=c.author_avatar;av.style.display='block';}
-      var ic=document.getElementById('icp-line');if(ic){if(c.icp){ic.textContent=c.icp;ic.style.display='';}}
-      /* 主页板块自定义：home_sections 中显式为 false 的板块隐藏 */
-      if(c.home_sections){
-        document.querySelectorAll('[data-home-section]').forEach(function(el){
-          var k=el.getAttribute('data-home-section');
-          if(c.home_sections[k]===false)el.style.display='none';
-        });
-      }
-    }).catch(function(){});
-  })();
-  </script>
+  <script src="assets/home-meta.js?v=1" defer></script>
+
 
   <script>
-  /* Hero 可操作演示：客户端界面等比缩放进外框 */
-  (function(){
-    var DESIGN_W = 1230, DESIGN_H = 771;
-    function frames(){ return document.querySelectorAll('.demo-frame'); }
-    function fit(f){
-      var box = f.parentElement;
-      if(!box) return;
-      var w = box.clientWidth;
-      if(!w) return;
-      f.style.transform = 'scale(' + (w / DESIGN_W) + ')';
-      f.style.height = DESIGN_H + 'px';
+  /* stats 分段加载：滚到「资源占用」附近才拉脚本，首屏不下载 */
+  (function () {
+    var sec = document.querySelector('.stats');
+    if (!sec) return;
+    var done = false;
+    function load() {
+      if (done) return;
+      done = true;
+      var s = document.createElement('script');
+      s.src = 'assets/home-stats.js?v=1';
+      s.defer = true;
+      document.body.appendChild(s);
     }
-    function run(){ var l = frames(); for(var i=0;i<l.length;i++) fit(l[i]); }
-    function init(){
-      if(!frames().length) return;
-      run();
-      window.addEventListener('resize', run, { passive: true });
-      window.addEventListener('orientationchange', run, { passive: true });
-      window.addEventListener('load', run);
-      if(window.ResizeObserver){
-        var ro = new ResizeObserver(run);
-        var l = frames();
-        for(var i=0;i<l.length;i++){ if(l[i].parentElement) ro.observe(l[i].parentElement); }
-      }
-    }
-    if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-    else init();
-  })();
-  </script>
-  <script>
-  /* how-it-works: 六边形散乱→收进→就绪示意图 (SVG 由 JS 生成, prefers-reduced-motion 静态) */
-  (function(){
-    var svg = document.querySelector('.how-diagram');
-    if(!svg) return;
-    var NS = 'http://www.w3.org/2000/svg';
-    function hex(cx, cy, r, cls){
-      var p = document.createElementNS(NS, 'polygon');
-      var pts = [];
-      for(var k=0;k<6;k++){
-        var a = Math.PI/6 + k*Math.PI/3;
-        pts.push((cx + r*Math.cos(a)).toFixed(1) + ',' + (cy + r*Math.sin(a)).toFixed(1));
-      }
-      p.setAttribute('points', pts.join(' '));
-      p.setAttribute('class', cls);
-      svg.querySelector('.how-scatter').parentNode.appendChild(p);
-      return p;
-    }
-    /* 散乱(左1/3): 50 个小六边形随机散布 */
-    for(var i=0;i<50;i++){
-      var h = hex(30 + Math.random()*370, 30 + Math.random()*210, 9 + Math.random()*5, 'hx hx--scatter');
-      h.style.opacity = (0.25 + Math.random()*0.35).toFixed(2);
-    }
-    /* 收进(中1/3): 紧密三排 */
-    for(var r2=0;r2<3;r2++){
-      for(var c=0;c<16;c++){
-        hex(440 + c*26 + (r2%2)*13, 105 + r2*30, 12, 'hx hx--ribbon');
-      }
-    }
-    /* 就绪(右1/3): 等距阵列 accent 色 */
-    for(var r3=0;r3<4;r3++){
-      for(var c2=0;c2<9;c2++){
-        hex(880 + c2*36, 55 + r3*56, 15, 'hx hx--order');
-      }
-    }
-  })();
-  </script>
-  <script>
-  /* stats: 内存→帧率换算（诚实公式：线性近似 + 说明） */
-  (function(){
-    var r = document.getElementById('stats-range');
-    if(!r) return;
-    var out = document.getElementById('stats-mem');
-    var fps = document.getElementById('stats-fps');
-    function upd(){
-      var mem = Number(r.value);
-      out.textContent = mem;
-      /* 演示公式: 每 100MB 后台占用 ≈ 2.5 FPS 代价 (2080S/1440p/极端场景参考量级) */
-      fps.textContent = (mem / 40).toFixed(mem >= 400 ? 0 : 1);
-    }
-    r.addEventListener('input', upd);
-    upd();
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        if (entries.some(function (e) { return e.isIntersecting; })) { io.disconnect(); load(); }
+      }, { rootMargin: '300px' });
+      io.observe(sec);
+    } else { load(); }
   })();
   </script>
   <script src="assets/hidden-links.js?v=3" defer></script>
 
-  <script>
-  /* 演示框：按设计尺寸 1230×771 渲染 + 等比缩放（保证清晰），
-     并在演示加载完成后关掉它的公告弹窗，避免首屏被弹窗糊住。 */
-  (function(){
-    var frame = document.querySelector('.shot-frame.demo-live');
-    var iframe = frame && frame.querySelector('.demo-frame');
-    if (!frame || !iframe) return;
-    function fit(){
-      var w = frame.clientWidth || 0;
-      if (w > 0) frame.style.setProperty('--demo-scale', String(w / 1230));
-    }
-    fit();
-    window.addEventListener('resize', fit);
-    /* v13.0.2 单段加载：只显示官网这一段加载动画（随明暗模式配色的单色转圈），
-       等 iframe 内应用真正挂载（#premount 被移除）后再淡出，
-       全程只有这一段原生加载动画。 */
-    var loader = frame.querySelector('.demo-loader');
-    var mountTries = 0;
-    var mountTimer = setInterval(function(){
-      mountTries += 1;
-      var mounted = false;
-      try {
-        var doc = iframe.contentDocument;
-        var sp = doc.querySelector('.lunathbox-splash');
-        mounted = !!doc && !!doc.getElementById('root') && !doc.getElementById('premount') && (!sp || parseFloat(sp.style.opacity || '1') <= 0.01);
-      } catch (e) {
-        mounted = true;
-      }
-      if (mounted || mountTries > 150) {
-        clearInterval(mountTimer);
-        if (loader) loader.classList.add('done');
-      }
-    }, 200);
-    /* v13.0.2 双击演示窗：新开标签页打开在线体验独立站，不覆盖当前页 */
-    frame.addEventListener('dblclick', function(){
-      window.open('https://www.lunath.top:8445/demo/', '_blank', 'noopener');
-    });
-    // 演示里的公告弹窗是启动后才弹的，load 之后再轮询几次把它关掉，避免首屏被糊住
-    function dismissNotice(){
-      try {
-        var d = iframe.contentDocument;
-        if (!d) return false;
-        var btn = Array.prototype.slice.call(d.querySelectorAll('button')).filter(function(b){
-          return (b.textContent || '').trim() === '好的';
-        })[0];
-        if (btn) { btn.click(); return true; }
-      } catch (e) {}
-      return false;
-    }
-    iframe.addEventListener('load', function(){
-      fit();
-      var tries = 0;
-      var timer = setInterval(function(){
-        tries += 1;
-        if (dismissNotice() || tries > 14) clearInterval(timer);
-      }, 600);
-    });
-  })();
-  </script>
+
 </body>
 </html>

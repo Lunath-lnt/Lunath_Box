@@ -83,8 +83,8 @@ function sampleVideoLuma(): number | null {
 function pickColor(modeLuma: number | null): AdaptiveTextColor {
   const dark = modeLuma !== null && modeLuma > 0.5;
   return dark
-    ? { text: "#141414", shadow: "0 1px 2px rgba(255,255,255,0.22)" }
-    : { text: "#ffffff", shadow: "0 2px 6px rgba(0,0,0,0.45)" };
+    ? { text: "#111827", shadow: "0 1px 1px rgba(255,255,255,0.95), 0 0 12px rgba(255,255,255,0.55)" }
+    : { text: "#ffffff", shadow: "0 1px 2px rgba(0,0,0,0.9), 0 0 14px rgba(0,0,0,0.65)" };
 }
 
 /** 无背景图片（none 模式）时，背景为纯主题色 */

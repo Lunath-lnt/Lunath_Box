@@ -131,6 +131,7 @@ function NavButton({ item, isActive, isDropTarget, hoverBg, iconColor, activeIco
           }
         : {})}
       className="jelly-bounce-nav-button"
+      aria-current={isActive ? "page" : undefined}
       draggable={false}
       onDragStart={(e) => e.preventDefault()}
       onPointerDown={onPointerDown}

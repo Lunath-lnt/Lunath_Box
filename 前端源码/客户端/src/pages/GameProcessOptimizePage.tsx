@@ -35,6 +35,7 @@ import {
   ArrowLeft,
   Gamepad2,
   FileSearch,
+  FolderOpen,
   ListFilter,
   MonitorCog,
   Trash2,
@@ -99,6 +100,13 @@ interface UnifiedEntry extends GameOptimizeConfig {
   boost_memory: boolean;
   disable_eco: boolean;
   gpu_pref: boolean;
+}
+
+interface ClearPermanentResult {
+  startup_entries: number;
+  game_entries: number;
+  failed: string[];
+  message: string;
 }
 
 interface GameAutoStatus {
@@ -750,6 +758,7 @@ export default function StartupProcessOptimizePage() {
   const [gameStatuses, setGameStatuses] = useState<Record<string, GameAutoStatus>>({});
   const [startupStatuses, setStartupStatuses] = useState<Record<string, StartupStatus>>({});
   const [isAdmin, setIsAdmin] = useState(true);
+  const [clearing, setClearing] = useState(false);
   const [coreCount, setCoreCount] = useState(4);
   const [busy, setBusy] = useState<Record<string, { priority: boolean; affinity: boolean; ifeo: boolean; ifeoRestore: boolean; launch: boolean }>>({});
   const [topology, setTopology] = useState<{ has_e_cores: boolean; default_mask: number }>({ has_e_cores: false, default_mask: 0 });
@@ -769,14 +778,16 @@ export default function StartupProcessOptimizePage() {
   const loadAll = useCallback(async () => {
     try {
       const [gameCfgs, startupEntries] = await Promise.all([
-        invoke<GameOptimizeConfig[]>("get_game_optimize_configs"),
-        invoke<StartupEntry[]>("get_startup_optimize_configs"),
+        invoke<GameOptimizeConfig[] | null>("get_game_optimize_configs"),
+        invoke<StartupEntry[] | null>("get_startup_optimize_configs"),
       ]);
+      const safeGameCfgs = Array.isArray(gameCfgs) ? gameCfgs : [];
+      const safeStartupEntries = Array.isArray(startupEntries) ? startupEntries : [];
       const startupByProc = new Map<string, StartupEntry>();
-      for (const se of startupEntries) {
+      for (const se of safeStartupEntries) {
         startupByProc.set(se.process_name.toLowerCase().replace(/\.exe$/i, ""), se);
       }
-      const merged: UnifiedEntry[] = gameCfgs.map((gc) => {
+      const merged: UnifiedEntry[] = safeGameCfgs.map((gc) => {
         const firstProc = (gc.process_names[0] ?? "").toLowerCase().replace(/\.exe$/i, "");
         const se = startupByProc.get(firstProc);
         return {
@@ -802,10 +813,10 @@ export default function StartupProcessOptimizePage() {
   useEffect(() => {
     isMountedRef.current = true;
     setCoreCount(navigator.hardwareConcurrency || 4);
-    invoke<boolean>("check_game_optimize_admin").then(setIsAdmin).catch(() => setIsAdmin(true));
-    invoke<{ has_e_cores: boolean; default_mask: number }>("get_affinity_topology")
+    invoke<boolean | null>("check_game_optimize_admin").then((v) => setIsAdmin(Boolean(v))).catch(() => setIsAdmin(true));
+    invoke<{ has_e_cores: boolean; default_mask: number } | null>("get_affinity_topology")
       .then((tp) => {
-        if (isMountedRef.current) setTopology(tp);
+        if (isMountedRef.current && tp && typeof tp.default_mask === "number") setTopology(tp);
       })
       .catch(() => {});
     void loadAll();
@@ -818,15 +829,15 @@ export default function StartupProcessOptimizePage() {
     const poll = async () => {
       try {
         const [gs, ss] = await Promise.all([
-          invoke<GameAutoStatus[]>("get_game_auto_optimize_status"),
-          invoke<StartupStatus[]>("get_startup_optimize_status"),
+          invoke<GameAutoStatus[] | null>("get_game_auto_optimize_status"),
+          invoke<StartupStatus[] | null>("get_startup_optimize_status"),
         ]);
         if (!isMountedRef.current) return;
         const gm: Record<string, GameAutoStatus> = {};
-        for (const s of gs) gm[s.game_id] = s;
+        for (const s of (Array.isArray(gs) ? gs : [])) gm[s.game_id] = s;
         setGameStatuses(gm);
         const sm: Record<string, StartupStatus> = {};
-        for (const s of ss) sm[s.id] = s;
+        for (const s of (Array.isArray(ss) ? ss : [])) sm[s.id] = s;
         setStartupStatuses(sm);
       } catch {
         /* ignore */
@@ -870,8 +881,10 @@ export default function StartupProcessOptimizePage() {
       try {
         await invoke("save_game_optimize_configs", { configs: gameCfgs });
         await invoke("save_startup_optimize_configs", { configs: startupEntries });
+        return true;
       } catch (e) {
-        toast({ title: `保存失败: ${e}`, status: "error", duration: 2400, isClosable: true });
+        toast({ title: `保存失败: ${e}`, status: "error", duration: 3200, isClosable: true });
+        return false;
       }
     },
     [toast]
@@ -1012,7 +1025,8 @@ export default function StartupProcessOptimizePage() {
       if (!coreTarget) return;
       const defaultMask = topology.default_mask || getDefaultMask(coreCount);
       const normalized: number | null = mask === defaultMask ? null : mask;
-      await persist(entries.map((c) => (c.id === coreTarget ? { ...c, affinity_mask: normalized } : c)));
+      const saved = await persist(entries.map((c) => (c.id === coreTarget ? { ...c, affinity_mask: normalized } : c)));
+      if (!saved) return;
       toast({ title: t("gameProcessOptimize.affinitySettings.configSaved"), status: "success", duration: 1500 });
     },
     [coreTarget, entries, persist, getDefaultMask, coreCount, toast, t, topology]
@@ -1023,10 +1037,14 @@ export default function StartupProcessOptimizePage() {
       const entry = entries.find((c) => c.id === id);
       if (!entry) return;
       if (!window.confirm(t("gameProcessOptimize.deleteConfirm", { name: entry.name }))) return;
-      await persist(entries.filter((c) => c.id !== id));
+      const saved = await persist(entries.filter((c) => c.id !== id));
+      if (!saved) {
+        await loadAll();
+        return;
+      }
       toast({ title: t("gameProcessOptimize.gameDeleted"), status: "success", duration: 1500 });
     },
-    [entries, persist, toast, t]
+    [entries, persist, toast, t, loadAll]
   );
 
   const isDuplicate = useCallback(
@@ -1048,8 +1066,11 @@ export default function StartupProcessOptimizePage() {
       }
       const gameId = `game_${Date.now()}`;
       const seId = makeStartupId(info.process_name);
+      const displayName =
+        (info.game_name || (info as unknown as { name?: string }).name || info.process_name).trim() ||
+        info.process_name;
       const newEntry: UnifiedEntry = {
-        ...emptyGame(gameId, info.game_name, [info.process_name]),
+        ...emptyGame(gameId, displayName, [info.process_name]),
         startup_id: seId,
         exe_path: info.path,
         monitor_enabled: true,
@@ -1063,16 +1084,98 @@ export default function StartupProcessOptimizePage() {
         gpu_pref: true,
         priority: "high",
       };
-      await persist([...entries, newEntry]);
+      const saved = await persist([...entries, newEntry]);
+      if (!saved) {
+        await loadAll();
+        return;
+      }
       toast({ title: t("gameProcessOptimize.gameAdded"), status: "success", duration: 1500 });
     } catch (e) {
       toast({ title: String(e), status: "error", duration: 2000 });
     }
-  }, [entries, persist, toast, t, isDuplicate]);
+  }, [entries, persist, toast, t, isDuplicate, loadAll]);
+
+  const handleAddFromFolder = useCallback(async () => {
+    try {
+      const dir = await invoke<string | null>("select_startup_directory");
+      if (!dir) return;
+      const scanned = await invoke<GameExecutableInfo[] | null>("scan_startup_directory", { path: dir });
+      const infos = Array.isArray(scanned) ? scanned : [];
+      if (infos.length === 0) {
+        toast({ title: "所选文件夹内没有找到 .exe", status: "info", duration: 2200 });
+        return;
+      }
+      const existing = new Set(entries.flatMap((entry) => entry.process_names.map((name) => name.toLowerCase())));
+      const added: UnifiedEntry[] = [];
+      let skipped = 0;
+      for (const info of infos) {
+        const key = info.process_name.toLowerCase();
+        if (existing.has(key)) {
+          skipped += 1;
+          continue;
+        }
+        existing.add(key);
+        // 后端旧版本可能只回 name 字段，做一次兜底，避免名称为空导致保存被过滤。
+        const displayName =
+          (info.game_name || (info as unknown as { name?: string }).name || info.process_name).trim() ||
+          info.process_name;
+        added.push({
+          ...emptyGame(`game_${Date.now()}_${added.length}`, displayName, [info.process_name]),
+          startup_id: makeStartupId(info.process_name),
+          exe_path: info.path,
+          monitor_enabled: true,
+          permanent: false,
+          boost_io: true,
+          boost_gpu: true,
+          boost_memory: true,
+          disable_eco: true,
+          gpu_pref: true,
+          priority: "high",
+        });
+      }
+      const saved = added.length > 0 ? await persist([...entries, ...added]) : false;
+      if (added.length > 0 && !saved) {
+        await loadAll();
+        return;
+      }
+      toast({
+        title: added.length > 0 ? `已添加 ${added.length} 个程序` : "这些程序已在列表中",
+        description: skipped > 0 ? `跳过 ${skipped} 个重复项` : undefined,
+        status: added.length > 0 ? "success" : "info",
+        duration: 2600,
+      });
+    } catch (e) {
+      toast({ title: "文件夹扫描失败", description: String(e), status: "error", duration: 4000 });
+    }
+  }, [entries, persist, toast, loadAll]);
+
+  const clearPermanent = useCallback(async () => {
+    if (!isAdmin) {
+      toast({ title: "需要管理员权限", description: "请以管理员身份运行后再清空永久优化", status: "warning", duration: 3000 });
+      return;
+    }
+    if (!window.confirm("将删除本程序写入的全部永久 IFEO 优先级、图形高性能登记和游戏 IFEO。临时优化保留，是否继续？")) return;
+    setClearing(true);
+    try {
+      const result = await invoke<ClearPermanentResult>("clear_startup_permanent_optimizations");
+      await loadAll();
+      toast({
+        title: result.message,
+        description: result.failed.length ? result.failed.join("；") : undefined,
+        status: result.failed.length ? "warning" : "success",
+        duration: 4500,
+      });
+    } catch (e) {
+      toast({ title: "清空永久优化失败", description: String(e), status: "error", duration: 5000 });
+    } finally {
+      setClearing(false);
+    }
+  }, [isAdmin, loadAll, toast]);
 
   const handleOpenProcessPicker = useCallback(async () => {
     try {
-      const list = await invoke<RunningProcessInfo[]>("list_running_processes");
+      const response = await invoke<RunningProcessInfo[] | null>("list_running_processes");
+      const list = Array.isArray(response) ? response : [];
       setProcesses(list);
       ensureIcons(list.map((p) => p.exe_path));
       onProcOpen();
@@ -1103,16 +1206,20 @@ export default function StartupProcessOptimizePage() {
         gpu_pref: !!p.exe_path,
         priority: "high",
       };
-      await persist([...entries, newEntry]);
+      const saved = await persist([...entries, newEntry]);
+      if (!saved) {
+        await loadAll();
+        return;
+      }
       toast({ title: t("gameProcessOptimize.gameAdded"), status: "success", duration: 1500 });
     },
-    [entries, persist, toast, t, isDuplicate]
+    [entries, persist, toast, t, isDuplicate, loadAll]
   );
 
   const handleOpenFilterPicker = useCallback(async () => {
     try {
-      const status = await invoke<FilterStatus>("get_game_filter_status");
-      setFilterGames(status.games || []);
+      const status = await invoke<FilterStatus | null>("get_game_filter_status");
+      setFilterGames(Array.isArray(status?.games) ? status.games : []);
       onFilterOpen();
     } catch (e) {
       toast({ title: String(e), status: "error", duration: 2000 });
@@ -1140,10 +1247,14 @@ export default function StartupProcessOptimizePage() {
         gpu_pref: false,
         priority: "high",
       };
-      await persist([...entries, newEntry]);
+      const saved = await persist([...entries, newEntry]);
+      if (!saved) {
+        await loadAll();
+        return;
+      }
       toast({ title: t("gameProcessOptimize.gameAdded"), status: "success", duration: 1500 });
     },
-    [entries, persist, toast, t, isDuplicate]
+    [entries, persist, toast, t, isDuplicate, loadAll]
   );
 
   const addEntryCard = (title: string, desc: string, icon: React.ReactNode, onClick: () => void) => {
@@ -1201,14 +1312,19 @@ export default function StartupProcessOptimizePage() {
             启动进程优化
           </Heading>
         </HStack>
-        {!isAdmin && (
-          <Badge colorScheme="orange" variant="subtle" px={3} py={1} borderRadius="full" fontSize="xs">
-            <HStack spacing={1}>
-              <ShieldAlert size={14} />
-              <Text>{t("gameProcessOptimize.needsAdmin")}</Text>
-            </HStack>
-          </Badge>
-        )}
+        <HStack spacing={3} flexWrap="wrap">
+          {!isAdmin && (
+            <Badge colorScheme="orange" variant="subtle" px={3} py={1} borderRadius="full" fontSize="xs">
+              <HStack spacing={1}>
+                <ShieldAlert size={14} />
+                <Text>{t("gameProcessOptimize.needsAdmin")}</Text>
+              </HStack>
+            </Badge>
+          )}
+          <Button size="sm" variant="outline" colorScheme="red" leftIcon={<Trash2 size={14} />} isLoading={clearing} onClick={clearPermanent}>
+            一键清空永久项
+          </Button>
+        </HStack>
       </HStack>
 
       <Text fontSize="sm" color="gray.500" mb={6}>
@@ -1216,12 +1332,18 @@ export default function StartupProcessOptimizePage() {
         勾选「GPU 高性能」还会在 Windows 图形设置里把这个 exe 指定为高性能 GPU——没有同时勾选「永久增强」时，程序退出后会把图形设置恢复原样。
       </Text>
 
-      <SimpleGrid columns={{ base: 1, md: 3 }} spacing={4} mb={6}>
+      <SimpleGrid columns={{ base: 1, md: 2, xl: 4 }} spacing={4} mb={6}>
         {addEntryCard(
           t("gameProcessOptimize.fromExe"),
-          "选择游戏主程序 .exe，支持一键启动并自动优化",
+          "选择单个 .exe，支持一键启动并自动优化",
           <FileSearch size={20} />,
           handleAddFromExe,
+        )}
+        {addEntryCard(
+          "选择文件夹批量添加",
+          "递归扫描所选文件夹内的全部 .exe，并套用默认优化",
+          <FolderOpen size={20} />,
+          handleAddFromFolder,
         )}
         {addEntryCard(
           t("gameProcessOptimize.fromProcess"),

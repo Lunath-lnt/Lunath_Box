@@ -497,6 +497,11 @@ fn create_lnk_shortcut(name: &str, target_exe: &Path, location: &str) -> Result<
 
     let mut sl = ShellLink::new(target_exe).map_err(|e| format!("创建快捷方式失败: {}", e))?;
     sl.set_working_dir(Some(workdir.to_string_lossy().to_string()));
+    // 快捷方式优先使用随包的多尺寸图标（16-256 全尺寸），避免系统拿 32px 放大导致发虚。
+    let icon = workdir.join("resources").join("app.ico");
+    if icon.is_file() {
+        sl.set_icon_location(Some(icon.to_string_lossy().to_string()));
+    }
     sl.create_lnk(&shortcut_path)
         .map_err(|e| format!("保存快捷方式失败: {}", e))?;
 

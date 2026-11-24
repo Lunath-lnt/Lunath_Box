@@ -240,6 +240,7 @@
     "securityCenter": "安全中心",
     "monitorCenter": "监控中心",
     "sysCheck": "系统体检中心",
+    "customOptimize": "AI 定制优化",
     "fileKit": "文件工具箱",
     "guardKit": "挂机与守护",
     "home": "主页",
@@ -1827,6 +1828,7 @@
     "securityCenterDesc": "端口监听可视化、启动项与 Hosts 防篡改、计划任务与 WMI 后门扫描、浏览器扩展权限审计、敏感文件基线与新进程捕获",
     "monitorCenterDesc": "温度历史曲线、CPU/GPU/内存/磁盘占用排行、内存泄漏检测、磁盘 I/O 异常与温度告警",
     "sysCheckDesc": "开机耗时、内存频率、显卡链路、HAGS、MPO、USB 省电、电池、DNS、网卡、刷新率一次看完",
+    "customOptimizeDesc": "接入自己的 AI 接口，按 CPU、显卡、主板与厂商能力生成本机专属的分阶段优化方案",
     "fileKitDesc": "哈希校验、重复文件、批量重命名、文件夹占用热图与 hosts 体检",
     "guardKitDesc": "定时自动清理、温度提醒、局末倒计时、一键环境档、磁盘空间与文本小工具",
     "title": "内置工具",
@@ -4501,6 +4503,11 @@
     "diskHint": "剩余 {{free}} GB，快满了会明显拖慢系统",
     "netHint": "四项网络优化中已生效的项数",
     "gameHint": "游戏模式当前生效的档位",
+    "gamePreset": {
+      "default": "默认",
+      "regular": "常规",
+      "competitive": "竞技"
+    },
     "startupHint": "开机自启的项数，太多会拖慢开机",
     "items": {
       "admin": "管理员权限",

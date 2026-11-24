@@ -190,7 +190,6 @@ details.adv .advbody{padding:16px 0 6px}
     <a data-t="recommendations"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l2.3 4.9 5.2.7-3.8 3.6.9 5.2-4.6-2.6-4.6 2.6.9-5.2L4.5 9.6l5.2-.7z"/></svg>官方推荐</a>
     <a data-t="ai_image"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m3 16 4-4 3.5 3L15 11l6 6"/><path d="M18.5 4.5v3M17 6h3"/></svg>AI 生图</a>
     <a data-t="contributors"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0"/><path d="M18 8.5v5M15.5 11h5"/></svg>贡献者</a>
-    <a data-t="loadouts"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18M3 12h18M3 17h12"/></svg>三角洲配装</a>
     <a data-t="mood"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.6-9.3-9A5.4 5.4 0 0 1 12 6.6 5.4 5.4 0 0 1 21.3 12C19 16.4 12 21 12 21z"/></svg>心境心声墙</a>
     <div class="grp">官网内容</div>
     <a data-t="art"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2s-.7-1.6-.7-2.4c0-.8.7-1.6 1.7-1.6H18a3 3 0 0 0 3-3c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="11" cy="7.5" r="1"/><circle cx="15.5" cy="8.5" r="1"/></svg>站点插画位</a>
@@ -303,16 +302,6 @@ details.adv .advbody{padding:16px 0 6px}
         </div>
         <div id="uplist-box" class="hint">（未加载）</div>
       </div>
-    </div>
-
-    <!-- 配装 -->
-    <div class="section" id="sec-loadouts">
-      <div class="panel">
-        <h3>新增配装</h3>
-        <div class="row"><select id="lo-cat" style="max-width:160px"><option value="1">突击</option><option value="2">冲锋</option><option value="3">狙击</option><option value="4">机枪</option><option value="5">霰弹</option><option value="6">手枪</option></select><input id="lo-wp" placeholder="武器名，如 M4A1" /><input id="lo-code" placeholder="配装码，如 LX-M4-004" /></div>
-        <div class="row"><input id="lo-desc" placeholder="描述" style="flex:3" /><button class="btn" onclick="loAdd()">新增</button></div>
-      </div>
-      <div class="panel"><h3>配装列表</h3><div style="overflow:auto"><table id="lo-table"><thead><tr><th>编号</th><th>武器</th><th>配装码</th><th>点赞</th><th>状态</th><th>操作</th></tr></thead><tbody></tbody></table></div></div>
     </div>
 
     <!-- 心境心声墙 -->
@@ -750,16 +739,6 @@ async function dlTestLink(){
   const type=j.type?(" · "+j.type):"";
   if(box)box.textContent=(j.ok?"✓ 可下载":"✗ 不可用")+" · HTTP "+j.status+(j.error?(" · "+j.error):"")+size+type+" · "+j.ms+"ms · 最终地址 "+j.finalUrl;
 }
-
-/* ---- 配装 ---- */
-async function loLoad(){const list=await fetch("/api/admin/loadouts",{headers:hd()}).then(r=>{if(!guard(r))return [];return r.json()}).catch(()=>[]);
-  $("#lo-table tbody").innerHTML=(list||[]).map(l=>`<tr><td>${esc(l.id)}</td><td>${esc(l.weapon_name)} <span class="tag ghost">类${esc(l.category_id)}</span></td><td>${esc(l.code)}</td><td>${esc(l.likes)}</td><td>${esc(l.status)}</td>
-   <td><button class="btn g sm" onclick="loLike(${l.id})">赞</button> <button class="btn d sm" onclick="loDel(${l.id})">删</button></td></tr>`).join("");
-}
-function loAdd(){const b={category_id:$("#lo-cat").value,weapon_name:$("#lo-wp").value.trim(),code:$("#lo-code").value.trim(),description:$("#lo-desc").value.trim(),cost:0};if(!b.weapon_name)return toast("填武器名",1);
-  fetch("/api/loadouts",{method:"POST",headers:hd(),body:JSON.stringify(b)}).then(r=>{if(!guard(r))return failTip();return r.json()}).then(j=>{if(j)loLoad();toast("已新增")}).catch(()=>toast("新增失败: 网络异常",1));}
-function loLike(id){fetch(`/api/loadouts/${id}/like`,{method:"POST",headers:hd()}).then(r=>{if(!guard(r))return failTip();return r.json()}).then(j=>{if(j)loLoad()}).catch(()=>{});}
-function loDel(id){fetch(`/api/loadouts/${id}`,{method:"DELETE",headers:hd()}).then(r=>{if(!guard(r))return failTip();loLoad();toast("已删")}).catch(()=>toast("删除失败: 网络异常",1));}
 
 /* ---- 文件上传: 按用途分类, 每类写清去向 ---- */
 const UP_CATS=[
@@ -1550,7 +1529,7 @@ function switchTab(t){
     const el=$("#sec-"+name); if(el)el.classList.add("on");
   });
   if(t.includes("health")&&!$("#sec-health").innerHTML.trim())healthCheck();
-  if(t.includes("loadouts"))loLoad();if(t.includes("changelog"))cgLoad();if(t.includes("sponsors"))spLoad();if(t.includes("notice"))ntLoad();if(t.includes("recommendations"))rcLoad();if(t.includes("ai_image"))aiLoad();if(t.includes("uploads"))upListLoad();if(t.includes("feedback"))fbLoad();if(t.includes("mood"))mdLoad();
+if(t.includes("changelog"))cgLoad();if(t.includes("sponsors"))spLoad();if(t.includes("notice"))ntLoad();if(t.includes("recommendations"))rcLoad();if(t.includes("ai_image"))aiLoad();if(t.includes("uploads"))upListLoad();if(t.includes("feedback"))fbLoad();if(t.includes("mood"))mdLoad();
 }
 document.querySelectorAll(".side a").forEach(a=>a.addEventListener("click",()=>switchTab(a.dataset.t)));
 upRenderCats();upPick(0);

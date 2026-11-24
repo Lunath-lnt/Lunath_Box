@@ -30,8 +30,8 @@ const OAUTH_AUTHORIZE: &str = "https://gitcode.com/oauth/authorize";
 const OAUTH_TOKEN: &str = "https://gitcode.com/oauth/token";
 const REDIRECT_PORT: u16 = 38991;
 /// 需在 GitCode 控制台注册 OAuth 应用后填入（用户已提供）
-const CLIENT_ID: &str = "REPLACE_WITH_GITCODE_CLIENT_ID";
-const CLIENT_SECRET: &str = "REPLACE_WITH_GITCODE_CLIENT_SECRET";
+const CLIENT_ID: &str = "YOUR_GITCODE_CLIENT_ID";
+const CLIENT_SECRET: &str = "YOUR_GITCODE_CLIENT_SECRET";
 const OAUTH_SCOPE: &str = "all_projects all_repository all_pr all_user";
 
 /// 走仓库 API 直传的压缩包大小上限（GitCode contents API 单文件限制，较大包请改用 download_url 外链）

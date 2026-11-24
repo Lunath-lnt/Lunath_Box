@@ -190,7 +190,6 @@ details.adv .advbody{padding:16px 0 6px}
     <a data-t="recommendations"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l2.3 4.9 5.2.7-3.8 3.6.9 5.2-4.6-2.6-4.6 2.6.9-5.2L4.5 9.6l5.2-.7z"/></svg>官方推荐</a>
     <a data-t="ai_image"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m3 16 4-4 3.5 3L15 11l6 6"/><path d="M18.5 4.5v3M17 6h3"/></svg>AI 生图</a>
     <a data-t="contributors"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0"/><path d="M18 8.5v5M15.5 11h5"/></svg>贡献者</a>
-    <a data-t="loadouts"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18M3 12h18M3 17h12"/></svg>三角洲配装</a>
     <a data-t="mood"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.6-9.3-9A5.4 5.4 0 0 1 12 6.6 5.4 5.4 0 0 1 21.3 12C19 16.4 12 21 12 21z"/></svg>心境心声墙</a>
     <div class="grp">官网内容</div>
     <a data-t="art"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2s-.7-1.6-.7-2.4c0-.8.7-1.6 1.7-1.6H18a3 3 0 0 0 3-3c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="11" cy="7.5" r="1"/><circle cx="15.5" cy="8.5" r="1"/></svg>站点插画位</a>
@@ -239,8 +238,12 @@ details.adv .advbody{padding:16px 0 6px}
         <h3>最新版下载<span class="badge c">客户端</span><span class="badge w">官网</span></h3>
         <p class="sub">玩家在官网下载页点「立即下载」拿到的文件。发新版本的流程：先在「更新日志」添加新版本，安装包用「图片与文件」上传，这里的链接留空即可自动跟随最新版。</p>
         <div class="grid2">
-          <div><div class="hint">版本号（显示在下载页顶部）</div><input id="dl-version" placeholder="如 v10.7.1" style="margin-top:4px"></div>
-          <div><div class="hint">日期</div><input id="dl-date" placeholder="如 2026-09-29" style="margin-top:4px"></div>
+          <div><div class="hint">版本号（显示在下载页顶部）</div><input id="dl-version" placeholder="如 13.1.0" style="margin-top:4px"></div>
+          <div><div class="hint">日期</div><input id="dl-date" placeholder="如 2026-11-23" style="margin-top:4px"></div>
+        </div>
+        <div class="grid2" style="margin-top:10px">
+          <div><div class="hint">安装包大小（字节）</div><input id="dl-size" inputmode="numeric" placeholder="如 193589248" style="margin-top:4px"></div>
+          <div><div class="hint">SHA256（64 位十六进制）</div><input id="dl-sha256" placeholder="上传后填写安装包 SHA256" style="margin-top:4px"></div>
         </div>
         <div class="hint" style="margin:14px 0 5px">安装包下载链接（留空 = 自动使用「更新日志」里最新版的安装包）</div>
         <input id="dl-exe" placeholder="https://lunath.top:8445/downloads/Lunath_Box_10.7.1.exe">
@@ -296,16 +299,6 @@ details.adv .advbody{padding:16px 0 6px}
         </div>
         <div id="uplist-box" class="hint">（未加载）</div>
       </div>
-    </div>
-
-    <!-- 配装 -->
-    <div class="section" id="sec-loadouts">
-      <div class="panel">
-        <h3>新增配装</h3>
-        <div class="row"><select id="lo-cat" style="max-width:160px"><option value="1">突击</option><option value="2">冲锋</option><option value="3">狙击</option><option value="4">机枪</option><option value="5">霰弹</option><option value="6">手枪</option></select><input id="lo-wp" placeholder="武器名，如 M4A1" /><input id="lo-code" placeholder="配装码，如 LX-M4-004" /></div>
-        <div class="row"><input id="lo-desc" placeholder="描述" style="flex:3" /><button class="btn" onclick="loAdd()">新增</button></div>
-      </div>
-      <div class="panel"><h3>配装列表</h3><div style="overflow:auto"><table id="lo-table"><thead><tr><th>编号</th><th>武器</th><th>配装码</th><th>点赞</th><th>状态</th><th>操作</th></tr></thead><tbody></tbody></table></div></div>
     </div>
 
     <!-- 心境心声墙 -->
@@ -632,9 +625,10 @@ function dlRender(){
 let DLCFG=null, DLR=[];
 async function dlCfgLoad(){
   DLCFG=await fetch("/api/config/downloads",{headers:hd()}).then(r=>{if(!guard(r))return null;return r.json()}).catch(()=>null);
-  if(!DLCFG) DLCFG={follow_latest:true,exe_url:"",zip_url:"",version:"",date:"",req:"",clone_cmd:"",repos:[]};
+  if(!DLCFG) DLCFG={follow_latest:true,exe_url:"",zip_url:"",version:"",asset_name:"",size:0,sha256:"",date:"",req:"",clone_cmd:"",repos:[],mirrors:[]};
   const g=(id,v)=>{const e=$("#"+id);if(e)e.value=v||"";};
   g("dl-version",DLCFG.version);g("dl-date",DLCFG.date);g("dl-req",DLCFG.req);
+  g("dl-size",DLCFG.size);g("dl-sha256",DLCFG.sha256);
   g("dl-exe",DLCFG.exe_url);g("dl-zip",DLCFG.zip_url);g("dl-clone",DLCFG.clone_cmd);
   const fk=$("#dl-follow");if(fk)fk.checked=DLCFG.follow_latest!==false;
   DLR=(DLCFG.repos||[]).slice();
@@ -661,10 +655,19 @@ function dlReadRows(){
 }
 function dlSave(){
   dlReadRows();
+  const ver=$("#dl-version").value.trim();
+  const cleanVer=ver.replace(/^v/i,"");
+  const sizeText=$("#dl-size").value.trim();
+  const size=sizeText?Number(sizeText):0;
+  if(sizeText&&(!Number.isSafeInteger(size)||size<=0))return toast("安装包大小必须是正整数（字节）",1);
+  const sha=$("#dl-sha256").value.trim().toLowerCase();
+  if(sha&&!/^[0-9a-f]{64}$/.test(sha))return toast("SHA256 必须是 64 位十六进制",1);
   const j={update_time:new Date().toISOString().slice(0,10),
     follow_latest:$("#dl-follow").checked,
     exe_url:$("#dl-exe").value.trim(),zip_url:$("#dl-zip").value.trim(),
-    version:$("#dl-version").value.trim(),date:$("#dl-date").value.trim(),req:$("#dl-req").value.trim(),
+    version:ver,asset_name:cleanVer?("Lunath_Box_"+cleanVer+".exe"):(DLCFG.asset_name||""),
+    size:size,sha256:sha,
+    date:$("#dl-date").value.trim(),req:$("#dl-req").value.trim(),
     clone_cmd:$("#dl-clone").value,
     repos:DLR.filter(m=>m.name||m.url)};
   // 保留本页未编辑的历史字段, 避免保存时被静默丢弃
@@ -692,16 +695,6 @@ function dlTestLinks(){
   }))
     .then(rs=>{box.textContent=rs.map(r=>(r.ok?"✓ ":"✗ ")+r.n+"  "+r.status+"  "+r.u.replace(/^https?:\/\//,"")).join("\n");});
 }
-
-/* ---- 配装 ---- */
-async function loLoad(){const list=await fetch("/api/admin/loadouts",{headers:hd()}).then(r=>{if(!guard(r))return [];return r.json()}).catch(()=>[]);
-  $("#lo-table tbody").innerHTML=(list||[]).map(l=>`<tr><td>${esc(l.id)}</td><td>${esc(l.weapon_name)} <span class="tag ghost">类${esc(l.category_id)}</span></td><td>${esc(l.code)}</td><td>${esc(l.likes)}</td><td>${esc(l.status)}</td>
-   <td><button class="btn g sm" onclick="loLike(${l.id})">赞</button> <button class="btn d sm" onclick="loDel(${l.id})">删</button></td></tr>`).join("");
-}
-function loAdd(){const b={category_id:$("#lo-cat").value,weapon_name:$("#lo-wp").value.trim(),code:$("#lo-code").value.trim(),description:$("#lo-desc").value.trim(),cost:0};if(!b.weapon_name)return toast("填武器名",1);
-  fetch("/api/loadouts",{method:"POST",headers:hd(),body:JSON.stringify(b)}).then(r=>{if(!guard(r))return failTip();return r.json()}).then(j=>{if(j)loLoad();toast("已新增")}).catch(()=>toast("新增失败: 网络异常",1));}
-function loLike(id){fetch(`/api/loadouts/${id}/like`,{method:"POST",headers:hd()}).then(r=>{if(!guard(r))return failTip();return r.json()}).then(j=>{if(j)loLoad()}).catch(()=>{});}
-function loDel(id){fetch(`/api/loadouts/${id}`,{method:"DELETE",headers:hd()}).then(r=>{if(!guard(r))return failTip();loLoad();toast("已删")}).catch(()=>toast("删除失败: 网络异常",1));}
 
 /* ---- 文件上传: 按用途分类, 每类写清去向 ---- */
 const UP_CATS=[
@@ -1483,7 +1476,7 @@ function fbDel(id){
 
 function loadAll(){
   ["ads","qq_groups","thanks","contributors","peripheral_drivers","community_tools"].forEach(n=>cfgLoad(n));
-  cgLoad();loLoad();siteLoad();dlCfgLoad();spLoad();ntLoad();rcLoad();fbLoad();
+  cgLoad();siteLoad();dlCfgLoad();spLoad();ntLoad();rcLoad();fbLoad();
 }
 function switchTab(t){
   document.querySelectorAll(".section").forEach(s=>s.classList.remove("on"));
@@ -1492,7 +1485,7 @@ function switchTab(t){
     const el=$("#sec-"+name); if(el)el.classList.add("on");
   });
   if(t.includes("health")&&!$("#sec-health").innerHTML.trim())healthCheck();
-  if(t.includes("loadouts"))loLoad();if(t.includes("changelog"))cgLoad();if(t.includes("sponsors"))spLoad();if(t.includes("notice"))ntLoad();if(t.includes("recommendations"))rcLoad();if(t.includes("ai_image"))aiLoad();if(t.includes("uploads"))upListLoad();if(t.includes("feedback"))fbLoad();if(t.includes("mood"))mdLoad();
+  if(t.includes("changelog"))cgLoad();if(t.includes("sponsors"))spLoad();if(t.includes("notice"))ntLoad();if(t.includes("recommendations"))rcLoad();if(t.includes("ai_image"))aiLoad();if(t.includes("uploads"))upListLoad();if(t.includes("feedback"))fbLoad();if(t.includes("mood"))mdLoad();
 }
 document.querySelectorAll(".side a").forEach(a=>a.addEventListener("click",()=>switchTab(a.dataset.t)));
 upRenderCats();upPick(0);

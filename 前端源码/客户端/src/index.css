@@ -11,38 +11,9 @@
   .accel-indeterminate > div { animation: none; width: 100% !important; opacity: 0.35; }
 }
 
-/* 自定义字体 */
-@font-face {
-  font-family: "Sinter-Regular";
-  src: url("/fonts/Sinter-Regular.otf") format("opentype");
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "MiSans";
-  src: url("/fonts/MiSansVF.ttf") format("truetype");
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "AiDianFengYaHei";
-  src: url("/fonts/AiDianFengYaHei.ttf") format("truetype");
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Cubic";
-  src: url("/fonts/Cubic.ttf") format("truetype");
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
-}
+/* 自定义字体改由 src/lib/runtime-fonts.ts 在运行时从安装目录 resources/fonts 注入：
+   字体合计 34MB，内嵌进 dist 会让 release 编译的 rustc 峰值多出约 0.9GB，
+   顶穿本机 85% 内存红线。字体文件仍随安装包分发，功能不变。 */
 
 /* 思源宋体 Heavy（沉浸式歌词专用） */
 :root {
@@ -1265,4 +1236,32 @@ input.lyrics-vol-slider::-webkit-slider-thumb {
 @keyframes lunathbox-native-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
   .lunathbox-native-spinner { animation-duration: .001ms; animation-iteration-count: 1; }
+}
+
+/* ============================================================
+   v13.1.0 全局可用性：选区、键盘焦点与选中态只保留一层轮廓。
+   鼠标悬停/已选中不再叠两套阴影；文字选区不再继承标题阴影。
+   ============================================================ */
+::selection {
+  background: color-mix(in srgb, var(--theme-primary, #3b82f6) 32%, transparent);
+  color: inherit;
+  text-shadow: none;
+}
+
+:where(button, a, [role="button"], input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--theme-primary, #3b82f6) !important;
+  outline-offset: 2px !important;
+  box-shadow: none !important;
+}
+
+#main-sidebar a[aria-current="page"],
+#main-sidebar a[aria-current="page"] [role="button"],
+button[aria-pressed="true"],
+button[aria-selected="true"] {
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+.jelly-bounce-card:focus-within {
+  border-color: var(--theme-primary, #3b82f6) !important;
 }

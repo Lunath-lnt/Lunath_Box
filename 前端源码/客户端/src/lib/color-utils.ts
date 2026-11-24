@@ -8,11 +8,16 @@ export function hexToRgba(hex: string, alpha: number): string {
 
 export function getContrastColor(hex: string): string {
   const cleanHex = hex.replace("#", "");
-  const r = parseInt(cleanHex.slice(0, 2), 16);
-  const g = parseInt(cleanHex.slice(2, 4), 16);
-  const b = parseInt(cleanHex.slice(4, 6), 16);
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.5 ? "#1a1a1a" : "#ffffff";
+  const r = parseInt(cleanHex.slice(0, 2), 16) / 255;
+  const g = parseInt(cleanHex.slice(2, 4), 16) / 255;
+  const b = parseInt(cleanHex.slice(4, 6), 16) / 255;
+  const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  // WCAG 相对亮度与真实对比度取优，避免中间色上黑/白文字贴成一片。
+  const luminance = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  const darkLum = 0.0129; // #1a1a1a 的相对亮度
+  const contrastWhite = 1.05 / (luminance + 0.05);
+  const contrastDark = (luminance + 0.05) / (darkLum + 0.05);
+  return contrastDark >= contrastWhite ? "#1a1a1a" : "#ffffff";
 }
 
 export function isValidHexColor(hex: string): boolean {

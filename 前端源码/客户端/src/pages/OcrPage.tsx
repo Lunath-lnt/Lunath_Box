@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Camera, Copy, Eraser, ScanText } from "lucide-react";
+import { ArrowLeft, Camera, Check, Copy, Eraser, ScanText } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
   Box,
   Button,
+  Flex,
   Heading,
   HStack,
   IconButton,
@@ -58,6 +59,7 @@ export default function OcrPage() {
   const activeColor = getActiveColor();
   const subColor = useColorModeValue("gray.500", "gray.400");
   const borderColor = useColorModeValue("gray.200", "whiteAlpha.200");
+  const textColor = useColorModeValue("gray.800", "#f5f5f5");
 
   const [snap, setSnap] = useState<ScreenSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
@@ -171,10 +173,9 @@ export default function OcrPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drag]);
 
-  const recognize = useCallback(async () => {
+  const recognizeRect = useCallback(async (r: { x: number; y: number; w: number; h: number }) => {
     const snapNow = snap;
     if (!snapNow) return;
-    const r = drag ? normRect(drag) : { x: 0, y: 0, w: snapNow.width, h: snapNow.height };
     if (r.w < 8 || r.h < 8) {
       toast({ title: t("ocr.tooSmall"), status: "warning", duration: 1500, isClosable: true });
       return;
@@ -195,7 +196,12 @@ export default function OcrPage() {
     } finally {
       setRecognizing(false);
     }
-  }, [snap, drag, t, toast]);
+  }, [snap, t, toast]);
+
+  const recognize = useCallback(() => {
+    if (!snap) return;
+    void recognizeRect(drag ? normRect(drag) : { x: 0, y: 0, w: snap.width, h: snap.height });
+  }, [snap, drag, recognizeRect]);
 
   const copyText = useCallback(async () => {
     if (!outcome?.text) return;
@@ -216,8 +222,6 @@ export default function OcrPage() {
   }, []);
 
   useEffect(() => () => { imgRef.current = null; }, []);
-
-  const hasRect = drag ? normRect(drag).w >= 8 && normRect(drag).h >= 8 : false;
 
   return (
     <Box pt={2} minH={fillMinH} display="flex" flexDirection="column">
@@ -267,12 +271,6 @@ export default function OcrPage() {
           </Text>
         )}
 
-        {snap && (
-          <Text fontSize="sm" color={subColor}>
-            {t("ocr.hint")}
-          </Text>
-        )}
-
         {!snap ? (
           <LiquidGlassCard p={8} textAlign="center">
             <VStack spacing={3}>
@@ -284,25 +282,79 @@ export default function OcrPage() {
             </VStack>
           </LiquidGlassCard>
         ) : (
-          <Box
-            borderWidth="1px"
-            borderColor={borderColor}
-            borderRadius="lg"
-            overflow="hidden"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              onDown(e.clientX, e.clientY);
-            }}
-            onMouseMove={(e) => {
-              if (drag) onMove(e.clientX, e.clientY);
-            }}
-            onMouseUp={(e) => {
-              if (drag) onMove(e.clientX, e.clientY);
-            }}
-            sx={{ cursor: "crosshair", userSelect: "none" }}
-          >
-            <canvas ref={canvasRef} style={{ width: "100%", display: "block" }} />
-          </Box>
+          <LiquidGlassCard p={3}>
+            <HStack justify="space-between" align="center" flexWrap="wrap" spacing={3} mb={3} px={1}>
+              <HStack spacing={5} flexWrap="wrap">
+                {[
+                  { n: 1, label: "截取屏幕", done: true, active: false },
+                  { n: 2, label: "拖拽框选", done: !!outcome?.text || recognizing, active: !recognizing && !outcome?.text },
+                  { n: 3, label: "识别结果", done: !!outcome?.text, active: recognizing },
+                ].map((step, i) => (
+                  <HStack key={step.n} spacing={2}>
+                    <Flex
+                      w="22px"
+                      h="22px"
+                      borderRadius="full"
+                      align="center"
+                      justify="center"
+                      fontSize="xs"
+                      fontWeight="bold"
+                      color={step.done || step.active ? "white" : subColor}
+                      bg={step.done ? activeColor : step.active ? activeColor : "transparent"}
+                      border="1px solid"
+                      borderColor={step.done || step.active ? activeColor : borderColor}
+                      opacity={step.active ? 1 : step.done ? 0.95 : 0.6}
+                    >
+                      {step.done ? <Check size={13} /> : step.n}
+                    </Flex>
+                    <Text fontSize="sm" color={step.done || step.active ? textColor : subColor} fontWeight={step.active ? "semibold" : "normal"}>
+                      {step.label}
+                    </Text>
+                    {i < 2 && <Box w="18px" h="1px" bg={borderColor} ml={2} />}
+                  </HStack>
+                ))}
+              </HStack>
+              <Text fontSize="xs" color={subColor}>{t("ocr.hint")}</Text>
+            </HStack>
+            <Box
+              borderWidth="1px"
+              borderColor={borderColor}
+              borderRadius="lg"
+              overflow="hidden"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                onDown(e.clientX, e.clientY);
+              }}
+              onMouseMove={(e) => {
+                if (drag) onMove(e.clientX, e.clientY);
+              }}
+              onMouseUp={(e) => {
+                if (!drag) return;
+                const p = toPhysical(e.clientX, e.clientY);
+                if (!p) {
+                  setDrag(null);
+                  return;
+                }
+                const r = {
+                  x: Math.min(drag.startX, p.x),
+                  y: Math.min(drag.startY, p.y),
+                  w: Math.abs(p.x - drag.startX),
+                  h: Math.abs(p.y - drag.startY),
+                };
+                // 松手即结束本次框选：以前这里把 drag 又设回非空，导致松手后
+                // 鼠标一动就继续画框、再点一下又识别一次，永远停不下来。
+                setDrag(null);
+                if (r.w >= 8 && r.h >= 8) void recognizeRect(r);
+              }}
+              onMouseLeave={() => {
+                // 拖到画布外松开时 mouseup 不会落在这里，主动丢弃这次框选
+                if (drag) setDrag(null);
+              }}
+              sx={{ cursor: "crosshair", userSelect: "none" }}
+            >
+              <canvas ref={canvasRef} style={{ width: "100%", display: "block" }} />
+            </Box>
+          </LiquidGlassCard>
         )}
 
         {snap && (

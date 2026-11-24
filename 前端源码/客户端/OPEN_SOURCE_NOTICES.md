@@ -1,4 +1,4 @@
-Lunath Box 13.0.2 开源与版权说明
+Lunath Box 13.1.0 开源与版权说明
 
 本项目是基于木流老师的 NexBox 二次开发版本，主体按 GPL-3.0 发布。原项目地址：https://github.com/MuLiuSaMa/NexBox
 

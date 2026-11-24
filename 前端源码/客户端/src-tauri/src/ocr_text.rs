@@ -78,6 +78,9 @@ fn run_ocr_ps(image_path: &str) -> Result<OcrOutcome, String> {
     // PS 5.1 重定向 stdout 的编码随宿主变（GBK/UTF-16），靠读回stdout必然踩雷。
     // WinRT 投影类型必须先加载 System.Runtime.WindowsRuntime，否则 System.WindowsRuntimeSystemExtensions 不存在。
     // 引擎优先用户语言列表，其次系统已装的中文识别语言，最后 en-US。
+    let out_path =
+        crate::app_paths::safe_temp_dir().join(format!("lunathbox_ocr_out_{}.txt", now_ms()));
+    let escaped_out = out_path.to_string_lossy().replace('\'', "''");
     let script = format!(
         r#"$ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
@@ -108,18 +111,10 @@ if(-not $lang){{ $lang=$e.RecognizedLanguage.LanguageTag }}
 Write-Result ('__LANG__'+$lang+"`n__TEXT__`n"+$r.Text)
 }} catch {{ Write-Result ('__ERR__'+$_.Exception.Message); exit 1 }}
 "#,
-        image_path = image_path.replace('\\', "\\\\").replace('\'', "''"),
-        out_path = "",
-    );
-
-    let out_path =
-        crate::app_paths::safe_temp_dir().join(format!("lunathbox_ocr_out_{}.txt", now_ms()));
-    let script = script.replace(
-        "{out_path}",
-        &out_path
-            .to_string_lossy()
-            .replace('\\', "\\\\")
-            .replace('\'', "''"),
+        // 单引号字符串里反斜杠不转义；之前把 \ 变成 \\，WinRT 的
+        // StorageFile.GetFileFromPathAsync 会拒绝 "C:\\Users\\..."，整段识别直接抛错。
+        image_path = image_path.replace('\'', "''"),
+        out_path = escaped_out,
     );
 
     let encoded = {

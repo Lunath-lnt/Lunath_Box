@@ -23,7 +23,7 @@
 //! 后台每 3 秒轮询一次进程列表：检测到目标启动即应用，目标退出即重置状态。
 //! 配置持久化到 `app.store("startup_process_optimize.json")`。
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::panic;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -90,6 +90,10 @@ fn default_true() -> bool {
 pub struct StartupExeInfo {
     pub path: String,
     pub process_name: String,
+    // 前端 GameExecutableInfo 用的是 game_name；这里必须显式改名，
+    // 否则 serde 输出 "name"，前端拿到 undefined，新增条目 name 为空，
+    // 保存时被 save_game_optimize_configs 的空名过滤丢掉，表现为“添加后刷新即消失”。
+    #[serde(rename = "game_name")]
     pub name: String,
 }
 
@@ -102,6 +106,15 @@ pub struct StartupStatus {
     pub applied: bool,
     pub pids: Vec<u32>,
     pub last_apply: Option<String>,
+}
+
+/// 「一键清空永久优化」的可见结果，避免把部分失败误报成成功。
+#[derive(Serialize, Clone, Default)]
+pub struct ClearPermanentResult {
+    pub startup_entries: usize,
+    pub game_entries: usize,
+    pub failed: Vec<String>,
+    pub message: String,
 }
 
 // ─── 全局状态 ───
@@ -830,33 +843,56 @@ pub fn select_startup_executable() -> Option<StartupExeInfo> {
     Some(exe_info_from_path(&file.to_string_lossy()))
 }
 
-/// 选择一个目录，返回其中的全部 exe
-// 必须是同步命令：Tauri 只把非 async 命令放在主线程执行，而 rfd 的 Windows 文件对话框
-// 要有消息泵的线程来创建。写成 async 就被丢到 tokio 工作线程，对话框可能根本不弹，
-// 前端 await 永远不返回，用户看到的就是"点选择按钮没反应"。
+/// 只负责弹出目录选择框，立即返回路径。目录扫描放到独立后台命令，
+/// 避免大目录递归时阻塞 Tauri 主线程，造成整个界面假死。
 #[tauri::command]
-pub fn select_startup_directory() -> Vec<StartupExeInfo> {
-    let Some(dir) = rfd::FileDialog::new()
+pub fn select_startup_directory() -> Option<String> {
+    rfd::FileDialog::new()
         .set_title("选择程序目录")
         .pick_folder()
-    else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    if let Ok(rd) = std::fs::read_dir(&dir) {
-        for item in rd.flatten() {
-            let path = item.path();
-            if path.is_file() {
-                if let Some(ext) = path.extension() {
-                    if ext.to_string_lossy().eq_ignore_ascii_case("exe") {
-                        out.push(exe_info_from_path(&path.to_string_lossy()));
-                    }
-                }
-            }
-        }
+        .map(|path| path.to_string_lossy().into_owned())
+}
+
+/// 递归扫描目录下所有 .exe。放在 spawn_blocking 中执行，不占 UI 线程。
+#[tauri::command]
+pub async fn scan_startup_directory(path: String) -> Result<Vec<StartupExeInfo>, String> {
+    tauri::async_runtime::spawn_blocking(move || scan_startup_directory_blocking(&path))
+        .await
+        .map_err(|e| format!("扫描目录任务失败: {e}"))?
+}
+
+fn scan_startup_directory_blocking(path: &str) -> Result<Vec<StartupExeInfo>, String> {
+    let root = std::path::Path::new(path);
+    if !root.is_dir() {
+        return Err("所选路径不是文件夹".into());
     }
-    out.sort_by_key(|a| a.name.to_lowercase());
-    out
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for entry in walkdir::WalkDir::new(root)
+        .follow_links(false)
+        .into_iter()
+        .filter_map(Result::ok)
+    {
+        if !entry.file_type().is_file() {
+            continue;
+        }
+        let file = entry.path();
+        if !file
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .map(|ext| ext.eq_ignore_ascii_case("exe"))
+            .unwrap_or(false)
+        {
+            continue;
+        }
+        let key = file.to_string_lossy().to_lowercase();
+        if !seen.insert(key) {
+            continue;
+        }
+        out.push(exe_info_from_path(&file.to_string_lossy()));
+    }
+    out.sort_by_key(|item| item.name.to_lowercase());
+    Ok(out)
 }
 
 fn exe_info_from_path(path: &str) -> StartupExeInfo {
@@ -921,6 +957,56 @@ pub async fn restore_startup_optimize_now(id: String) -> Result<bool, String> {
     }
     update_status(&id, !pids.is_empty(), false, pids);
     Ok(true)
+}
+
+/// 一键清空本页与游戏进程优化写入的全部永久项。
+/// 只处理本程序登记的 IFEO、自身图形设置备份表与游戏 IFEO 配置；不会盲删未知注册表项。
+#[tauri::command]
+pub async fn clear_startup_permanent_optimizations(
+    app: tauri::AppHandle,
+) -> Result<ClearPermanentResult, String> {
+    if !optimization::is_admin() {
+        return Err("清空永久优化需要管理员权限，请以管理员身份运行后重试".into());
+    }
+    let old = get_entries();
+    let startup_entries = old.iter().filter(|entry| entry.permanent).count();
+    let mut next = old.clone();
+    for entry in &mut next {
+        entry.permanent = false;
+    }
+
+    if startup_entries > 0 {
+        save_startup_optimize_configs(app.clone(), next.clone()).await?;
+        cleanup_stale_gpu_pref(&next);
+    }
+
+    let mut failed = Vec::new();
+    for entry in old.iter().filter(|entry| entry.permanent) {
+        if ifeo_is_applied(&entry.process_name) {
+            failed.push(format!("{}: IFEO 仍在", entry.name));
+        }
+        if entry.gpu_pref && gpu_pref_read(&entry.exe_path).as_deref() == Some(GPU_PREF_HIGH) {
+            failed.push(format!("{}: 图形高性能仍写入", entry.name));
+        }
+    }
+
+    let game_entries = crate::game_process_optimize::clear_all_game_ifeo(app).await?;
+    let total = startup_entries + game_entries;
+    let message = if failed.is_empty() {
+        if total == 0 {
+            "没有发现本程序写入的永久优化".to_string()
+        } else {
+            format!("已清空 {} 项永久优化", total)
+        }
+    } else {
+        format!("已尝试清空 {} 项，仍有 {} 项需检查", total, failed.len())
+    };
+    Ok(ClearPermanentResult {
+        startup_entries,
+        game_entries,
+        failed,
+        message,
+    })
 }
 
 #[tauri::command]
@@ -993,4 +1079,42 @@ pub async fn launch_startup_entry(id: String) -> Result<(), String> {
 #[tauri::command]
 pub fn get_startup_gpu_pref_state(exe_path: String) -> bool {
     gpu_pref_read(&exe_path).as_deref() == Some(GPU_PREF_HIGH)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn directory_scan_is_recursive_and_only_returns_exe_files() {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!(
+            "lunathbox-dir-scan-{}-{}",
+            std::process::id(),
+            stamp
+        ));
+        let nested = root.join("bin").join("nested");
+        std::fs::create_dir_all(&nested).unwrap();
+        std::fs::write(root.join("A.exe"), b"x").unwrap();
+        std::fs::write(nested.join("B.EXE"), b"x").unwrap();
+        std::fs::write(nested.join("ignore.dll"), b"x").unwrap();
+
+        let items = scan_startup_directory_blocking(root.to_str().unwrap()).unwrap();
+        let names: Vec<String> = items.into_iter().map(|item| item.name).collect();
+        assert_eq!(names, vec!["A".to_string(), "B".to_string()]);
+
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn ifeo_names_reject_path_like_input() {
+        assert!(ifeo_exe_name("game").is_some());
+        assert_eq!(ifeo_exe_name("Game.EXE").as_deref(), Some("game.exe"));
+        assert!(ifeo_exe_name("foo\\bar").is_none());
+        assert!(ifeo_exe_name("foo/bar").is_none());
+    }
 }

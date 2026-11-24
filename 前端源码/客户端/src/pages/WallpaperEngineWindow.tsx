@@ -58,6 +58,14 @@ export default function WallpaperEngineWindow() {
       return;
     }
     stoppedByPolicyRef.current = false;
+    // 导入/改帧率时已经生成好成品文件，直接播放；不要再走准备流程（否则会重复转码）
+    if (settings.prepared) {
+      setPlaybackPath(settings.videoPath);
+      video.src = convertFileSrc(settings.videoPath);
+      video.load();
+      setHint("");
+      return;
+    }
     setHint("正在检查视频编码…");
     void prepareWallpaperVideo(settings.videoPath, preparationAttempt > 0)
       .then((prepared) => {
@@ -73,7 +81,7 @@ export default function WallpaperEngineWindow() {
     return () => {
       disposed = true;
     };
-  }, [settings.videoPath, preparationAttempt]);
+  }, [settings.videoPath, settings.prepared, preparationAttempt]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -109,7 +117,8 @@ export default function WallpaperEngineWindow() {
   }, [settings.muted, settings.volume, settings.fitMode]);
 
   // canvas 抽帧：只在需要限帧时启用（否则 video 直出更省）
-  const fpsCap = effectiveFpsCap(settings);
+  // 成品文件已经按目标帧率转好，直接 <video> 直出；只有旧配置/未成品时才实时抽帧。
+  const fpsCap = settings.prepared ? 0 : effectiveFpsCap(settings);
   useEffect(() => {
     const video = videoRef.current;
     const canvas = canvasRef.current;

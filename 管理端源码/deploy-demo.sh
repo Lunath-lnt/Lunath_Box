@@ -11,7 +11,7 @@
 #   不能逐个文件覆盖（历史上多次并发/半途发布就是这样打出 ERR_CONNECTION_CLOSED 与解析错误的）。
 #
 # 用法（本地先把构建产物打成一个 tar.gz 上传）：
-#   本地: tar -czf dist-demo.tar.gz -C 前端源码/客户端/dist-demo .      # 注意 -C ... . 让包内是顶层文件
+#   本地: tar -czf dist-demo.tar.gz -C 发行源码/dist-demo .      # 注意 -C ... . 让包内是顶层文件
 #   本地: scp -P 22 dist-demo.tar.gz root@154.36.163.225:/tmp/
 #   远端: bash /opt/box-backend/deploy-demo.sh
 set -euo pipefail

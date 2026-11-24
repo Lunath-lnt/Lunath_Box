@@ -76,6 +76,7 @@ const ScreenshotPage = lazy(() => import("./pages/ScreenshotPage"));
 const GuardKitPage = lazy(() => import("./pages/GuardKitPage"));
 const FileKitPage = lazy(() => import("./pages/FileKitPage"));
 const SysCheckPage = lazy(() => import("./pages/SysCheckPage"));
+const CustomOptimizePage = lazy(() => import("./pages/CustomOptimizePage"));
 const MonitorCenterPage = lazy(() => import("./pages/MonitorCenterPage"));
 const SecurityCenterPage = lazy(() => import("./pages/SecurityCenterPage"));
 const BoostCenterPage = lazy(() => import("./pages/BoostCenterPage"));
@@ -133,7 +134,7 @@ function App() {
     return () => { active = false; };
   }, []);
 
-  // 启动揭示时序（v13.0.2 重做）：startup 与 bg 阶段屏幕上只有启动页
+  // 启动揭示时序（v13.1.0 重做）：startup 与 bg 阶段屏幕上只有启动页
   // （演示站为底色+转圈），壁纸虽在 bg 阶段挂载解码但视觉隐藏；
   // 背景就位进入 ui 后，壁纸与顶栏/页面一起揭示，启动页同时淡出——
   // 不再出现「空布局黑底 → 壁纸单独露出 → 元素分批蹦」的三段式跳变。
@@ -682,16 +683,23 @@ function App() {
                       <PingMonitorPage />
                     }
                   />
+                  <Route path="/optimize/checkup" element={<Navigate to="/checkup" replace />} />
                   <Route
-                    path="/optimize/checkup"
+                    path="/optimize/rollback"
+                    element={
+                      <RollbackCenterPage />
+                    }
+                  />
+                  <Route
+                    path="/checkup"
                     element={
                       <SystemCheckupPage />
                     }
                   />
                   <Route
-                    path="/optimize/rollback"
+                    path="/custom-optimize"
                     element={
-                      <RollbackCenterPage />
+                      <CustomOptimizePage />
                     }
                   />
                   <Route

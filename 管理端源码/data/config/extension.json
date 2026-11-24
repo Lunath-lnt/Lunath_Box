@@ -1,8 +1,8 @@
 {
-  "version": "1.2.1",
-  "url": "https://lunath.top:8445/downloads/LunathBox-Extension-1.2.1.crx",
-  "sha256": "b1c99c44c90c563f9622f66f5ddc534dc506c8f430ddd629fa83f4bd9e051e9b",
-  "size": 10862,
-  "updated_at": "2026-11-17",
-  "notes": "由客户端「设置 → 下载器扩展」一键安装（静默注册，Edge/Chrome 走企业策略加载，安装后重启浏览器生效）；固定扩展 ID，本包已修正接管下载与桥接探测链路。"
+  "version": "1.2.2",
+  "url": "https://lunath.top:8445/downloads/Lunath_Download_Expand-1.2.2.zip",
+  "sha256": "6a401a09b50de62c322f80d03160bcc0a9886f7d99af4f901a473acb617111a8",
+  "size": 13745,
+  "updated_at": "2026-11-18",
+  "notes": "共享扩展 Lunath_Download_Expand 1.2.2；商店审核期使用内置教程/应用内一键修复。"
 }

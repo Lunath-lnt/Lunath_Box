@@ -15,6 +15,7 @@ import { useThemeColor } from "@/contexts/theme-color-context";
 import { useNavigate } from "react-router-dom";
 import { useAdaptiveTextColor } from "@/hooks/use-adaptive-text-color";
 import { useNavPosition } from "@/components/ui/main-layout";
+import TextCodecPanel from "@/components/filekit/text-codec-panel";
 import { store } from "@/lib/store";
 
 interface HashResult {
@@ -377,6 +378,7 @@ export default function FileKitPage() {
             <Tab>{t("filekit.tabRename")}</Tab>
             <Tab>{t("filekit.tabMap")}</Tab>
             <Tab>{t("filekit.tabHosts")}</Tab>
+            <Tab>编码解码</Tab>
           </TabList>
 
           <TabPanels>
@@ -819,6 +821,10 @@ export default function FileKitPage() {
                 )}
               </VStack>
             </TabPanel>
+            <TabPanel px={0}>
+              <TextCodecPanel />
+            </TabPanel>
+
           </TabPanels>
         </Tabs>
       </VStack>

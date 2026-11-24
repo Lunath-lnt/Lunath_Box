@@ -8,7 +8,7 @@
   <a href="https://gitcode.com/Lunath/Lunath_Box">
     <img src="https://gitcode.com/Lunath/Lunath_Box/star/badge.svg" alt="GitCode Stars">
   </a>
-  <img src="https://img.shields.io/badge/version-13.0.2-2dd4bf?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/version-13.1.0-2dd4bf?style=flat-square" alt="Version">
   <img src="https://img.shields.io/badge/Tauri-2-ffc131?style=flat-square&logo=tauri" alt="Tauri">
   <img src="https://img.shields.io/badge/React-19-61dafb?style=flat-square&logo=react" alt="React">
   <img src="https://img.shields.io/badge/Rust-stable-dea584?style=flat-square&logo=rust" alt="Rust">
@@ -26,7 +26,7 @@ Lunath Box 是一个 Windows 桌面游戏工具箱：把硬件监控、系统优
 
 基于木流老师（MuLiuSaMa）的 [NexBox](https://github.com/MuLiuSaMa/NexBox) 二次开发，遵循 GPL-3.0 开源，保留原作者署名与许可。
 
-- 当前版本：**v13.0.2**（2026-11-20）
+- 当前版本：**v13.1.0**（2026-11-24）
 - 平台：Windows 10 / 11 x86_64
 - 运行时：WebView2（Win11 自带，Win10 由安装器补齐）
 - 发行形态：EXE 安装包 + 免安装扩展套件
@@ -244,18 +244,18 @@ powershell -NoProfile -ExecutionPolicy Bypass -File installer/build-release.ps1 
 
 | 项 | 值 |
 | --- | --- |
-| 版本 | 13.0.2 |
-| 安装包 | Lunath_Box_13.0.2.exe |
-| 大小 | 160,112,640 字节（152.7 MB） |
-| SHA256 | `3866CA5F4B8C38E963B7453D7F18E6F1D92C49FC1C9CA6405A59D8D2E00F7BC3` |
-| 主链 | https://dl.lunath.top:8445/lzyyx/lunathbox1302 |
-| 备用 | https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.0.2/Lunath_Box_13.0.2.exe |
+| 版本 | 13.1.0 |
+| 安装包 | Lunath_Box_13.1.0.exe |
+| 大小 | 158,127,104 字节（150.8 MB） |
+| SHA256 | `65088D1F67A68BD98A21F3821A691481417B9E0A402B014C6BAC2B6070668B68` |
+| 主链 | 待回填（发布后更新） |
+| 备用 | 待上传（Release 附件） |
 | 下载页 | https://www.lunath.top/download.html（主链 10 秒不可达自动切备用） |
 
 校验命令：
 
 ```powershell
-Get-FileHash .\Lunath_Box_13.0.2.exe -Algorithm SHA256
+Get-FileHash .\Lunath_Box_13.1.0.exe -Algorithm SHA256
 ```
 
 ---
@@ -270,6 +270,14 @@ Get-FileHash .\Lunath_Box_13.0.2.exe -Algorithm SHA256
 官网镜像 8445 端口（部分网络下 443 被拦时可换端口访问）：https://www.lunath.top:8445
 
 ---
+
+## v13.1.0 更新摘要
+
+- 启动进程优化支持整文件夹导入，并新增「一键清空永久项」。
+- 文件工具箱新增 11 种编码/转义工具；新增 AI 定制优化，密钥只留在内存。
+- 动态壁纸改为后台准备与壁纸库，导入不再假死，停止后恢复桌面并清理残留。
+- 截图识字改为截屏、拖选自动识别、复制结果三步；下拉选择器、准心与悬浮框排版统一。
+- 修复文件夹批量添加丢失、壁纸导入/状态/恢复异常、识字空结果、图标发糊与官网演示图未更新等问题。
 
 ## v13.0.2 更新摘要
 

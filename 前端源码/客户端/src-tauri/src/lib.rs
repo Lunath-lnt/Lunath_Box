@@ -13,6 +13,7 @@ mod bsod_log;
 mod cpu_scheduler;
 mod crosshair;
 mod crosshair_hold;
+mod custom_optimize;
 mod dattorro;
 mod delta_force;
 mod df_stats;
@@ -410,8 +411,40 @@ fn is_music_only_mode() -> bool {
     MUSIC_ONLY_MODE.load(Ordering::SeqCst)
 }
 
+/// 返回安装目录下资源文件的绝对路径：先找 exe 同级，再找 resources/ 子目录。
+/// 目前用于运行时加载 resources/fonts 下的自定义字体（不内嵌进二进制）。
+#[tauri::command]
+fn get_resource_file(rel: String) -> Option<String> {
+    let rel = rel.replace('\\', "/");
+    if rel.is_empty() || rel.split('/').any(|part| part.is_empty() || part == "..") {
+        return None;
+    }
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    for base in [dir.to_path_buf(), dir.join("resources")] {
+        let path = base.join(&rel);
+        if path.is_file() {
+            return Some(path.to_string_lossy().into_owned());
+        }
+    }
+    None
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // 异步命令栈保护：Tauri 默认 tokio 工作线程栈是 2MB，部分 async 命令的
+    // future 较大时会在 WebView2 建窗/自定义协议路径上触发 0xc00000fd（栈溢出）。
+    // 这里显式换一个 8MB 线程栈的运行时，并常驻到进程结束（Box::leak 保住句柄，
+    // 否则运行时对象被 drop 会立刻关闭工作线程）。
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .thread_stack_size(8 * 1024 * 1024)
+        .build()
+        .expect("创建 tokio 运行时失败");
+    let runtime_handle = runtime.handle().clone();
+    Box::leak(Box::new(runtime));
+    tauri::async_runtime::set(runtime_handle);
+
     // 启动耗时打点：用户报"启动未响应"时，日志里要能直接看出时间花在哪一段。
     // 主窗口在 tauri.conf.json 里是 visible:false，从双击到窗口出现之间屏幕上是没有任何反馈的，
     // 这段"空白期"有多长只有这里量得出来。
@@ -865,6 +898,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+        get_resource_file,
         webview_guard::webview_beat,
         webview_guard::webview_recovery_status,
         announcement::get_announcements,
@@ -1352,9 +1386,11 @@ pub fn run() {
         startup_process_optimize::save_startup_optimize_configs,
         startup_process_optimize::select_startup_executable,
         startup_process_optimize::select_startup_directory,
+        startup_process_optimize::scan_startup_directory,
         startup_process_optimize::apply_startup_optimize_now,
         startup_process_optimize::restore_startup_optimize_now,
         startup_process_optimize::get_startup_optimize_status,
+        startup_process_optimize::clear_startup_permanent_optimizations,
         startup_process_optimize::check_startup_optimize_admin,
         startup_process_optimize::get_startup_ifeo_state,
         startup_process_optimize::get_startup_gpu_pref_state,
@@ -1774,6 +1810,7 @@ pub fn run() {
         ai_tools::ai_perf_diagnose,
         ai_tools::ai_code_review,
         ai_tools::ai_score_processes,
+        custom_optimize::custom_optimize_consult,
         push_bot::push_get_config,
         push_bot::push_set_config,
         push_bot::push_test,

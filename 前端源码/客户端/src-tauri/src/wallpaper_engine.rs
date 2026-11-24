@@ -31,8 +31,12 @@ const ENGINE_BROWSER_ARGS: &str = crate::WEBVIEW_BROWSER_ARGS;
 pub struct WallpaperSettings {
     /// 引擎总开关
     pub enabled: bool,
-    /// 视频文件绝对路径
+    /// 视频文件绝对路径（实际播放的成品文件）
     pub video_path: String,
+    /// 用户最初选择的源视频；改帧率时用它重新生成成品
+    pub source_path: String,
+    /// video_path 是否是预生成的成品（预转码后播放时不再实时抽帧）
+    pub prepared: bool,
     /// 帧率上限：0 = 跟随原始帧率（最省）
     pub fps_cap: u32,
     pub muted: bool,
@@ -57,6 +61,9 @@ pub struct WallpaperSettings {
     pub hardware_accel: bool,
     /// 最近一次导出的目标目录
     pub last_export_dir: String,
+    /// 设置结构版本：0 = 13.0.x 及更早。用于一次性迁移旧默认值
+    /// （旧版 contain 会在宽高比不符时留黑边，看起来像“壁纸被框在窗口里”）。
+    pub settings_rev: u32,
 }
 
 impl Default for WallpaperSettings {
@@ -64,6 +71,8 @@ impl Default for WallpaperSettings {
         Self {
             enabled: false,
             video_path: String::new(),
+            source_path: String::new(),
+            prepared: false,
             fps_cap: 0,
             muted: true,
             volume: 0.6,
@@ -77,6 +86,7 @@ impl Default for WallpaperSettings {
             low_power: false,
             hardware_accel: true,
             last_export_dir: String::new(),
+            settings_rev: 0,
         }
     }
 }
@@ -91,10 +101,20 @@ fn load_settings() -> WallpaperSettings {
     if let Some(s) = SETTINGS.lock().ok().and_then(|g| g.clone()) {
         return s;
     }
-    let loaded = settings_path()
+    let mut loaded = settings_path()
         .and_then(|p| std::fs::read_to_string(p).ok())
         .and_then(|t| serde_json::from_str::<WallpaperSettings>(&t).ok())
         .unwrap_or_default();
+    // 13.0.x 及更早的默认填充是 contain：视频比例和屏幕不一致时四周留黑边，
+    // 看起来就像“壁纸被关在窗口里”。升级到 13.1.0 后一次性改成 cover，
+    // 之后用户再手动选 contain 会带 settingsRev=1，不再覆盖用户选择。
+    if loaded.settings_rev < 1 {
+        if loaded.fit_mode == "contain" {
+            loaded.fit_mode = "cover".to_string();
+        }
+        loaded.settings_rev = 1;
+        let _ = store_settings(&loaded);
+    }
     if let Ok(mut g) = SETTINGS.lock() {
         *g = Some(loaded.clone());
     }
@@ -135,13 +155,17 @@ pub fn wallpaper_get_settings() -> WallpaperSettings {
 }
 
 /// 保存设置；开启且有视频时顺带拉起引擎窗口，关闭则收起窗口
+// 必须 async：同步命令在主线程执行，WebviewWindowBuilder::build() 又依赖主线程
+// 事件循环完成 WebView2 初始化，两者互相等待，表现为导入视频后一直停在
+// “处理视频…”、壁纸窗口永不显示。async 命令跑在 tokio 线程，建窗时主线程空出来。
 #[tauri::command]
-pub fn wallpaper_save_settings(app: AppHandle, settings: WallpaperSettings) -> Result<(), String> {
+pub async fn wallpaper_save_settings(app: AppHandle, settings: WallpaperSettings) -> Result<(), String> {
     store_settings(&settings)?;
     if settings.enabled && !settings.video_path.is_empty() {
         let _ = ensure_window(&app);
     } else if let Some(w) = app.get_webview_window(WINDOW_LABEL) {
         let _ = w.hide();
+        restore_desktop_wallpaper();
     }
     notify_settings_changed(&app, &settings);
     Ok(())
@@ -183,6 +207,8 @@ pub struct PreparedWallpaperVideo {
     pub video_path: String,
     pub converted: bool,
     pub cached: bool,
+    /// true = 这是预生成成品（已复制/转码进 Lunath_Box_Wallpaper）
+    pub prepared: bool,
 }
 
 #[derive(Serialize, Clone)]
@@ -447,17 +473,105 @@ fn emit_progress(app: Option<&AppHandle>, stage: &str, percent: Option<f64>) {
     }
 }
 
+fn wallpaper_library_dir() -> PathBuf {
+    dirs::video_dir()
+        .unwrap_or_else(|| dirs::config_dir().unwrap_or_default().join("LunathBox"))
+        .join("Lunath_Box_Wallpaper")
+}
+
+fn sanitize_stem(raw: &str) -> String {
+    let mut out: String = raw
+        .chars()
+        .map(|c| {
+            if matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    out = out.trim().trim_end_matches('.').to_string();
+    if out.chars().count() > 80 {
+        out = out.chars().take(80).collect();
+    }
+    if out.is_empty() {
+        out = "wallpaper".to_string();
+    }
+    out
+}
+
+/// 成品命名：{原名}.mp4 / {原名} (converted).mp4 / {原名} (fps-30).mp4
+fn prepared_target(dir: &Path, source: &Path, fps_cap: u32, converted: bool) -> PathBuf {
+    let stem = sanitize_stem(
+        source
+            .file_stem()
+            .and_then(|value| value.to_str())
+            .unwrap_or("wallpaper"),
+    );
+    if fps_cap > 0 {
+        dir.join(format!("{stem} (fps-{fps_cap}).mp4"))
+    } else if converted {
+        dir.join(format!("{stem} (converted).mp4"))
+    } else {
+        let extension = source
+            .extension()
+            .and_then(|value| value.to_str())
+            .unwrap_or("mp4");
+        dir.join(format!("{stem}.{extension}"))
+    }
+}
+
+fn modified_at(path: &Path) -> Option<std::time::SystemTime> {
+    std::fs::metadata(path).ok().and_then(|meta| meta.modified().ok())
+}
+
+fn up_to_date(target: &Path, source: &Path) -> bool {
+    if !target.is_file() {
+        return false;
+    }
+    match (modified_at(target), modified_at(source)) {
+        (Some(t), Some(s)) => t >= s,
+        _ => false,
+    }
+}
+
+/// 把源视频复制进壁纸库（同名同大小则复用），返回库内路径。
+fn ensure_in_library(
+    app: Option<&AppHandle>,
+    source: &Path,
+    library: &Path,
+    force: bool,
+) -> Result<PathBuf, String> {
+    if source.parent() == Some(library) {
+        return Ok(source.to_path_buf());
+    }
+    let file_name = source
+        .file_name()
+        .ok_or_else(|| "源视频没有文件名".to_string())?;
+    let dest = library.join(file_name);
+    if !force && up_to_date(&dest, source) && std::fs::metadata(&dest).map(|m| m.len()).ok() == std::fs::metadata(source).map(|m| m.len()).ok() {
+        return Ok(dest);
+    }
+    emit_progress(app, "正在复制到壁纸库", None);
+    if dest.exists() {
+        let _ = std::fs::remove_file(&dest);
+    }
+    std::fs::copy(source, &dest).map_err(|error| format!("复制到壁纸库失败：{error}"))?;
+    Ok(dest)
+}
+
 fn prepare_video_with_cache(
     app: Option<&AppHandle>,
     source_path: String,
     force: bool,
-    cache_dir: PathBuf,
+    out_dir: PathBuf,
     cancel_previous: bool,
+    fps_cap: u32,
 ) -> Result<PreparedWallpaperVideo, String> {
     let source = PathBuf::from(source_path);
     let metadata = validate_source(&source)?;
     let state = active_preparation(cancel_previous)?;
-    let result = prepare_video_inner(app, &source, &metadata, force, &cache_dir, &state);
+    let result = prepare_video_inner(app, &source, &metadata, force, &out_dir, fps_cap, &state);
     set_child(&state, None);
     if let Ok(mut slot) = PREPARATION.lock() {
         if slot
@@ -473,46 +587,67 @@ fn prepare_video_with_cache(
 fn prepare_video_inner(
     app: Option<&AppHandle>,
     source: &Path,
-    metadata: &std::fs::Metadata,
+    _metadata: &std::fs::Metadata,
     force: bool,
-    cache_dir: &Path,
+    library: &Path,
+    fps_cap: u32,
     state: &Arc<Mutex<PreparationState>>,
 ) -> Result<PreparedWallpaperVideo, String> {
     if preparation_cancelled(state) {
         return Err(PREPARATION_CANCELLED.to_string());
     }
+    std::fs::create_dir_all(library).map_err(|error| format!("无法创建壁纸目录：{error}"))?;
     emit_progress(app, "正在检查视频编码", None);
     let probe = probe(app, source)?;
-    if !force && probe_is_compatible(&probe) {
+    let working = ensure_in_library(app, source, library, force)?;
+    if preparation_cancelled(state) {
+        return Err(PREPARATION_CANCELLED.to_string());
+    }
+
+    let need_transcode = force || fps_cap > 0 || !probe_is_compatible(&probe);
+    if !need_transcode {
         return Ok(PreparedWallpaperVideo {
-            video_path: source.to_string_lossy().into_owned(),
+            video_path: working.to_string_lossy().into_owned(),
             converted: false,
             cached: false,
+            prepared: true,
         });
     }
 
-    std::fs::create_dir_all(cache_dir).map_err(|error| format!("无法创建壁纸缓存目录：{error}"))?;
-    let output = cache_path(cache_dir, source, metadata);
-    if source == output {
-        return Err("拒绝把源视频作为转换输出".to_string());
+    let output = prepared_target(library, &working, fps_cap, true);
+    if working == output {
+        return Ok(PreparedWallpaperVideo {
+            video_path: working.to_string_lossy().into_owned(),
+            converted: false,
+            cached: true,
+            prepared: true,
+        });
     }
-    if output_is_compatible_mp4(app, &output) {
+    if !force && up_to_date(&output, &working) && output_is_compatible_mp4(app, &output) {
         return Ok(PreparedWallpaperVideo {
             video_path: output.to_string_lossy().into_owned(),
             converted: true,
             cached: true,
+            prepared: true,
         });
     }
 
-    let temporary = cache_dir.join(format!(
+    let temporary = library.join(format!(
         ".{}.{}.partial.mp4",
         uuid::Uuid::new_v4(),
         std::process::id()
     ));
     let ffmpeg = tool(app, "ffmpeg");
-    let mut child = command(&ffmpeg)
+    let stage = if fps_cap > 0 {
+        format!("正在生成成品（fps-{fps_cap}）")
+    } else {
+        "正在生成成品（兼容 MP4）".to_string()
+    };
+    emit_progress(app, &stage, None);
+    let mut command_builder = command(&ffmpeg);
+    command_builder
         .args(["-hide_banner", "-nostdin", "-n", "-i"])
-        .arg(source)
+        .arg(&working)
         .args([
             "-map",
             "0:v:0",
@@ -522,6 +657,13 @@ fn prepare_video_inner(
             "-dn",
             "-vf",
             "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+        ]);
+    if fps_cap > 0 {
+        let fps_value = fps_cap.to_string();
+        command_builder.args(["-r", fps_value.as_str()]);
+    }
+    let mut child = command_builder
+        .args([
             "-c:v",
             "libx264",
             "-preset",
@@ -572,7 +714,7 @@ fn prepare_video_inner(
                 break;
             }
             if let Some(progress) = line.strip_prefix("progress=") {
-                emit_progress(app, &format!("正在转换兼容 MP4（{progress}）"), None);
+                emit_progress(app, &format!("{stage}（{progress}）"), None);
             }
         }
     }
@@ -587,7 +729,7 @@ fn prepare_video_inner(
     }
 
     if cancelled || !status.map(|status| status.success()).unwrap_or(false) {
-        // 仅删除本次 UUID 命名的受控临时文件；不删除源文件或任何已有缓存。
+        // 仅删除本次 UUID 命名的受控临时文件；不删除源文件或任何已有成品。
         let _ = std::fs::remove_file(&temporary);
         return if cancelled {
             Err(PREPARATION_CANCELLED.to_string())
@@ -609,12 +751,13 @@ fn prepare_video_inner(
     }
     std::fs::rename(&temporary, &output).map_err(|error| {
         let _ = std::fs::remove_file(&temporary);
-        format!("无法保存壁纸缓存：{error}")
+        format!("无法保存壁纸成品：{error}")
     })?;
     Ok(PreparedWallpaperVideo {
         video_path: output.to_string_lossy().into_owned(),
         converted: true,
         cached: false,
+        prepared: true,
     })
 }
 
@@ -623,14 +766,12 @@ pub async fn wallpaper_prepare_video(
     app: AppHandle,
     path: String,
     force: Option<bool>,
+    fps_cap: Option<u32>,
 ) -> Result<PreparedWallpaperVideo, String> {
-    let cache_dir = app
-        .path()
-        .app_cache_dir()
-        .map_err(|error| error.to_string())?
-        .join("wallpaper-videos");
+    let cap = fps_cap.unwrap_or_else(|| load_settings().fps_cap);
+    let library = wallpaper_library_dir();
     tauri::async_runtime::spawn_blocking(move || {
-        prepare_video_with_cache(Some(&app), path, force.unwrap_or(false), cache_dir, true)
+        prepare_video_with_cache(Some(&app), path, force.unwrap_or(false), library, true, cap)
     })
     .await
     .map_err(|error| error.to_string())?
@@ -653,7 +794,8 @@ pub fn wallpaper_cancel_video_preparation() -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn wallpaper_open_engine(app: AppHandle) -> Result<(), String> {
+// 同 wallpaper_save_settings：建窗必须在 async 线程上做，避免阻塞主线程事件循环。
+pub async fn wallpaper_open_engine(app: AppHandle) -> Result<(), String> {
     ensure_window(&app)?;
     if let Some(w) = app.get_webview_window(WINDOW_LABEL) {
         let _ = w.show();
@@ -666,6 +808,12 @@ pub fn wallpaper_close_engine(app: AppHandle) -> Result<(), String> {
     if let Some(w) = app.get_webview_window(WINDOW_LABEL) {
         let _ = w.close();
     }
+    // 关闭请求是异步的：等窗口真正销毁后再强制重绘一次桌面，
+    // 避免壁纸层已移除但桌面仍停留在上一帧（看起来像壁纸没还原）。
+    std::thread::spawn(|| {
+        std::thread::sleep(std::time::Duration::from_millis(450));
+        restore_desktop_wallpaper();
+    });
     Ok(())
 }
 
@@ -744,7 +892,20 @@ fn primary_monitor_size(app: &AppHandle) -> (f64, f64) {
 pub fn autostart_if_needed(app: &AppHandle) {
     let s = load_settings();
     if s.enabled && s.autostart_with_app && !s.video_path.is_empty() {
-        let _ = ensure_window(app);
+        // setup 阶段事件循环还没启动，直接建窗会等不到主线程回调（窗口永远不出现）。
+        // 放到后台线程延迟一点建，此时主循环已经在跑，建窗回调才能被处理。
+        let handle = app.clone();
+        std::thread::spawn(move || {
+            for _ in 0..3 {
+                std::thread::sleep(std::time::Duration::from_millis(1200));
+                if handle.get_webview_window(WINDOW_LABEL).is_some() {
+                    return;
+                }
+                if ensure_window(&handle).is_ok() {
+                    return;
+                }
+            }
+        });
     }
 }
 
@@ -853,6 +1014,38 @@ pub fn wallpaper_export_abort() -> Result<(), String> {
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
+
+/// 引擎窗口关闭/隐藏后，强制桌面重画当前系统壁纸。
+/// 壁纸窗口是挂在桌面图标层下的子窗口，销毁后部分系统不会立即重绘，
+/// 表现为“停止壁纸后桌面被替换/黑屏没改回”。
+#[cfg(windows)]
+pub fn restore_desktop_wallpaper() {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SystemParametersInfoW, SPIF_SENDWININICHANGE, SPIF_UPDATEINIFILE, SPI_SETDESKWALLPAPER,
+    };
+    use winreg::enums::HKEY_CURRENT_USER;
+    use winreg::RegKey;
+
+    let wallpaper = RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey("Control Panel\\Desktop")
+        .and_then(|key| key.get_value::<String, _>("Wallpaper"))
+        .unwrap_or_default();
+    if wallpaper.trim().is_empty() {
+        return;
+    }
+    let wide_path = wide(&wallpaper);
+    unsafe {
+        SystemParametersInfoW(
+            SPI_SETDESKWALLPAPER,
+            0,
+            wide_path.as_ptr() as *mut _,
+            SPIF_UPDATEINIFILE | SPIF_SENDWININICHANGE,
+        );
+    }
+}
+
+#[cfg(not(windows))]
+pub fn restore_desktop_wallpaper() {}
 
 /// 把窗口挂到桌面图标层之下：
 /// 先让 Progman 生成一个 WorkerW（0x052C），再把窗口 SetParent 进去；

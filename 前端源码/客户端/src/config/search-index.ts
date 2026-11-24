@@ -537,9 +537,9 @@ export const searchIndex: SearchItem[] = [
   {
     id: "checkup",
     nameKey: "checkup.title",
-    path: "/optimize/checkup",
+    path: "/checkup",
     icon: Stethoscope,
-    category: "optimization",
+    category: "builtin-tool",
     keywords: ["系统体检", "体检", "健康检查", "检测", "诊断", "扫描", "checkup", "diagnose", "系统状态", "巡检"],
   },
   {
@@ -565,6 +565,14 @@ export const searchIndex: SearchItem[] = [
     icon: Stethoscope,
     category: "builtin-tool",
     keywords: ["系统体检", "体检中心", "开机耗时", "内存频率", "XMP", "显存", "PCIe", "HAGS", "MPO", "USB 省电", "电池健康", "DNS", "刷新率", "system check", "boot time"],
+  },
+  {
+    id: "custom-optimize",
+    nameKey: "sidebar.customOptimize",
+    path: "/custom-optimize",
+    icon: Wand2,
+    category: "builtin-tool",
+    keywords: ["定制优化", "AI 优化", "系统定制", "硬件优化", "厂商优化", "OpenAI", "Anthropic", "Gemini", "custom optimize", "AI tuning"],
   },
   {
     id: "fileKit",

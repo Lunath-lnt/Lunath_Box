@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { open } from "@tauri-apps/plugin-dialog";
 
 /** 性能策略动作：保持运行 / 暂停 / 停止（停止会释放解码器，比暂停更省） */
 export type PolicyAction = "keep" | "pause" | "stop";
@@ -7,6 +8,10 @@ export type PolicyAction = "keep" | "pause" | "stop";
 export interface WallpaperSettings {
   enabled: boolean;
   videoPath: string;
+  /** 用户最初选择的源视频；改帧率时用它重新生成成品 */
+  sourcePath: string;
+  /** videoPath 是否是预生成成品（预转码后播放时不再实时抽帧） */
+  prepared: boolean;
   /** 0 = 跟随原始帧率（性能最好，走 video 元素直出） */
   fpsCap: number;
   muted: boolean;
@@ -33,6 +38,8 @@ export interface WallpaperSystemState {
 export const DEFAULT_WALLPAPER_SETTINGS: WallpaperSettings = {
   enabled: false,
   videoPath: "",
+  sourcePath: "",
+  prepared: false,
   fpsCap: 0,
   muted: true,
   volume: 0.6,
@@ -61,11 +68,15 @@ export interface PreparedWallpaperVideo {
   videoPath: string;
   converted: boolean;
   cached: boolean;
+  prepared: boolean;
 }
 
 /** 探测真实编码；不兼容时调用本机 FFmpeg 转为缓存 MP4。 */
-export function prepareWallpaperVideo(path: string, force = false): Promise<PreparedWallpaperVideo> {
-  return invoke("wallpaper_prepare_video", force ? { path, force } : { path });
+export function prepareWallpaperVideo(path: string, force = false, fpsCap?: number): Promise<PreparedWallpaperVideo> {
+  const args: Record<string, unknown> = { path };
+  if (force) args.force = true;
+  if (fpsCap !== undefined) args.fpsCap = fpsCap;
+  return invoke("wallpaper_prepare_video", args);
 }
 
 /** 取消当前准备任务；不会删除源视频或已完成的缓存。 */
@@ -78,10 +89,20 @@ export function abortWallpaperExport(): Promise<void> {
   return invoke("wallpaper_export_abort");
 }
 
-/** 保持现有页面的字符串返回接口，但在保存/预览前完成兼容处理。 */
-export async function pickWallpaperVideo(): Promise<string> {
-  const path = await invoke<string>("wallpaper_pick_video");
-  return (await prepareWallpaperVideo(path)).videoPath;
+/** 用 Tauri 原生异步对话框选片，再后台探测/转码；不阻塞 WebView 主线程。 */
+export async function pickWallpaperVideo(fpsCap?: number): Promise<{ sourcePath: string; prepared: PreparedWallpaperVideo }> {
+  const picked = await open({
+    multiple: false,
+    directory: false,
+    title: "选择动态壁纸视频",
+    filters: [{
+      name: "常见视频格式",
+      extensions: ["mp4", "webm", "mkv", "mov", "avi", "wmv", "flv", "m4v", "ts", "m2ts", "mts", "vob", "mpg", "mpeg", "3gp", "3g2", "asf", "rm", "rmvb"],
+    }],
+  });
+  if (typeof picked !== "string") throw new Error("未选择文件");
+  const prepared = await prepareWallpaperVideo(picked, false, fpsCap);
+  return { sourcePath: picked, prepared };
 }
 
 export function openWallpaperEngine(): Promise<void> {

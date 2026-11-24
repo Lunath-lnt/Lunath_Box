@@ -173,7 +173,7 @@ export function installBrowserMocks(): void {
             return "downloaded.exe";
           case "wallpaper_get_settings":
             return {
-              enabled: false, videoPath: "", fpsCap: 0, muted: true, volume: 0.6,
+              enabled: false, videoPath: "", sourcePath: "", prepared: false, fpsCap: 0, muted: true, volume: 0.6,
               fitMode: "cover", autostartWithApp: false, keepAfterMainExit: false,
               policyBattery: "pause", policyLocked: "pause", policyFullscreen: "pause",
               policyAudio: "keep", lowPower: false, hardwareAccel: true, lastExportDir: "",

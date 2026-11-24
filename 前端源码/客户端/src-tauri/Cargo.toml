@@ -1,6 +1,6 @@
 [package]
 name = "lunathbox"
-version = "13.0.2"
+version = "13.1.0"
 description = "LunathBox - 为现代玩家打造的游戏工具箱"
 authors = ["Lunath"]
 license = "GPL-3.0"
@@ -17,7 +17,17 @@ members = ["nx-dl-engine"]
 
 [lib]
 name = "lunathbox_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+# 桌面发行只需要 rlib（供 lunathbox.exe 链接）。保留 staticlib/cdylib 会让
+# 每次 release 额外跑两轮全量代码生成与链接，rustc 峰值冲到 8GB、顶穿 85% 内存红线。
+# 本仓库是 Windows 桌面发行，移动端目标不在本次范围内。
+crate-type = ["rlib"]
+
+[features]
+# Tauri 的 dev/production 判定：只有启用 custom-protocol，tauri 的 build script
+# 才会发 cargo:dev=false，前端资源才会被内嵌进二进制；否则窗口会去连
+# devUrl（127.0.0.1:3000）并报 asset not found。正式发行默认开启。
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
 
 [build-dependencies]
 tauri-build = { version = "2.5", features = [] }
@@ -189,3 +199,17 @@ windows = { version = "0.58", features = [
     "Win32_Media_Multimedia",
     "Win32_System_Power",
 ] }
+
+[profile.release]
+opt-level = 1
+# 依赖沿用已编译的 CGU=1 产物，避免改动 profile 触发全量依赖重编。
+codegen-units = 1
+lto = false
+debug = false
+
+# 主 crate 用 1 级优化 + 单代码生成单元：
+# - 1 级优化能把异步状态机栈帧压到正常大小，避免 opt-level=0 的 0xc00000fd 栈溢出；
+# - 单 CGU 的 LLVM 模块峰值约 6.4GB（实际内存 ~82%），CGU=16/opt3 会冲到 8.6GB 顶穿 85% 红线。
+[profile.release.package.lunathbox]
+opt-level = "z"
+codegen-units = 1

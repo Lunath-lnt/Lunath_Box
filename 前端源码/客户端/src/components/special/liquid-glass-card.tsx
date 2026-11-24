@@ -33,8 +33,8 @@ export function LiquidGlassCard({
 
   // 强制玻璃时背景稍微加一点不透明度，保证内容可读、不会透到看不清
   const glassBgColor = useColorModeValue(
-    forceGlass ? "rgba(255,255,255,0.4)" : "rgba(255,255,255,0.25)",
-    forceGlass ? "rgba(0,0,0,0.45)" : "rgba(0,0,0,0.25)"
+    forceGlass ? "rgba(255,255,255,0.72)" : "rgba(255,255,255,0.58)",
+    forceGlass ? "rgba(12,12,14,0.78)" : "rgba(12,12,14,0.52)"
   );
   const glassBorderColor = useColorModeValue(
     forceGlass ? "rgba(255,255,255,0.35)" : "rgba(255,255,255,0.2)",
@@ -66,7 +66,7 @@ export function LiquidGlassCard({
 
   const cardStyles = useMemo(() => {
     const base: BoxProps & { WebkitBackdropFilter?: string } = {
-      bg: isReal ? "transparent" : glassOn ? glassBgColor : frost.bg,
+      bg: glassOn ? glassBgColor : frost.bg,
       borderRadius: "xl" as const,
       border: isDashed ? "1px dashed" : "1px solid",
       borderColor: isReal ? "rgba(255,255,255,0.06)" : (glassOn ? glassBorderColor : defaultBorder),

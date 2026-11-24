@@ -142,7 +142,7 @@ async fn fetch_update_text(path: &str) -> Result<(String, String), String> {
                 .timeout(Duration::from_secs(REQUEST_TIMEOUT_SECS))
                 .pool_idle_timeout(Duration::from_secs(POOL_IDLE_TIMEOUT_SECS))
                 .tcp_nodelay(true)
-                .user_agent("LunathBox/13.0.2 update-check")
+                .user_agent("LunathBox/13.1.0 update-check")
                 .resolve("www.lunath.top", addr)
                 .build()
             {
@@ -229,13 +229,13 @@ mod tests {
     fn update_paths_are_limited_to_release_api() {
         assert!(valid_update_path("/api/releases/latest"));
         assert!(valid_update_path("/api/releases"));
-        assert!(valid_update_path("/api/releases/tags/v13.0.2%2Bbuild"));
+        assert!(valid_update_path("/api/releases/tags/v13.1.0%2Bbuild"));
         for invalid in [
             "",
             "/config/site.json",
             "/api/releases/tags/",
-            "/api/releases/tags/v13.0.2/other",
-            "/api/releases/tags/v13.0.2?x=1",
+            "/api/releases/tags/v13.1.0/other",
+            "/api/releases/tags/v13.1.0?x=1",
         ] {
             assert!(!valid_update_path(invalid), "{invalid}");
         }

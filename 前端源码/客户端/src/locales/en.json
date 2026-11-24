@@ -240,6 +240,7 @@
     "securityCenter": "Security Center",
     "monitorCenter": "Monitor Center",
     "sysCheck": "System Checkup",
+    "customOptimize": "AI Custom Optimization",
     "fileKit": "File Toolkit",
     "guardKit": "Idle & Guard",
     "home": "Home",
@@ -1896,6 +1897,7 @@
     "securityCenterDesc": "Port listeners, autostart and hosts tamper watch, scheduled task and WMI backdoor scan, browser extension audit, sensitive file baseline, new process capture",
     "monitorCenterDesc": "Temperature history, CPU/GPU/memory/disk rankings, memory leak detection, disk I/O and heat alerts",
     "sysCheckDesc": "Boot time, RAM speed, GPU link, HAGS, MPO, USB power, battery, DNS, NIC, refresh rate in one pass",
+    "customOptimizeDesc": "Connect your own AI API and generate a staged optimization plan tailored to the exact CPU, GPU, motherboard and vendor capabilities",
     "fileKitDesc": "Hash verify, duplicate finder, bulk rename, folder usage map, hosts check",
     "guardKitDesc": "Scheduled clean-up, heat alerts, end-of-game timer, one-click env preset, disk space, text tools",
     "title": "Built-in Tools",
@@ -4388,6 +4390,11 @@
     "diskHint": "{{free}} GB free, a nearly full disk slows everything down",
     "netHint": "How many of the four network tweaks are active",
     "gameHint": "Preset currently in effect for game mode",
+    "gamePreset": {
+      "default": "Default",
+      "regular": "Regular",
+      "competitive": "Competitive"
+    },
     "startupHint": "Number of items that start with Windows",
     "items": {
       "admin": "Administrator rights",

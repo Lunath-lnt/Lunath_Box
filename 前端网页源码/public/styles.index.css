@@ -500,6 +500,7 @@ section[id] { scroll-margin-top: calc(var(--nav-h) + 12px); }
   width: min(1180px, calc(100vw - 48px), calc((100svh - 220px) * 1.5951));
   max-width: none;
 }
+a.shot-frame { display: block; text-decoration: none; }
 .shot-frame {
   /* 固定比例占位：图片未加载/加载失败时高度不塌陷，页面不跳动 */
   width: 100%;
@@ -779,9 +780,9 @@ footer {
 }
 
 /* ---------- 滚动显现（无 JS 时内容默认可见） ---------- */
-.reveal { opacity: 1; transform: none; transition: opacity .6s ease, transform .6s ease; }
-.js .reveal { opacity: 0; transform: translateY(16px); }
-.js .reveal.in { opacity: 1; transform: translateY(0); }
+.reveal { opacity: 1; transform: none; filter: none; transition: opacity .8s cubic-bezier(.22,1,.36,1), transform .8s cubic-bezier(.22,1,.36,1), filter .8s cubic-bezier(.22,1,.36,1); }
+.js .reveal { opacity: 0; transform: translateY(26px) scale(.985); filter: blur(5px); will-change: opacity, transform, filter; }
+.js .reveal.in { opacity: 1; transform: none; filter: none; will-change: auto; }
 
 /* ---------- 更新日志（时间轴） ---------- */
 .page-head { padding: calc(var(--nav-h) + 64px) 0 40px; }
@@ -1082,7 +1083,7 @@ footer {
     animation-iteration-count: 1 !important;
     transition-duration: .001ms !important;
   }
-  .reveal { opacity: 1 !important; transform: none !important; }
+  .reveal { opacity: 1 !important; transform: none !important; filter: none !important; }
 }
 /* ── Lunath Box 追加: 更新日志分页 / 下载按钮 / 条目分界 ── */
 .log-pager{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:60;margin:0;padding:6px 8px;background:var(--surface);border:1px solid var(--border-strong);border-radius:16px;box-shadow:0 10px 30px -14px rgba(0,0,0,.28);display:flex}
@@ -1275,26 +1276,6 @@ body.has-pager{padding-bottom:88px}
 
 /* 棱镜色散顶带：子页正文区顶部一条 2px 七彩渐变，与客户端一致 */
 .page-head { position: relative; }
-.page-head::before {
-  content: "";
-  position: absolute;
-  top: calc(var(--nav-h) * -1 - 22px);
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(920px, 86%);
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg,
-    #7c3aed 0%, #2563eb 22%, #06b6d4 44%,
-    #22c55e 60%, #f59e0b 76%, #ef4444 90%, #ec4899 100%);
-  opacity: .75;
-  animation: pr-band 2.4s ease-in-out infinite alternate;
-  pointer-events: none;
-}
-@keyframes pr-band {
-  from { opacity: .45; filter: saturate(1); }
-  to   { opacity: .9;  filter: saturate(1.35); }
-}
 
 /* 子页内容卡：统一入场节奏（stagger 由 JS 标 index） */
 .js .dl-card, .js .log-entry, .js .doc-sec, .js .profile-card,
@@ -1412,14 +1393,13 @@ body.has-pager{padding-bottom:88px}
 
 /* 响应式与无障碍 */
 @media (max-width: 860px) {
-  .page-head::before { width: 92%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .js .page-head, .js .page-head .sec-eyebrow, .js .page-head .sec-title, .js .page-head .sec-desc,
   .js .dl-card, .js .log-entry, .js .doc-sec, .js .profile-card,
   .js .experience, .js .exp-row,
   .js .dl-card .btn-invert, .log-badge, .avatar-frame,
-  .js .sec-eyebrow::before, .page-head::before, .log-entry::before {
+  .js .sec-eyebrow::before, .log-entry::before {
     animation: none !important;
   }
   .dl-card:hover, .doc-sec:hover, .profile-card:hover { transform: none; }
@@ -1478,19 +1458,6 @@ body.has-pager{padding-bottom:88px}
     inset 0 1px 0 color-mix(in srgb, #fff 26%, transparent);
 }
 /* 棱镜光带：截图框顶部一条色散渐变 */
-.hero .shot-frame::before {
-  content: "";
-  position: absolute;
-  top: -1px; left: 8%; right: 8%;
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg,
-    #7c3aed 0%, #2563eb 22%, #06b6d4 44%,
-    #22c55e 60%, #f59e0b 76%, #ef4444 90%, #ec4899 100%);
-  opacity: .9;
-  z-index: 3;
-  pointer-events: none;
-}
 /* 截图入屏：从景深里浮出 */
 .js .hero .shot-frame {
   animation: hero-frame-in .9s .25s cubic-bezier(.22,.61,.36,1) both;
@@ -1724,18 +1691,6 @@ body.has-pager{padding-bottom:88px}
   isolation: isolate;
 }
 /* 棱镜色散顶带（与首页截图框同一母题） */
-.dlp-hero::before {
-  content: "";
-  position: absolute;
-  top: 0; left: 7%; right: 7%;
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg,
-    #7c3aed 0%, #2563eb 22%, #06b6d4 44%,
-    #22c55e 60%, #f59e0b 76%, #ef4444 90%, #ec4899 100%);
-  opacity: .85;
-  pointer-events: none;
-}
 /* 卡片右上角柔光：玻璃质感，不抢内容 */
 .dlp-hero::after {
   content: "";

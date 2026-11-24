@@ -15,8 +15,10 @@ $tools = $PSScriptRoot
 $installerDir = Split-Path $tools -Parent
 $clientDir = Split-Path $installerDir -Parent
 $payloadZipPath = Join-Path $installerDir 'src-tauri\payload.zip'
-$mainReleaseExe = Join-Path $clientDir 'src-tauri\target\release\lunathbox.exe'
-$uninstReleaseExe = Join-Path $clientDir 'uninstaller\src-tauri\target\release\uninstlunathbox.exe'
+$mainTargetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $clientDir 'src-tauri\target' }
+$uninstTargetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $clientDir 'uninstaller\src-tauri\target' }
+$mainReleaseExe = Join-Path $mainTargetDir 'release\lunathbox.exe'
+$uninstReleaseExe = Join-Path $uninstTargetDir 'release\uninstlunathbox.exe'
 $monitorSrcDir = Join-Path $clientDir 'monitor\bin\Release\net48'
 if (-not $WorkDir) { $WorkDir = Join-Path $env:TEMP 'lunath-verify' }
 if (Test-Path -LiteralPath $WorkDir) { Remove-Item -LiteralPath $WorkDir -Recurse -Force -ErrorAction SilentlyContinue }

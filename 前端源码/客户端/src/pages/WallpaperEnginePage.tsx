@@ -17,6 +17,7 @@ import {
   useColorModeValue,
 } from "@chakra-ui/react";
 import { convertFileSrc } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import {
   BatteryCharging,
   Film,
@@ -41,6 +42,7 @@ import {
   isWallpaperEngineRunning,
   openWallpaperEngine,
   pickWallpaperVideo,
+  prepareWallpaperVideo,
   saveWallpaperSettings,
   type PolicyAction,
   type WallpaperSettings,
@@ -129,7 +131,24 @@ export default function WallpaperEnginePage() {
   const [exportPct, setExportPct] = useState(0);
   const [exportMsg, setExportMsg] = useState("");
   const [pageError, setPageError] = useState("");
+  const [prepMsg, setPrepMsg] = useState("");
   const saveTimer = useRef(0);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void listen<{ stage: string; percent: number | null }>("wallpaper-video-preparation-progress", (event) => {
+      const { stage, percent } = event.payload;
+      setPrepMsg(percent != null ? `${stage} ${Math.round(percent)}%` : stage);
+    }).then((stop) => {
+      if (disposed) stop();
+      else unlisten = stop;
+    }).catch(() => {});
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -141,6 +160,26 @@ export default function WallpaperEnginePage() {
       setPageError("壁纸设置暂时无法读取，请重新打开此页重试。");
       setLoaded(true);
     });
+  }, []);
+
+  // 运行状态以引擎窗口的真实存活为准：开机自启/保存设置拉起窗口比页面挂载晚，
+  // 只在挂载时查一次会一直显示“未运行”（概率性）；这里每 2 秒同步一次。
+  useEffect(() => {
+    let disposed = false;
+    const sync = async () => {
+      try {
+        const alive = await isWallpaperEngineRunning();
+        if (!disposed) setRunning(alive);
+      } catch {
+        /* ignore */
+      }
+    };
+    void sync();
+    const timer = window.setInterval(sync, 2000);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+    };
   }, []);
 
   /** 改设置：本地即时生效 + 400ms 防抖落盘（避免拖音量条时疯狂写盘） */
@@ -181,10 +220,16 @@ export default function WallpaperEnginePage() {
   const handlePick = useCallback(async () => {
     setBusy("pick");
     setPageError("");
+    setPrepMsg("正在打开视频选择器…");
     try {
-      const path = await pickWallpaperVideo();
-      if (!path) return;
-      const next: Partial<WallpaperSettings> = { videoPath: path, enabled: true };
+      const { sourcePath, prepared } = await pickWallpaperVideo(settings.fpsCap);
+      if (!prepared) return;
+      const next: Partial<WallpaperSettings> = {
+        videoPath: prepared.videoPath,
+        sourcePath,
+        prepared: prepared.prepared,
+        enabled: true,
+      };
       patch(next);
       await saveWallpaperSettings({ ...settings, ...next });
       await openWallpaperEngine();
@@ -196,6 +241,37 @@ export default function WallpaperEnginePage() {
       }
     } finally {
       setBusy("");
+      setPrepMsg("");
+    }
+  }, [patch, settings]);
+
+  /** 改帧率：按新帧率重新生成成品文件（存在视频目录 Lunath_Box_Wallpaper），播放成品而不是实时抽帧 */
+  const handleFpsChange = useCallback(async (value: string) => {
+    const cap = Number(value);
+    const source = settings.sourcePath || settings.videoPath;
+    if (!source) {
+      patch({ fpsCap: cap });
+      return;
+    }
+    setBusy("pick");
+    setPageError("");
+    setPrepMsg(cap > 0 ? `正在生成 ${cap} fps 成品…` : "正在生成原始帧率成品…");
+    try {
+      const prepared = await prepareWallpaperVideo(source, false, cap);
+      const next: Partial<WallpaperSettings> = {
+        fpsCap: cap,
+        videoPath: prepared.videoPath,
+        sourcePath: source,
+        prepared: prepared.prepared,
+      };
+      patch(next);
+      await saveWallpaperSettings({ ...settings, ...next });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setPageError("帧率成品生成失败：" + message);
+    } finally {
+      setBusy("");
+      setPrepMsg("");
     }
   }, [patch, settings]);
 
@@ -314,12 +390,19 @@ export default function WallpaperEnginePage() {
                 isLoading={busy === "pick"}
                 onClick={handlePick}
               >
-                导入视频
+                {busy === "pick" ? "处理视频…" : "导入视频"}
               </Button>
               <Text fontSize="sm" color={settings.videoPath ? labelColor : subColor} wordBreak="break-all">
                 {settings.videoPath || "选择常见格式的视频，不兼容时自动转换。"}
               </Text>
+              {settings.prepared && (
+                <Text fontSize="xs" color={subColor}>
+                  已生成成品（{settings.fpsCap > 0 ? `${settings.fpsCap} fps` : "原始帧率"}），播放时直接解码，不再实时抽帧。
+                </Text>
+              )}
             </HStack>
+            {busy === "pick" && prepMsg && <Progress size="xs" colorScheme="teal" isIndeterminate />}
+            {busy === "pick" && prepMsg && <Text fontSize="xs" color={subColor}>{prepMsg}</Text>}
             {meta && (
               <HStack spacing={6} fontSize="sm" color={subColor} flexWrap="wrap">
                 <Text>
@@ -340,7 +423,7 @@ export default function WallpaperEnginePage() {
                 <Text fontSize="sm" color={labelColor} mb={1}>
                   播放帧率
                 </Text>
-                <CustomSelect aria-label="播放帧率" width="100%" value={String(settings.fpsCap)} onChange={(value) => patch({ fpsCap: Number(value) })} options={FPS_OPTIONS} />
+                <CustomSelect aria-label="播放帧率" width="100%" value={String(settings.fpsCap)} onChange={handleFpsChange} options={FPS_OPTIONS} disabled={busy === "pick"} />
               </Box>
               <Box>
                 <Text fontSize="sm" color={labelColor} mb={1}>

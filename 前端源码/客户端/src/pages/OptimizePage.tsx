@@ -20,7 +20,6 @@ import {
   Download,
   Rocket,
   Sparkles,
-  Stethoscope,
   Radio,
   Undo2,
   MonitorOff,
@@ -161,14 +160,7 @@ const defaultTools: ViewItem[] = [
     descriptionKey: "optimization.startupProcessOptimize.description",
     color: "#F59E0B",
   },
-  {
-    id: "checkup",
-    path: "/optimize/checkup",
-    icon: Stethoscope,
-    titleKey: "checkup.title",
-    descriptionKey: "checkup.description",
-    color: "#38B2AC",
-  },
+
 ];
 
 function loadOrder(): string[] | null {

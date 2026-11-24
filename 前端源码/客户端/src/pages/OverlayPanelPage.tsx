@@ -350,7 +350,7 @@ export default function OverlayPanelPage() {
   useEffect(() => {
     loadStatus();
     loadHardwareData(0);
-    invoke<boolean>("is_nvidia_gpu").then(setIsNvidia).catch(() => setIsNvidia(false));
+    invoke<boolean>("is_nvidia_gpu").then((v) => setIsNvidia(Boolean(v))).catch(() => setIsNvidia(false));
   }, []);
 
   useEffect(() => {
@@ -378,8 +378,8 @@ export default function OverlayPanelPage() {
 
   const loadStatus = async () => {
     try {
-      const status = await invoke<boolean>("get_overlay_panel_status");
-      setIsEnabled(status);
+      const status = await invoke<boolean | null>("get_overlay_panel_status");
+      setIsEnabled(Boolean(status));
       // 同步后端真实拖动模式：原先只有本地 useState(false)，
       // 页面重开后本地状态与窗口实际状态不一致，拖动按钮会误导用户。
       const dragMode = await invoke<boolean>("overlay_get_drag_mode");
@@ -391,7 +391,8 @@ export default function OverlayPanelPage() {
 
   const loadHardwareData = async (requestId: number) => {
     try {
-      const data = await invoke<HardwareData>("get_overlay_hardware_data");
+      const data = await invoke<HardwareData | null>("get_overlay_hardware_data");
+      if (!data || typeof data !== "object") return;
       setHardwareData(prev => {
         return {
           fps: data.fps ?? prev.fps,
@@ -717,72 +718,55 @@ export default function OverlayPanelPage() {
 
       <VStack align="stretch" spacing={5}>
         <SettingCard title={t("overlayPanel.enableOverlay") || "启用悬浮框"}>
-          <HStack justify="space-between" wrap="wrap" spacing={4}>
-            <HStack>
-              <Icon as={isEnabled ? Eye : EyeOff} boxSize={5} color={isEnabled ? "green.400" : "gray.400"} />
-              <Badge colorScheme={isEnabled ? "green" : "gray"}>
-                {isEnabled ? (t("overlayPanel.statusEnabled") || "已启用") : (t("overlayPanel.statusDisabled") || "已禁用")}
-              </Badge>
-            </HStack>
-            <HStack spacing={4}>
+          <VStack align="stretch" spacing={4}>
+            <HStack justify="space-between" align="center" wrap="wrap" spacing={4}>
+              <HStack spacing={3}>
+                <Icon as={isEnabled ? Eye : EyeOff} boxSize={5} color={isEnabled ? "green.400" : "gray.400"} />
+                <Badge colorScheme={isEnabled ? "green" : "gray"}>
+                  {isEnabled ? (t("overlayPanel.statusEnabled") || "已启用") : (t("overlayPanel.statusDisabled") || "已禁用")}
+                </Badge>
+                <ThemeSwitch
+                  isChecked={isEnabled}
+                  onChange={toggleOverlay}
+                  isDisabled={isLoading}
+                  aria-label={t("overlayPanel.enableOverlay") || "启用悬浮框"}
+                />
+              </HStack>
               <HotkeyRecorder
                 value={overlayHotkey}
                 onChange={async (val) => {
                   const err = await saveOverlayHotkey(val);
                   toast({
-                    title: err
-                      ? err
-                      : (t("overlayPanel.hotkeySaved") || "快捷键已保存"),
+                    title: err ? err : (t("overlayPanel.hotkeySaved") || "快捷键已保存"),
                     status: err ? "error" : "success",
                     duration: 2000,
                     isClosable: true,
                   });
                 }}
               />
-              <Switch
-                isChecked={isEnabled}
-                onChange={toggleOverlay}
-                isDisabled={isLoading}
-                size="lg"
-                sx={{
-                  '& .chakra-switch__track[data-checked]': {
-                    bg: getActiveColor(),
-                  },
-                }}
-              />
-              <Button
-                leftIcon={<Move size={16} />}
-                size="sm"
-                variant={isDragMode ? "solid" : "outline"}
-                colorScheme={isDragMode ? "orange" : undefined}
-                color={isDragMode ? undefined : getActiveColor()}
-                borderColor={isDragMode ? undefined : getActiveColor()}
-                onClick={toggleDragMode}
-                isDisabled={!isEnabled}
-              >
-                {isDragMode 
-                  ? (t("overlayPanel.dragModeActive") || "退出拖动") 
-                  : (t("overlayPanel.dragModeStart") || "移动")}
-              </Button>
-              <Button
-                leftIcon={<RotateCcw size={16} />}
-                size="sm"
-                variant="ghost"
-                colorScheme="gray"
-                onClick={resetPosition}
-                isDisabled={!isEnabled}
-              >
-                {t("overlayPanel.resetPosition") || "重置"}
-              </Button>
             </HStack>
-          </HStack>
-          <HStack justify="space-between" align="flex-end" spacing={4}>
-            <VStack align="flex-start" spacing={1} flex={1} minW={0}>
-              <Text fontSize="xs" color={subTextColor} opacity={0.75}>
+            <HStack justify="space-between" align="center" wrap="wrap" spacing={3}>
+              <Text fontSize="xs" color={subTextColor}>
                 游戏需开启无边框模式，全屏模式会被覆盖
               </Text>
-              
-            </VStack>
+              <HStack spacing={2} flexShrink={0}>
+                <Button
+                  leftIcon={<Move size={16} />}
+                  size="sm"
+                  variant={isDragMode ? "solid" : "outline"}
+                  colorScheme={isDragMode ? "orange" : undefined}
+                  color={isDragMode ? undefined : getActiveColor()}
+                  borderColor={isDragMode ? undefined : getActiveColor()}
+                  onClick={toggleDragMode}
+                  isDisabled={!isEnabled}
+                >
+                  {isDragMode ? (t("overlayPanel.dragModeActive") || "退出拖动") : (t("overlayPanel.dragModeStart") || "移动")}
+                </Button>
+                <Button leftIcon={<RotateCcw size={16} />} size="sm" variant="ghost" onClick={resetPosition} isDisabled={!isEnabled}>
+                  {t("overlayPanel.resetPosition") || "重置"}
+                </Button>
+              </HStack>
+            </HStack>
             <HStack
               bg={autoApplyOnStartup ? hexToRgba(getActiveColor(), 0.15) : sliderBg}
               px={4}
@@ -790,12 +774,11 @@ export default function OverlayPanelPage() {
               borderRadius="xl"
               border="1px solid"
               borderColor={autoApplyOnStartup ? getActiveColor() : "transparent"}
-              w="fit-content"
-              alignSelf="flex-end"
-              flexShrink={0}
+              w="full"
+              justify="space-between"
             >
               <Text color={subTextColor} fontSize="xs" fontWeight="500">
-                启动Lunath Box时自动启用悬浮框
+                启动 Lunath Box 时自动启用悬浮框
               </Text>
               <ThemeSwitch
                 isChecked={autoApplyOnStartup}
@@ -808,7 +791,7 @@ export default function OverlayPanelPage() {
                 isDisabled={isLoading}
               />
             </HStack>
-          </HStack>
+          </VStack>
         </SettingCard>
 
         <SettingCard title={t("overlayPanel.displayItems") || "显示项"}>

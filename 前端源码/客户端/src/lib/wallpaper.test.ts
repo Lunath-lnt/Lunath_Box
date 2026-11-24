@@ -4,14 +4,19 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 // 用 vi.hoisted + vi.mock("@tauri-apps/api/core") 断言命令名、参数与返回值透传，
 // 并验证后端报错不被吞掉（与 download-history.test 同款 mock 方式）。
 
-const h = vi.hoisted(() => ({ state: { invoke: vi.fn() } }));
+const h = vi.hoisted(() => ({ state: { invoke: vi.fn(), open: vi.fn() } }));
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (...args: unknown[]) => h.state.invoke(...args),
 }));
 
+vi.mock("@tauri-apps/plugin-dialog", () => ({
+  open: (...args: unknown[]) => h.state.open(...args),
+}));
+
 beforeEach(() => {
   h.state.invoke.mockReset();
+  h.state.open.mockReset();
 });
 
 import {
@@ -186,16 +191,16 @@ describe("invoke 包装：命令名、参数、返回值透传", () => {
     expect(h.state.invoke).toHaveBeenCalledWith("wallpaper_save_settings", { settings: s });
   });
 
-  it("选择视频后先准备兼容副本，仍向现有页面返回字符串路径", async () => {
-    const prepared = { videoPath: "C:\\cache\\w.mp4", converted: true, cached: false };
-    h.state.invoke.mockResolvedValueOnce("C:\\v\\w.rmvb").mockResolvedValueOnce(prepared);
-    await expect(pickWallpaperVideo()).resolves.toBe("C:\\cache\\w.mp4");
-    expect(h.state.invoke).toHaveBeenNthCalledWith(1, "wallpaper_pick_video");
-    expect(h.state.invoke).toHaveBeenNthCalledWith(2, "wallpaper_prepare_video", { path: "C:\\v\\w.rmvb" });
+  it("选择视频后先生成成品副本，返回源路径与成品信息", async () => {
+    const prepared = { videoPath: "C:\\Videos\\Lunath_Box_Wallpaper\\w (fps-30).mp4", converted: true, cached: false, prepared: true };
+    h.state.open.mockResolvedValueOnce("C:\\v\\w.rmvb");
+    h.state.invoke.mockResolvedValueOnce(prepared);
+    await expect(pickWallpaperVideo(30)).resolves.toEqual({ sourcePath: "C:\\v\\w.rmvb", prepared });
+    expect(h.state.invoke).toHaveBeenNthCalledWith(1, "wallpaper_prepare_video", { path: "C:\\v\\w.rmvb", fpsCap: 30 });
   });
 
   it("准备接口支持按需强制转换，取消使用独立命令", async () => {
-    const prepared = { videoPath: "C:\\cache\\w.mp4", converted: true, cached: true };
+    const prepared = { videoPath: "C:\\cache\\w.mp4", converted: true, cached: true, prepared: true };
     h.state.invoke.mockResolvedValueOnce(prepared).mockResolvedValueOnce(undefined);
     await expect(prepareWallpaperVideo("C:\\v\\w.mkv", true)).resolves.toBe(prepared);
     await cancelWallpaperVideoPreparation();
@@ -222,6 +227,7 @@ describe("invoke 包装：命令名、参数、返回值透传", () => {
   it("后端报错不被吞掉：包装层把错误抛给调用方", async () => {
     h.state.invoke.mockRejectedValue(new Error("ipc down"));
     await expect(getWallpaperSettings()).rejects.toThrow("ipc down");
+    h.state.open.mockRejectedValueOnce(new Error("ipc down"));
     await expect(pickWallpaperVideo()).rejects.toThrow("ipc down");
     await expect(openWallpaperEngine()).rejects.toThrow("ipc down");
   });

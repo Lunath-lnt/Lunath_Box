@@ -1,0 +1,1 @@
+import{f as t,e as i,o as c,j as o,g as r,h as m}from"./index-CEnBTGf4.js";const g=t(function(a,s){const e=i("Heading",a),{className:f,...n}=c(a);return o.jsx(r.h2,{ref:s,className:m("chakra-heading",a.className),...n,__css:e})});g.displayName="Heading";export{g as H};

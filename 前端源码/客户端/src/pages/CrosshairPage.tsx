@@ -4,7 +4,6 @@ import {
   Heading,
   VStack,
   HStack,
-  Switch,
   SimpleGrid,
   Slider,
   SliderTrack,
@@ -238,7 +237,7 @@ export default function CrosshairPage() {
   const headingColor = useColorModeValue("black", "#ffffff");
   const adaptiveTitle = useAdaptiveTextColor();
   const textColor = useColorModeValue("gray.800", "#ffffff");
-  const subTextColor = useColorModeValue("gray.500", "#ffffff");
+  const subTextColor = useColorModeValue("gray.600", "gray.300");
   const cardBorder = useColorModeValue("gray.200", "#333333");
   const sliderBg = useColorModeValue("gray.200", "gray.600");
   const hoverBg = useColorModeValue("gray.100", "#252525");
@@ -274,7 +273,11 @@ export default function CrosshairPage() {
 
   const loadSettings = async () => {
     try {
-      const status = await invoke<CrosshairSettings>("get_crosshair_status");
+      const status = await invoke<CrosshairSettings | null>("get_crosshair_status");
+      if (!status || typeof status !== "object") {
+        setSettings(DEFAULT_SETTINGS);
+        return;
+      }
       const isDefault = JSON.stringify(status) === JSON.stringify({ ...DEFAULT_SETTINGS, enabled: status.enabled });
       if (isDefault) {
         const saved = await store.get<CrosshairSettings>(CROSSHAIR_STORE_KEY);
@@ -294,8 +297,8 @@ export default function CrosshairPage() {
 
   const loadDisplays = async () => {
     try {
-      const list = await invoke<DisplayInfo[]>("get_crosshair_displays");
-      setDisplays(list);
+      const list = await invoke<DisplayInfo[] | null>("get_crosshair_displays");
+      setDisplays(Array.isArray(list) ? list : []);
     } catch (error) {
       console.error("Failed to load displays:", error);
     }
@@ -643,40 +646,31 @@ export default function CrosshairPage() {
         <VStack align="stretch" spacing={5}>
           <SettingCard title={t("crosshair.enableCrosshair")}>
             <VStack align="stretch" spacing={3}>
-              <HStack justify="space-between" wrap="wrap" spacing={4}>
-                <HStack>
+              <HStack justify="space-between" align="center" wrap="wrap" spacing={4}>
+                <HStack spacing={3} minW={0}>
                   <Icon as={settings.enabled ? Eye : EyeOff} boxSize={5} color={settings.enabled ? "green.400" : "gray.400"} />
                   <Badge colorScheme={settings.enabled ? "green" : "gray"}>
                     {settings.enabled ? t("crosshair.statusEnabled") : t("crosshair.statusDisabled")}
                   </Badge>
-                </HStack>
-                <HStack spacing={4}>
-                  <HotkeyRecorder
-                    value={crosshairHotkey}
-                    onChange={async (val) => {
-                      const err = await saveCrosshairHotkey(val);
-                      toast({
-                        title: err
-                          ? err
-                          : (t("crosshair.hotkeySaved") || "快捷键已保存"),
-                        status: err ? "error" : "success",
-                        duration: 2000,
-                        isClosable: true,
-                      });
-                    }}
-                  />
-                  <Switch
+                  <ThemeSwitch
                     isChecked={settings.enabled}
                     onChange={toggleCrosshair}
                     isDisabled={isLoading}
-                    size="lg"
-                    sx={{
-                      '& .chakra-switch__track[data-checked]': {
-                        bg: getActiveColor(),
-                      },
-                    }}
+                    aria-label={t("crosshair.enableCrosshair")}
                   />
                 </HStack>
+                <HotkeyRecorder
+                  value={crosshairHotkey}
+                  onChange={async (val) => {
+                    const err = await saveCrosshairHotkey(val);
+                    toast({
+                      title: err ? err : (t("crosshair.hotkeySaved") || "快捷键已保存"),
+                      status: err ? "error" : "success",
+                      duration: 2000,
+                      isClosable: true,
+                    });
+                  }}
+                />
               </HStack>
               <HStack
                 bg={autoApplyOnStartup ? hexToRgba(getActiveColor(), 0.15) : sliderBg}
@@ -685,8 +679,8 @@ export default function CrosshairPage() {
                 borderRadius="xl"
                 border="1px solid"
                 borderColor={autoApplyOnStartup ? getActiveColor() : "transparent"}
-                w="fit-content"
-                alignSelf="flex-end"
+                w="full"
+                justify="space-between"
               >
                 <Text color={textColor} fontSize="xs" fontWeight="500">
                   启动Lunath Box时自动启用选中准星
@@ -702,70 +696,66 @@ export default function CrosshairPage() {
                   isDisabled={isLoading}
                 />
               </HStack>
-              <HStack
-                px={4}
-                py={2}
-                borderRadius="xl"
-                justify="space-between"
-                flexWrap="wrap"
-                spacing={3}
-              >
-                <HStack spacing={2}>
-                  <Text color={textColor} fontSize="sm" fontWeight="500" whiteSpace="nowrap">
-                    {t("crosshair.holdMode")}
-                  </Text>
-                  <ThemeSwitch
-                    isChecked={holdEnabled}
-                    onChange={(e) => toggleHoldMode(e.target.checked)}
-                    isDisabled={isLoading}
-                  />
-                </HStack>
-                <HStack
-                  spacing={2}
-                  opacity={holdEnabled ? undefined : 0.5}
-                  pointerEvents={holdEnabled ? undefined : "none"}
-                  userSelect={holdEnabled ? undefined : "none"}
-                >
-                  <Text color={subTextColor} fontSize="xs" whiteSpace="nowrap">
-                    {t("crosshair.holdKey")}
-                  </Text>
-                  <HoldKeyRecorder value={holdKey} onChange={saveHoldKey} />
-                  <Text color={subTextColor} fontSize="xs" whiteSpace="nowrap" ml={2}>
-                    {t("crosshair.holdDelay")}
-                  </Text>
-                  <Input
-                    value={holdDelayInput}
-                    onChange={(e) => {
-                      // 允许输入小数秒，去掉非法字符并只保留一个小数点
-                      const cleaned = e.target.value.replace(/[^\d.]/g, "");
-                      const firstDot = cleaned.indexOf(".");
-                      const normalized =
-                        firstDot === -1
-                          ? cleaned
-                          : cleaned.slice(0, firstDot + 1) + cleaned.slice(firstDot + 1).replace(/\./g, "");
-                      setHoldDelayInput(normalized);
-                    }}
-                    onBlur={commitHoldDelay}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-                    }}
-                    w="4.5rem"
-                    h="1.875rem"
-                    size="sm"
-                    textAlign="center"
-                    bg={inputBg}
-                    color={textColor}
-                    borderColor={getActiveColor()}
-                    _focus={{ borderColor: getActiveColor(), boxShadow: `0 0 0 1px ${getActiveColor()}` }}
-                    placeholder="0"
-                    isDisabled={!holdEnabled || isLoading}
-                    title={t("crosshair.holdDelayDesc") || undefined}
-                  />
-                  <Text color={subTextColor} fontSize="xs" whiteSpace="nowrap">
-                    s
-                  </Text>
-                </HStack>
-              </HStack>
+              <Box px={4} py={3} borderRadius="xl" border="1px solid" borderColor={cardBorder}>
+                <VStack align="stretch" spacing={3}>
+                  <HStack justify="space-between" align="center">
+                    <Text color={textColor} fontSize="sm" fontWeight="500">
+                      {t("crosshair.holdMode")}
+                    </Text>
+                    <ThemeSwitch
+                      isChecked={holdEnabled}
+                      onChange={(e) => toggleHoldMode(e.target.checked)}
+                      isDisabled={isLoading}
+                    />
+                  </HStack>
+                  <SimpleGrid
+                    columns={{ base: 1, sm: 2 }}
+                    spacing={3}
+                    opacity={holdEnabled ? undefined : 0.5}
+                    pointerEvents={holdEnabled ? undefined : "none"}
+                    userSelect={holdEnabled ? undefined : "none"}
+                  >
+                    <HStack spacing={2} minW={0}>
+                      <Text color={subTextColor} fontSize="xs" whiteSpace="nowrap">
+                        {t("crosshair.holdKey")}
+                      </Text>
+                      <HoldKeyRecorder value={holdKey} onChange={saveHoldKey} />
+                    </HStack>
+                    <HStack spacing={2} minW={0}>
+                      <Text color={subTextColor} fontSize="xs" whiteSpace="nowrap">
+                        {t("crosshair.holdDelay")}
+                      </Text>
+                      <Input
+                        value={holdDelayInput}
+                        onChange={(e) => {
+                          const cleaned = e.target.value.replace(/[^\d.]/g, "");
+                          const firstDot = cleaned.indexOf(".");
+                          const normalized = firstDot === -1
+                            ? cleaned
+                            : cleaned.slice(0, firstDot + 1) + cleaned.slice(firstDot + 1).replace(/\./g, "");
+                          setHoldDelayInput(normalized);
+                        }}
+                        onBlur={commitHoldDelay}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                        }}
+                        w="4.5rem"
+                        h="1.875rem"
+                        size="sm"
+                        textAlign="center"
+                        bg={inputBg}
+                        color={textColor}
+                        borderColor={getActiveColor()}
+                        _focus={{ borderColor: getActiveColor(), outline: `2px solid ${getActiveColor()}`, outlineOffset: "2px" }}
+                        placeholder="0"
+                        isDisabled={!holdEnabled || isLoading}
+                        title={t("crosshair.holdDelayDesc") || undefined}
+                      />
+                      <Text color={subTextColor} fontSize="xs" whiteSpace="nowrap">s</Text>
+                    </HStack>
+                  </SimpleGrid>
+                </VStack>
+              </Box>
             </VStack>
           </SettingCard>
 
@@ -1229,7 +1219,7 @@ export default function CrosshairPage() {
                             bg={inputBg}
                             color={textColor}
                             borderColor={getActiveColor()}
-                            _focus={{ borderColor: getActiveColor(), boxShadow: `0 0 0 1px ${getActiveColor()}` }}
+                            _focus={{ borderColor: getActiveColor(), outline: `2px solid ${getActiveColor()}`, outlineOffset: "2px" }}
                             px={2.5}
                             py={1}
                             borderRadius="md"
@@ -1305,7 +1295,7 @@ export default function CrosshairPage() {
                             bg={inputBg}
                             color={textColor}
                             borderColor={getActiveColor()}
-                            _focus={{ borderColor: getActiveColor(), boxShadow: `0 0 0 1px ${getActiveColor()}` }}
+                            _focus={{ borderColor: getActiveColor(), outline: `2px solid ${getActiveColor()}`, outlineOffset: "2px" }}
                             px={2.5}
                             py={1}
                             borderRadius="md"
@@ -1474,7 +1464,7 @@ export default function CrosshairPage() {
                             bg={inputBg}
                             color={textColor}
                             borderColor={getActiveColor()}
-                            _focus={{ borderColor: getActiveColor(), boxShadow: `0 0 0 1px ${getActiveColor()}` }}
+                            _focus={{ borderColor: getActiveColor(), outline: `2px solid ${getActiveColor()}`, outlineOffset: "2px" }}
                             px={2.5}
                             py={1}
                             borderRadius="md"
@@ -1550,7 +1540,7 @@ export default function CrosshairPage() {
                             bg={inputBg}
                             color={textColor}
                             borderColor={getActiveColor()}
-                            _focus={{ borderColor: getActiveColor(), boxShadow: `0 0 0 1px ${getActiveColor()}` }}
+                            _focus={{ borderColor: getActiveColor(), outline: `2px solid ${getActiveColor()}`, outlineOffset: "2px" }}
                             px={2.5}
                             py={1}
                             borderRadius="md"
@@ -1659,7 +1649,7 @@ export default function CrosshairPage() {
               bg={inputBg}
               color={textColor}
               borderColor={getActiveColor()}
-              _focus={{ borderColor: getActiveColor(), boxShadow: `0 0 0 1px ${getActiveColor()}` }}
+              _focus={{ borderColor: getActiveColor(), outline: `2px solid ${getActiveColor()}`, outlineOffset: "2px" }}
               autoFocus
             />
           </ModalBody>

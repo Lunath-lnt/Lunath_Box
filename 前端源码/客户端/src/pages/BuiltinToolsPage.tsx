@@ -327,6 +327,22 @@ const defaultTools: ViewItem[] = [
     color: "#22C55E",
   },
   {
+    id: "checkup",
+    path: "/checkup",
+    icon: Stethoscope,
+    titleKey: "checkup.title",
+    descriptionKey: "checkup.description",
+    color: "#38B2AC",
+  },
+  {
+    id: "custom-optimize",
+    path: "/custom-optimize",
+    icon: Wand2,
+    titleKey: "sidebar.customOptimize",
+    descriptionKey: "builtinTools.customOptimizeDesc",
+    color: "#8B5CF6",
+  },
+  {
     id: "fileKit",
     path: "/file-kit",
     icon: Boxes,
