@@ -8,7 +8,7 @@
 | 官网 | `前端网页源码/public` | 静态 HTML + CSS + JS | 部署到服务器 `/opt/box-backend/public`，由 nginx 直发静态 + 后端代理 |
 | 管理端 | `管理端源码` | Node.js（`server.cjs`）+ HTML/CSS/JS | 后端默认监听 `127.0.0.1:5216`；配置与运行时数据在 `管理端源码/data` |
 | 管理端网页 | `管理端网页源码` | HTML + CSS + JS | 管理端页面源文件 |
-| 浏览器扩展 | `浏览器扩展` | JS + Manifest V3 | 下载嗅探与客户端桥接，CRX 由安装器内置 |
+| 浏览器扩展 | `前端源码/浏览器扩展` | JS + Manifest V3 | 下载嗅探与客户端桥接，CRX 由安装器内置 |
 
 ## 客户端源码分布
 

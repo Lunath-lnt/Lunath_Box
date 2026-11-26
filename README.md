@@ -167,7 +167,7 @@ Lunath Box 的做法是把它们做成同一套界面里的页面，共用同一
 
 Lunath Box 是在 [NexBox](https://github.com/MuLiuSaMa/NexBox) 基础上二次开发的发行版，遵循 GPL-3.0：
 
-- 保留原项目的许可、版权声明与作者署名，见 [文档/LEGAL.md](文档/LEGAL.md) 与仓库根目录 `OPEN_SOURCE_NOTICES.md`。
+- 保留原项目的许可、版权声明与作者署名，见 [文档/LEGAL.md](文档/LEGAL.md) 与 [OPEN_SOURCE_NOTICES.md](前端源码/客户端/OPEN_SOURCE_NOTICES.md)。
 - 在 NexBox 的基础上重做了界面风格与交互（侧栏、搜索、主题、动效），补充了官网、在线演示、浏览器扩展、下载加速与安装器流水线。
 - 对上游的修改同样以 GPL-3.0 开源，源码即本仓库。
 
@@ -331,7 +331,7 @@ Get-FileHash .\Lunath_Box_13.1.0.exe -Algorithm SHA256
 
 - 本项目遵循 **GPL-3.0**，详见 [文档/LICENSE](文档/LICENSE) 与 [文档/LEGAL.md](文档/LEGAL.md)。
 - 上游项目：[NexBox](https://github.com/MuLiuSaMa/NexBox)（作者：木流老师 / MuLiuSaMa）。
-- 第三方组件与素材来源见仓库根目录 `OPEN_SOURCE_NOTICES.md`。
+- 第三方组件与素材来源见 [OPEN_SOURCE_NOTICES.md](前端源码/客户端/OPEN_SOURCE_NOTICES.md)。
 
 ## 免责声明
 

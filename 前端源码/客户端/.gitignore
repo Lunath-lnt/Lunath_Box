@@ -188,7 +188,7 @@ src-tauri/resources/qishui-auth/node.exe
 # 只匹配本目录的 resources/，不要匹配到 src-tauri/resources/ 里的合法追踪文件。
 /resources/
 
-# LunathBox/doralite 源码快照副本（本地备份与交接文档，不随主程序提交）
+# LunathBox/doralite 源码快照副本（本地备份，不随主程序提交）
 doralite_lite-main/
 
 # ---- Lunath Box 本地构建/发布附加排除 ----

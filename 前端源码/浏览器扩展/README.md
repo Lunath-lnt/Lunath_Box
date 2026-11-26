@@ -28,23 +28,23 @@
 - `background.js`：端口发现、下载事件、启停、重试与防双份。
 - `options.*` / `popup.*`：端口/分段设置与连接状态。
 - `傻瓜安装包\`：扩展、教程、3 图和纯手动启动脚本。
-- 发行必需副本：`发行源码\src-tauri\shared-extension\`（编译期内嵌）。
+- 发行必需副本：`前端源码/客户端/src-tauri/shared-extension/`（编译期内嵌）。
 - 教程截图双份：Rust `src-tauri/tutorial` 与前端 `src/assets/tutorial`，构建必需。
 
 ## 安装脚本安全边界
 
 `install.ps1` / `安装扩展.cmd` / `一键安装浏览器扩展.bat` 统一转交手动教程，
 只复制扩展路径并打开图文页；不写注册表、不自动向浏览器安装扩展。
-旧 `LunathBox-Extension-1.2.1.crx` 已从本交付移除；当前唯一入口是共享扩展 `Lunath_Download_Expand` 1.2.2 与内置教程。
+旧 `LunathBox-Extension-1.2.1.crx` 已移除；当前唯一入口是共享扩展 `Lunath_Download_Expand` 1.2.2 与内置教程。
 
 ## 可重复验证
 
-在 `发行源码`：
+在 `前端源码/浏览器扩展`：
 
 ```
 node --test tests/extension-protocol.test.mjs
 # 可选逐字节对照参考（参考目录只读）：
-LUNATH_REFERENCE_DIR=D:/AI_Deliver/Lunath_Download_Tool_v1.1.0 npm run test:extension
+LUNATH_REFERENCE_DIR=D:path	ounath_download_tool npm run test:extension
 ```
 
 测试含端口/product 矩阵、字段契约、启停/alarm、成功取消、失败回退、onCreated、
