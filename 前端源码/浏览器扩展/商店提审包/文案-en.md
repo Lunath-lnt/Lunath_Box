@@ -23,7 +23,7 @@ Privacy
 · No personal information or browsing data is collected; see the privacy policy
 
 Support
-· Website: https://lunath.top
+· Website: https://box.lunath.cn
 
 ## Search terms (max 7 terms / 21 words total)
 download accelerator multi-thread downloader download manager Lunath Box
@@ -37,4 +37,4 @@ Productivity; use the actual categories offered by Partner Center / Chrome Web S
 - Description: see "Full description"
 - Extension logo: store-icon-300.png
 - Screenshots: screenshots/popup-1280x800.png and screenshots/popup-640x480.png (Edge); the 640x400 variant is for Chrome Web Store
-- Support link: https://lunath.top
+- Support link: https://box.lunath.cn

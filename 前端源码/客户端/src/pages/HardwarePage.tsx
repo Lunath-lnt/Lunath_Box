@@ -14,6 +14,7 @@ import {
   Portal,
   useDisclosure,
   Tooltip,
+  Input,
 } from "@chakra-ui/react";
 import { useAdaptiveTextColor } from "@/hooks/use-adaptive-text-color";
 import { useDynamicIsland } from "@/components/ui/dynamic-island";
@@ -37,11 +38,15 @@ import {
   ChevronDown,
   Activity,
   Copy,
+  Pencil,
+  Check,
+  X,
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
 import { useHardwareReportExport } from "@/lib/use-hardware-report-export";
+import { store } from "@/lib/store";
 import { PawnioInstallModal } from "@/components/PawnioInstallModal";
 import { BrandLogo } from "@/components/hardware-brand-logo";
 import { RemoteMonitorDialog } from "@/components/remote-monitor-dialog";
@@ -418,6 +423,11 @@ export default function HardwarePage() {
   const [memoryStatus, setMemoryStatus] = useState<MemoryStatus | null>(null);
   const [diskStatus, setDiskStatus] = useState<DiskInfo | null>(null);
 
+  // CPU 显示改名（别名）：用户可自定义 CPU 在界面上的展示名，持久化到 settings.json
+  const [cpuAlias, setCpuAlias] = useState<string>("");
+  const [cpuAliasInput, setCpuAliasInput] = useState<string>("");
+  const [cpuAliasSaving, setCpuAliasSaving] = useState(false);
+
   const [cpuSparkline, setCpuSparkline] = useState<number[]>(Array(20).fill(0));
   const [gpuSparkline, setGpuSparkline] = useState<number[]>(Array(20).fill(0));
   const [memSparkline, setMemSparkline] = useState<number[]>(Array(20).fill(0));
@@ -611,6 +621,54 @@ export default function HardwarePage() {
     };
   }, []); // 不依赖 hardwareInfo，立即开始轮询
 
+  // CPU 显示改名：进入页面时读取已保存的别名，保存后即时生效并持久化
+  useEffect(() => {
+    let cancelled = false;
+    store
+      .get<string>("lunathbox_cpu_alias")
+      .then((v) => {
+        if (cancelled || typeof v === "string") setCpuAlias(v);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleCpuAliasSave = async () => {
+    const next = cpuAliasInput.trim();
+    if (!next) {
+      toast({ title: t("hardware.cpuRenameEmpty"), status: "warning", duration: 2000, isClosable: true });
+      return;
+    }
+    try {
+      setCpuAliasSaving(true);
+      await store.set("lunathbox_cpu_alias", next);
+      await store.save();
+      setCpuAlias(next);
+      toast({ title: t("hardware.cpuRenameSaved"), status: "success", duration: 2000, isClosable: true });
+    } catch (e) {
+      toast({ title: t("hardware.cpuRenameError"), description: String(e), status: "error", duration: 3000, isClosable: true });
+    } finally {
+      setCpuAliasSaving(false);
+    }
+  };
+
+  const handleCpuAliasReset = async () => {
+    try {
+      setCpuAliasSaving(true);
+      await store.delete("lunathbox_cpu_alias");
+      await store.save();
+      setCpuAlias("");
+      setCpuAliasInput("");
+      toast({ title: t("hardware.cpuRenameResetDone"), status: "success", duration: 2000, isClosable: true });
+    } catch (e) {
+      toast({ title: t("hardware.cpuRenameError"), description: String(e), status: "error", duration: 3000, isClosable: true });
+    } finally {
+      setCpuAliasSaving(false);
+    }
+  };
+
   // 从多 GPU 列表中取当前活跃 GPU 的数据
   const activeGpuData = gpuSensors.length > 0 ? (gpuSensors[activeGpuIndex] ?? gpuSensors[0]) : null;
   const gpuTemp = activeGpuData?.temperature ?? null;
@@ -623,8 +681,9 @@ export default function HardwarePage() {
   const diskTotal = diskStatus ? diskStatus.total_gb.toFixed(1) : "--";
 
   // ─── Card display info (summary) ───
+  const cpuDisplayName = cpuAlias || hardwareInfo?.cpu.name || "";
   const cpuDisplayInfo: DisplayInfo[] = hardwareInfo ? [
-    { name: t("hardware.model"), value: hardwareInfo.cpu.name },
+    { name: t("hardware.model"), value: cpuDisplayName },
     {
       name: t("hardware.coresThreads"),
       value: `${hardwareInfo.cpu.cores} ${t("hardware.cores")} ${hardwareInfo.cpu.threads} ${t("hardware.threads")}`,
@@ -698,7 +757,7 @@ export default function HardwarePage() {
 
   // ─── Detail specs builders (for modal) ───
   const buildCpuSpecs = (cpu: CpuInfo): SpecItem[] => [
-    { label: t("hardware.model"), value: cpu.name },
+    { label: t("hardware.model"), value: cpuAlias || cpu.name },
     { label: t("hardware.manufacturer"), value: cpu.manufacturer },
     { label: t("hardware.architecture") || "架构", value: cpu.architecture },
     { label: t("hardware.socket") || "插槽", value: cpu.socket },
@@ -1161,7 +1220,7 @@ export default function HardwarePage() {
             textColor={textColor}
             subTextColor={subTextColor}
             liquidGlassEnabled={liquidGlassEnabled}
-            brandText={hardwareInfo ? `${hardwareInfo.cpu.name} ${hardwareInfo.cpu.manufacturer}` : undefined}
+            brandText={hardwareInfo ? `${cpuDisplayName} ${hardwareInfo.cpu.manufacturer}` : undefined}
             onClick={hardwareInfo ? () => handleOpenDetail(t("hardware.processor"), Cpu, "cpu", buildCpuSpecs(hardwareInfo.cpu)) : undefined}
           />
           {gpuDisplayInfos.map((gpuInfo, i) => (
@@ -1258,6 +1317,58 @@ export default function HardwarePage() {
             />
           ))}
         </Grid>
+
+        {/* CPU 显示改名：自定义 CPU 在界面上的展示名（仅显示层，不修改系统硬件信息） */}
+        {hardwareInfo && (
+          <LiquidGlassCard px={4} py={4}>
+            <HStack spacing={3} align="center" flexWrap="wrap">
+              <Cpu size={18} color={headingColor} />
+              <Text fontSize="sm" fontWeight="semibold" color={headingColor}>
+                {t("hardware.cpuRename")}
+              </Text>
+              <Input
+                size="sm"
+                value={cpuAliasInput}
+                onChange={(e) => setCpuAliasInput(e.target.value)}
+                placeholder={cpuAlias || hardwareInfo.cpu.name}
+                maxW="20rem"
+              />
+              <Tooltip label={t("hardware.cpuRenameSave")}>
+                <span>
+                  <Button
+                    size="sm"
+                    colorScheme="blue"
+                    isLoading={cpuAliasSaving}
+                    onClick={handleCpuAliasSave}
+                    leftIcon={<Check size={14} />}
+                  >
+                    {t("hardware.cpuRenameSaveLabel")}
+                  </Button>
+                </span>
+              </Tooltip>
+              {cpuAlias && (
+                <Tooltip label={t("hardware.cpuRenameReset")}>
+                  <span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      isLoading={cpuAliasSaving}
+                      onClick={handleCpuAliasReset}
+                      leftIcon={<X size={14} />}
+                    >
+                      {t("hardware.cpuRenameResetLabel")}
+                    </Button>
+                  </span>
+                </Tooltip>
+              )}
+            </HStack>
+            {cpuAlias && (
+              <Text fontSize="xs" color={subTextColor} mt={2}>
+                {t("hardware.cpuRenameActive", { name: cpuAlias })}
+              </Text>
+            )}
+          </LiquidGlassCard>
+        )}
       </VStack>
 
       {/* Detail Modal */}

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-/* Lunath Box 后端 (lunath.top)
- * 零依赖 Node http 服务。监听 127.0.0.1:5216, 由 nginx lunath.top:443 反代。
+/* Lunath Box 后端 (box.lunath.cn)
+ * 零依赖 Node http 服务。监听 127.0.0.1:5216, 由 nginx box.lunath.cn:443 反代。
  * - /            官网前端 (public/)
  * - /admin       管理端 (admin/)
  * - /api/*       程序后端: DeltaForce + releases + config + 管理写接口
@@ -190,7 +190,7 @@ function toRelease(entry) {
         }]
       : [],
     published_at: String(entry.date || "").split(" · ")[0],
-    html_url: "https://lunath.top:8445/changelog.html",
+    html_url: "https://box.lunath.cn/changelog.html",
   };
 }
 function releasesFromChangelog() {
@@ -203,10 +203,10 @@ function releasesFromChangelog() {
 // 原先所有响应都声明 `*` 且允许 `x-admin-key`，等于告诉任意网页"可以带着管理密钥跨源写"。
 // 现在只对白名单来源回显 Origin 并放行管理头，其余来源一律只允许 Content-Type。
 const ALLOWED_ORIGINS = new Set([
-  "https://lunath.top:8445",
-  "http://lunath.top:8445",
-  "https://lunath.top",
-  "http://lunath.top",
+  "https://box.lunath.cn",
+  "http://box.lunath.cn",
+  "https://box.lunath.cn",
+  "http://box.lunath.cn",
   "http://127.0.0.1:" + PORT,
   "http://localhost:" + PORT,
 ]);
@@ -304,7 +304,7 @@ function safeSubdir(raw) {
   return s === "" || s === "media" || s === "icons" ? s : null;
 }
 // 上传文件名：拒绝分隔符、控制字符、Windows 非法字符、点号开头（隐藏文件）与 ..；
-// 并限定扩展名白名单——否则管理端误传一个 .html 就是落在 lunath.top/downloads/ 上的存储型 XSS。
+// 并限定扩展名白名单——否则管理端误传一个 .html 就是落在 box.lunath.cn/downloads/ 上的存储型 XSS。
 // 不复用 safeName：它的 [^w.-] 会把中文文件名整体剥掉。
 function safeFileName(raw) {
   const s = String(raw == null ? "" : raw);
@@ -605,7 +605,7 @@ const server = http.createServer(async (req, res) => {
       if (buf.length > 95 * 1024 * 1024) return sendText(res, 413, "file too large");
       fs.mkdirSync(path.dirname(target), { recursive: true });
       fs.writeFileSync(target, buf);
-      const pubUrl = `https://lunath.top:8445/downloads/${sub ? sub + "/" : ""}${encodeURIComponent(path.basename(target))}`;
+      const pubUrl = `https://box.lunath.cn/downloads/${sub ? sub + "/" : ""}${encodeURIComponent(path.basename(target))}`;
       return sendJSON(req, res, 200, { url: pubUrl, size: buf.length });
     }
 
@@ -640,7 +640,7 @@ const server = http.createServer(async (req, res) => {
             const base = sub ? sub + "/" : "";
             return {
               name: n,
-              url: "https://lunath.top:8445/downloads/" + base + encodeURIComponent(n),
+              url: "https://box.lunath.cn/downloads/" + base + encodeURIComponent(n),
               size: st.size,
               mtime: st.mtime.toISOString().slice(0, 10),
             };

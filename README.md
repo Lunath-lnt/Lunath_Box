@@ -8,7 +8,7 @@
   <a href="https://gitcode.com/Lunath/Lunath_Box">
     <img src="https://gitcode.com/Lunath/Lunath_Box/star/badge.svg" alt="GitCode Stars">
   </a>
-  <img src="https://img.shields.io/badge/version-13.1.0-2dd4bf?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/version-13.2.0-2dd4bf?style=flat-square" alt="Version">
   <img src="https://img.shields.io/badge/Tauri-2-ffc131?style=flat-square&logo=tauri" alt="Tauri">
   <img src="https://img.shields.io/badge/React-19-61dafb?style=flat-square&logo=react" alt="React">
   <img src="https://img.shields.io/badge/Rust-stable-dea584?style=flat-square&logo=rust" alt="Rust">
@@ -16,27 +16,26 @@
 </p>
 
 <p align="center">
-  <a href="https://www.lunath.top/download.html">官网下载</a> ·
-  <a href="https://www.lunath.top/demo/">在线体验</a> ·
-  <a href="https://www.lunath.top/changelog.html">更新日志</a> ·
-  <a href="https://www.lunath.top/docs.html">使用文档</a>
+  <a href="https://box.lunath.cn/download.html">官网下载</a> ·
+  <a href="https://box.lunath.cn/demo/">在线体验</a> ·
+  <a href="https://box.lunath.cn/changelog.html">更新日志</a> ·
+  <a href="https://box.lunath.cn/docs.html">使用文档</a>
 </p>
 
 Lunath Box 是一个 Windows 桌面游戏工具箱：把硬件监控、系统优化、显示增强、游戏辅助、影音娱乐、下载加速这些平时要装七八个软件才凑齐的功能，收进同一个窗口里。
 
 基于木流老师（MuLiuSaMa）的 [NexBox](https://github.com/MuLiuSaMa/NexBox) 二次开发，遵循 GPL-3.0 开源，保留原作者署名与许可。
 
-- 当前版本：**v13.1.0**（2026-11-24）
+- 当前版本：**v13.2.0**（2026-12-09）
 - 平台：Windows 10 / 11 x86_64
 - 运行时：WebView2（Win11 自带，Win10 由安装器补齐）
 - 发行形态：EXE 安装包 + 免安装扩展套件
 
-## 下载 v13.1.0
+## 下载 v13.2.0
 
-- 主用：https://dl.lunath.top:8445/lzyyx/lunathbox1310
-- 备用：https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.1.0/Lunath_Box_13.1.0.exe
-- 安装包：`Lunath_Box_13.1.0.exe`，158,127,104 字节
-- SHA256：`65088D1F67A68BD98A21F3821A691481417B9E0A402B014C6BAC2B6070668B68`
+- 直链：https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.2.0/Lunath_Box_13.2.0.exe
+- 安装包：`Lunath_Box_13.2.0.exe`，162,126,336 字节（154.6 MB）
+- SHA256：`EBB7D814FFFF41925D02636A222C9A260A7430BA0DD8E1FCA739249492B6C453`
 
 
 ---
@@ -252,34 +251,32 @@ powershell -NoProfile -ExecutionPolicy Bypass -File installer/build-release.ps1 
 
 | 项 | 值 |
 | --- | --- |
-| 版本 | 13.1.0 |
-| 安装包 | Lunath_Box_13.1.0.exe |
-| 大小 | 158,127,104 字节（150.8 MB） |
-| SHA256 | `65088D1F67A68BD98A21F3821A691481417B9E0A402B014C6BAC2B6070668B68` |
-| 主链 | https://dl.lunath.top:8445/lzyyx/lunathbox1310 |
-| 备用 | https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.1.0/Lunath_Box_13.1.0.exe |
-| 下载页 | https://www.lunath.top/download.html（主链 10 秒不可达自动切备用） |
+| 版本 | 13.2.0 |
+| 安装包 | Lunath_Box_13.2.0.exe |
+| 大小 | 162,126,336 字节（154.6 MB） |
+| SHA256 | `EBB7D814FFFF41925D02636A222C9A260A7430BA0DD8E1FCA739249492B6C453` |
+| 下载直链 | https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.2.0/Lunath_Box_13.2.0.exe |
+| 下载页 | https://box.lunath.cn/download.html |
 
 校验命令：
 
 ```powershell
-Get-FileHash .\Lunath_Box_13.1.0.exe -Algorithm SHA256
+Get-FileHash .\Lunath_Box_13.2.0.exe -Algorithm SHA256
 ```
 
 ---
 
 ## 官网与在线体验
 
-- 官网：https://www.lunath.top
-- 在线体验（浏览器里直接点，不用装）：https://www.lunath.top/demo/
-- 更新日志：https://www.lunath.top/changelog.html
-- 使用文档：https://www.lunath.top/docs.html
+- 官网：https://box.lunath.cn
+- 在线体验（浏览器里直接点，不用装）：https://box.lunath.cn/demo/
+- 更新日志：https://box.lunath.cn/changelog.html
+- 使用文档：https://box.lunath.cn/docs.html
 
-官网镜像 8445 端口（部分网络下 443 被拦时可换端口访问）：https://www.lunath.top:8445
 
 ---
 
-## v13.1.0 更新摘要
+## v13.2.0 更新摘要
 
 - 启动进程优化支持整文件夹导入，并新增「一键清空永久项」。
 - 文件工具箱新增 11 种编码/转义工具；新增 AI 定制优化，密钥只留在内存。
@@ -320,7 +317,7 @@ Get-FileHash .\Lunath_Box_13.1.0.exe -Algorithm SHA256
 
 ## 反馈
 
-- 问题反馈：https://www.lunath.top/feedback/
+- 问题反馈：https://box.lunath.cn/feedback/
 - 仓库 Issue：https://gitcode.com/Lunath/Lunath_Box/issues
 
 提交问题时请附上系统版本、显卡型号、复现步骤与截图，涉及硬件读数请导出报告。

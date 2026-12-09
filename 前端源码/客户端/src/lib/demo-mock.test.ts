@@ -38,7 +38,7 @@ describe("演示模式：公告优先同源拉官方公告，拉不到回退内�
     expect(res.announce_list.length).toBe(1);
     expect(res.announce_list[0].title).toBe("官方公告标题");
     expect(res.source).toBe("server");
-    expect(res.host).toBe("lunath.top");
+    expect(res.host).toBe("box.lunath.cn");
     // 同源绝对路径落在站点根，不带 /demo 前缀
     expect(fetchMock.mock.calls[0][0]).toBe("/config/notice.json");
   });
@@ -89,8 +89,8 @@ describe("演示模式：官方推荐 / 赞助码同源拉取 + 回退", () => {
       json: async () => ({
         update_time: "2026-11-12",
         list: [{ name: "赞助者", amount: "10元" }],
-        wechat_qr: "https://lunath.top:8445/downloads/media/wechat_qr_new.jpg",
-        alipay_qr: "https://lunath.top:8445/downloads/media/alipay_qr_new.jpg",
+        wechat_qr: "https://box.lunath.cn/downloads/media/wechat_qr_new.jpg",
+        alipay_qr: "https://box.lunath.cn/downloads/media/alipay_qr_new.jpg",
       }),
       text: async () => "{}",
     })));

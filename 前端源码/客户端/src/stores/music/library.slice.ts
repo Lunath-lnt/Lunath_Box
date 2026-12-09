@@ -242,12 +242,15 @@ export const createLibrarySlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
       const provider = get().playbackSource;
       if (provider === "kugou") {
         // 酷狗: 从"我喜欢"歌单获取已喜欢的歌曲 hash 列表
-        const hashes = await invoke<string[]>("kugou_liked_hashes").catch(() => []);
+        // 不吞失败：拉取失败时保留当前红心集合，避免「点完赞后刷新失败 → 红心被清空」的错状态。
+        // 仅在接口成功返回（含空数组）时覆盖。
+        const hashes = await invoke<string[]>("kugou_liked_hashes");
         console.log("[Music] kugou liked songs loaded:", hashes.length);
         set({ likedSongIds: new Set(hashes) });
       } else if (provider === "qqmusic") {
         // QQ 音乐: 从"我喜欢"歌单获取已喜欢的歌曲 mid 列表
-        const mids = await invoke<string[]>("qq_liked_hashes").catch(() => []);
+        // 同上：失败保留当前集合，不覆盖成空
+        const mids = await invoke<string[]>("qq_liked_hashes");
         console.log("[Music] qq liked songs loaded:", mids.length);
         set({ likedSongIds: new Set(mids) });
       } else if (provider === "migu") {

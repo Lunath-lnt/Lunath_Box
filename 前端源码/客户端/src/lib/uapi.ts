@@ -184,9 +184,37 @@ export async function saveRandomImage(base64: string, path: string): Promise<voi
   }
 }
 
-/** 将 base64 字符串解码为 Blob（默认按 JPEG 处理） */
+/**
+ * 将 base64 字符串解码为 Blob（默认按 JPEG 处理）。
+ *
+ * 兼容几种常见脏输入，避免「接口返回了图片但界面加载不出来」：
+ * - 带 data URL 前缀（data:image/png;base64,...）先剥掉；
+ * - 含换行 / 空白（部分后端会按 76 列折行）先压掉；
+ * - URL 安全 base64（- 和 _）先还原成标准 base64（+ 和 /）。
+ * 解码失败时抛出明确错误，由调用方统一转成用户可读提示。
+ */
 export function base64ToBlob(base64: string, mimeType = "image/jpeg"): Blob {
-  const binary = atob(base64);
+  if (!base64) throw new Error("图片数据为空，无法加载");
+  let raw = base64.trim();
+  // 剥 data URL 前缀
+  const dataUrlMatch = /^data:([^;,]*)(;base64)?,/i.exec(raw);
+  if (dataUrlMatch) {
+    raw = raw.slice(dataUrlMatch[0].length);
+    if (dataUrlMatch[1] && dataUrlMatch[1] !== "image/jpeg") {
+      mimeType = dataUrlMatch[1];
+    }
+  }
+  // 压掉所有空白（换行 / 空格 / 制表符）
+  raw = raw.replace(/\s+/g, "");
+  // URL 安全 base64 → 标准 base64
+  raw = raw.replace(/-/g, "+").replace(/_/g, "/");
+
+  let binary: string;
+  try {
+    binary = atob(raw);
+  } catch {
+    throw new Error("图片数据格式无效，无法加载");
+  }
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) {
     bytes[i] = binary.charCodeAt(i);

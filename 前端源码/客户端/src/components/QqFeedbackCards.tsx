@@ -12,8 +12,8 @@ import { useThemeColor } from "@/contexts/theme-color-context";
 import { store } from "@/lib/store";
 
 // 页内跳转用无端口主域名（443/8445 同一 nginx vhost，内容一致）：地址栏不暴露 :8445
-const FEEDBACK_URL = "https://lunath.top/feedback";
-const DOCS_URL = "https://lunath.top/docs.html";
+const FEEDBACK_URL = "https://box.lunath.cn/feedback";
+const DOCS_URL = "https://box.lunath.cn/docs.html";
 /** 本地兜底的 QQ 群图标 */
 const LOCAL_QQ_ICON = asset("/icons/qq.webp");
 

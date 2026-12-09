@@ -28,4 +28,4 @@
 
 ## 站点基址
 
-客户端所有对外请求走 `src/lib/site.ts` 的 `BOX_BASES`：`https://lunath.top:8445` 主、`https://lunath.top:2053` 备；连接超时 4 秒、请求超时 12 秒。
+客户端所有对外请求走 `src/lib/site.ts` 的 `BOX_BASES`：`https://box.lunath.cn`（443）主、`https://box.lunath.cn:1314` 备；连接超时 4 秒、请求超时 12 秒。每个基址失败后按递增间隔重试，再顺序兜底。

@@ -138,6 +138,8 @@ function AppearanceSettings() {
     setActivePresetIndex,
     carouselEnabled,
     setCarouselEnabled,
+    carouselIntervalSec,
+    setCarouselIntervalSec,
     jellyBounceEnabled,
     setJellyBounceEnabled,
     mrColorMode,
@@ -1036,6 +1038,30 @@ function AppearanceSettings() {
                         onChange={() => setCarouselEnabled(!carouselEnabled)}
                       />
                     </HStack>
+                    {carouselEnabled && (
+                      <Box px={1} pt={1}>
+                        <HStack spacing={3} align="center" w="full">
+                          <Text fontSize="xs" color={subLabelColor} flexShrink={0}>
+                            {t("settings.appearanceSettings.carouselIntervalLabel")}
+                          </Text>
+                          <Slider
+                            flex={1}
+                            min={1}
+                            max={120}
+                            step={1}
+                            value={carouselIntervalSec}
+                            onChange={(v) => setCarouselIntervalSec(v)}
+                            colorScheme="blue"
+                          />
+                          <Text fontSize="xs" color={labelColor} fontWeight="medium" minW="4.5rem" textAlign="right">
+                            {carouselIntervalSec} {t("settings.appearanceSettings.carouselIntervalUnit")}
+                          </Text>
+                        </HStack>
+                        <Text fontSize="xs" color={subLabelColor} mt={1}>
+                          {t("settings.appearanceSettings.carouselIntervalDesc")}
+                        </Text>
+                      </Box>
+                    )}
                     <HStack spacing={2} justify="flex-end">
                       {presetBackgrounds.map((preset, index) => (
                         <Box

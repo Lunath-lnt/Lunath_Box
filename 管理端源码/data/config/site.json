@@ -1,19 +1,19 @@
 {
-  "author_avatar": "https://lunath.top:8445/downloads/media/2.jpg",
+  "author_avatar": "https://box.lunath.cn/downloads/media/2.jpg",
   "author_desc": "基于 NexBox 二次开发并持续维护 Lunath Box，专注游戏性能、系统优化与显示增强，为现代玩家打造一站式游戏工具箱。",
   "author_links": [],
   "author_name": "Lunath",
   "author_role": "Lunath Box 维护者 · 基于 NexBox 二次开发",
-  "hero": "https://lunath.top:8445/downloads/media/hero-app-settings.png",
-  "hw": "https://lunath.top:8445/downloads/media/shot-home-11.png",
+  "hero": "https://box.lunath.cn/downloads/media/hero-app-settings.png",
+  "hw": "https://box.lunath.cn/downloads/media/shot-home-11.png",
   "icp": "",
   "music": "",
   "steam": "",
-  "sys": "https://lunath.top:8445/downloads/media/shot-about-11.png",
-  "tools": "https://lunath.top:8445/downloads/media/shot-changelog-10.png",
+  "sys": "https://box.lunath.cn/downloads/media/shot-about-11.png",
+  "tools": "https://box.lunath.cn/downloads/media/shot-changelog-10.png",
   "update_time": "2026-11-12",
-  "home_background_url": "https://lunath.top:8445/downloads/media/default-bg.webp",
-  "startup_background_url": "https://lunath.top:8445/downloads/media/bg-dimension-01-sky.jpg",
+  "home_background_url": "https://box.lunath.cn/downloads/media/default-bg.webp",
+  "startup_background_url": "https://box.lunath.cn/downloads/media/bg-dimension-01-sky.jpg",
   "home_sections": {
     "hero": true,
     "notice": true,
@@ -29,9 +29,9 @@
     "thanks": true
   },
   "background_images": [
-    "https://lunath.top:8445/downloads/media/bg-dimension-01-sky.jpg",
-    "https://lunath.top:8445/downloads/media/bg-dimension-02-aurora.jpg",
-    "https://lunath.top:8445/downloads/media/bg-dimension-03-sakura.jpg",
-    "https://lunath.top:8445/downloads/media/bg-dimension-04-dusk.jpg"
+    "https://box.lunath.cn/downloads/media/bg-dimension-01-sky.jpg",
+    "https://box.lunath.cn/downloads/media/bg-dimension-02-aurora.jpg",
+    "https://box.lunath.cn/downloads/media/bg-dimension-03-sakura.jpg",
+    "https://box.lunath.cn/downloads/media/bg-dimension-04-dusk.jpg"
   ]
 }

@@ -130,6 +130,10 @@ const DEFAULT_DISPLAY_ITEMS: DisplayItems = [
   { id: "delta_password", label: "三角洲密码", enabled: false },
   { id: "net_down", label: "下载速率", enabled: false },
   { id: "net_up", label: "上传速率", enabled: false },
+  // v13.2.0 新增监控项
+  { id: "net_time", label: "网络时间", enabled: false },
+  { id: "gpu_vram_used", label: "显存已用", enabled: false },
+  { id: "gpu_vram_total", label: "显存总量", enabled: false },
 ];
 
 const DEFAULT_SETTINGS: OverlaySettings = {

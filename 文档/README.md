@@ -2,9 +2,9 @@
 
 为 PC 玩家打造的一站式游戏工具箱，基于木流老师的 NexBox 二次开发。
 
-- 当前版本：**v13.1.0**（2026-11-24）
+- 当前版本：**v13.2.0**（2026-12-09）
 - 开源仓库：https://gitcode.com/Lunath/Lunath_Box
-- 官网：https://www.lunath.top
+- 官网：https://box.lunath.cn
 
 ## 目录
 

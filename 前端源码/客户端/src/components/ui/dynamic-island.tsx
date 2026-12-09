@@ -1271,6 +1271,9 @@ export function DynamicIslandHost() {
     if (!el) return;
     const check = () => setTextOverflowing(el.scrollWidth > el.clientWidth + 1);
     check();
+    // 兼容容错：老 WebView2 可能没有 ResizeObserver，缺失时退化为仅首次测量，
+    // 不影响灵动岛显示（文字溢出淡出只是锦上添花）。
+    if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(check);
     ro.observe(el);
     return () => ro.disconnect();
@@ -1474,6 +1477,17 @@ export function DynamicIslandHost() {
     }
   }, [run, playCollapse, playExpand]);
 
+  // 键盘可达性（v13.2.0）：回车 / 空格在折叠与展开间切换，
+  // 与鼠标点击行为一致，便于键盘与读屏用户操作灵动岛。
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      handleClick();
+    },
+    [handleClick]
+  );
+
   useEffect(() => {
     if (item) {
       if (!visibleRef.current) {
@@ -1489,8 +1503,17 @@ export function DynamicIslandHost() {
 
   const pillBg = useColorModeValue("rgba(255,255,255,0.9)", "rgba(20,20,20,0.88)");
   const glassBg = useColorModeValue("rgba(255,255,255,0.10)", "rgba(12,12,12,0.22)");
+  // 毛玻璃（v13.2.0 新增）：半透明底 + 强模糊 + 提饱和 + 内高光，
+  // 未开启真实液态玻璃折射时也保持通透磨砂质感，而不是近实心胶囊。
+  const frostedBg = useColorModeValue("rgba(255,255,255,0.16)", "rgba(14,14,18,0.32)");
+  const frostedBorder = useColorModeValue("rgba(255,255,255,0.45)", "rgba(255,255,255,0.16)");
+  const frostedShadow = useColorModeValue(
+    "inset 0 1px 0 rgba(255,255,255,0.55), 0 6px 20px rgba(0,0,0,0.18)",
+    "inset 0 1px 0 rgba(255,255,255,0.14), 0 6px 22px rgba(0,0,0,0.45)"
+  );
   // 真实液态玻璃：SVG 位移折射 + 轻模糊 + 提饱和；折射强度/边缘带在 liquid-glass-svg-filter.tsx 顶部可调
   const glassBackdrop = `url(#${ISLAND_FILTER_ID}) blur(2px) saturate(1.35)`;
+  const frostedBackdrop = "blur(26px) saturate(1.5)";
   const pillBorder = useColorModeValue("rgba(0,0,0,0.08)", "rgba(255,255,255,0.12)");
   const titleColor = useColorModeValue("#1a1a1a", "#ffffff");
   const descColor = useColorModeValue("rgba(0,0,0,0.62)", "rgba(255,255,255,0.66)");
@@ -1523,17 +1546,21 @@ export function DynamicIslandHost() {
         initial={{ opacity: 0, width: 30, height: COLLAPSED_HEIGHT }}
         role="status"
         aria-live="polite"
+        aria-expanded={expanded}
+        tabIndex={displayed ? 0 : -1}
         onClick={handleClick}
+        onKeyDown={handleKeyDown}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
         onPointerLeave={handleMouseLeave}
         className={islandGlass ? "real-liquid-glass" : undefined}
         style={{
           borderRadius: displayed?.kind === "music" ? 22 : (expanded ? 20 : 999),
-          background: islandGlass ? glassBg : pillBg,
-          border: `1px solid ${pillBorder}`,
-          backdropFilter: islandGlass ? glassBackdrop : "blur(20px)",
-          WebkitBackdropFilter: islandGlass ? glassBackdrop : "blur(20px)",
+          background: islandGlass ? glassBg : frostedBg,
+          border: `1px solid ${islandGlass ? pillBorder : frostedBorder}`,
+          boxShadow: islandGlass ? "none" : frostedShadow,
+          backdropFilter: islandGlass ? glassBackdrop : frostedBackdrop,
+          WebkitBackdropFilter: islandGlass ? glassBackdrop : frostedBackdrop,
           overflow: "hidden",
           cursor: "pointer",
           pointerEvents: displayed ? "auto" : "none",

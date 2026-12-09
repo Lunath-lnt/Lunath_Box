@@ -294,7 +294,7 @@ mod tests {
     fn embedded_and_public_urls_are_kept() {
         for value in [
             "http://tauri.localhost/",
-            "https://www.lunath.top/demo/",
+            "https://www.box.lunath.cn/demo/",
             "http://127.0.0.1:5212/bridge",
         ] {
             assert!(

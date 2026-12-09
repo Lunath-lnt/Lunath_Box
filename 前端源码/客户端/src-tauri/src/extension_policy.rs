@@ -30,7 +30,7 @@ pub const EXTENSION_ID: &str = "edmkffcbijnhfjanpnnpifdgfkfgbini";
 
 /// 强制安装策略的更新地址（自托管 GUpdate protocol 2.0 清单）
 /// 必须是 https；扩展包 codebase 就在这里面声明
-pub const FORCELIST_UPDATE_URL: &str = "https://lunath.top:8445/extension.xml";
+pub const FORCELIST_UPDATE_URL: &str = "https://box.lunath.cn/extension.xml";
 
 /// 各浏览器的策略根键（HKCU 下）
 #[cfg(windows)]
@@ -629,7 +629,7 @@ mod tests {
     #[test]
     fn forcelist_matches_is_case_insensitive_on_id() {
         let upper = format!(
-            "{};https://lunath.top:8445/extension.xml",
+            "{};https://box.lunath.cn/extension.xml",
             EXTENSION_ID.to_ascii_uppercase()
         );
         assert!(forcelist_matches(&upper));

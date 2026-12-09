@@ -98,9 +98,15 @@ export default function MemoryCleanupPage() {
     { value: "3600", label: t("optimization.memoryCleanup.interval1hour", "1小时") },
   ];
 
+  // 清理规则（v13.2.0 扩充）：与后端 clean_type_items / clean_items_inner 支持的类型一致
   const cleanTypeOptions = [
     { value: "all", label: t("optimization.memoryCleanup.cleanAll") },
     { value: "standby", label: t("optimization.memoryCleanup.cleanStandby") },
+    { value: "low_pri_standby", label: t("optimization.memoryCleanup.cleanLowPriStandby") },
+    { value: "modified", label: t("optimization.memoryCleanup.cleanModified") },
+    { value: "registry", label: t("optimization.memoryCleanup.cleanRegistry") },
+    { value: "combined", label: t("optimization.memoryCleanup.cleanCombined") },
+    { value: "file_cache", label: t("optimization.memoryCleanup.cleanFileCache") },
     { value: "working_set", label: t("optimization.memoryCleanup.trimWorkingSet") },
   ];
 

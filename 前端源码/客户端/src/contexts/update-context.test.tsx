@@ -29,13 +29,13 @@ describe("云更新镜像选择", () => {
   it("无文件名后缀的主链只接受配置声明的同一安装包", async () => {
     h.fetchBox.mockResolvedValue({
       json: async () => ({
-        exe_url: "https://dl.lunath.top:8445/lzyyx/lunathbox1301",
+        exe_url: "https://dl.lunath.cn/lzyyx/lunathbox1301",
         mirrors: [{ url: "https://gitcode.com/releases/Lunath_Box_13.0.1.exe" }],
         asset_name: "Lunath_Box_13.0.1.exe",
       }),
     });
     await expect(fetchMirrorUrl("Lunath_Box_13.0.1.exe")).resolves.toBe(
-      "https://dl.lunath.top:8445/lzyyx/lunathbox1301",
+      "https://dl.lunath.cn/lzyyx/lunathbox1301",
     );
   });
 

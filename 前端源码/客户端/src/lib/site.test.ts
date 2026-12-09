@@ -31,10 +31,12 @@ afterEach(() => {
 });
 
 describe("BOX_BASES / boxUrl", () => {
-  it("主基址 8445 + 2053 兜底；boxUrl 固定用主域名拼接", () => {
-    expect(BOX_BASES).toEqual(["https://lunath.top:8445", "https://lunath.top:2053"]);
-    expect(boxUrl("/download")).toBe("https://lunath.top:8445/download");
-    expect(boxUrl("")).toBe("https://lunath.top:8445");
+  it("443 主口 + 1314 备用口；boxUrl 固定用主域名拼接", () => {
+    // v13.2.0 实测校正：2053 从未在服务器防火墙放行（ECONNREFUSED），
+    // 8445 已降级为 301 旧兼容口，因此主口改为 443（不带端口）、备用口为 1314。
+    expect(BOX_BASES).toEqual(["https://box.lunath.cn", "https://box.lunath.cn:1314"]);
+    expect(boxUrl("/download")).toBe("https://box.lunath.cn/download");
+    expect(boxUrl("")).toBe("https://box.lunath.cn");
   });
 });
 
@@ -47,7 +49,7 @@ describe("fetchBox", () => {
 
     expect(res?.status).toBe(200);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0][0]).toBe("https://lunath.top:8445/config/a.json");
+    expect(fetchMock.mock.calls[0][0]).toBe("https://box.lunath.cn/config/a.json");
     expect(fetchMock.mock.calls[0][1]).toMatchObject(init);
 
     const st = boxStatus("k-ok");
@@ -195,8 +197,8 @@ describe("sourceLine", () => {
   const atMs = new Date(2024, 0, 1, 9, 5).getTime();
 
   it("已连接拼 域名 · 时间，未连接给原因", () => {
-    expect(sourceLine({ ok: true, base: "https://lunath.top:8445", at: atMs })).toBe(
-      "来自 https://lunath.top:8445 · 09:05"
+    expect(sourceLine({ ok: true, base: "https://box.lunath.cn", at: atMs })).toBe(
+      "来自 https://box.lunath.cn · 09:05"
     );
     expect(sourceLine({ ok: true, host: "h", at: 0 })).toBe("来自 h");
     // base 优先于 host
@@ -237,9 +239,9 @@ describe("announcementSourceLine", () => {
 
     expect(
       announcementSourceLine({
-        source: "server", stale: false, host: "lunath.top",
+        source: "server", stale: false, host: "box.lunath.cn",
         fetched_at_ms: atMs, error: "",
       })
-    ).toBe("来自 lunath.top · 09:05");
+    ).toBe("来自 box.lunath.cn · 09:05");
   });
 });

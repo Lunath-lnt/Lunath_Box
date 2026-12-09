@@ -1,6 +1,7 @@
 // 自 SettingsPage.tsx 拆出：通用设置分组（含导航栏排序拖拽的 SortableNavItem 与竖直方向限制）
 import { Box, HStack, Text, Badge, VStack, Divider, useColorModeValue, Button, Input, Tooltip, SimpleGrid } from "@chakra-ui/react";
 import { asset } from "@/lib/asset-path";
+import { SPLASH_STYLE_KEY, SPLASH_STYLE_OPTIONS, isSplashStyle, type SplashStyle } from "@/components/SplashScreen";
 import { useDynamicIsland } from "@/components/ui/dynamic-island";
 import { LuX, LuRotateCcw } from "react-icons/lu";
 import { useState, useEffect, useCallback } from "react";
@@ -19,6 +20,7 @@ import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
 import { store } from "@/lib/store";
+import { SYSTEM_LANG, systemLang } from "@/lib/i18n";
 
 /** 限制导航栏拖拽只能沿竖直方向移动，禁止左右（向右）拖动 */
 const restrictToVerticalAxis: Modifier = ({ transform }) => ({
@@ -101,7 +103,9 @@ function GeneralSettings() {
   // 模糊立即生效
   const effectiveBlur = liquidGlassEnabled ? liquidGlassBlur : 0;
 
-  const [language, setLanguage] = useState(i18n.language || "zh");
+  const [language, setLanguage] = useState(
+    () => localStorage.getItem("i18nextLng") || "system"
+  );
   const [todayPopularityEnabled, setTodayPopularityEnabled] = useState(true);
   const [announcementEnabled, setAnnouncementEnabled] = useState(true);
   const [randomQuoteEnabled, setRandomQuoteEnabled] = useState(true);
@@ -117,6 +121,8 @@ function GeneralSettings() {
   const [moodCardEnabled, setMoodCardEnabled] = useState(true);
   const [homeUsername, setHomeUsername] = useState("");
   const [splashLogo, setSplashLogo] = useState<string | null>(null);
+  // 启动页加载动画样式（v13.2.0 新增多种，默认极光）
+  const [splashStyle, setSplashStyle] = useState<SplashStyle>("aurora");
   const [closeBehavior, setCloseBehavior] = useState<string>(() => {
     return localStorage.getItem("lunathbox_close_behavior") || "ask";
   });
@@ -291,7 +297,7 @@ function GeneralSettings() {
   const segmentedActiveText = getContrastTextColor();
 
   useEffect(() => {
-    const savedLang = i18n.language || "zh";
+    const savedLang = localStorage.getItem("i18nextLng") || "system";
     setLanguage(savedLang);
 
     (async () => {
@@ -457,6 +463,15 @@ function GeneralSettings() {
         if (ls) setSplashLogo(ls);
       }
 
+      // 启动页加载动画样式：优先 store，其次 localStorage
+      const style = await store.get<string>(SPLASH_STYLE_KEY);
+      if (isSplashStyle(style)) {
+        setSplashStyle(style);
+      } else {
+        const ls = localStorage.getItem(SPLASH_STYLE_KEY);
+        if (isSplashStyle(ls)) setSplashStyle(ls);
+      }
+
       // 导航可见性
       const visibilityMap: Record<string, boolean> = {};
       for (const p of ["/hardware", "/tools", "/builtin-tools", "/optimization", "/music", "/wallpaper-engine", "/steam", "/epic-free", "/custom"]) {
@@ -561,8 +576,12 @@ function GeneralSettings() {
 
   const handleLanguageChange = (newLang: string) => {
     setLanguage(newLang);
-    i18n.changeLanguage(newLang);
     localStorage.setItem("i18nextLng", newLang);
+    // 「跟随系统」先解析成四种内置语言之一再切换；解析失败回退中文。
+    const target = newLang === SYSTEM_LANG ? systemLang() : Promise.resolve(newLang);
+    Promise.resolve(target)
+      .then((lang) => i18n.changeLanguage(lang))
+      .catch(() => i18n.changeLanguage("zh"));
   };
 
   const handleTodayPopularityToggle = () => {
@@ -716,6 +735,13 @@ function GeneralSettings() {
     setSplashLogo(null);
     localStorage.removeItem("lunathbox_splash_logo");
     store.delete("lunathbox_splash_logo").then(() => store.save());
+  };
+
+  const handleSplashStyleChange = (value: string) => {
+    if (!isSplashStyle(value)) return;
+    setSplashStyle(value);
+    localStorage.setItem(SPLASH_STYLE_KEY, value);
+    store.set(SPLASH_STYLE_KEY, value).then(() => store.save());
   };
 
   const handleCloseBehaviorChange = (value: string) => {
@@ -1002,12 +1028,11 @@ function GeneralSettings() {
               value={language}
               onChange={handleLanguageChange}
               options={[
+                { value: SYSTEM_LANG, label: "跟随系统" },
                 { value: "zh", label: "简体中文" },
                 { value: "zh-TW", label: "繁體中文" },
-                { value: "en", label: "English" },
-                { value: "fr", label: "Français" },
                 { value: "ja", label: "日本語" },
-                { value: "de", label: "Deutsch" },
+                { value: "en", label: "English" },
               ]}
               width="min(11.25rem, 100%)"
             />
@@ -1330,6 +1355,22 @@ function GeneralSettings() {
                   style={{ width: "100%", height: "100%", objectFit: "contain" }}
                 />
               </Box>
+            </HStack>
+            <HStack justify="space-between" align="center" py={2}>
+              <Box flex={1}>
+                <Text fontSize="sm" color={labelColor} fontWeight="medium">
+                  {t("settings.generalSettings.splashStyleLabel")}
+                </Text>
+                <Text fontSize="xs" color={subLabelColor} mt={0.5}>
+                  {t("settings.generalSettings.splashStyleDesc")}
+                </Text>
+              </Box>
+              <CustomSelect
+                value={splashStyle}
+                onChange={handleSplashStyleChange}
+                options={SPLASH_STYLE_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))}
+                width="min(11.25rem, 100%)"
+              />
             </HStack>
             <Divider />
           </VStack>

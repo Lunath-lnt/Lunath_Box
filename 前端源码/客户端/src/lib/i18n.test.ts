@@ -1,10 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import zh from "@/locales/zh.json";
 import en from "@/locales/en.json";
-import zhTW from "@/locales/zh-TW.json";
-import fr from "@/locales/fr.json";
-import ja from "@/locales/ja.json";
-import de from "@/locales/de.json";
 
 const STORAGE_KEY = "i18nextLng";
 
@@ -90,19 +85,18 @@ afterEach(() => {
 });
 
 describe("系统语言 → 应用语言映射", () => {
-  it("zh-Hant 映射为 zh-TW，并写回 localStorage", async () => {
+  it("zh-Hant 映射为 zh-TW；无本地记录时选择记为「跟随系统」", async () => {
     const mod = await load({ systemLocale: "zh-Hant" });
     expect(h.state.initCalls[0].lng).toBe("zh-TW");
-    expect(mem.get(STORAGE_KEY)).toBe("zh-TW");
+    expect(mem.get(STORAGE_KEY)).toBe("system");
     expect(mod.default).toBe(h.fake);
   });
 
-  it("zh-Hans / fr / ja / de 各自正确映射", async () => {
+  it("zh-Hans / en / ja 各自正确映射（仅四种内置语言）", async () => {
     const cases: Array<[string, string]> = [
       ["zh-Hans", "zh"],
-      ["fr", "fr"],
+      ["en", "en"],
       ["ja", "ja"],
-      ["de", "de"],
     ];
     for (const [sys, expected] of cases) {
       await load({ systemLocale: sys });
@@ -110,14 +104,15 @@ describe("系统语言 → 应用语言映射", () => {
     }
   });
 
-  it("未收录的系统语言与 invoke 失败都回退到 zh", async () => {
+  it("未收录的系统语言与 invoke 失败都回退到 zh，选择记为跟随系统", async () => {
     await load({ systemLocale: "es" });
     expect(h.state.initCalls[0].lng).toBe("zh");
+    expect(mem.get(STORAGE_KEY)).toBe("system");
 
     // 非 Tauri 环境：invoke 直接 reject
     await load();
     expect(h.state.initCalls[0].lng).toBe("zh");
-    expect(mem.get(STORAGE_KEY)).toBe("zh");
+    expect(mem.get(STORAGE_KEY)).toBe("system");
     expect(h.state.invoke).toHaveBeenCalledWith("get_system_locale");
   });
 
@@ -128,6 +123,12 @@ describe("系统语言 → 应用语言映射", () => {
     expect(mem.get(STORAGE_KEY)).toBe("ja");
   });
 
+  it("本地记录为「跟随系统」时按当前系统语言解析", async () => {
+    await load({ stored: "system", systemLocale: "ja" });
+    expect(h.state.initCalls[0].lng).toBe("ja");
+    expect(mem.get(STORAGE_KEY)).toBe("system");
+  });
+
   it("系统语言 IPC 永不返回时，仍在有限时间内用中文放行启动", async () => {
     await load({ pendingInvoke: true });
     expect(h.state.initCalls[0].lng).toBe("zh");
@@ -135,23 +136,26 @@ describe("系统语言 → 应用语言映射", () => {
   });
 });
 
-describe("init 选项与语言切换回调", () => {
-  it("首屏只注入当前语言资源，fallbackLng/supportedLngs/escapeValue 正确，且切换语言会持久化", async () => {
+describe("init 选项与语言切换", () => {
+  it("首屏只注入当前语言资源，fallbackLng/supportedLngs/escapeValue 正确", async () => {
     await load({ stored: "en" });
     const opts = h.state.initCalls[0];
 
     // 首屏只为当前语言分配资源；其它语言由 localeLoaders 按需加载，
-    // 避免把 5 份不使用的翻译包塞进启动路径。
+    // 避免把不使用的翻译包塞进启动路径。
     expect(Object.keys(opts.resources)).toEqual(["en"]);
     expect(opts.resources.en.translation).toEqual(en);
 
     expect(opts.fallbackLng).toBe("zh");
-    expect(opts.supportedLngs).toEqual(["zh", "en", "zh-TW", "fr", "ja", "de"]);
+    expect(opts.supportedLngs).toEqual(["zh", "en", "zh-TW", "ja"]);
     expect(opts.interpolation.escapeValue).toBe(false);
     expect(opts.lng).toBe("en");
+  });
 
-    expect(h.state.onEvents).toContain("languageChanged");
-    h.state.onHandlers.languageChanged("fr");
-    expect(mem.get(STORAGE_KEY)).toBe("fr");
+  it("内置语言清单为中文、繁中、日语、英语四种", async () => {
+    const mod = await load({ stored: "zh-TW" });
+    expect(mod.BUILTIN_LANGS).toEqual(["zh", "en", "zh-TW", "ja"]);
+    expect(mod.SYSTEM_LANG).toBe("system");
+    expect(h.state.initCalls[0].lng).toBe("zh-TW");
   });
 });

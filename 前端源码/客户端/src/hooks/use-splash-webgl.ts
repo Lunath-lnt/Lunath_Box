@@ -133,6 +133,62 @@ const FRAGMENT_SOURCE = [
   "}",
 ].join("\n");
 
+/**
+ * 启动页「极光」背景动画（v13.2.0 新增，默认样式）。
+ * 与霓虹线同为全屏片段着色器，但改为垂直流动的极光带 + 光柱 + 流纹，
+ * 视觉更柔和、更有层次，作为默认的"更炫酷"启动动画。
+ * 配色同样从主题主色动态派生，跟随用户主题色切换。
+ */
+const AURORA_FRAGMENT_SOURCE = [
+  "precision highp float;",
+  "varying vec2 vUv;",
+  "uniform vec2 uResolution;",
+  "uniform float uTime;",
+  "uniform vec3 uColor1;",
+  "uniform vec3 uColor2;",
+  "uniform vec3 uColor3;",
+  "",
+  "float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }",
+  "float noise(vec2 p){",
+  "  vec2 i = floor(p);",
+  "  vec2 f = fract(p);",
+  "  vec2 u = f * f * (3.0 - 2.0 * f);",
+  "  return mix(mix(hash(i), hash(i + vec2(1.0,0.0)), u.x), mix(hash(i + vec2(0.0,1.0)), hash(i + vec2(1.0,1.0)), u.x), u.y);",
+  "}",
+  "float fbm(vec2 p){",
+  "  float v = 0.0;",
+  "  float a = 0.5;",
+  "  for(int i = 0; i < 6; i++){",
+  "    v += a * noise(p);",
+  "    p = p * 2.02 + 1.7;",
+  "    a *= 0.5;",
+  "  }",
+  "  return v;",
+  "}",
+  "",
+  "void main(){",
+  "  vec2 uv = vUv;",
+  "  float t = uTime * 0.18;",
+  "  float bands = fbm(vec2(uv.x * 3.0 + t, uv.y * 2.0 - t * 1.6));",
+  "  float band = smoothstep(0.28, 0.85, bands);",
+  "  float streaks = sin((uv.y * 14.0 + t * 6.0 + fbm(uv * 4.0) * 8.0)) * 0.5 + 0.5;",
+  "  streaks = pow(streaks, 3.0);",
+  "  float pillars = 0.0;",
+  "  for(float i = 0.0; i < 5.0; i++){",
+  "    float x = 0.12 + i * 0.2;",
+  "    float d = abs(uv.x - x);",
+  "    pillars += exp(-d * 14.0) * (0.5 + 0.5 * sin(t * 2.0 + i * 1.7)) * (0.4 + 0.6 * bands);",
+  "  }",
+  "  vec3 col = mix(uColor1, uColor2, uv.x) * band;",
+  "  col += uColor3 * streaks * band * 0.6;",
+  "  col += mix(uColor2, uColor3, uv.y) * pillars * 0.35;",
+  "  float vig = smoothstep(1.25, 0.25, length((uv - 0.5) * vec2(1.6, 1.2)));",
+  "  col *= 0.22 + 0.78 * vig;",
+  "  col += vec3(0.01, 0.015, 0.02);",
+  "  gl_FragColor = vec4(col, 1.0);",
+  "}",
+].join("\n");
+
 function compileShader(
   gl: WebGLRenderingContext,
   type: number,
@@ -150,12 +206,16 @@ function compileShader(
   return shader;
 }
 
+/** 启动页背景动画样式：霓虹线（经典）/ 极光（默认，更炫酷） */
+export type SplashVariant = "neon" | "aurora";
+
 export function useSplashWebgl(
   canvasRef: RefObject<HTMLCanvasElement | null>,
   primaryColor: string,
   // 启动页淡出后置 false：满屏片段着色器是纯填充率开销，
   // 淡出之后还继续跑就会和主界面挂载抢 GPU，正是启动卡顿的来源之一。
   active = true,
+  variant: SplashVariant = "aurora",
 ) {
   // 主题色变化时刷新派生配色（启动页渲染期间也能跟随）
   const colorsRef = useRef<SplashColors>(deriveSplashColors(primaryColor));
@@ -192,8 +252,9 @@ export function useSplashWebgl(
     }
     if (!gl) return;
 
+    const fragmentSource = variant === "neon" ? FRAGMENT_SOURCE : AURORA_FRAGMENT_SOURCE;
     const vertexShader = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SOURCE);
-    const fragmentShader = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SOURCE);
+    const fragmentShader = compileShader(gl, gl.FRAGMENT_SHADER, fragmentSource);
     if (!vertexShader || !fragmentShader) {
       gl.getExtension("WEBGL_lose_context")?.loseContext();
       return;
@@ -297,6 +358,121 @@ export function useSplashWebgl(
   }, [canvasRef]);
 
   // active 由 false 回到 true（例如启动进度回退）时重新拉起绘制循环
+  useEffect(() => {
+    if (active) startLoopRef.current?.();
+  }, [active]);
+}
+
+/**
+ * 启动页「粒子」背景动画（v13.2.0 新增）。
+ * 2D Canvas 粒子场：主题色粒子缓慢漂浮并相互连线，纯 2D 绘制，
+ * 不依赖 WebGL，集显 / 软件渲染环境也能稳定运行。
+ * 与 WebGL 变体一致：淡出后停止绘制，避免后台空转抢 GPU。
+ */
+export function useSplashParticles(
+  canvasRef: RefObject<HTMLCanvasElement | null>,
+  primaryColor: string,
+  active = true,
+) {
+  const colorsRef = useRef<SplashColors>(deriveSplashColors(primaryColor));
+  useEffect(() => {
+    colorsRef.current = deriveSplashColors(primaryColor);
+  }, [primaryColor]);
+  const activeRef = useRef(active);
+  useEffect(() => {
+    activeRef.current = active;
+  }, [active]);
+  const startLoopRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    // 系统开启“减少动态效果”时仅显示静态 CSS 背景
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let w = 0;
+    let h = 0;
+    type Particle = { x: number; y: number; vx: number; vy: number; r: number; a: number };
+    let particles: Particle[] = [];
+
+    const resize = () => {
+      const dpr = Math.min(1.6, Math.max(1, window.devicePixelRatio || 1));
+      w = Math.max(1, Math.floor(window.innerWidth * dpr));
+      h = Math.max(1, Math.floor(window.innerHeight * dpr));
+      canvas.width = w;
+      canvas.height = h;
+      // 粒子数量按面积自适应，限制上限，避免大屏上连线 O(n^2) 过载
+      const count = Math.round(Math.min(130, Math.max(48, (w * h) / 16000)));
+      particles = Array.from({ length: count }, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        vx: (Math.random() - 0.5) * 0.28 * dpr,
+        vy: (Math.random() - 0.5) * 0.28 * dpr,
+        r: (Math.random() * 1.7 + 0.8) * dpr,
+        a: Math.random() * 0.5 + 0.25,
+      }));
+    };
+    resize();
+    window.addEventListener("resize", resize);
+
+    let rafId = 0;
+    const draw = () => {
+      rafId = 0;
+      if (!activeRef.current) return;
+      const col = colorsRef.current;
+      const [r1, g1, b1] = col.c1;
+      const [r2, g2, b2] = col.c2;
+      ctx.fillStyle = "rgb(4,6,10)";
+      ctx.fillRect(0, 0, w, h);
+
+      // 粒子位置更新 + 连线
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.x < 0 || p.x > w) p.vx *= -1;
+        if (p.y < 0 || p.y > h) p.vy *= -1;
+        for (let j = i + 1; j < particles.length; j++) {
+          const q = particles[j];
+          const dx = p.x - q.x;
+          const dy = p.y - q.y;
+          const dist = Math.hypot(dx, dy);
+          const max = 120 * (window.devicePixelRatio || 1);
+          if (dist < max) {
+            ctx.strokeStyle = `rgba(${r1},${g1},${b1},${0.10 * (1 - dist / max)})`;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(q.x, q.y);
+            ctx.stroke();
+          }
+        }
+      }
+      // 粒子本体
+      for (const p of particles) {
+        ctx.fillStyle = `rgba(${r2},${g2},${b2},${p.a})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      rafId = requestAnimationFrame(draw);
+    };
+    const start = () => {
+      if (!rafId && activeRef.current) rafId = requestAnimationFrame(draw);
+    };
+    startLoopRef.current = start;
+    start();
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+      startLoopRef.current = null;
+      window.removeEventListener("resize", resize);
+    };
+  }, [canvasRef]);
+
   useEffect(() => {
     if (active) startLoopRef.current?.();
   }, [active]);

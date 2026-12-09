@@ -34,7 +34,7 @@ import { PressTilt } from "./press-tilt";
 import { useBackground } from "@/contexts/background-context";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import { hexToRgba } from "@/lib/color-utils";
-import { readGridColumns } from "@/lib/appearance-quality";
+import { readGridColumns, useRootFontSizePx } from "@/lib/appearance-quality";
 import type { ViewItem } from "./view-types";
 
 interface ViewGridProps {
@@ -52,7 +52,9 @@ interface ViewGridProps {
 const CARD_MIN_H = { 3: "132px", 4: "104px" } as const;
 const CARD_PAD = { 3: 5, 4: 4 } as const;
 const CARD_ICON_BOX = { 3: 12, 4: 10 } as const; // 图标底板 +2
-const CARD_ICON_PX = { 3: 22, 4: 20 } as const; // 图标 +2
+// v13.2.0：图标尺寸按根字号比例换算，跟随「外观-字号」设置一起缩放，
+// 不再在放大字号后出现"图标不变、底板变大"的错位。
+const CARD_ICON_RATIO = { 3: 1.375, 4: 1.25 } as const; // 相对根字号的倍数（标准 16px 下即 22 / 20）
 const CARD_TITLE_FONT = { 3: "md", 4: "sm" } as const; // 标题升一级
 
 /**
@@ -124,6 +126,12 @@ function SortableGridCard({ tool, columns }: { tool: ViewItem; columns: 3 | 4 })
     position: "relative",
   };
 
+  // v13.2.0：图标底板从单色 12% 改为同色渐变 + 内高光，卡片更精致
+  const rootFontPx = useRootFontSizePx();
+  const iconPx = Math.round(rootFontPx * CARD_ICON_RATIO[columns]);
+  const iconGradient = `linear-gradient(135deg, ${tool.color}33 0%, ${tool.color}0d 100%)`;
+  const iconRing = `inset 0 0 0 1px ${tool.color}33`;
+
   const cardContent = (
     <>
       <HStack spacing={3} align="center" h="full">
@@ -132,13 +140,14 @@ function SortableGridCard({ tool, columns }: { tool: ViewItem; columns: 3 | 4 })
           h={CARD_ICON_BOX[columns]}
           flexShrink={0}
           borderRadius="lg"
-          bg={`${tool.color}20`}
+          backgroundImage={iconGradient}
+          boxShadow={iconRing}
           display="flex"
           alignItems="center"
           justifyContent="center"
           color={tool.color}
         >
-          <IconComponent size={CARD_ICON_PX[columns]} />
+          <IconComponent size={iconPx} />
         </Box>
         <VStack align="start" spacing={0.5} flex={1} minW={0}>
           <HStack spacing={1.5} align="center" w="full" minW={0}>
@@ -164,6 +173,9 @@ function SortableGridCard({ tool, columns }: { tool: ViewItem; columns: 3 | 4 })
       p={CARD_PAD[columns]}
       pl={CARD_PAD[columns] + 3}
       position="relative"
+      // v13.2.0：悬停加一抹主题色柔光，提升可点感（不动 transform，避免与拖拽冲突）
+      _hover={{ borderColor: tool.color, boxShadow: `0 10px 24px -${tool.color}40` }}
+      transition="border-color 0.2s ease-out, box-shadow 0.2s ease-out"
     >
       {cardContent}
     </LiquidGlassCard>
@@ -246,6 +258,12 @@ function StaticGridCard({ tool, columns }: { tool: ViewItem; columns: 3 | 4 }) {
   // 玻璃下悬停不能退回不透明灰，否则一悬停就把毛玻璃盖死
   const frostHoverBg = isDark ? "rgba(28,28,32,0.62)" : "rgba(255,255,255,0.78)";
 
+  // v13.2.0：图标底板从单色 12% 改为同色渐变 + 内高光，卡片更精致
+  const rootFontPx = useRootFontSizePx();
+  const iconPx = Math.round(rootFontPx * CARD_ICON_RATIO[columns]);
+  const iconGradient = `linear-gradient(135deg, ${tool.color}33 0%, ${tool.color}0d 100%)`;
+  const iconRing = `inset 0 0 0 1px ${tool.color}33`;
+
   const cardContent = (
     <>
       <HStack spacing={3} align="center" h="full">
@@ -254,13 +272,14 @@ function StaticGridCard({ tool, columns }: { tool: ViewItem; columns: 3 | 4 }) {
           h={CARD_ICON_BOX[columns]}
           flexShrink={0}
           borderRadius="lg"
-          bg={`${tool.color}20`}
+          backgroundImage={iconGradient}
+          boxShadow={iconRing}
           display="flex"
           alignItems="center"
           justifyContent="center"
           color={tool.color}
         >
-          <IconComponent size={CARD_ICON_PX[columns]} />
+          <IconComponent size={iconPx} />
         </Box>
         <VStack align="start" spacing={0.5} flex={1} minW={0}>
           <HStack spacing={1.5} align="center" w="full" minW={0}>
@@ -289,6 +308,8 @@ function StaticGridCard({ tool, columns }: { tool: ViewItem; columns: 3 | 4 }) {
             cursor="pointer"
             p={CARD_PAD[columns]}
             position="relative"
+            _hover={{ borderColor: tool.color, boxShadow: `0 10px 24px -${tool.color}40` }}
+            transition="border-color 0.2s ease-out, box-shadow 0.2s ease-out"
           >
             {cardContent}
           </LiquidGlassCard>

@@ -1,62 +1,95 @@
 [
   {
-    "version": "v13.1.0",
-    "date": "2026-11-24",
+    "version": "v13.2.0",
+    "date": "2026-12-09",
     "badge": "新增",
     "latest": true,
     "groups": [
       {
         "label": "新增",
         "items": [
-          "启动进程优化支持整文件夹导入：递归扫描所选目录内的全部程序，自动跳过重复项并按默认方案加入，重启客户端后仍然保留。",
-          "启动进程优化新增「一键清空永久项」：只清理本程序写入的永久优化、显卡高性能登记和游戏永久项，临时优化不受影响，清理结果逐项显示。",
-          "文件工具箱新增 11 种编码与转义工具：Base64、Base64URL、URL、HTML 实体、Hex、Unicode、二进制、ROT13、凯撒位移、摩斯电码和 JWT 内容解析。空内容或格式错误都有中文提示。",
-          "新增 AI 定制优化：自行填写 HTTPS 地址、模型和密钥，支持 OpenAI Chat Completions、OpenAI Responses、Anthropic Messages、Google Gemini 四种格式；发送前自动隐去硬件摘要中的敏感信息，生成按硬件、平台和使用目标定制的分阶段方案。密钥只保存在当前页面内存，不写盘、不进日志，AI 返回内容不会自动执行。",
-          "动态壁纸新增壁纸库：导入的视频统一复制到系统「视频/Lunath_Box_Wallpaper」，按所选帧率生成可直接播放的成品，不覆盖原视频；再次播放不再重复转码。",
-          "官网「在线体验」改为独立演示站：首页不再内嵌演示框，演示站单独打开；演示站默认使用棱镜晶体界面，首页与下载页的五张展示图也换成同一套界面。"
+          "请求地址由 lunath.top 迁移至 box.lunath.cn，客户端、官网与管理端统一切换。",
+          "请求失败自动重试：每个基址失败后按指数退避重试，再顺序兜底备用端口，减少瞬时抖动导致的失败。",
+          "新增 CPU 改名：可自定义 CPU 在界面上的显示名并持久化保存。",
+          "新增多种启动页加载动画（极光 / 霓虹线 / 粒子 / 极简），默认改为更炫酷的极光。",
+          "新增背景图片轮播轮询间隔（秒），可在 1-120 秒之间调整。",
+          "新增更多内存清理规则：低优先级待机、已修改页、注册表缓存、合并内存列表、文件缓存。",
+          "硬件信息（性能悬浮窗处）新增监控项：网络时间、显存已用、显存总量。",
+          "新增灵动岛毛玻璃效果，并支持回车 / 空格键盘展开收起。",
+          "新增 4 种内置语言（简体中文、繁体中文、日语、英语）与「跟随系统」语言选项。"
         ]
       },
       {
         "label": "优化",
         "items": [
-          "动态壁纸导入改为后台准备：选片、探测、转码都有进度和取消，导入时主界面不再假死；页面持续显示壁纸引擎运行状态，停止后恢复原桌面壁纸并清理残留。",
-          "截图识字改为三步：截屏、拖选后自动识别、复制结果；步骤提示并入画布，不再悬空；选区过小、取消拖拽或识别失败都有明确提示。",
-          "全站下拉选择器统一：不出现滚动条，每个选项行高一致，支持键盘操作、上下方展开和主题配色，长显卡型号不再被裁切。",
-          "准心与悬浮框的开关重新排版，开关固定在状态旁；热键、启动时自动启用、移动和重置分别归位，不再挤在一起。",
-          "全局选中态和键盘焦点改为单层轮廓，修正阴影叠加、文字与背景对比不足的问题。",
-          "系统体检迁到内置工具入口，检查项与游戏模式档位全部中文化，统一为「默认 / 常规 / 竞技」。",
-          "管理端移除客户端已下线的三角洲配装入口、编辑区和相关数据。",
-          "下载器扩展设置页移除废弃的端口输入和手动同步，只保留后台自动发现。",
-          "官网加载与版式优化：演示站分段加载，首屏截图压缩，非首屏按需加载；下载页重做首屏，保留原有风格；新境区块与心境页跟随页面滚动自上而下淡入。"
+          "加固请求链路，减少请求失败。",
+          "官网导航「极速下载」改为「GitCode仓库」，点击直达 GitCode 仓库。",
+          "官网管理端重写，删除多余项、补齐缺失功能并验证对应前端接口。",
+          "优化整个内置工具界面，让界面更精致好看。",
+          "优化官网加载速度与分段资源加载精细度，不丢失原有状态与样子。",
+          "优化官网动效、阴影与边角。",
+          "设置中的更新日志页面改为不再滑动，参考官网显示格式。",
+          "优化 CPU / 内存占用，降低内存与 CPU 消耗。",
+          "提升程序兼容性容错。",
+          "优化 UI 放大后的精细程度。"
         ]
       },
       {
         "label": "修复",
         "items": [
-          "修复启动进程优化从文件夹批量添加后，刷新或重启就消失的问题。",
-          "修复动态壁纸无法导入、导入后其他功能不可用、壁纸只显示一块、停止后桌面壁纸不恢复、残留临时文件等问题。",
-          "修复动态壁纸偶发显示「未运行」但实际正在播放的状态错误。",
-          "修复截图识字拖选松手后仍继续循环、点一下重置、步骤提示脱离界面和识别结果偶发为空的问题。",
-          "修复顶部偶发异常蓝线、快捷方式图标发糊。",
-          "修复安装程序标题栏图标白底、任务栏图标发糊或消失。",
-          "修复官网首页演示框残留、下载页标题重复、演示图片仍是旧界面、新境与心境区块不随滚动淡入的问题。",
-          "修复下拉展开后遮挡、错位、出现滚动条或行高不一致。",
-          "修复内置工具部分操作失败仍提示成功、危险操作缺少确认、状态和统计不准确。",
-          "修复校时、蓝屏记录、磁盘测速、延迟监测、还原中心、定时关机和文件重命名等工具的失败提示与状态刷新。"
+          "修复无法正确加载图片的问题。",
+          "修复配置无法保存的问题。",
+          "修复音乐红心刷新失败时清空已收藏状态的问题。"
+        ]
+      }
+    ]
+  },
+  {
+    "version": "v13.1.0",
+    "date": "2026-11-23",
+    "badge": "新增",
+    "latest": false,
+    "groups": [
+      {
+        "label": "新增",
+        "items": [
+          "启动进程优化支持选择文件夹：递归扫描所选目录内的全部 .exe，自动跳过重复项并套用默认优化配置。",
+          "启动进程优化新增「一键清空永久项」：清理本程序写入的永久 IFEO、图形高性能登记及游戏 IFEO，保留临时优化，并逐项反馈残留。",
+          "文件工具箱新增编码/转义解码：支持 Base64、Base64URL、URL、HTML 实体、Hex、Unicode、二进制、ROT13、凯撒位移、摩斯电码与 JWT 载荷解析。",
+          "内置工具新增 AI 定制优化：用户自行填写 HTTPS 请求地址、模型和密钥，支持 OpenAI Chat Completions、OpenAI Responses、Anthropic Messages、Google Gemini 四种请求体；发送前自动脱敏硬件摘要，生成按硬件厂商、平台与使用目标定制的分阶段方案。密钥仅保存在页面内存，不写盘、不进日志，AI 返回内容不会自动执行。"
         ]
       },
       {
-        "label": "版本",
+        "label": "优化",
         "items": [
-          "客户端、安装器、卸载器及各处版本信息统一为 13.1.0。"
+          "动态壁纸导入改为异步文件选择与后台探测/转码，并增加准备进度、取消与失败提示，导入期间主界面不再整体假死。",
+          "截图识字改为三步流程：截屏、拖拽框选后自动识别、复制结果；选区过小时给出明确提示。",
+          "准心与悬浮框启用区域重新排版，开关固定在状态旁；热键、启动时自动启用、移动与重置分别归位，避免重叠。",
+          "全局选中态与键盘焦点改为单层轮廓，修正选中阴影叠加、文字与背景对比不足的问题。",
+          "系统体检调整为内置工具入口；游戏模式档位由英文 default 等改为中文「默认 / 常规 / 竞技」。",
+          "官网首页移除内嵌演示与预加载，演示站改为独立页面；首屏改用压缩静态截图，非首屏资源按需加载，降低首页首屏负担。",
+          "管理端移除客户端已下线的三角洲配装入口与编辑区。",
+          "下载器扩展设置页移除已废弃的桥接端口输入与手动同步入口，保留自动发现逻辑。",
+          "逐个检查主要页面与内置工具的遮挡、间距、开关位置、加载/空/错误状态及操作反馈。"
+        ]
+      },
+      {
+        "label": "修复",
+        "items": [
+          "修复大目录同步扫描、壁纸选文件与视频准备阶段可能阻塞 UI 的问题。",
+          "修复动态壁纸无法正常导入及其他功能在导入后不可用的问题。",
+          "修复截图识字框选后缺少后续操作引导的问题。",
+          "修复部分 UI 在选中、悬停和深色背景下阴影重叠或文字不可读的问题。",
+          "修复准心、悬浮框开关位置不合理和控件挤压的问题。",
+          "修复扩展设置页残留过期端口设置的问题。"
         ]
       }
     ],
     "asset": {
       "name": "Lunath_Box_13.1.0.exe",
       "size": 158127104,
-      "sha256": "65088d1f67a68bd98a21f3821a691481417b9e0a402b014c6bac2b6070668b68",
-      "url": "https://dl.lunath.top:8445/lzyyx/lunathbox1310"
+      "sha256": "ab5657071df9cc80618ad3df619ae13d96fff84561fd84d6eefa7c7ae52e3bf6",
+      "url": ""
     }
   },
   {
@@ -202,7 +235,7 @@
     "asset": {
       "name": "Lunath_Box_12.8.5.exe",
       "size": 66211840,
-      "url": "https://dl.lunath.top:8445/lzyyx/lunathbox1285"
+      "url": "https://dl.lunath.cn:8445/lzyyx/lunathbox1285"
     }
   },
   {
@@ -260,7 +293,7 @@
       }
     ],
     "asset": {
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.8.2.exe",
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.8.2.exe",
       "size": 67051008
     }
   },
@@ -304,7 +337,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_12.8.1.exe",
-      "url": "https://zl.lunath.top:8445/lzyyx/lunathbox1281",
+      "url": "https://dl.lunath.cn:8445/lzyyx/lunathbox1281",
       "size": 66137600
     }
   },
@@ -323,7 +356,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_12.7.0.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe",
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe",
       "size": 66585088
     }
   },
@@ -470,7 +503,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_12.5.0.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe",
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe",
       "size": 66433536
     }
   },
@@ -492,7 +525,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_12.2.1.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe",
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe",
       "size": 65744384
     }
   },
@@ -551,7 +584,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_12.0.2.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe",
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe",
       "size": 65474560
     }
   },
@@ -585,7 +618,7 @@
       {
         "label": "优化",
         "items": [
-          "优化服务器地址兜底：连 lunath.top 不通时自动改连旧地址 lunath.top，公告、官方推荐、更新检查、提示词库、群号、赞助码都走同一套。",
+          "优化服务器地址兜底：连 box.lunath.cn 不通时自动改连旧地址 box.lunath.cn，公告、官方推荐、更新检查、提示词库、群号、赞助码都走同一套。",
           "优化公告和官方推荐会说明数据是哪来的：连上了写来自哪个域名、几点拉的；没连上直接说没连上、为什么，不再默默换成内置列表或旧缓存，让人以为内容没写进去。"
         ]
       },
@@ -599,7 +632,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_12.0.0.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe",
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe",
       "size": 65297408
     },
     "latest": false
@@ -611,8 +644,8 @@
       {
         "label": "优化",
         "items": [
-          "优化在线资源地址：更新检查、公告、广告、官方推荐、社区工具、赞助码、外设驱动清单、改枪码平台与 ICC 工具等下载地址全部改走 lunath.top。",
-          "优化安装器写入系统的官网链接与快捷方式说明同步指向 lunath.top。"
+          "优化在线资源地址：更新检查、公告、广告、官方推荐、社区工具、赞助码、外设驱动清单、改枪码平台与 ICC 工具等下载地址全部改走 box.lunath.cn。",
+          "优化安装器写入系统的官网链接与快捷方式说明同步指向 box.lunath.cn。"
         ]
       },
       {
@@ -624,7 +657,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_11.6.2.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe",
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe",
       "size": 65262592
     },
     "latest": false
@@ -657,7 +690,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_11.6.1.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe",
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe",
       "size": 65262592
     },
     "latest": false
@@ -704,7 +737,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_11.6.0.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe",
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe",
       "size": 65263104
     },
     "latest": false
@@ -738,7 +771,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_11.5.0.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe",
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe",
       "size": 65018880
     },
     "latest": false
@@ -767,7 +800,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_11.4.0.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe",
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe",
       "size": 64856064
     },
     "latest": false
@@ -788,7 +821,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_11.3.1.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe",
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe",
       "size": 64848896
     },
     "latest": false
@@ -836,7 +869,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_11.3.0.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe",
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe",
       "size": 64849920
     },
     "latest": false
@@ -857,7 +890,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_11.2.0.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe",
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe",
       "size": 64780288
     },
     "latest": false
@@ -879,7 +912,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_11.1.1.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe",
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe",
       "size": 64808448
     },
     "latest": false
@@ -929,7 +962,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_11.1.0.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe",
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe",
       "size": 64733696
     },
     "latest": false
@@ -963,7 +996,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_11.0.0.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe",
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe",
       "size": 64898560
     },
     "latest": false
@@ -999,7 +1032,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_10.7.3.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe",
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe",
       "size": 64895488
     },
     "latest": false
@@ -1019,7 +1052,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_10.7.2.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe",
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe",
       "size": 64870912
     },
     "latest": false
@@ -1047,7 +1080,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_10.7.1.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe"
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe"
     },
     "latest": false
   },
@@ -1082,7 +1115,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_10.7.0.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe"
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe"
     },
     "latest": false
   },
@@ -1100,7 +1133,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_10.3.6.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe"
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe"
     },
     "latest": false
   },
@@ -1126,7 +1159,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_10.3.5.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe"
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe"
     },
     "latest": false
   },
@@ -1179,7 +1212,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_10.3.0.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe"
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe"
     },
     "latest": false
   },
@@ -1225,7 +1258,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_10.2.0.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe"
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe"
     },
     "latest": false
   },
@@ -1244,7 +1277,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_10.0.10.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe"
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe"
     },
     "latest": false
   },
@@ -1281,7 +1314,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_10.0.9.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe"
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe"
     },
     "latest": false
   },
@@ -1305,7 +1338,7 @@
     ],
     "asset": {
       "name": "Lunath_Box_10.0.5.exe",
-      "url": "https://lunath.top:8445/downloads/Lunath_Box_12.7.0.exe"
+      "url": "https://box.lunath.cn/downloads/Lunath_Box_12.7.0.exe"
     },
     "latest": false
   },

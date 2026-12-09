@@ -61,7 +61,7 @@ fn valid_download_url(url: &str) -> bool {
 
 /// 服务器还没放扩展配置时用的兜底包地址（同一台自建服务器，仍然受主机白名单约束）
 const EXTENSION_FALLBACK_URL: &str =
-    "https://lunath.top:8445/downloads/Lunath_Download_Expand-1.2.2.zip";
+    "https://box.lunath.cn/downloads/Lunath_Download_Expand-1.2.2.zip";
 const EXTENSION_FALLBACK_VERSION: &str = crate::extension_pack::EXT_VERSION;
 
 /// 云端扩展信息缓存时长：弹窗与设置页会反复问，别把服务器打爆
@@ -456,12 +456,23 @@ fn fallback_package() -> ExtensionPackageInfo {
 }
 
 /// 下载地址白名单：只允许自建服务器，避免这个接口被当成"任意 URL 下载器"。
-/// BASES 不带尾斜杠，纯前缀匹配会被 https://lunath.top:8445.evil.com 绕过，
+/// BASES 不带尾斜杠，纯前缀匹配会被 https://box.lunath.cn.evil.com 绕过，
 /// 所以后面必须紧跟 "/" 或行尾（查询串/路径都以 / 起头）。
 fn url_allowed(url: &str) -> bool {
+    // 基址都是不带尾斜杠的 https 前缀；要求「剩余部分以 "/" 开头」这一步是安全关键：
+    // 没有它，https://box.lunath.cn.evil.com/x 会因为前缀命中而绕过白名单。
+    // 同时它也把 https://box.lunath.cn:8445/... 这类非白名单端口挡在外面。
     crate::site::BASES
         .iter()
         .any(|base| url.starts_with(base) && url[base.len()..].starts_with('/'))
+        // 备用口（1314）与主口同站同内容，按「主域 + 备用端口」再放行一次
+        || crate::site::BASES
+            .iter()
+            .filter_map(|base| base.strip_prefix("https://"))
+            .any(|host| {
+                let with_port = format!("https://{}:1314", host);
+                url.starts_with(&with_port) && url[with_port.len()..].starts_with('/')
+            })
 }
 
 /// 从 URL 里取文件名。
@@ -963,7 +974,7 @@ mod tests {
     fn 解析正常的扩展配置() {
         let text = r#"{
             "version": "1.1.0",
-            "url": "https://lunath.top:8445/downloads/LunathBox-Extension-1.1.0.crx",
+            "url": "https://box.lunath.cn/downloads/LunathBox-Extension-1.1.0.crx",
             "sha256": "01BC69883B6F0D56EF3A20399437D86D1",
             "size": 9822,
             "updated_at": "2026-11-12",
@@ -979,7 +990,7 @@ mod tests {
 
     #[test]
     fn 缺少版本号视为无效配置() {
-        assert!(parse_package(r#"{"url":"https://lunath.top:8445/x.crx"}"#).is_none());
+        assert!(parse_package(r#"{"url":"https://box.lunath.cn/x.crx"}"#).is_none());
         assert!(parse_package(r#"{"version":"  "}"#).is_none());
         assert!(parse_package("not json").is_none());
     }
@@ -995,36 +1006,39 @@ mod tests {
     #[test]
     fn 只允许自建服务器上的扩展包地址() {
         assert!(url_allowed(
-            "https://lunath.top:8445/downloads/LunathBox-Extension-1.1.0.crx"
+            "https://box.lunath.cn/downloads/LunathBox-Extension-1.1.0.crx"
         ));
-        // 别的域名、别的端口、http 都不放行
+        // 备用口（1314）上的同类地址同样放行
+        assert!(url_allowed("https://box.lunath.cn:1314/downloads/x.crx"));
+        // 别的域名、非白名单端口、http 都不放行
         assert!(!url_allowed("https://example.com/x.crx"));
-        assert!(!url_allowed("https://lunath.top:9445/x.crx"));
-        assert!(!url_allowed("http://lunath.top:8445/x.crx"));
+        assert!(!url_allowed("https://box.lunath.cn:9445/x.crx"));
+        assert!(!url_allowed("http://box.lunath.cn:8445/x.crx"));
         assert!(!url_allowed(""));
-        // 前缀伪装域名（lunath.top:8445.evil.com）不得绕过
-        assert!(!url_allowed("https://lunath.top:8445.evil.com/x.crx"));
+        // 前缀伪装域名不得绕过：BASES 无尾斜杠，但要求剩余部分以 "/" 开头，
+        // 所以 box.lunath.cn.evil.com 的剩余部分以 "." 开头，会被拒绝。
+        assert!(!url_allowed("https://box.lunath.cn.evil.com/x.crx"));
     }
 
     #[test]
     fn 从地址里取文件名并去掉危险字符() {
         assert_eq!(
-            file_name_from_url("https://lunath.top:8445/downloads/LunathBox-Extension-1.1.0.crx"),
+            file_name_from_url("https://box.lunath.cn/downloads/LunathBox-Extension-1.1.0.crx"),
             "LunathBox-Extension-1.1.0.crx"
         );
         // 查询参数与片段不能混进文件名
         assert_eq!(
-            file_name_from_url("https://lunath.top:8445/a/b.crx?x=1#y"),
+            file_name_from_url("https://box.lunath.cn/a/b.crx?x=1#y"),
             "b.crx"
         );
         // 路径穿越字符被过滤掉
         assert_eq!(
-            file_name_from_url("https://lunath.top:8445/a/..%5C..%5Cevil.crx"),
+            file_name_from_url("https://box.lunath.cn/a/..%5C..%5Cevil.crx"),
             "evil.crx"
         );
         // 空名字有兜底
         assert_eq!(
-            file_name_from_url("https://lunath.top:8445/"),
+            file_name_from_url("https://box.lunath.cn/"),
             "LunathBox-Extension.zip"
         );
     }

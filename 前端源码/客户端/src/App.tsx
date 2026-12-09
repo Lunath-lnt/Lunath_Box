@@ -93,6 +93,7 @@ import { UpdateModal } from "./components/UpdateModal";
 import { SplashScreen } from "./components/SplashScreen";
 import { StartupAdModal } from "./components/ads/startup-ad-popup";
 import { useAds } from "./hooks/use-ads";
+import { useVisibleInterval } from "./hooks/use-visible-interval";
 import { useAppStartup } from "./contexts/app-startup-context";
 import { MusicProvider } from "./contexts/music-context";
 const MusicPage = lazy(() => import("./pages/MusicPage"));
@@ -202,16 +203,17 @@ function App() {
   // 后端发现窗口可见却 30 秒没心跳（渲染进程崩了 / JS 死循环卡死），就把主窗口 Reload 拉回来。
   // 必须挂在 early-return 之前：下载器小窗同样跑在 main 窗口里，也要跳心跳，
   // 否则看门狗会把正常的小窗当成"渲染进程死了"连环自愈。
-  useEffect(() => {
-    const beat = () => {
-      invoke("webview_beat", { pageVisible: document.visibilityState === "visible" }).catch(
-        () => {},
-      );
-    };
-    beat();
-    const timer = window.setInterval(beat, 5000);
-    return () => window.clearInterval(timer);
+  const beat = useCallback(() => {
+    invoke("webview_beat", { pageVisible: document.visibilityState === "visible" }).catch(
+      () => {},
+    );
   }, []);
+  // v13.2.0：心跳改为可见性节流。窗口隐藏/失焦时不再每 5 秒空跳一次 IPC，
+  // 切回前台立即补一跳，看门狗语义不变（它只关心"可见时有没有心跳"）。
+  useVisibleInterval(beat, 5000);
+  useEffect(() => {
+    beat();
+  }, [beat]);
 
   // ===== 以下为各独立窗口形态的 early-return（全部 hooks 已声明完毕）=====
 

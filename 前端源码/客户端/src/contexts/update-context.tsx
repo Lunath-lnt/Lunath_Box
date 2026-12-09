@@ -29,8 +29,10 @@ const AUTO_UPDATE_KEY = "lunathbox_auto_update";
 const UPDATE_ISLAND_ID = "update-download";
 
 /**
- * 主链失败时的备用地址：读云端 downloads.json（与官网「备用下载」同一份配置）。
- * 只有文件名能对上的镜像才优先，否则退回配置里的第一个可用地址。
+ * 官方下载地址：读云端 downloads.json（与官网下载页同一份配置）。
+ *
+ * v13.2.0 起安装包统一由 GitCode 发行版提供，配置里不再有 mirrors；
+ * 命中 asset_name 时直接用 exe_url，否则在候选地址里找文件名对得上的那个。
  */
 export async function fetchMirrorUrl(assetName: string): Promise<string | null> {
   try {

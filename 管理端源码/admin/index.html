@@ -172,7 +172,7 @@ details.adv .advbody{padding:16px 0 6px}
 <div class="top"><div class="in">
   <div class="bd"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/></svg> Lunath Box · 管理端</div>
   <div style="display:flex;gap:8px;align-items:center">
-    <span class="chip">lunath.top</span>
+    <span class="chip">box.lunath.cn</span>
     <button class="btn g sm" onclick="logout()">退出</button>
   </div>
 </div></div>
@@ -188,6 +188,7 @@ details.adv .advbody{padding:16px 0 6px}
     <a data-t="peripheral_drivers"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v3"/></svg>外设驱动</a>
     <a data-t="community_tools"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>社区工具</a>
     <a data-t="recommendations"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l2.3 4.9 5.2.7-3.8 3.6.9 5.2-4.6-2.6-4.6 2.6.9-5.2L4.5 9.6l5.2-.7z"/></svg>官方推荐</a>
+    <a data-t="extension"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></svg>扩展管理</a>
     <a data-t="ai_image"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m3 16 4-4 3.5 3L15 11l6 6"/><path d="M18.5 4.5v3M17 6h3"/></svg>AI 生图</a>
     <a data-t="contributors"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0"/><path d="M18 8.5v5M15.5 11h5"/></svg>贡献者</a>
     <a data-t="mood"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.6-9.3-9A5.4 5.4 0 0 1 12 6.6 5.4 5.4 0 0 1 21.3 12C19 16.4 12 21 12 21z"/></svg>心境心声墙</a>
@@ -223,7 +224,7 @@ details.adv .advbody{padding:16px 0 6px}
           <div><div class="hint">修复（每行一条）</div><textarea id="cg-fix" style="min-height:110px" placeholder="修复更新失败"></textarea></div>
         </div>
         <div class="row"><input id="cg-opt" placeholder="优化（每行一条，可空）" style="flex:2" /></div>
-        <div class="row"><input id="cg-asset-name" placeholder="资产文件名，如 LunathBox_9.9.4_Windows_x86_64.exe" /><input id="cg-asset-url" placeholder="下载 URL，如 https://lunath.top:8445/downloads/LunathBox_9.9.4_Windows_x86_64.exe" /></div>
+        <div class="row"><input id="cg-asset-name" placeholder="资产文件名，如 LunathBox_9.9.4_Windows_x86_64.exe" /><input id="cg-asset-url" placeholder="下载 URL，如 https://box.lunath.cn/downloads/LunathBox_9.9.4_Windows_x86_64.exe" /></div>
         <button class="btn" onclick="cgAdd()">添加版本</button>
       </div>
       <div class="panel">
@@ -238,15 +239,18 @@ details.adv .advbody{padding:16px 0 6px}
         <h3>最新版下载<span class="badge c">客户端</span><span class="badge w">官网</span></h3>
         <p class="sub">玩家在官网下载页点「立即下载」拿到的文件。发新版本的流程：先在「更新日志」添加新版本，安装包用「图片与文件」上传，这里的链接留空即可自动跟随最新版。</p>
         <div class="grid2">
-          <div><div class="hint">版本号（显示在下载页顶部）</div><input id="dl-version" placeholder="如 13.1.0" style="margin-top:4px"></div>
-          <div><div class="hint">日期</div><input id="dl-date" placeholder="如 2026-11-23" style="margin-top:4px"></div>
+          <div><div class="hint">版本号（显示在下载页顶部）</div><input id="dl-version" placeholder="如 v10.7.1" style="margin-top:4px"></div>
+          <div><div class="hint">日期</div><input id="dl-date" placeholder="如 2026-09-29" style="margin-top:4px"></div>
         </div>
-        <div class="grid2" style="margin-top:10px">
-          <div><div class="hint">安装包大小（字节）</div><input id="dl-size" inputmode="numeric" placeholder="如 193589248" style="margin-top:4px"></div>
-          <div><div class="hint">SHA256（64 位十六进制）</div><input id="dl-sha256" placeholder="上传后填写安装包 SHA256" style="margin-top:4px"></div>
+        <div class="hint" style="margin:14px 0 5px">安装包下载链接 · 这里填什么，官网「立即下载」就指向什么，<b>不会改动「更新日志」里的任何内容</b>；留空则自动跟随「更新日志」最新版的安装包</div>
+        <input id="dl-exe" placeholder="https://gitcode.com/Lunath/Lunath_Box/releases/download/v12.0.0/Lunath_Box_12.2.1.exe">
+        <div class="row" style="margin-top:8px;margin-bottom:0">
+          <button class="btn g sm" type="button" onclick="dlUseLatest()">用更新日志最新版填进来</button>
+          <button class="btn g sm" type="button" onclick="dlTestLink()">实测此链接</button>
+          <button class="btn g sm" type="button" onclick="dlCopyEffective()">复制生效链接</button>
+          <button class="btn g sm" type="button" onclick="dlUseAuto()">清空改回自动跟随</button>
         </div>
-        <div class="hint" style="margin:14px 0 5px">安装包下载链接（留空 = 自动使用「更新日志」里最新版的安装包）</div>
-        <input id="dl-exe" placeholder="https://lunath.top:8445/downloads/Lunath_Box_10.7.1.exe">
+        <div id="dl-link" class="hint"></div>
         <div id="dl-current" class="hint" style="margin-top:12px">加载中…</div>
         <div class="row" style="margin-top:18px;margin-bottom:0">
           <button class="btn" type="button" onclick="dlSave()">保存下载配置</button>
@@ -313,6 +317,7 @@ details.adv .advbody{padding:16px 0 6px}
     <div class="section" id="sec-peripheral_drivers" data-cfg="peripheral_drivers"></div>
     <div class="section" id="sec-community_tools" data-cfg="community_tools"></div>
     <div class="section" id="sec-recommendations"></div>
+    <div class="section" id="sec-extension"></div>
     <div class="section" id="sec-ai_image"></div>
     <div class="section" id="sec-feedback"></div>
 
@@ -386,12 +391,26 @@ details.adv .advbody{padding:16px 0 6px}
 <div class="toast" id="toast"></div>
 
 <script>
+/* 管理密钥与登录状态统一保留 90 天：密钥连同过期时间一起存在本地，
+   过期后自动清掉并回到登录页，不让密钥无限期留在浏览器里。 */
+const KEY_TTL=90*24*60*60*1000;
+const KEY_EXP="box_admin_key_exp";
 const KEY=()=>localStorage.getItem("box_admin_key")||"";
+function saveKey(k){try{localStorage.setItem("box_admin_key",k);localStorage.setItem(KEY_EXP,String(Date.now()+KEY_TTL))}catch(e){}}
+function clearKey(){try{localStorage.removeItem("box_admin_key");localStorage.removeItem(KEY_EXP)}catch(e){}}
+function keyAlive(){
+  const k=KEY();
+  if(!k)return false;
+  const exp=Number(localStorage.getItem(KEY_EXP)||0);
+  if(!exp||Date.now()>exp){clearKey();return false}
+  return true;
+}
+function touchKey(){if(keyAlive()){try{localStorage.setItem(KEY_EXP,String(Date.now()+KEY_TTL))}catch(e){}}}
 function $(s){return document.querySelector(s)}
 function toast(m,err){const t=$("#toast");t.textContent=m;t.className="toast"+(err?" err":"");t.style.display="block";clearTimeout(t._t);t._t=setTimeout(()=>t.style.display="none",2600)}
 function hd(){return {"Content-Type":"application/json","x-admin-key":KEY()}}
-function doLogin(){const k=$("#key").value.trim();if(!k)return toast("请输入密钥",1);localStorage.setItem("box_admin_key",k);enter()}
-function logout(){localStorage.removeItem("box_admin_key");location.reload()}
+function doLogin(){const k=$("#key").value.trim();if(!k)return toast("请输入密钥",1);saveKey(k);enter()}
+function logout(){clearKey();location.reload()}
 function enter(){$("#login").style.display="none";$("#app").style.display="block";switchTab("changelog");loadAll()}
 
 /* ---- 通用工具: 密钥失效处理 / 复制 / 开关 ---- */
@@ -410,18 +429,12 @@ function rekeyPrompt(){
   if(k===null)return;
   const v=k.trim();
   if(!v)return toast("密钥不能为空",1);
-  localStorage.setItem("box_admin_key",v);
+  saveKey(v);
   // 就地验证: 用新密钥打一次读接口
   fetch("/api/config/notice",{headers:hd()}).then(r=>{
     if(r.status===401||r.status===403)return toast("密钥不对, 请再核对 .adminkey",1);
     hideKeyWarn();toast("密钥已更新, 现在可以保存了");loadAll();
   }).catch(()=>toast("网络异常, 请重试",1));
-}
-// 提示"已保存"/"保存失败"的统一出口
-function saveResult(r,okMsg,fn){
-  if(!guard(r))return toast("保存失败: 密钥已失效, 请点顶部按钮重新输入",1);
-  if(fn)fn();
-  toast(okMsg);
 }
 function failTip(){toast("保存失败: 密钥已失效, 请点顶部按钮重新输入",1)}
 async function copyText(s){
@@ -611,28 +624,30 @@ function cgAdd(){
 }
 function cgDel(i){if(!confirm("删除 "+window.__cg[i].version+" ？"))return;window.__cg.splice(i,1);if(window.__cg[0])window.__cg[0].latest=true;cgSave()}
 function cgSave(){fetch("/api/config/changelog",{method:"POST",headers:hd(),body:JSON.stringify(window.__cg)}).then(r=>{if(!guard(r))return failTip();cgRender();toast("更新日志已保存")}).catch(()=>toast("保存失败: 网络异常",1))}
+function dlManual(){const e=$("#dl-exe");return e?e.value.trim():"";}
+function dlLatestAsset(){const c=window.__cg&&window.__cg[0];return c&&c.asset&&c.asset.url?c.asset:null;}
 function dlRender(){
   const c=window.__cg&&window.__cg[0];
   const latestAsset=c&&c.asset?c.asset:null;
-  const manual=(typeof DLCFG!=="undefined"&&DLCFG&&DLCFG.exe_url)||"";
+  const manual=dlManual();
   const exe=manual||(latestAsset?latestAsset.url:"");
   $("#dl-current").innerHTML=
     "当前生效: "+(exe?('<span class="nolink">'+esc(exe)+"</span>"):"（还没设置，下载页的下载按钮会隐藏）")+
-    "<br>来源: "+(manual?"你填写的链接":"自动跟随更新日志"+(c?("最新版 "+c.version):"")+"的安装包");
+    "<br>来源: "+(manual?"你填写的链接（保存后官网立即指向它，更新日志不动）":"自动跟随更新日志"+(c?("最新版 "+c.version):"")+"的安装包");
 }
 
 /* ---- 下载管理 (downloads.json 可视化) ---- */
 let DLCFG=null, DLR=[];
 async function dlCfgLoad(){
   DLCFG=await fetch("/api/config/downloads",{headers:hd()}).then(r=>{if(!guard(r))return null;return r.json()}).catch(()=>null);
-  if(!DLCFG) DLCFG={follow_latest:true,exe_url:"",zip_url:"",version:"",asset_name:"",size:0,sha256:"",date:"",req:"",clone_cmd:"",repos:[],mirrors:[]};
+  if(!DLCFG) DLCFG={follow_latest:true,exe_url:"",zip_url:"",version:"",date:"",req:"",clone_cmd:"",repos:[]};
   const g=(id,v)=>{const e=$("#"+id);if(e)e.value=v||"";};
   g("dl-version",DLCFG.version);g("dl-date",DLCFG.date);g("dl-req",DLCFG.req);
-  g("dl-size",DLCFG.size);g("dl-sha256",DLCFG.sha256);
   g("dl-exe",DLCFG.exe_url);g("dl-zip",DLCFG.zip_url);g("dl-clone",DLCFG.clone_cmd);
   const fk=$("#dl-follow");if(fk)fk.checked=DLCFG.follow_latest!==false;
   DLR=(DLCFG.repos||[]).slice();
   dlRenderRows();dlRender();
+  const ex=$("#dl-exe");if(ex&&!ex.__dlBound){ex.__dlBound=1;ex.addEventListener("input",dlRender);}
 }
 function dlRenderRows(){ renderRowList("dl-repos",DLR); }
 function renderRowList(id,arr){
@@ -655,19 +670,10 @@ function dlReadRows(){
 }
 function dlSave(){
   dlReadRows();
-  const ver=$("#dl-version").value.trim();
-  const cleanVer=ver.replace(/^v/i,"");
-  const sizeText=$("#dl-size").value.trim();
-  const size=sizeText?Number(sizeText):0;
-  if(sizeText&&(!Number.isSafeInteger(size)||size<=0))return toast("安装包大小必须是正整数（字节）",1);
-  const sha=$("#dl-sha256").value.trim().toLowerCase();
-  if(sha&&!/^[0-9a-f]{64}$/.test(sha))return toast("SHA256 必须是 64 位十六进制",1);
   const j={update_time:new Date().toISOString().slice(0,10),
     follow_latest:$("#dl-follow").checked,
     exe_url:$("#dl-exe").value.trim(),zip_url:$("#dl-zip").value.trim(),
-    version:ver,asset_name:cleanVer?("Lunath_Box_"+cleanVer+".exe"):(DLCFG.asset_name||""),
-    size:size,sha256:sha,
-    date:$("#dl-date").value.trim(),req:$("#dl-req").value.trim(),
+    version:$("#dl-version").value.trim(),date:$("#dl-date").value.trim(),req:$("#dl-req").value.trim(),
     clone_cmd:$("#dl-clone").value,
     repos:DLR.filter(m=>m.name||m.url)};
   // 保留本页未编辑的历史字段, 避免保存时被静默丢弃
@@ -688,12 +694,46 @@ function dlTestLinks(){
   box.textContent="测试中…";
   // 同源=真实状态码; 跨域=no-cors 可达性(opaque=可达, 拒绝=不可达), 避免 CORS 误报
   Promise.all(urls.map(([n,u])=>{
-    const same=u.indexOf("https://lunath.top:8445")===0;
+    const same=u.indexOf("https://box.lunath.cn")===0;
     return fetch(u,{method:"GET",mode:same?"cors":"no-cors",cache:"no-store"})
       .then(r=>({n,u,ok:same?r.status<400:true,status:same?String(r.status):"可达(跨域)"}))
       .catch(()=>({n,u,ok:false,status:"不可达"}));
   }))
     .then(rs=>{box.textContent=rs.map(r=>(r.ok?"✓ ":"✗ ")+r.n+"  "+r.status+"  "+r.u.replace(/^https?:\/\//,"")).join("\n");});
+}
+
+/* ---- 下载链接直改: 填链接即改官网按钮, 全程不碰更新日志 ---- */
+function dlUseLatest(){
+  const a=dlLatestAsset();
+  if(!a)return toast("更新日志里最新版还没有安装包地址",1);
+  $("#dl-exe").value=a.url;dlRender();
+  const box=document.getElementById("dl-link");
+  if(box)box.textContent="已把更新日志最新版的安装包地址填进输入框，可以直接改成别的直链（例如 GitCode 发行版附件），改完点「保存下载配置」。";
+}
+function fallbackCopy(t){const i=document.createElement("textarea");i.value=t;i.style.position="fixed";i.style.opacity="0";document.body.appendChild(i);i.select();try{document.execCommand("copy")}catch(e){}document.body.removeChild(i);}
+function dlCopyEffective(){
+  const v=dlManual()||((dlLatestAsset()||{}).url||"");
+  if(!v)return toast("当前没有生效链接",1);
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(v).then(()=>toast("已复制生效链接")).catch(()=>{fallbackCopy(v);toast("已复制生效链接");});}
+  else {fallbackCopy(v);toast("已复制生效链接");}
+}
+function dlUseAuto(){
+  $("#dl-exe").value="";dlRender();
+  const box=document.getElementById("dl-link");
+  if(box)box.textContent="输入框已清空：官网按钮将自动跟随「更新日志」最新版的安装包。点「保存下载配置」生效。";
+}
+async function dlTestLink(){
+  const u=dlManual()||((dlLatestAsset()||{}).url||"");
+  const box=document.getElementById("dl-link");
+  if(!u){if(box)box.textContent="没有可测的链接。";return;}
+  if(box)box.textContent="服务端实测中… "+u;
+  let j=null;
+  try{const r=await fetch("/api/admin/link-test?url="+encodeURIComponent(u),{headers:hd()});if(!guard(r))return;j=await r.json();}
+  catch(e){if(box)box.textContent="实测失败：网络异常";return;}
+  if(!j||j.ok===undefined){if(box)box.textContent="实测失败：无返回";return;}
+  const size=j.size?(" · "+(j.size/1048576).toFixed(1)+" MB"):"";
+  const type=j.type?(" · "+j.type):"";
+  if(box)box.textContent=(j.ok?"✓ 可下载":"✗ 不可用")+" · HTTP "+j.status+(j.error?(" · "+j.error):"")+size+type+" · "+j.ms+"ms · 最终地址 "+j.finalUrl;
 }
 
 /* ---- 文件上传: 按用途分类, 每类写清去向 ---- */
@@ -804,7 +844,7 @@ async function siteLoad(){
     const cur=SITE[k]||'';
     d.innerHTML='<div class="slot-head"><b>'+label+'</b><span class="tag ghost">'+k+'</span></div>'+
       '<div class="slot-body"><img class="up-preview" src="'+(cur||'')+'" '+(cur?'':'style=display:none')+' alt="">'+
-      '<div style="flex:1"><input class="slot-url" data-k="'+k+'" value="'+cur+'" placeholder="https://lunath.top:8445/downloads/media/xxx.webp" style="margin-bottom:8px">'+
+      '<div style="flex:1"><input class="slot-url" data-k="'+k+'" value="'+cur+'" placeholder="https://box.lunath.cn/downloads/media/xxx.webp" style="margin-bottom:8px">'+
       '<input type="file" class="slot-file" data-k="'+k+'" accept="image/*"></div></div>';
     wrap.appendChild(d);
     d.querySelector('.slot-file').addEventListener('change',async e=>{
@@ -1053,6 +1093,43 @@ function rcSave(){
   fetch("/api/config/recommendations",{method:"POST",headers:hd(),body:JSON.stringify(j)}).then(r=>{if(!guard(r))return failTip();toast("官方推荐已保存");}).catch(()=>toast("保存失败: 网络异常",1));
 }
 
+/* ---- 扩展管理 (extension.json: 客户端共享扩展包信息) ---- */
+let EXT={};
+async function extLoad(){
+  const sec=$("#sec-extension");
+  if(!sec.querySelector("#ext-ver")){
+    sec.innerHTML=`<div class="panel"><h3>扩展管理<span class="badge c">客户端</span></h3>
+      <p class="sub">客户端「扩展」页从 /config/extension.json 读取共享扩展包（Lunath_Download_Expand）的版本、下载地址、校验值与说明。改这里就能更新客户端拉取的扩展包，不用改客户端代码。</p>
+      <div class="grid2">
+        <div><div class="hint">版本号</div><input id="ext-ver" placeholder="如 1.2.2" style="margin-top:4px"></div>
+        <div><div class="hint">更新日期</div><input id="ext-date" placeholder="如 2026-11-18" style="margin-top:4px"></div>
+      </div>
+      <div class="fld" style="margin-top:10px"><label>扩展包下载地址</label><input id="ext-url" placeholder="https://box.lunath.cn/downloads/Lunath_Download_Expand-1.2.2.zip"></div>
+      <div class="grid2" style="margin-top:8px">
+        <div><div class="hint">SHA256（64 位十六进制，留空则不校验）</div><input id="ext-sha" placeholder="留空则不校验" style="margin-top:4px"></div>
+        <div><div class="hint">文件大小（字节）</div><input id="ext-size" type="number" min="0" placeholder="如 13745" style="margin-top:4px"></div>
+      </div>
+      <div class="fld" style="margin-top:8px"><label>说明（可选）</label><textarea id="ext-notes" style="min-height:60px" placeholder="如 共享扩展 Lunath_Download_Expand 1.2.2"></textarea></div>
+      <div class="savebar"><button class="btn" type="button" onclick="extSave()">保存扩展配置</button>
+        <button class="btn g" type="button" onclick="extLoad()">重新载入</button>
+        <span class="st">客户端下次拉取扩展配置时生效，服务端无需重启</span></div></div>`;
+  }
+  const j=await fetch("/api/config/extension",{headers:hd()}).then(r=>{if(!guard(r))return null;return r.json()}).catch(()=>null);
+  EXT=j&&typeof j==="object"?j:{version:"",url:"",sha256:"",size:0,updated_at:"",notes:""};
+  const set=(id,v)=>{const e=$("#"+id);if(e)e.value=v==null?"":v};
+  set("ext-ver",EXT.version);set("ext-date",EXT.updated_at);set("ext-url",EXT.url);
+  set("ext-sha",EXT.sha256);set("ext-size",EXT.size);set("ext-notes",EXT.notes);
+}
+function extSave(){
+  const sizeText=$("#ext-size").value.trim();
+  const size=sizeText?Number(sizeText):0;
+  if(sizeText&&(!Number.isSafeInteger(size)||size<0))return toast("文件大小必须是非负整数（字节）",1);
+  const sha=$("#ext-sha").value.trim().toLowerCase();
+  if(sha&&!/^[0-9a-f]{64}$/.test(sha))return toast("SHA256 必须是 64 位十六进制",1);
+  const j={version:$("#ext-ver").value.trim(),url:$("#ext-url").value.trim(),sha256:sha,size,updated_at:$("#ext-date").value.trim()||new Date().toISOString().slice(0,10),notes:$("#ext-notes").value.trim()};
+  fetch("/api/config/extension",{method:"POST",headers:hd(),body:JSON.stringify(j)}).then(r=>{if(!guard(r))return failTip();EXT=j;toast("扩展配置已保存");}).catch(()=>toast("保存失败: 网络异常",1));
+}
+
 /* ---- AI 生图（Agnes）: 开关/默认值 + 内置提示词库管理 (ai_prompts.json) ---- */
 // 模型与档位白名单必须和客户端 src/lib/agnes.ts 保持一致：客户端拿到白名单外的值会回落默认档，
 // 这里先拦住，免得管理端写进去一个"看起来保存成功、客户端却用不了"的参数。
@@ -1278,7 +1355,7 @@ const HC_PAGES=[
   ["/download.html","下载页"],["/author.html","作者页"],["/feedback/","问题反馈"],
   ["/love","心境互动页"],["/admin","管理端"],["/favicon.ico","站点图标"]
 ];
-const HC_CONFIGS=["site","downloads","changelog","notice","qq_groups","ads","thanks","sponsors","contributors","peripheral_drivers","community_tools","recommendations","ai_prompts"];
+const HC_CONFIGS=["site","downloads","changelog","notice","qq_groups","ads","thanks","sponsors","contributors","peripheral_drivers","community_tools","recommendations","ai_prompts","extension"];
 let HC_BUSY=false;
 async function healthCheck(){
   if(HC_BUSY){toast("体检进行中，请稍候",1);return}
@@ -1326,7 +1403,7 @@ async function healthCheck(){
     (cl||[]).slice(0,3).forEach(e=>{if(e.asset&&e.asset.url)links.push(["更新日志 "+e.version,e.asset.url])});
   }catch(e){}
   for(const [name,u] of links){
-    const same=u.indexOf("https://lunath.top:8445")===0;
+    const same=u.indexOf("https://box.lunath.cn")===0;
     try{
       const r=await fetch(u,{method:"GET",mode:same?"cors":"no-cors",cache:"no-store"});
       rows.push({g:"链接",name:u.replace(/^https?:[/][/]/,""),u,ok:same?r.status<400:true,info:same?r.status:"可达(跨域)"});
@@ -1422,7 +1499,6 @@ async function mdDel(id){
 /* ---- 用户反馈 (feedback.json: 官网反馈表单 + App 反馈入口) ---- */
 let FB=[];
 function fbEsc(s){return String(s==null?"":s).replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));}
-function fbStatText(s){return s==="done"?"已处理":s==="read"?"已读":"未读";}
 async function fbLoad(){
   const sec=$("#sec-feedback");
   if(!sec.querySelector("#fb-list")){
@@ -1476,7 +1552,7 @@ function fbDel(id){
 
 function loadAll(){
   ["ads","qq_groups","thanks","contributors","peripheral_drivers","community_tools"].forEach(n=>cfgLoad(n));
-  cgLoad();siteLoad();dlCfgLoad();spLoad();ntLoad();rcLoad();fbLoad();
+  cgLoad();siteLoad();dlCfgLoad();spLoad();ntLoad();rcLoad();fbLoad();extLoad();
 }
 function switchTab(t){
   document.querySelectorAll(".section").forEach(s=>s.classList.remove("on"));
@@ -1485,11 +1561,11 @@ function switchTab(t){
     const el=$("#sec-"+name); if(el)el.classList.add("on");
   });
   if(t.includes("health")&&!$("#sec-health").innerHTML.trim())healthCheck();
-  if(t.includes("changelog"))cgLoad();if(t.includes("sponsors"))spLoad();if(t.includes("notice"))ntLoad();if(t.includes("recommendations"))rcLoad();if(t.includes("ai_image"))aiLoad();if(t.includes("uploads"))upListLoad();if(t.includes("feedback"))fbLoad();if(t.includes("mood"))mdLoad();
+if(t.includes("changelog"))cgLoad();if(t.includes("extension"))extLoad();if(t.includes("sponsors"))spLoad();if(t.includes("notice"))ntLoad();if(t.includes("recommendations"))rcLoad();if(t.includes("ai_image"))aiLoad();if(t.includes("uploads"))upListLoad();if(t.includes("feedback"))fbLoad();if(t.includes("mood"))mdLoad();
 }
 document.querySelectorAll(".side a").forEach(a=>a.addEventListener("click",()=>switchTab(a.dataset.t)));
 upRenderCats();upPick(0);
-if(KEY())enter();
+if(keyAlive()){touchKey();enter();}else{clearKey();}
 </script>
 </body>
 </html>

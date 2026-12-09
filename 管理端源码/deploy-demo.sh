@@ -2,8 +2,8 @@
 # 演示站(dist-demo)原子发布脚本 —— 在服务器上执行
 #
 # 背景（TASK-3 查清的事实）：
-#   https://lunath.top:8445/demo/ 并不是由后端进程提供，而是 nginx 直接读静态目录：
-#       /etc/nginx/sites-available/lunath.top.conf
+#   https://box.lunath.cn/demo/ 并不是由后端进程提供，而是 nginx 直接读静态目录：
+#       /etc/nginx/sites-available/box.lunath.cn.conf
 #       location /demo/ { root /opt/box-backend/public; try_files $uri $uri/ /demo/index.html; }
 #   即线上目录 = /opt/box-backend/public/demo/
 #   注意 try_files 的回退是 /demo/index.html：**缺失的 chunk 会返回 200 + HTML**，
@@ -67,10 +67,10 @@ echo "  旧版本: $OLD   （回滚: rm -rf $DEMO && mv $OLD $DEMO）"
 
 echo "[6/6] 线上校验"
 for u in /demo/ /demo/index.html; do
-  curl -sk -o /dev/null -w "  https://lunath.top:8445$u -> %{http_code} %{content_type}\n" --resolve lunath.top:8445:127.0.0.1 "https://lunath.top:8445$u"
+  curl -sk -o /dev/null -w "  https://box.lunath.cn$u -> %{http_code} %{content_type}\n" --resolve box.lunath.cn:443:127.0.0.1 "https://box.lunath.cn$u"
 done
 ENTRY=$(grep -oE 'src="/demo/assets/[^"]+"' "$DEMO/index.html" | head -1 | sed -E 's/.*="([^"]+)"/\1/' || true)
 if [ -n "$ENTRY" ]; then
-  curl -sk -o /dev/null -w "  $ENTRY -> %{http_code} %{content_type} %{size_download}B\n" --resolve lunath.top:8445:127.0.0.1 "https://lunath.top:8445$ENTRY"
+  curl -sk -o /dev/null -w "  $ENTRY -> %{http_code} %{content_type} %{size_download}B\n" --resolve box.lunath.cn:443:127.0.0.1 "https://box.lunath.cn$ENTRY"
 fi
 echo "DEMO_DEPLOY_DONE  $DEMO  (backup: $BK)"

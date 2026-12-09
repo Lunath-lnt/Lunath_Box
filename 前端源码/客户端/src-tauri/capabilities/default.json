@@ -62,8 +62,10 @@
     {
       "identifier": "http:default",
       "allow": [
-        "https://lunath.top:*/*",
-        "https://dl.lunath.top:*/*",
+        "https://box.lunath.cn/*",
+        "https://box.lunath.cn:1314/*",
+        "https://box.lunath.cn:8445/*",
+        "https://dl.lunath.cn/*",
         "https://gitcode.com/*",
         "https://*.gitcode.com/*"
       ]

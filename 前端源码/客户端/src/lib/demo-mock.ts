@@ -16,14 +16,14 @@ import { APP_VERSION } from "@/lib/app-version";
 /**
  * ─── 演示站同源数据拉取 ────────────────────────────────────────────────
  *
- * 演示站是纯静态托管（https://lunath.top:8445/demo/），没有后端进程。
+ * 演示站是纯静态托管（https://box.lunath.cn/demo/），没有后端进程。
  * 但公告、官方推荐、赞助码这些"随官方变"的内容，演示站应该和官网/客户端看到的一致，
  * 否则官网访客点进在线体验，看到的是一份写死的演示公告，与真实公告对不上。
  *
  * 做法：同源相对路径直接 fetch 站点根的 /config/*.json。
  *   - 用绝对路径 "/config/notice.json"：它落在站点根，与演示站的 /demo/ 前缀无关，
  *     不会被 base 改写，也不会被 nginx 的 /demo/ try_files 兜底成 index.html；
- *     实测 https://lunath.top:8445/config/notice.json 直接返回 JSON。
+ *     实测 https://box.lunath.cn/config/notice.json 直接返回 JSON。
  *   - 不能用 "../config/notice.json"：浏览器会把 ../ 折叠掉，
  *     最终请求仍是 /demo/config/notice.json，而那条路径被 try_files 回退成 index.html，
  *     返回 200 + HTML，解析 JSON 必然失败。
@@ -1031,7 +1031,7 @@ function readOnlyMock(cmd: string): unknown {
 /**
  * 演示公告响应：优先用同源拉到的官方公告，拉不到（或官方没配）才回退内置演示公告。
  *
- * 官方公告非空时完全按官方的来（源行显示"来自 lunath.top"）；
+ * 官方公告非空时完全按官方的来（源行显示"来自 box.lunath.cn"）；
  * 回退时 source 标成 "demo" 且不填 host —— 界面上的来源行会整行留空，
  * 既不谎称"来自官网"，也不把错误/URL 甩给用户。
  */
@@ -1048,7 +1048,7 @@ export async function demoAnnouncementsResponse() {
       announce_list: list,
       source: "server",
       stale: false,
-      host: "lunath.top",
+      host: "box.lunath.cn",
       fetched_at_ms: Date.now(),
       error: "",
     };

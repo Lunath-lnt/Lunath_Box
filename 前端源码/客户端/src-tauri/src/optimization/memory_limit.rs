@@ -781,6 +781,40 @@ pub async fn clean_memory_selected(items: Vec<String>) -> Result<MemoryCleanupRe
     })
 }
 
+/// 自动清理的 clean_type → 具体清理项列表。
+/// 新增清理规则在此登记，与 clean_items_inner 支持的类型保持一致。
+fn clean_type_items(clean_type: &str) -> Vec<String> {
+    match clean_type {
+        // 全量：待机列表 + 低优先级待机 + 已修改页 + 注册表缓存 + 合并列表 + 文件缓存 + 工作集
+        "all" => vec![
+            "standby".to_string(),
+            "low_pri_standby".to_string(),
+            "modified".to_string(),
+            "registry".to_string(),
+            "combined".to_string(),
+            "file_cache".to_string(),
+            "working_set".to_string(),
+        ],
+        "standby" => vec!["standby".to_string()],
+        "low_pri_standby" => vec!["low_pri_standby".to_string()],
+        "modified" => vec!["modified".to_string()],
+        "registry" => vec!["registry".to_string()],
+        "combined" => vec!["combined".to_string()],
+        "file_cache" => vec!["file_cache".to_string()],
+        "working_set" => vec!["working_set".to_string()],
+        "items" => {
+            // 跟随用户勾选的清理项
+            let cfg = MEMORY_CLEAN_CONFIG
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            cfg.as_ref()
+                .map(|c| c.items.clone())
+                .unwrap_or_else(default_memory_clean_items)
+        }
+        _ => Vec::new(),
+    }
+}
+
 fn auto_clean_loop(config: AutoCleanConfig, generation: u64) {
     use std::time::Instant;
 
@@ -804,38 +838,11 @@ fn auto_clean_loop(config: AutoCleanConfig, generation: u64) {
         let threshold_reached = mem_info.used >= config.threshold_mb;
 
         if interval_reached || threshold_reached {
-            match config.clean_type.as_str() {
-                "all" => {
-                    // 原生并行：待机缓存 + 工作集收紧
-                    thread::scope(|s| {
-                        s.spawn(|| {
-                            clean_standby_memory_inner();
-                        });
-                        s.spawn(|| {
-                            // 自动清理同样只收紧本程序的工作集（目标由用户显式指定时走 Pro 页）
-                            trim_working_set_inner(&[]);
-                        });
-                    });
-                }
-                "standby" => {
-                    clean_standby_memory_inner();
-                }
-                "working_set" => {
-                    trim_working_set_inner(&[]);
-                }
-                "items" => {
-                    // 跟随用户勾选的清理项
-                    let items = {
-                        let cfg = MEMORY_CLEAN_CONFIG
-                            .lock()
-                            .unwrap_or_else(|e| e.into_inner());
-                        cfg.as_ref()
-                            .map(|c| c.items.clone())
-                            .unwrap_or_else(default_memory_clean_items)
-                    };
-                    clean_items_inner(&items);
-                }
-                _ => {}
+            // clean_type → 具体清理项；新增清理规则在 clean_type_items 里登记，
+            // 与 clean_items_inner 支持的类型保持一致（v13.2.0 扩充了规则集）。
+            let items = clean_type_items(&config.clean_type);
+            if !items.is_empty() {
+                clean_items_inner(&items);
             }
             last_clean_time = Instant::now();
         }

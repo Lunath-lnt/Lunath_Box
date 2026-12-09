@@ -23,7 +23,7 @@ Lunath_Download_Expand 是 Lunath Download Tool 与 Lunath Box 桌面端共用�
 · 不收集任何个人信息或浏览数据，详见隐私政策
 
 支持
-· 官网：https://lunath.top
+· 官网：https://box.lunath.cn
 
 ## 搜索词（Search terms，最多 7 个词组 / 21 个单词）
 下载 加速器 多线程下载 下载管理 下载工具 Lunath Box
@@ -37,4 +37,4 @@ Productivity（生产力）；以 Partner Center / Chrome 开发者后台实际�
 - Description / 描述：见"完整描述"
 - Extension logo / 图标：store-icon-300.png
 - Screenshots / 截图：截图/popup-1280x800.png、截图/popup-640x480.png（Edge）；640x400 版供 Chrome Web Store
-- Support / 支持链接：https://lunath.top
+- Support / 支持链接：https://box.lunath.cn

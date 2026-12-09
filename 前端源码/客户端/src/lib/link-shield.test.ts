@@ -12,13 +12,13 @@ describe("link-shield（演示站链接隐藏化，站规：悬停不露地址�
     });
     it("普通链接都要隐藏", () => {
       expect(shouldStrip("/demo/settings")).toBe(true);
-      expect(shouldStrip("https://lunath.top:8445/feedback")).toBe(true);
+      expect(shouldStrip("https://box.lunath.cn/feedback")).toBe(true);
       expect(shouldStrip("#web")).toBe(true);
     });
   });
 
   describe("classify", () => {
-    const demo = { origin: "https://lunath.top", pathname: "/demo/", hasTarget: false, base: "/demo" };
+    const demo = { origin: "https://box.lunath.cn", pathname: "/demo/", hasTarget: false, base: "/demo" };
 
     it("路由链接走 SPA", () => {
       expect(classify("/demo/settings", demo)).toBe("spa");
@@ -27,11 +27,12 @@ describe("link-shield（演示站链接隐藏化，站规：悬停不露地址�
     });
     it("同源非路由（/feedback 等）整页跳转", () => {
       expect(classify("/feedback", demo)).toBe("location");
-      expect(classify("https://lunath.top/docs.html", demo)).toBe("location");
+      expect(classify("https://box.lunath.cn/docs.html", demo)).toBe("location");
     });
     it("站外域名与带 target 的链接新标签打开", () => {
       expect(classify("https://gitcode.com/Lunath/Lunath_Box", demo)).toBe("external");
-      expect(classify("https://lunath.top:8445/feedback", demo)).toBe("external");
+      // 同域名但不同端口 = 不同 origin，仍算站外（1314 是服务器的备用公开端口）
+      expect(classify("https://box.lunath.cn:1314/feedback", demo)).toBe("external");
       expect(classify("/demo/settings", { ...demo, hasTarget: true })).toBe("external");
     });
   });

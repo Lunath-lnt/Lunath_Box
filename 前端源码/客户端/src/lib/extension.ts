@@ -23,7 +23,7 @@ const EXTENSION_CONFIG_PATH = "/config/extension.json";
 
 /** 桌面端没放配置时的兜底包地址（同一台自建服务器） */
 export const EXTENSION_FALLBACK_URL =
-  "https://lunath.top:8445/downloads/Lunath_Download_Expand-1.2.2.zip";
+  "https://box.lunath.cn/downloads/Lunath_Download_Expand-1.2.2.zip";
 
 /** 云端扩展包信息，字段与服务器 /config/extension.json 一致 */
 export interface ExtensionPackage {

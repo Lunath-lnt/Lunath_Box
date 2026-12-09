@@ -13,7 +13,7 @@ import { fetchBox, boxUrl } from "@/lib/site";
  *
  * 这里刻意不走 iframe：跨源 iframe 在线上被 X-Frame-Options: SAMEORIGIN 拒绝，
  * 正是截图里「心境无法连接」的直接原因。直接渲染同一份 API 数据，连接逻辑走
- * site.ts 的 8445 主口 + 2053 兜底，和客户端其它页面一致。
+ * site.ts 的 443 主口 + 1314 备用兜底，和客户端其它页面一致。
  */
 
 const MOODS = ["平静", "喜悦", "感慨", "忧愁", "迷茫", "释然"] as const;

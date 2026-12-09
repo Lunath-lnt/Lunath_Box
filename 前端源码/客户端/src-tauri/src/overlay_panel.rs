@@ -417,6 +417,22 @@ fn default_display_items() -> DisplayItems {
             label: "上传速率".to_string(),
             enabled: false,
         },
+        // v13.2.0 新增监控项
+        DisplayItem {
+            id: "net_time".to_string(),
+            label: "网络时间".to_string(),
+            enabled: false,
+        },
+        DisplayItem {
+            id: "gpu_vram_used".to_string(),
+            label: "显存已用".to_string(),
+            enabled: false,
+        },
+        DisplayItem {
+            id: "gpu_vram_total".to_string(),
+            label: "显存总量".to_string(),
+            enabled: false,
+        },
     ]
 }
 
@@ -2280,6 +2296,62 @@ mod win32 {
                         .unwrap_or_else(|| "--°C".to_string());
                     items.push(DisplayItem {
                         label: "硬盘".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: None,
+                    });
+                }
+                // v13.2.0 新增监控项
+                "net_time" => {
+                    // 网络标准时间：有同步偏移时显示同步后的北京时间，未同步显示 --
+                    let val = match super::get_net_offset_ms() {
+                        Some(offset_ms) => {
+                            let now_ms = std::time::SystemTime::now()
+                                .duration_since(std::time::UNIX_EPOCH)
+                                .map(|d| d.as_millis() as i64)
+                                .unwrap_or(0)
+                                + offset_ms;
+                            chrono::DateTime::from_timestamp_millis(now_ms)
+                                .map(|dt| {
+                                    dt.with_timezone(&chrono::FixedOffset::east_opt(8 * 3600).unwrap())
+                                })
+                                .map(|dt| dt.format("%H:%M:%S").to_string())
+                                .unwrap_or_else(|| "--:--:--".to_string())
+                        }
+                        None => "--:--:--".to_string(),
+                    };
+                    items.push(DisplayItem {
+                        label: "网络".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: None,
+                    });
+                }
+                "gpu_vram_used" => {
+                    let val = data
+                        .gpu_vram_used
+                        .map(|v| format!("{}MB", v))
+                        .unwrap_or_else(|| "--MB".to_string());
+                    items.push(DisplayItem {
+                        label: "显存".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: None,
+                    });
+                }
+                "gpu_vram_total" => {
+                    let val = data
+                        .gpu_vram_total
+                        .map(|v| format!("{}MB", v))
+                        .unwrap_or_else(|| "--MB".to_string());
+                    items.push(DisplayItem {
+                        label: "总量".to_string(),
                         value: val,
                         label_width: 0,
                         value_width: 0,

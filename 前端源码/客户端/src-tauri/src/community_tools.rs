@@ -30,14 +30,14 @@ const OAUTH_AUTHORIZE: &str = "https://gitcode.com/oauth/authorize";
 const OAUTH_TOKEN: &str = "https://gitcode.com/oauth/token";
 const REDIRECT_PORT: u16 = 38991;
 /// 需在 GitCode 控制台注册 OAuth 应用后填入（用户已提供）
-const CLIENT_ID: &str = "YOUR_GITCODE_CLIENT_ID";
-const CLIENT_SECRET: &str = "YOUR_GITCODE_CLIENT_SECRET";
+const CLIENT_ID: &str = "REPLACE_WITH_GITCODE_CLIENT_ID";
+const CLIENT_SECRET: &str = "REPLACE_WITH_GITCODE_CLIENT_SECRET";
 const OAUTH_SCOPE: &str = "all_projects all_repository all_pr all_user";
 
 /// 走仓库 API 直传的压缩包大小上限（GitCode contents API 单文件限制，较大包请改用 download_url 外链）
 const MAX_CONTENTS_UPLOAD: u64 = 1024 * 1024;
 
-// 社区工具读取侧已迁移到自托管目录 lunath.top/config/community_tools.json（无需令牌）；
+// 社区工具读取侧已迁移到自托管目录 box.lunath.cn/config/community_tools.json（无需令牌）；
 // 写入侧（提交/删除）走 GitCode OAuth 用户登录态（令牌存 settings，不落源码）。
 // 原硬编码的只读 PAT 已移除——密钥不得写入源码。
 
@@ -613,11 +613,11 @@ async fn build_tools_from_tree(
     Ok(results.into_iter().flatten().collect())
 }
 
-/// 加载社区工具：读取自托管目录 lunath.top/config/community_tools.json
-/// （原 GitCode 仓库目录树；数据源已迁移到 lunath.top 后端，由管理端维护。
+/// 加载社区工具：读取自托管目录 box.lunath.cn/config/community_tools.json
+/// （原 GitCode 仓库目录树；数据源已迁移到 box.lunath.cn 后端，由管理端维护。
 ///   写入侧——提交/删除工具——仍走 GitCode OAuth，见 submit_community_tool / delete_community_tool。）
 async fn load_tools_inner() -> Result<Vec<CommunityTool>, String> {
-    const CATALOG_URL: &str = "https://lunath.top:8445/config/community_tools.json";
+    const CATALOG_URL: &str = "https://box.lunath.cn/config/community_tools.json";
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(8))
         .build()

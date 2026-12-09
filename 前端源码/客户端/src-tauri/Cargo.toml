@@ -1,6 +1,6 @@
 [package]
 name = "lunathbox"
-version = "13.1.0"
+version = "13.2.0"
 description = "LunathBox - 为现代玩家打造的游戏工具箱"
 authors = ["Lunath"]
 license = "GPL-3.0"
@@ -211,5 +211,7 @@ debug = false
 # - 1 级优化能把异步状态机栈帧压到正常大小，避免 opt-level=0 的 0xc00000fd 栈溢出；
 # - 单 CGU 的 LLVM 模块峰值约 6.4GB（实际内存 ~82%），CGU=16/opt3 会冲到 8.6GB 顶穿 85% 红线。
 [profile.release.package.lunathbox]
-opt-level = "z"
+# v13.2.0：主 crate 固定 1 级优化。opt-level="z" 会让异步状态机栈帧过深，
+# rustc 编译主 crate 时触发 0xc00000fd STATUS_STACK_OVERFLOW；1 级能把栈帧压到正常大小。
+opt-level = 1
 codegen-units = 1

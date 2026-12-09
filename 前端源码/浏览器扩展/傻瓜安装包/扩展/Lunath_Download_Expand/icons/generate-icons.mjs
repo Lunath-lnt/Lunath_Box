@@ -1,10 +1,10 @@
 // 生成浏览器扩展图标 16/32/48/128 PNG。
 //
 // 图标来源（唯一真源）：
-//   <Lunath Download Tool 仓库>/发行源码/public/icon.png  (256x256 PNG)
-//   相对本脚本：<repo>/发行源码/public/icon.png
+//   D:/AI_Workspace/Lunath_Download_Tool_v1.0/前端源码/public/icon.png  (256x256 PNG)
+//   相对本脚本：<repo>/前端源码/public/icon.png
 //
-// 依赖：sharp（复用扩展工程已安装的 node_modules/sharp，不额外安装）
+// 依赖：sharp（复用前端源码已安装的 前端源码/node_modules/sharp，不额外安装）
 //
 // 用法（在仓库任意位置执行均可）：
 //   node 浏览器扩展/icons/generate-icons.mjs

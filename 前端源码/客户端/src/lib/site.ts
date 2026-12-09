@@ -2,21 +2,30 @@
 
 // 站点基址与拉取状态。
 //
-// 全部连接统一走 lunath.top:8445（HTTPS），2053 为同机备用口。
-// 443 不再作为兜底：服务器迁移期两边状态不一致，客户端只认 8445/2053。
+// 全部连接统一走 box.lunath.cn（HTTPS）。
 // 界面只展示来源与成败，不暴露任何内部连接细节。
 //
 // 性能设计（v12.8.0）：
 // - 单端口直连，不再做竞速兜底，行为可预期
 // - 每个请求带 AbortController 超时（8s），不会因为一个慢请求卡住界面
+//
+// 健壮性设计（v13.2.0）：
+// - 每个基址失败后自动重试（指数退避），再按顺序兜底到备用端口，减少瞬时抖动导致的失败
+//
+// 端口设计（v13.2.0 实测校正）：
+// - 443 是标准 HTTPS 口，也是实测最快的口（无需额外跳转、证书正常），作为主口；
+// - 1314 是服务器的「主公开端口」（nginx 经回环转发），与 443 同站同内容，作为同机备用口；
+// - 8445 已降级为旧兼容口（301 跳转到 :1314），客户端不再使用，避免每次请求多一跳；
+// - 2053 从未在服务器防火墙放行，实测 ECONNREFUSED，已从清单移除（旧版把它当兜底口，
+//   每次失败都要白白等一轮超时+重试，是「请求慢/易失败」的元凶之一）。
 
 /**
  * 服务器基址清单（顺序即优先级），与 Rust 侧 site.rs BASES 保持一致。
- * 全部走 HTTPS；8445 为主口，2053 为同服务器第二条备用口。
- * 域名切换指南：lunath.top 的 .top 注册商在境外、请求不稳；换主域名时把新域名
+ * 全部走 HTTPS；443 为主口（不带端口号），1314 为同机备用口。
+ * 域名切换指南：box.lunath.cn 为主域名；换主域名时把新域名
  * 放第一位、旧域名挪后面当兜底，改这一处即可（fetchBox 顺序兜底、boxUrl 取第一项）。
  */
-export const BOX_BASES = ["https://lunath.top:8445", "https://lunath.top:2053"];
+export const BOX_BASES = ["https://box.lunath.cn", "https://box.lunath.cn:1314"];
 
 /**
  * 界面上永远只出现短中文状态，原始错误（URL / DNS / os error / 堆栈）只进 console.debug。
@@ -28,15 +37,23 @@ function debugRaw(context: string, raw: unknown) {
   console.debug("[site]", context, raw);
 }
 
-/** 主口无响应多久后并发兜底口（毫秒） */
 /** 单请求总超时（毫秒） */
 const REQUEST_TIMEOUT_MS = 8000;
+
+/** 单基址失败后的自动重试次数（不含首次请求）。瞬时抖动不应直接判死。 */
+const REQUEST_RETRIES = 2;
+/** 重试间隔基数（毫秒），逐次递增：350ms、700ms … */
+const RETRY_BACKOFF_MS = 350;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 import { IS_DEMO_BUILD } from "@/lib/build-flags";
 import { demoHttpResponse, fetchDemoJson } from "@/lib/demo-mock";
 
 /** 演示站里"官方来源"的主机名：同源拉的是站点根，来源行显示它而不是本地端口 */
-const DEMO_HOST = "lunath.top";
+const DEMO_HOST = "box.lunath.cn";
 
 /**
  * 演示构建专用：同源拉站点根的一个 /config/*.json。
@@ -167,14 +184,14 @@ async function demoFetchBox(key: string, path: string, init?: RequestInit): Prom
 }
 
 /**
- * 单端口拉取：只打 lunath.top:8445，超时 8s，失败只进日志。
+ * 顺序兜底拉取：先打主口（443），失败重试后再兜底备用口（1314），单请求超时 8s，失败只进日志。
  * 哪个先成功用哪个。全失败返回 null，调用方保留自己的回退逻辑。
  * key 用来给界面显示来源（同 key 覆盖，只记最近一次）。
  */
 export async function fetchBox(key: string, path: string, init?: RequestInit): Promise<Response | null> {
   // 演示构建（官网在线体验）：不发跨域请求，改为同源拉站点根的 /config/*.json。
   //
-  // 为什么改：演示站与官网同源（https://lunath.top:8445/demo/），同源 fetch 不会被 CORS 拦，
+  // 为什么改：演示站与官网同源（https://box.lunath.cn/demo/），同源 fetch 不会被 CORS 拦，
   // 也不会在控制台刷一屏红字。这样公告、官方推荐、赞助码就能和官网保持一致，
   // 而不是一份写死的演示数据。
   //
@@ -184,41 +201,33 @@ export async function fetchBox(key: string, path: string, init?: RequestInit): P
     return demoFetchBox(key, path, init);
   }
 
-  const attempt = async (base: string, timeoutMs: number): Promise<Response | null> => {
-    try {
-      const res = await tryBase(base, path, init, timeoutMs);
-      if (!res.ok) {
-        return null;
-      }
-      note(key, true, base, "");
-      return res;
-    } catch (e) {
-      const err = e as { name?: string; message?: string };
-      const msg = err?.name === "AbortError" ? "请求超时" : "网络不可用";
-      debugRaw(`fetchBox(${key}) ${base}${path}`, err?.message || e);
-      note(key, false, "", msg);
-      return null;
-    }
-  };
-
   let winner: Response | null = null;
   let lastError = "没发起请求";
-  // 顺序兜底：主口失败（网络/超时/HTTP 错误）再依次试备用基址。
+  // 顺序兜底 + 自动重试：主口失败（网络/超时/HTTP 错误）先在本口重试，
+  // 仍失败再依次试备用基址。重试间隔逐次递增，避免瞬时抖动直接判死。
   // 失败原因只进日志，界面显示友好文案。
   for (const base of BOX_BASES) {
-    try {
-      const res = await tryBase(base, path, init, REQUEST_TIMEOUT_MS);
-      if (res && res.ok) {
-        winner = res;
-        note(key, true, base, "");
-        break;
+    for (let attempt = 0; attempt <= REQUEST_RETRIES; attempt++) {
+      try {
+        const res = await tryBase(base, path, init, REQUEST_TIMEOUT_MS);
+        if (res && res.ok) {
+          winner = res;
+          note(key, true, base, "");
+          break;
+        }
+        lastError = res ? "HTTP " + res.status : lastError;
+      } catch (e) {
+        const err = e as { name?: string; message?: string };
+        lastError = err?.name === "AbortError" ? "请求超时" : "网络不可用";
+        debugRaw(`fetchBox(${key}) ${base}${path}`, err?.message || e);
       }
-      lastError = res ? "HTTP " + res.status : lastError;
-    } catch (e) {
-      const err = e as { name?: string; message?: string };
-      lastError = err?.name === "AbortError" ? "请求超时" : "网络不可用";
-      debugRaw(`fetchBox(${key}) ${base}${path}`, err?.message || e);
+      if (winner) break;
+      if (attempt < REQUEST_RETRIES) {
+        debugRaw(`fetchBox(${key}) 第 ${attempt + 1} 次重试 ${base}${path}`, lastError);
+        await sleep(RETRY_BACKOFF_MS * (attempt + 1));
+      }
     }
+    if (winner) break;
   }
 
   if (winner) return winner;

@@ -4,9 +4,31 @@ import { useThemeColor } from "@/contexts/theme-color-context";
 import { Box, Center, useColorModeValue } from "@chakra-ui/react";
 import { useEffect, useRef, useState } from "react";
 import { store } from "@/lib/store";
-import { useSplashWebgl } from "@/hooks/use-splash-webgl";
+import { useSplashWebgl, useSplashParticles } from "@/hooks/use-splash-webgl";
 
 const DEFAULT_LOGO = asset("/logo/LunathBoxW.png");
+
+/** 启动页加载动画样式（v13.2.0 新增多种，默认极光） */
+export type SplashStyle = "aurora" | "neon" | "particles" | "minimal";
+
+export const SPLASH_STYLE_KEY = "lunathbox_splash_style";
+
+const VALID_STYLES: SplashStyle[] = ["aurora", "neon", "particles", "minimal"];
+
+export function isSplashStyle(v: string | null | undefined): v is SplashStyle {
+  return !!v && (VALID_STYLES as string[]).includes(v);
+}
+
+/** 设置页下拉选项：value + i18n key */
+export const SPLASH_STYLE_OPTIONS: { value: SplashStyle; labelKey: string }[] = [
+  { value: "aurora", labelKey: "settings.generalSettings.splashAurora" },
+  { value: "neon", labelKey: "settings.generalSettings.splashNeon" },
+  { value: "particles", labelKey: "settings.generalSettings.splashParticles" },
+  { value: "minimal", labelKey: "settings.generalSettings.splashMinimal" },
+];
+
+/** 默认样式：极光（比经典霓虹线更柔和、更有层次） */
+export const DEFAULT_SPLASH_STYLE: SplashStyle = "aurora";
 
 interface SplashScreenProps {
   /** 主界面与背景已一起就位（phase=ui）才开始淡出；此前保持不透明，
@@ -22,11 +44,8 @@ export function SplashScreen({ reveal = false, plain = false }: SplashScreenProp
   const { getActiveColor } = useThemeColor();
   const primaryColor = getActiveColor();
   const plainBg = useColorModeValue("#fafafa", "#0a0a0a");
-  // WebGL 霓虹线动画背景（配色跟随主题色，与 Mineradio 区分）
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  useSplashWebgl(canvasRef, primaryColor, startupProgress < 100 && !plain);
-  // 启动阶段一律不铺壁纸：背景要等初始化彻底完成后再出现（见 App.tsx 的揭示时序），
-  // 这里只保留启动页自己的渐变 + WebGL 霓虹线。
+  const minimalBg = useColorModeValue("#f4f5f7", "#0b0d12");
+
   const [logoSrc, setLogoSrc] = useState<string>(() => {
     try {
       return localStorage.getItem("lunathbox_splash_logo") || DEFAULT_LOGO;
@@ -34,6 +53,36 @@ export function SplashScreen({ reveal = false, plain = false }: SplashScreenProp
       return DEFAULT_LOGO;
     }
   });
+
+  // 启动动画样式：优先 localStorage，其次 store（存量迁移），默认极光
+  const [splashStyle, setSplashStyle] = useState<SplashStyle>(() => {
+    try {
+      const v = localStorage.getItem(SPLASH_STYLE_KEY);
+      if (isSplashStyle(v)) return v;
+    } catch {
+      /* ignore */
+    }
+    return DEFAULT_SPLASH_STYLE;
+  });
+
+  useEffect(() => {
+    (async () => {
+      try {
+        if (localStorage.getItem(SPLASH_STYLE_KEY)) return;
+        const saved = await store.get<string>(SPLASH_STYLE_KEY);
+        if (isSplashStyle(saved)) {
+          setSplashStyle(saved);
+          try {
+            localStorage.setItem(SPLASH_STYLE_KEY, saved);
+          } catch {
+            /* ignore */
+          }
+        }
+      } catch {
+        /* ignore */
+      }
+    })();
+  }, []);
 
   useEffect(() => {
     // 仅当 localStorage 无自定义 LOGO 时，回退读取 store（存量迁移）
@@ -49,6 +98,23 @@ export function SplashScreen({ reveal = false, plain = false }: SplashScreenProp
       }
     })();
   }, []);
+
+  // 两个画布引用分开：WebGL 与 2D 粒子不能共用同一个 canvas（上下文类型互斥）。
+  // 未被选中的样式不渲染对应 canvas，ref 为 null，钩子直接跳过，互不干扰。
+  const webglCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const particleCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const animating = startupProgress < 100 && !plain;
+  const webglActive = animating && (splashStyle === "aurora" || splashStyle === "neon");
+  const particleActive = animating && splashStyle === "particles";
+
+  useSplashWebgl(
+    webglCanvasRef,
+    primaryColor,
+    webglActive,
+    splashStyle === "neon" ? "neon" : "aurora"
+  );
+  useSplashParticles(particleCanvasRef, primaryColor, particleActive);
 
   // 演示站加载态：底色 + 居中转圈，与预挂载层视觉连续，就绪前不露任何应用内容
   if (plain) {
@@ -74,6 +140,8 @@ export function SplashScreen({ reveal = false, plain = false }: SplashScreenProp
     );
   }
 
+  const isMinimal = splashStyle === "minimal";
+
   return (
     <Box
       w="100vw"
@@ -90,14 +158,38 @@ export function SplashScreen({ reveal = false, plain = false }: SplashScreenProp
       pointerEvents={reveal ? "none" : "auto"}
       willChange="opacity"
     >
-      {/* 背景层：渐变斜光 + 网格线 + 呼吸（对应 Mineradio #splash::before） */}
-      <Box className="lunathbox-splash-grid" />
-      {/* 背景层：WebGL 霓虹线动画（对应 Mineradio #splash-canvas） */}
-      <canvas className="lunathbox-splash-canvas" ref={canvasRef} />
-      {/* 背景层：四周暗角（对应 Mineradio #splash::after） */}
-      <Box className="lunathbox-splash-vignette" />
-      {/* 背景层：胶片噪点（对应 Mineradio .splash-bg-noise） */}
-      <Box className="lunathbox-splash-noise" />
+      {isMinimal ? (
+        <>
+          {/* 极简：单色渐变底，不绘制任何动态背景 */}
+          <Box
+            position="absolute"
+            inset="0"
+            bg={minimalBg}
+          />
+          <Box
+            position="absolute"
+            inset="0"
+            bg={`radial-gradient(120% 80% at 50% 0%, ${primaryColor}22 0%, transparent 60%)`}
+          />
+        </>
+      ) : (
+        <>
+          {/* 背景层：渐变斜光 + 网格线 + 呼吸（对应 Mineradio #splash::before） */}
+          <Box className="lunathbox-splash-grid" />
+          {/* 背景层：WebGL 极光 / 霓虹线动画 */}
+          {(splashStyle === "aurora" || splashStyle === "neon") && (
+            <canvas className="lunathbox-splash-canvas" ref={webglCanvasRef} />
+          )}
+          {/* 背景层：2D 粒子动画 */}
+          {splashStyle === "particles" && (
+            <canvas className="lunathbox-splash-canvas" ref={particleCanvasRef} />
+          )}
+          {/* 背景层：四周暗角（对应 Mineradio #splash::after） */}
+          <Box className="lunathbox-splash-vignette" />
+          {/* 背景层：胶片噪点（对应 Mineradio .splash-bg-noise） */}
+          <Box className="lunathbox-splash-noise" />
+        </>
+      )}
 
       {/* Logo - 居中 */}
       <Box

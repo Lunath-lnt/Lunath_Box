@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
+
 /**
  * 界面质感：动效等级 + 阴影强度。
  *
@@ -105,6 +107,42 @@ export function readGridColumns(): GridColumns {
 export function applyFontSizeLevel(level: FontSizeLevel) { document.documentElement.dataset.fontSize = level; }
 export function applyFontWeightLevel(level: FontWeightLevel) { document.documentElement.dataset.fontWeight = level; }
 export function applyGridColumns(level: GridColumns) { document.documentElement.dataset.gridColumns = level; }
+
+/* ============================================================
+   字号联动（v13.2.0）
+   部分图标 / 固定 px 元素不随根字号缩放，导致「外观-字号」放大后
+   出现图标不变、底板变大的错位。这里提供根字号（px）的响应式读取，
+   让这些元素按比例换算，保持整体协调。
+   ============================================================ */
+
+function readRootFontSizePx(): number {
+  try {
+    const v = getComputedStyle(document.documentElement).fontSize;
+    const n = parseFloat(v);
+    return Number.isFinite(n) && n > 0 ? n : 16;
+  } catch {
+    return 16;
+  }
+}
+
+/** 响应式读取 <html> 当前字号（px）；data-font-size 变化或窗口缩放时自动刷新。 */
+export function useRootFontSizePx(): number {
+  const [px, setPx] = useState(() => readRootFontSizePx());
+  useEffect(() => {
+    const root = document.documentElement;
+    const update = () => setPx(readRootFontSizePx());
+    update();
+    if (typeof MutationObserver !== "undefined") {
+      const mo = new MutationObserver(update);
+      mo.observe(root, { attributes: true, attributeFilter: ["data-font-size"] });
+    }
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+  return px;
+}
 
 export function initAppearanceQuality() {
   applyMotionLevel(readMotionLevel());

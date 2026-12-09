@@ -1,26 +1,34 @@
 //! 站点基址与拉取状态。
 //!
-//! 全部连接统一走 lunath.top:8445，加密（HTTPS）连接。
-//! 只用 8445 一个端口：服务器近期会迁移，443 不再作为兜底，避免迁移期两边状态不一致。
+//! 全部连接统一走 box.lunath.cn，加密（HTTPS）连接。
 //! 界面只展示来源与成败，不暴露任何内部连接细节。
 //!
 //! 性能设计（v12.8.0）：
 //! - 全局共享一个 reqwest::Client（连接池复用 TCP/TLS，避免每次请求重建握手）
 //! - 开启 HTTP/2 多路复用（单连接并发多请求，头部压缩省流量）
 //! - TCP_NODELAY + 连接池空闲保活（复用热连接，命中池时接近 0 延迟）
-//! - 单端口直连，总超时 6s
+//! - 顺序兜底，总超时 6s
+//!
+//! 健壮性设计（v13.2.0）：
+//! - 每个基址失败后自动重试（指数退避），再按顺序兜底到备用端口，减少瞬时抖动导致的失败
+//!
+//! 端口设计（v13.2.0 实测校正）：
+//! - 443 标准 HTTPS 口，实测最快且无需跳转，作为主口；
+//! - 1314 服务器「主公开端口」（nginx 经回环转发），同站同内容，作为同机备用口；
+//! - 8445 已降级为旧兼容口（301 跳转 :1314），客户端不再使用，避免每次请求多一跳；
+//! - 2053 从未在服务器防火墙放行，实测 ECONNREFUSED，已从清单移除。
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::{OnceLock, RwLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-/// 服务器基址清单（顺序即优先级）：全部走 HTTPS + 8445 备用口。
-/// 域名切换指南（2026-11-14 起）：lunath.top 的 .top 注册商在境外，解析/请求不稳定。
-/// 今晚若更换主域名：把新域名放在数组第一位，lunath.top 挪到第二位当兜底，
+/// 服务器基址清单（顺序即优先级）：全部走 HTTPS；443 为主口，1314 为同机备用口。
+/// 域名切换指南：box.lunath.cn 为主域名。
+/// 若更换主域名：把新域名放在数组第一位，旧域名挪到第二位当兜底，
 /// 同时服务器 nginx 站点 server_name 加上新域名并重签证书；客户端全部请求
 /// （fetch_text / primary / 桥接白名单 url_allowed）都从这里取值，改这一处即可。
 /// 注意：数组必须至少 1 项；域名不带尾斜杠；只允许 https。
-pub const BASES: [&str; 2] = ["https://lunath.top:8445", "https://lunath.top:2053"];
+pub const BASES: [&str; 2] = ["https://box.lunath.cn", "https://box.lunath.cn:1314"];
 
 #[derive(Debug, Clone, Serialize)]
 pub struct SourceStatus {
@@ -33,12 +41,16 @@ pub struct SourceStatus {
     pub error: String,
 }
 
-/// 连接超时：8445 稳定链路 1.5s 内必然完成 TLS 握手
+/// 连接超时：443 稳定链路通常在 1.5s 内完成 TLS 握手
 const CONNECT_TIMEOUT_SECS: u64 = 4;
 /// 请求总超时
 const REQUEST_TIMEOUT_SECS: u64 = 12;
 /// 连接池空闲连接保活时间（期间复用同一 TCP/TLS 连接，免重复握手）
 const POOL_IDLE_TIMEOUT_SECS: u64 = 90;
+/// 单基址失败后的自动重试次数（不含首次请求）
+const REQUEST_RETRIES: u32 = 2;
+/// 重试间隔基数（毫秒），逐次递增
+const RETRY_BACKOFF_MS: u64 = 350;
 
 static STATUS: OnceLock<RwLock<HashMap<String, SourceStatus>>> = OnceLock::new();
 
@@ -99,78 +111,95 @@ pub async fn fetch_text(name: &str, path: &str) -> Result<(String, String), Stri
 
     let mut last_err = String::from("未尝试任何地址");
     for base in BASES.iter() {
-        let url = format!("{}{}", base, path);
-        let resp = match client.get(&url).send().await {
-            Ok(r) => r,
-            Err(e) => {
-                last_err = format!("{}", e);
+        // 自动重试：单基址失败后按指数退避重试，再顺序兜底到备用端口，
+        // 减少瞬时抖动（DNS 抖动、TLS 握手重试、连接重置）直接判死。
+        for attempt in 0..=REQUEST_RETRIES {
+            let url = format!("{}{}", base, path);
+            let resp = match client.get(&url).send().await {
+                Ok(r) => r,
+                Err(e) => {
+                    last_err = format!("{}", e);
+                    retry_backoff(attempt).await;
+                    continue;
+                }
+            };
+            if !resp.status().is_success() {
+                last_err = format!("HTTP {}", resp.status().as_u16());
+                retry_backoff(attempt).await;
                 continue;
             }
-        };
-        if !resp.status().is_success() {
-            last_err = format!("HTTP {}", resp.status().as_u16());
-            continue;
-        }
-        match resp.text().await {
-            Ok(text) => {
-                record(name, true, base, "");
-                return Ok((text, base.to_string()));
+            match resp.text().await {
+                Ok(text) => {
+                    record(name, true, base, "");
+                    return Ok((text, base.to_string()));
+                }
+                Err(e) => {
+                    last_err = format!("读取响应失败: {}", e);
+                    retry_backoff(attempt).await;
+                }
             }
-            Err(e) => last_err = format!("读取响应失败: {}", e),
         }
     }
     record(name, false, "", &last_err);
     Err(last_err)
 }
 
-/// 更新接口专用链路：非 www 是源站直连 DNS，www 经 CDN。
-/// 用非 www 解析出源站地址，再以 www 的 SNI/证书请求，避免 301 到不可达 CDN。
-/// 不硬编码服务器 IP、不关闭证书校验，也不修改用户 DNS。
+/// 非最后一次尝试时等待指数退避间隔，最后一次不再等待，直接换下一个基址。
+async fn retry_backoff(attempt: u32) {
+    if attempt < REQUEST_RETRIES {
+        tokio::time::sleep(Duration::from_millis(RETRY_BACKOFF_MS * (attempt as u64 + 1))).await;
+    }
+}
+
+/// 更新接口专用链路。
+///
+/// v13.2.0 实测校正：旧实现「用非 www 解析源站地址、再以 www 的 SNI 请求」是为了绕开
+/// 当年 www 走 CDN 导致的 301/不可达。现在 `www.box.lunath.cn` 根本不存在（实测
+/// ENOTFOUND），而 `box.lunath.cn` 直连就能 200，这套绕行只会让「检查更新」必然失败。
+/// 因此改为直接按 BASES 顺序请求 box.lunath.cn，证书按正常 SNI 校验，
+/// 不硬编码服务器 IP、不关闭证书校验、也不修改用户 DNS。
 async fn fetch_update_text(path: &str) -> Result<(String, String), String> {
     let mut last_err = String::from("未尝试任何更新地址");
-    for port in [8445, 2053] {
-        let addrs = match tokio::net::lookup_host(("lunath.top", port)).await {
-            Ok(iter) => iter.collect::<Vec<_>>(),
-            Err(error) => {
-                last_err = format!("解析更新源站失败: {error}");
-                continue;
-            }
-        };
-        for addr in addrs {
+    for base in BASES.iter() {
+        let url = format!("{base}{path}");
+        // 自动重试：更新链路同样按指数退避重试，避免一次抖动就报"检查更新失败"。
+        for attempt in 0..=REQUEST_RETRIES {
             let client = match reqwest::Client::builder()
                 .connect_timeout(Duration::from_secs(CONNECT_TIMEOUT_SECS))
                 .timeout(Duration::from_secs(REQUEST_TIMEOUT_SECS))
                 .pool_idle_timeout(Duration::from_secs(POOL_IDLE_TIMEOUT_SECS))
                 .tcp_nodelay(true)
-                .user_agent("LunathBox/13.1.0 update-check")
-                .resolve("www.lunath.top", addr)
+                .user_agent("LunathBox/13.2.0 update-check")
                 .build()
             {
                 Ok(client) => client,
                 Err(error) => {
                     last_err = format!("创建更新客户端失败: {error}");
-                    continue;
+                    break;
                 }
             };
-            let base = format!("https://www.lunath.top:{port}");
-            let url = format!("{base}{path}");
             let resp = match client.get(&url).send().await {
                 Ok(resp) => resp,
                 Err(error) => {
                     last_err = format!("{error}");
+                    retry_backoff(attempt).await;
                     continue;
                 }
             };
             if !resp.status().is_success() {
                 last_err = format!("HTTP {}", resp.status().as_u16());
+                retry_backoff(attempt).await;
                 continue;
             }
             match resp.text().await {
                 Ok(text) => {
-                    record("update", true, &base, "");
-                    return Ok((text, base));
+                    record("update", true, base, "");
+                    return Ok((text, base.to_string()));
                 }
-                Err(error) => last_err = format!("读取更新响应失败: {error}"),
+                Err(error) => {
+                    last_err = format!("读取更新响应失败: {error}");
+                    retry_backoff(attempt).await;
+                }
             }
         }
     }

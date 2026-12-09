@@ -98,7 +98,7 @@ interface LoadoutsResponse {
 }
 
 // ── API ──
-const API_BASE = "https://lunath.top:8445";
+const API_BASE = "https://box.lunath.cn";
 
 async function apiGet<T>(path: string): Promise<T> {
   const res = await fetchBox("deltaforce", path);

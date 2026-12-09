@@ -21,7 +21,7 @@ mkdir -p "$BK"
 [ -d data ]        && cp -a data        "$BK/data"
 [ -f server.cjs ]  && cp -a server.cjs  "$BK/server.cjs"
 [ -f .adminkey ]   && cp -a .adminkey   "$BK/adminkey.copy"
-[ -e /etc/nginx/sites-enabled/lunath.top.conf ] && cp -a /etc/nginx/sites-enabled/lunath.top.conf "$BK/nginx.conf"
+[ -e /etc/nginx/sites-enabled/box.lunath.cn.conf ] && cp -a /etc/nginx/sites-enabled/box.lunath.cn.conf "$BK/nginx.conf"
 echo "部署前快照已保存到 $BK"
 
 # 1) admin key (首次生成, 保留已有)
@@ -51,7 +51,7 @@ fi
 #    如需进一步降权: useradd -r box && chown -R box:box /opt/box-backend && 增加 User=box
 cat > /etc/systemd/system/box-backend.service <<EOF
 [Unit]
-Description=Lunath Box backend (lunath.top)
+Description=Lunath Box backend (box.lunath.cn)
 After=network.target
 
 [Service]
@@ -95,25 +95,25 @@ fi
 # 5) nginx HTTP-only + 证书
 #    原脚本每次都无条件 certbot certonly：证书仍在有效期内重复申请会触发
 #    Let's Encrypt 的每域名每周 5 张证书限额，严重时整周无法再签发。
-cp /opt/box-backend/nginx-box.http.conf /etc/nginx/sites-enabled/lunath.top.conf
+cp /opt/box-backend/nginx-box.http.conf /etc/nginx/sites-enabled/box.lunath.cn.conf
 mkdir -p /var/www/certbot
 nginx -t && systemctl reload nginx
-if ! certbot certificates 2>/dev/null | grep -q "lunath.top"; then
-  certbot certonly --webroot -w /var/www/certbot -d lunath.top --non-interactive --agree-tos -m lunath@lunath.top \
-    || certbot certonly --webroot -w /var/www/certbot -d lunath.top --non-interactive --agree-tos --register-unsafely-without-email
+if ! certbot certificates 2>/dev/null | grep -q "box.lunath.cn"; then
+  certbot certonly --webroot -w /var/www/certbot -d box.lunath.cn --non-interactive --agree-tos -m lunath@box.lunath.cn \
+    || certbot certonly --webroot -w /var/www/certbot -d box.lunath.cn --non-interactive --agree-tos --register-unsafely-without-email
 else
   echo "证书已存在，跳过申请（续期由 certbot 的 systemd timer 负责）"
 fi
 
 # 6) 完整 nginx(443 反代)
-cp /opt/box-backend/nginx-lunath.top.conf /etc/nginx/sites-enabled/lunath.top.conf
+cp /opt/box-backend/nginx-box.lunath.cn.conf /etc/nginx/sites-enabled/box.lunath.cn.conf
 nginx -t && systemctl reload nginx
 echo "== 反代自检(需证书已就绪) =="
-curl -s -o /dev/null -w "lunath.top / -> %{http_code}\n" https://lunath.top/ || echo "(本地 curl 域名可能 DNS 未生效, 用 IP+Host 复核)"
-curl -s -o /dev/null -w "lunath.top /api/status -> %{http_code}\n" https://lunath.top/api/status || true
+curl -s -o /dev/null -w "box.lunath.cn / -> %{http_code}\n" https://box.lunath.cn/ || echo "(本地 curl 域名可能 DNS 未生效, 用 IP+Host 复核)"
+curl -s -o /dev/null -w "box.lunath.cn /api/status -> %{http_code}\n" https://box.lunath.cn/api/status || true
 
 # 7) 部署后校验: 线上版本号与本地发布意图是否一致（防止 data 回退）
-LIVE_JSON=$(curl -s https://lunath.top/api/releases/latest)
+LIVE_JSON=$(curl -s https://box.lunath.cn/api/releases/latest)
 LIVE_TAG=$(echo "$LIVE_JSON" | grep -o '"tag_name":"[^"]*"' | head -1 | cut -d'"' -f4)
 ASSET_URL=$(echo "$LIVE_JSON" | grep -o '"browser_download_url":"[^"]*"' | head -1 | cut -d'"' -f4)
 LOCAL_TAG=$(grep -o '"version": *"[^"]*"' data/config/changelog.json 2>/dev/null | head -1 | cut -d'"' -f4)

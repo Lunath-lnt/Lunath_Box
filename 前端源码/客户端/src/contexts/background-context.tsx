@@ -42,6 +42,8 @@ interface BackgroundContextType {
   activePresetIndex: number;
   presetBackgrounds: PresetBackground[];
   carouselEnabled: boolean;
+  /** 预设壁纸轮播的切换间隔（秒），用户可调 */
+  carouselIntervalSec: number;
   jellyBounceEnabled: boolean;
   mrColorMode: MrColorMode;
   mrCustomColor: string;
@@ -60,10 +62,13 @@ interface BackgroundContextType {
   setBackgroundBlur: (blur: number) => void;
   setActivePresetIndex: (index: number) => void;
   setCarouselEnabled: (enabled: boolean) => void;
+  setCarouselIntervalSec: (sec: number) => void;
   setJellyBounceEnabled: (enabled: boolean) => void;
   setMrColorMode: (mode: MrColorMode) => void;
   setMrCustomColor: (color: string) => void;
   setTransparentTexture: (enabled: boolean) => void;
+  /** 立即把待写配置落盘（页面隐藏/卸载前调用，避免防抖窗口内丢值） */
+  flushNow: () => void;
 }
 
 const BackgroundContext = createContext<BackgroundContextType>({
@@ -80,6 +85,7 @@ const BackgroundContext = createContext<BackgroundContextType>({
   activePresetIndex: 0,
   presetBackgrounds: PRESET_BACKGROUNDS,
   carouselEnabled: false,
+  carouselIntervalSec: 10,
   jellyBounceEnabled: false,
   mrColorMode: "theme",
   mrCustomColor: "#FF214F",
@@ -97,10 +103,12 @@ const BackgroundContext = createContext<BackgroundContextType>({
   setBackgroundBlur: () => {},
   setActivePresetIndex: () => {},
   setCarouselEnabled: () => {},
+  setCarouselIntervalSec: () => {},
   setJellyBounceEnabled: () => {},
   setMrColorMode: () => {},
   setMrCustomColor: () => {},
   setTransparentTexture: () => {},
+  flushNow: () => {},
 });
 
 export function useBackground() {
@@ -123,6 +131,8 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
   const [backgroundBlur, setBackgroundBlur] = useState(0);
   const [activePresetIndex, setActivePresetIndex] = useState(0);
   const [carouselEnabled, setCarouselEnabled] = useState(false);
+  // 预设壁纸轮播间隔（秒），默认 10 秒；用户可在外观设置里调整
+  const [carouselIntervalSec, setCarouselIntervalSec] = useState(10);
   const [jellyBounceEnabled, setJellyBounceEnabled] = useState(false);
   const [mrColorMode, setMrColorModeState] = useState<MrColorMode>("theme");
   const [mrCustomColor, setMrCustomColorState] = useState<string>("#FF214F");
@@ -179,6 +189,7 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
           savedBgBlur,
           savedActivePreset,
           savedCarousel,
+          savedCarouselInterval,
           savedJellyBounce,
           savedMrColorMode,
           savedMrCustomColor,
@@ -198,6 +209,7 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
             store.get<number>("background-blur"),
             store.get<number>("active-preset-index"),
             store.get<boolean>("carousel-enabled"),
+            store.get<number>("carousel-interval-sec"),
             store.get<boolean>("jelly-bounce-enabled"),
             store.get<string>("mr-color-mode"),
             store.get<string>("mr-custom-color"),
@@ -257,6 +269,14 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
             }
             if (savedCarousel !== null && savedCarousel !== undefined) {
               setCarouselEnabled(savedCarousel);
+            }
+            if (
+              savedCarouselInterval !== null &&
+              savedCarouselInterval !== undefined &&
+              Number.isFinite(savedCarouselInterval) &&
+              savedCarouselInterval > 0
+            ) {
+              setCarouselIntervalSec(savedCarouselInterval);
             }
           }
         }
@@ -362,6 +382,33 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
     scheduleFlush();
   }, [scheduleFlush]);
 
+  /**
+   * 立即落盘（不做 250ms 防抖）。用于页面隐藏 / 卸载前把待写配置一次性刷出去。
+   * 修复「配置无法保存」：防抖窗口内关闭窗口或切走，待写值会随进程一起丢掉。
+   */
+  const flushNow = useCallback(() => {
+    if (flushTimerRef.current) {
+      clearTimeout(flushTimerRef.current);
+      flushTimerRef.current = null;
+    }
+    flush();
+  }, [flush]);
+
+  // 页面隐藏 / 卸载时立即落盘，避免防抖窗口内的设置丢失
+  useEffect(() => {
+    const onHide = () => {
+      if (document.hidden) flushNow();
+    };
+    const onUnload = () => flushNow();
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", onUnload);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", onUnload);
+      flushNow();
+    };
+  }, [flushNow]);
+
   // ─── 对外暴露的 setter：更新 state + 立即持久化 ──────────────────────
   const setBackgroundModePersist = useCallback((mode: BackgroundMode) => {
     setBackgroundMode(mode);
@@ -429,6 +476,13 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
     persist("carousel-enabled", enabled);
   }, [persist]);
 
+  const setCarouselIntervalSecPersist = useCallback((sec: number) => {
+    // 限制在 1 秒 ~ 1 小时，避免误输入导致轮播停转或空转
+    const clamped = Math.max(1, Math.min(3600, Math.round(sec)));
+    setCarouselIntervalSec(clamped);
+    persist("carousel-interval-sec", clamped);
+  }, [persist]);
+
   const setJellyBounceEnabledPersist = useCallback((enabled: boolean) => {
     setJellyBounceEnabled(enabled);
     persist("jelly-bounce-enabled", enabled);
@@ -460,7 +514,7 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
         // 窗口最小化/隐藏到托盘时暂停轮播，降低后台 CPU 占用
         if (document.hidden) return;
         setActivePresetIndex((prev) => (prev + 1) % PRESET_BACKGROUNDS.length);
-      }, 10000);
+      }, Math.max(1, carouselIntervalSec) * 1000);
     } else {
       if (carouselTimerRef.current) {
         clearInterval(carouselTimerRef.current);
@@ -474,7 +528,7 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
         carouselTimerRef.current = null;
       }
     };
-  }, [backgroundMode, carouselEnabled]);
+  }, [backgroundMode, carouselEnabled, carouselIntervalSec]);
 
   const addCustomBgImage = useCallback((image: string): boolean => {
     if (customBgImages.length >= MAX_BG_IMAGES) {
@@ -516,6 +570,7 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
     activePresetIndex,
     presetBackgrounds: PRESET_BACKGROUNDS,
     carouselEnabled,
+    carouselIntervalSec,
     jellyBounceEnabled,
     mrColorMode,
     mrCustomColor,
@@ -533,11 +588,13 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
     setBackgroundBlur: setBackgroundBlurPersist,
     setActivePresetIndex: setActivePresetIndexPersist,
     setCarouselEnabled: setCarouselEnabledPersist,
+    setCarouselIntervalSec: setCarouselIntervalSecPersist,
     setJellyBounceEnabled: setJellyBounceEnabledPersist,
     setMrColorMode: setMrColorModePersist,
     setMrCustomColor: setMrCustomColorPersist,
     setTransparentTexture: setTransparentTexturePersist,
-  }), [backgroundMode, customBgImages, activeBgIndex, dynamicBgVideo, liquidGlassEnabled, liquidGlassBlur, liquidGlassMode, islandLiquidGlassEnabled, backgroundBlur, activePresetIndex, carouselEnabled, jellyBounceEnabled, mrColorMode, mrCustomColor, transparentTexture, setBackgroundModePersist, setCustomBgImagesPersist, addCustomBgImage, removeCustomBgImage, setActiveBgIndexPersist, setDynamicBgVideoPersist, setLiquidGlassEnabledPersist, setLiquidGlassBlurPersist, setLiquidGlassModePersist, setIslandLiquidGlassEnabledPersist, setBackgroundBlurPersist, setActivePresetIndexPersist, setCarouselEnabledPersist, setJellyBounceEnabledPersist, setMrColorModePersist, setMrCustomColorPersist, setTransparentTexturePersist]);
+    flushNow,
+  }), [backgroundMode, customBgImages, activeBgIndex, dynamicBgVideo, liquidGlassEnabled, liquidGlassBlur, liquidGlassMode, islandLiquidGlassEnabled, backgroundBlur, activePresetIndex, carouselEnabled, carouselIntervalSec, jellyBounceEnabled, mrColorMode, mrCustomColor, transparentTexture, setBackgroundModePersist, setCustomBgImagesPersist, addCustomBgImage, removeCustomBgImage, setActiveBgIndexPersist, setDynamicBgVideoPersist, setLiquidGlassEnabledPersist, setLiquidGlassBlurPersist, setLiquidGlassModePersist, setIslandLiquidGlassEnabledPersist, setBackgroundBlurPersist, setActivePresetIndexPersist, setCarouselEnabledPersist, setCarouselIntervalSecPersist, setJellyBounceEnabledPersist, setMrColorModePersist, setMrCustomColorPersist, setTransparentTexturePersist, flushNow]);
 
   return (
     <BackgroundContext.Provider value={value}>

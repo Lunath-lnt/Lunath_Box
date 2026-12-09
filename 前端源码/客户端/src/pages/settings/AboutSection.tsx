@@ -364,7 +364,7 @@ function AboutSettings() {
           flex="1"
           minW="min(12.5rem, 100%)"
           cursor="pointer"
-          onClick={() => handleOpenLink("https://lunath.top:8445/feedback")}
+          onClick={() => handleOpenLink("https://box.lunath.cn/feedback")}
           tabIndex={0}
           transition="border-color 0.2s"
           _hover={{ borderColor: getActiveColor() }}
@@ -496,11 +496,11 @@ function AboutSettings() {
           <Box p={4} textAlign="center">
             <Text color={subLabelColor}>{t("settings.aboutSettings.loadingChangelog")}</Text>
           </Box>
-        ) : changelogGroups.length || fallbackBody(currentRelease) ? (
+        ) : // v13.2.0：更新日志不再内部滑动，按官网分组格式完整铺开
+        changelogGroups.length || fallbackBody(currentRelease) ? (
           <ChangelogGroups
             groups={changelogGroups}
             body={fallbackBody(currentRelease)}
-            maxH="min(22.5rem, 60vh)"
             accentColor={changelogScrollColor}
           />
         ) : (

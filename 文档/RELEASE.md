@@ -35,7 +35,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File installer/build-release.ps1
 
 1. 安装包：本地 `Get-FileHash` 与 `SHA256_<版本>.txt` 一致，`verify-package.ps1` 输出 PASS
 2. 真机：实际安装一次，启动客户端，走主要路径
-3. 官网：443 / 8445 / 2053 三个入口分别访问首页、下载页、更新日志页与安装包直链，均返回 200
+3. 官网：443 与 1314 两个入口分别访问首页、下载页、更新日志页，均返回 200；安装包直链走 GitCode 发行版
 4. 云端：`downloads.json` 的 exe_url 指向本版，`changelog.json` 首条为本版，无旧版残留
 5. 文档：`CHANGELOG.md` 顶部已加本版条目，`release-notes/v<版本>.md` 已就位
 
