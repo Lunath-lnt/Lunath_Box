@@ -9,6 +9,7 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .invoke_handler(tauri::generate_handler![
             get_install_info,
+            detect_blocking_processes,
             start_uninstall,
             self_delete,
         ])

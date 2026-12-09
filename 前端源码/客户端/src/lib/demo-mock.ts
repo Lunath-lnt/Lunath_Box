@@ -144,10 +144,11 @@ export const DEMO_MACHINE = {
     adapter_compatibility: "WDDM 3.1",
     driver_date: "2026-10-18",
     installed_drivers: "566.36",
-    video_mode: "3840 x 2160 x 4K, 144Hz HDR",
+    // 与上面 monitor 的 240Hz 保持一致，避免同一屏出现两个刷新率
+    video_mode: "3840 x 2160 x 4K, 240Hz HDR",
     resolution_width: 3840,
     resolution_height: 2160,
-    refresh_rate: 144,
+    refresh_rate: 240,
     device_id: "PCI\\VEN_10DE&DEV_2684",
     pnp_device_id: "PCI\\VEN_10DE&DEV_2684&SUBSYS_40801234",
     status: "OK",
@@ -169,23 +170,27 @@ export const DEMO_MACHINE = {
     version: "Rev 1.xx",
   },
   memory: [
+    // v13.2.1：原来后两条写 16GB 却挂着 24GB 的料号（F5-6400J3239G24G），
+    //   而且 24+16 混插在 DDR5 上根本跑不到 6400 —— 改为四槽同型号 4×24GB = 96GB。
     { manufacturer: "G.Skill", part_number: "F5-6400J3239G24G", capacity_gb: 24, speed_mhz: 6400, bank_label: "BANK0", memory_type: "DDR5", form_factor: "DIMM", configured_clock_speed: 6400, data_width: 64 },
     { manufacturer: "G.Skill", part_number: "F5-6400J3239G24G", capacity_gb: 24, speed_mhz: 6400, bank_label: "BANK1", memory_type: "DDR5", form_factor: "DIMM", configured_clock_speed: 6400, data_width: 64 },
-    { manufacturer: "G.Skill", part_number: "F5-6400J3239G24G", capacity_gb: 16, speed_mhz: 6400, bank_label: "BANK2", memory_type: "DDR5", form_factor: "DIMM", configured_clock_speed: 6400, data_width: 64 },
-    { manufacturer: "G.Skill", part_number: "F5-6400J3239G24G", capacity_gb: 16, speed_mhz: 6400, bank_label: "BANK3", memory_type: "DDR5", form_factor: "DIMM", configured_clock_speed: 6400, data_width: 64 },
+    { manufacturer: "G.Skill", part_number: "F5-6400J3239G24G", capacity_gb: 24, speed_mhz: 6400, bank_label: "BANK2", memory_type: "DDR5", form_factor: "DIMM", configured_clock_speed: 6400, data_width: 64 },
+    { manufacturer: "G.Skill", part_number: "F5-6400J3239G24G", capacity_gb: 24, speed_mhz: 6400, bank_label: "BANK3", memory_type: "DDR5", form_factor: "DIMM", configured_clock_speed: 6400, data_width: 64 },
   ],
   disk: [
     { model: "Samsung SSD 990 PRO 2TB", size_gb: 1863, interface_type: "NVMe PCIe 4.0 x4", serial_number: "DEMO-990PRO" },
     { model: "WDC WD_BLACK SN850X 1TB", size_gb: 932, interface_type: "NVMe PCIe 4.0 x4", serial_number: "DEMO-SN850X" },
   ],
   network_card: [
-    { name: "Intel(R) Wi-Fi 7 BE200", manufacturer: "Intel", adapter_type: "Wireless", mac_address: "A8-A2-DEMO-0001", speed_mbps: 5760, connection_name: "WLAN", index: 1 },
-    { name: "Realtek RTL8125 2.5G", manufacturer: "Realtek", adapter_type: "Ethernet", mac_address: "B0-B2-DEMO-0002", speed_mbps: 2500, connection_name: "以太网", index: 2 },
+    { name: "Intel(R) Wi-Fi 7 BE200", manufacturer: "Intel", adapter_type: "Wireless", mac_address: "A8-A2-11-00-00-01", speed_mbps: 5760, connection_name: "WLAN", index: 1 },
+    { name: "Realtek RTL8125 2.5G", manufacturer: "Realtek", adapter_type: "Ethernet", mac_address: "B0-B2-22-00-00-02", speed_mbps: 2500, connection_name: "以太网", index: 2 },
   ],
   monitor: {
-    name: "ROG Swift OLED PG27AQDM", manufacturer: "ASUS",
+    // v13.2.1：原来写的是 PG27AQDM + 3840×2160 + 240Hz —— 那台是 27 寸 1440p 240Hz，
+    //   参数对不上；换成同为 QD-OLED 的 32 寸 4K 240Hz 型号 PG32UCDM，与下面 GPU 的显示模式一致。
+    name: "ROG Swift OLED PG32UCDM", manufacturer: "ASUS",
     screen_width: 3840, screen_height: 2160, refresh_rate: 240,
-    diagonal_inches: 27, is_primary: true, status: "OK",
+    diagonal_inches: 32, is_primary: true, status: "OK",
   },
 };
 

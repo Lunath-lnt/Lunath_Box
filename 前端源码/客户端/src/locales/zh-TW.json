@@ -85,7 +85,9 @@
     "restoreCenter": "還原中心",
     "screenOff": "螢幕休眠助手",
     "memoryRank": "記憶體排行",
-    "pingMonitor": "網路延遲監測"
+    "pingMonitor": "網路延遲監測",
+    "wallpaperEngine": "動態桌布",
+    "steam": "Steam"
   },
   "customPage": {
     "title": "自訂頁面",
@@ -609,6 +611,7 @@
     "randomQuote": "隨機一言",
     "announcement": "公告",
     "announcementList": "公告列表",
+    "refreshAnnouncement": "重新整理公告",
     "loading": "載入中...",
     "noAnnouncement": "暫無公告",
     "serverOffline": "暫時沒連上伺服器，稍後會自動重試",
@@ -672,7 +675,6 @@
     "cpuRenameResetDone": "已恢復預設 CPU 顯示名稱",
     "cpuRenameError": "儲存失敗",
     "cpuRenameActive": "目前顯示名稱：{{name}}",
-
     "coresThreads": "核心+執行緒",
     "cores": "核",
     "threads": "執行緒",
@@ -1515,8 +1517,8 @@
       "randomQuoteDesc": "在首頁顯示隨機一言卡片",
       "gameLauncherLabel": "快捷啟動",
       "gameLauncherDesc": "在首頁顯示快捷啟動卡片",
-      "feedbackLabel": "圖片輪播",
-      "feedbackDesc": "在首頁顯示圖片輪播",
+      "feedbackLabel": "問題回饋",
+      "feedbackDesc": "在首頁顯示問題回饋",
       "gameWinKeyLabel": "Win 鍵停用卡片",
       "gameWinKeyDesc": "在首頁顯示遊戲時停用 Win 鍵卡片",
       "gameModeLabel": "遊戲模式",
@@ -1601,7 +1603,16 @@
       "autoStartModeDesc": "完整版載入全部功能；僅下載器只開分體式下載視窗",
       "autoStartModeFull": "完整版",
       "autoStartModeDownloader": "僅下載器",
-      "minimizedStartDisabledHint": "下載器模式下開機直接開啟小窗，此開關不適用"
+      "minimizedStartDisabledHint": "下載器模式下開機直接開啟小窗，此開關不適用",
+      "languageSystem": "跟隨系統",
+      "minimizedStartEnabled": "開機最小化啟動已開啟",
+      "minimizedStartDisabled": "開機最小化啟動已關閉",
+      "autoStartModeMusic": "僅線上音樂",
+      "minimizedStartLabel": "開機最小化啟動",
+      "searchBarLabel": "搜尋框",
+      "homeHardwareModelLabel": "硬體型號",
+      "qqGroupCardLabel": "官方QQ群",
+      "docsCardLabel": "使用文件"
     },
     "appearanceSettings": {
       "title": "外觀設定",
@@ -1690,7 +1701,33 @@
         "red": "紅色",
         "yellow": "黃色"
       },
-      "resetQualityDefaults": "恢復預設設定"
+      "resetQualityDefaults": "恢復預設設定",
+      "themeSystem": "跟隨系統",
+      "themeLight": "淺色",
+      "themeDark": "深色",
+      "motionMax": "大量",
+      "fontSizeCompact": "緊湊",
+      "fontSizeStandard": "標準",
+      "fontSizeLarge": "較大",
+      "fontSizeXlarge": "特大",
+      "fontWeightRegular": "常規",
+      "fontWeightStandard": "標準",
+      "fontWeightBold": "加粗",
+      "gridColumnsThree": "每行 3 個",
+      "gridColumnsFour": "每行 4 個",
+      "motionAutoLabel": "效能自適應",
+      "motionAutoDesc": "依裝置效能與即時影格率自動下調動效檔位",
+      "motionAutoCurrent": "目前自動檔位：",
+      "transparentTextureLabel": "透明質感",
+      "transparentTextureDesc": "降低卡片底襯的實心程度，讓桌布透出來（是否磨砂由「液態玻璃」控制）",
+      "carouselLabel": "自動輪播",
+      "carouselDesc": "每10秒自動切換預設桌布",
+      "fontSizeLabel": "字體大小",
+      "fontSizeDesc": "調整全域文字大小；預設檔維持現有版面。",
+      "fontWeightLabel": "字體粗細",
+      "fontWeightDesc": "調整標題與正文的視覺重量；預設檔維持現狀。",
+      "gridColumnsLabel": "每行卡片數量",
+      "gridColumnsDesc": "內建工具與系統最佳化頁的網格列數；預設每行 4 個。"
     },
     "sponsorSettings": {
       "title": "支持開發者",
@@ -1744,7 +1781,13 @@
         "download": "下載",
         "restartInstall": "重新啟動安裝",
         "skip": "暫不"
-      }
+      },
+      "eggProgress": "彩蛋觸發中 {{current}}/5",
+      "eggRemaining": "還差 {{remaining}} 次",
+      "basedOn": "基於木流老師的 NexBox 二次開發 · 原專案 GPL-3.0 ·",
+      "feedbackDesc": "點擊開啟網頁回饋頁",
+      "feedbackTitle": "問題回饋",
+      "qqGroup": "QQ 交流群"
     },
     "networkSettings": {
       "title": "網路延遲測試",
@@ -1767,10 +1810,14 @@
         "douyin": "抖音",
         "jd": "京東",
         "zhihu": "知乎"
-      }
+      },
+      "customServerPlaceholder": "輸入伺服器位址，如 example.com",
+      "addServer": "新增",
+      "remove": "移除"
     },
     "extensionSettings": {
       "title": "瀏覽器擴充功能",
+      "openStore": "從商店取得",
       "description": "查看擴充功能與桌面端的連線狀態，一鍵取得最新版擴充功能。",
       "refresh": "重新整理",
       "refreshing": "更新中…",
@@ -1902,7 +1949,10 @@
     "screenshotToggle": "快捷鍵截圖",
     "screenshotToggleDesc": "抓游標所在螢幕的整屏畫面，格式與儲存目錄在截圖頁設定",
     "longShotToggle": "長截圖（滾動拼接）",
-    "longShotToggleDesc": "按下即對目前前景視窗逐屏滾動拼接長圖，不用先把本程式切回前景"
+    "longShotToggleDesc": "按下即對目前前景視窗逐屏滾動拼接長圖，不用先把本程式切回前景",
+    "autoclicker": "連點器",
+    "autoclickerToggle": "連點器快速鍵開關",
+    "autoclickerToggleDesc": "使用快速鍵開始或停止連點（支援中鍵、側鍵）"
   },
   "diskHealth": {
     "title": "磁碟健康檢測",

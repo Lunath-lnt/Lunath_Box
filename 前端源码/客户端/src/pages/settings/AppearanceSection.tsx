@@ -347,9 +347,9 @@ function AppearanceSettings() {
   const toast = useDynamicIsland("settings");
 
   const themeOptions = [
-    { value: "system", label: "跟随系统" },
-    { value: "light", label: "浅色" },
-    { value: "dark", label: "深色" },
+    { value: "system", label: t("settings.appearanceSettings.themeSystem") },
+    { value: "light", label: t("settings.appearanceSettings.themeLight") },
+    { value: "dark", label: t("settings.appearanceSettings.themeDark") },
   ];
 
   const { themeMode, setThemeMode } = useThemeMode();

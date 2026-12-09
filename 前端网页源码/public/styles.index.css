@@ -1089,7 +1089,20 @@ footer {
   .reveal { opacity: 1 !important; transform: none !important; filter: none !important; }
 }
 /* ── Lunath Box 追加: 更新日志分页 / 下载按钮 / 条目分界 ── */
-.log-pager{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:60;margin:0;padding:6px 8px;background:var(--surface);border:1px solid var(--border-strong);border-radius:16px;box-shadow:0 10px 30px -14px rgba(0,0,0,.28);display:flex}
+/* v13.2.1：默认 display:none —— 原来固定定位 + 常驻 padding/border，
+   在数据没回来、inner 为空时会露出一个孤立白点（页面中部那个小圆点）。
+   只有真的需要分页时才由脚本置为 flex。 */
+.log-pager{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:60;margin:0;padding:6px 8px;background:var(--surface);border:1px solid var(--border-strong);border-radius:16px;box-shadow:0 10px 30px -14px rgba(0,0,0,.28);display:none}
+
+/* 加载态：用圈，不用点 */
+.log-loading{display:flex;justify-content:center;align-items:center;padding:56px 0}
+.log-spinner{width:26px;height:26px;border:2.5px solid var(--border-strong);border-top-color:var(--c-blue);border-radius:50%;animation:log-spin .8s linear infinite}
+@keyframes log-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.log-spinner{animation-duration:2s}}
+
+/* 数据没回来之前先把页脚藏起来，避免「日志空白 + 页脚已显示」的割裂感 */
+body.is-log-loading footer{opacity:0;pointer-events:none}
+body footer{transition:opacity .28s ease}
 .log-pager-inner{display:flex;gap:5px;align-items:center;white-space:nowrap;overflow-x:auto;max-width:92vw;padding:0 4px;scrollbar-width:none}
 .log-pager-inner::-webkit-scrollbar{display:none}
 .log-pager-label{font-family:var(--mono);font-size:11.5px;font-weight:600;letter-spacing:.02em;color:var(--c-blue);white-space:nowrap;flex:0 0 auto}

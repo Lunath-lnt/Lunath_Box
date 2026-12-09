@@ -7,6 +7,8 @@ import { cx } from "../lib/classNames";
 interface InstallingPageProps {
   targetDir: string;
   createDesktopShortcut: boolean;
+  /** v13.2.1：装完是否删掉安装包本体（首页勾选项） */
+  deleteInstaller: boolean;
   onComplete: () => void;
 }
 
@@ -17,7 +19,7 @@ const DEMO = demoMode();
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-export default function InstallingPage({ targetDir, createDesktopShortcut, onComplete }: InstallingPageProps) {
+export default function InstallingPage({ targetDir, createDesktopShortcut, deleteInstaller, onComplete }: InstallingPageProps) {
   const { t } = useTranslation();
   const [display, setDisplay] = useState(0);
   const [phase, setPhase] = useState<Phase>("prepare");
@@ -95,7 +97,7 @@ export default function InstallingPage({ targetDir, createDesktopShortcut, onCom
 
     const run = async () => {
       try {
-        await runInstall({ targetDir, createDesktopShortcut, onProgress: handleProgress });
+        await runInstall({ targetDir, createDesktopShortcut, deleteInstaller, onProgress: handleProgress });
         if (completedRef.current) return;
         completedRef.current = true;
         setPhaseBoth("done");

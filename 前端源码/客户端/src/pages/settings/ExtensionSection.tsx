@@ -25,6 +25,7 @@ import {
   LuCheck,
   LuPuzzle,
   LuBookOpen,
+  LuStore,
   LuTriangleAlert,
   LuShieldCheck,
   LuCopy,
@@ -53,6 +54,7 @@ import {
   pickAuthoritativeInstall,
   probeBridge,
   revealExtensionPackage,
+  STORE_EXTENSION_URL,
   type BridgeState,
   type ExtensionPackage,
 } from "@/lib/extension";
@@ -125,9 +127,8 @@ function ExtensionSettings() {
 
   const [bridgeState, setBridgeState] = useState<BridgeState>("unknown");
   const [desktopVersion, setDesktopVersion] = useState("");
+  // v13.2.1：端口不再是用户可改项，这里只保留「读后端实际端口」用于连接探测
   const [bridgePort, setBridgePort] = useState(BRIDGE_PORT);
-  const [portDraft, setPortDraft] = useState(String(BRIDGE_PORT));
-  const [portSaving, setPortSaving] = useState(false);
   // 并发分段（0 = 自动），与下载器共用同一份设置
   const [threadValue, setThreadValue] = useState(0);
   useEffect(() => {
@@ -202,10 +203,9 @@ function ExtensionSettings() {
   const refresh = useCallback(async (silent?: boolean) => {
     if (!silent) setRefreshing(true);
     try {
-      // 0) 先问后端当前实际端口（用户可能改过，重启生效）
+      // 0) 先问后端当前实际端口（读实际监听值，只用于连接探测，不再对用户暴露）
       const current = await invoke<number>("bridge_get_port").catch(() => BRIDGE_PORT);
       setBridgePort(current);
-      setPortDraft(String(current));
 
       // 1) 桥接连通情况（三态）
       const probe = await probeBridge(current);
@@ -336,6 +336,21 @@ function ExtensionSettings() {
           <LiquidGlassButton size="sm" variant="solid" borderRadius="lg" leftIcon={<LuBookOpen size={14} />} onClick={() => setGuideOpen(true)}>
             安装教程
           </LiquidGlassButton>
+          {/* v13.2.1：扩展改走 Edge 商店分发，直接给一个「去商店获取」入口，
+              比让用户照着图文教程找包省事；图文教程保留不动。 */}
+          <LiquidGlassButton
+            size="sm"
+            variant="solid"
+            borderRadius="lg"
+            leftIcon={<LuStore size={14} />}
+            onClick={() => {
+              void invoke("open_system_browser", { url: STORE_EXTENSION_URL }).catch(() => {
+                window.open(STORE_EXTENSION_URL, "_blank", "noopener");
+              });
+            }}
+          >
+            {t("settings.extensionSettings.openStore")}
+          </LiquidGlassButton>
         <LiquidGlassButton
           size="sm"
           variant="solid"
@@ -385,44 +400,9 @@ function ExtensionSettings() {
         </HStack>
 
         <VStack spacing={3} align="stretch">
-          <HStack justify="space-between" align="center">
-            <Text fontSize="sm" color={labelColor}>
-              {t("settings.extensionSettings.bridgePort")}
-            </Text>
-            <HStack spacing={2}>
-              <input
-                value={portDraft}
-                onChange={(e) => setPortDraft(e.target.value.replace(/[^0-9]/g, ""))}
-                style={{ width: 90, height: 30, borderRadius: 6, border: "1px solid " + hairline, background: "transparent", color: "inherit", fontSize: 13, textAlign: "right", padding: "0 8px" }}
-                aria-label={t("settings.extensionSettings.bridgePort")}
-              />
-              <LiquidGlassButton
-                px={3}
-                py={1.5}
-                fontSize="xs"
-                disabled={portSaving || portDraft === String(bridgePort)}
-                onClick={async () => {
-                  const port = parseInt(portDraft, 10);
-                  if (!(port >= 1024 && port <= 65535)) {
-                    toast({ title: "端口需在 1024-65535", status: "error", duration: 2200, isClosable: true });
-                    return;
-                  }
-                  setPortSaving(true);
-                  try {
-                    await invoke("bridge_set_port", { port });
-                    setBridgePort(port);
-                    toast({ title: `已保存：重启应用后生效（新端口 ${port}）`, status: "success", duration: 3200, isClosable: true });
-                  } catch (e) {
-                    toast({ title: String(e || "保存失败"), status: "error", duration: 2600, isClosable: true });
-                  } finally {
-                    setPortSaving(false);
-                  }
-                }}
-              >
-                保存
-              </LiquidGlassButton>
-            </HStack>
-          </HStack>
+          {/* v13.2.1：去掉「桥接端口」自定义输入框。
+              端口是客户端内部固定值，让用户改只会让扩展连不上、还得重启才生效，
+              属于不该暴露的设置项。 */}
           <HStack justify="space-between" align="center">
             <Text fontSize="sm" color={labelColor}>
               并发分段（0 = 自动）

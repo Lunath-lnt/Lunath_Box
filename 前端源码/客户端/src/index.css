@@ -817,18 +817,23 @@ input.lyrics-vol-slider::-webkit-slider-thumb {
    底色 alpha 由 JS 写到 --lunathbox-surface-alpha（浅色 0.35 / 深色 0.34），
    这里只覆盖 background：blur / saturate / 边框 / 阴影 / 圆角一律沿用上面的原规则。
    ============================================================ */
-:root[data-transparent-texture="1"][data-ui-style="glass"] .jelly-bounce-card {
+/* v13.2.1：改成对「全部 UI 风格」生效。
+   选择器写 [data-ui-style]（只判断这个属性存在，不绑具体值）——与上面 data-shadow
+   那组完全同一套写法。旧写法绑死了 glass / classic 两个值，其余五种风格
+   （dock / console / mosaic / paper / prism）下勾选「通透质感」毫无反应，是用户反馈的开关失效。 */
+:root[data-transparent-texture="1"][data-ui-style] .jelly-bounce-card {
   background: rgba(255, 255, 255, var(--lunathbox-surface-alpha, 0.35)) !important;
 }
-:root[data-transparent-texture="1"][data-ui-style="glass"][data-color-mode="dark"] .jelly-bounce-card {
+:root[data-transparent-texture="1"][data-ui-style][data-color-mode="dark"] .jelly-bounce-card {
   background: rgba(14, 17, 24, var(--lunathbox-surface-alpha, 0.34)) !important;
 }
-/* 经典风格：卡片原来是 0.86 的实心白，贴在壁纸上像糊了一层纸 */
-:root[data-transparent-texture="1"][data-ui-style="classic"][data-bg-on="1"] .jelly-bounce-card {
-  background: rgba(255, 255, 255, var(--lunathbox-surface-alpha, 0.35)) !important;
+/* hover 也要跟着走，否则鼠标一移上去就被上面 data-ui-style="glass" 的「变实」规则盖回不透明，
+   表现为「勾了通透质感，一点鼠标就又不透了」。这里只是比常态稍实一点点，仍保持通透。 */
+:root[data-transparent-texture="1"][data-ui-style] .jelly-bounce-card:hover {
+  background: rgba(255, 255, 255, calc(var(--lunathbox-surface-alpha, 0.35) + 0.12)) !important;
 }
-:root[data-transparent-texture="1"][data-ui-style="classic"][data-bg-on="1"][data-color-mode="dark"] .jelly-bounce-card {
-  background: rgba(17, 17, 17, var(--lunathbox-surface-alpha, 0.34)) !important;
+:root[data-transparent-texture="1"][data-ui-style][data-color-mode="dark"] .jelly-bounce-card:hover {
+  background: rgba(14, 17, 24, calc(var(--lunathbox-surface-alpha, 0.34) + 0.14)) !important;
 }
 
 /* 顶栏玻璃风格：不再完全透明——13 用户实测「按钮显得有遮挡」：

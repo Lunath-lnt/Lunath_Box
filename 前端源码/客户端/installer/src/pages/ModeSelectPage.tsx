@@ -11,9 +11,25 @@ interface ModeSelectPageProps {
   isUpgrade: boolean;
   ready: boolean;
   defaultDir: string;
+  /** 创建桌面快捷方式（与「我阅读并同意」同款勾选框，默认勾选） */
+  createDesktopShortcut: boolean;
+  onCreateDesktopShortcutChange: (value: boolean) => void;
+  /** 安装完成后删除安装包本体 */
+  deleteInstaller: boolean;
+  onDeleteInstallerChange: (value: boolean) => void;
 }
 
-export default function ModeSelectPage({ onQuick, onCustom, isUpgrade, ready, defaultDir }: ModeSelectPageProps) {
+export default function ModeSelectPage({
+  onQuick,
+  onCustom,
+  isUpgrade,
+  ready,
+  defaultDir,
+  createDesktopShortcut,
+  onCreateDesktopShortcutChange,
+  deleteInstaller,
+  onDeleteInstallerChange,
+}: ModeSelectPageProps) {
   const { t } = useTranslation();
   const [agreed, setAgreed] = useState(true);
   // 浏览器预览时 ?license=1 直接展开协议弹窗，方便逐页截图；Tauri 里恒为 false
@@ -77,18 +93,45 @@ export default function ModeSelectPage({ onQuick, onCustom, isUpgrade, ready, de
         </div>
       </div>
 
-      <footer className="page-foot">
-        <label className="check">
-          <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
-          <span className="check-box">
-            <LuCheck size={11} aria-hidden="true" />
-          </span>
-          <span className="check-text">{t("agree_prefix")}</span>
-        </label>
-        <button type="button" className="link-btn" onClick={() => setShowLicense(true)}>
-          {t("agree_terms_name")}
-        </button>
-        {agreed ? null : <span className="foot-hint">{t("agree_hint")}</span>}
+      <footer className="page-foot page-foot-stack">
+        {/* v13.2.1：安装选项放在首页，勾选框与下方「我阅读并同意」同一套样式 */}
+        <div className="foot-options">
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={createDesktopShortcut}
+              onChange={(event) => onCreateDesktopShortcutChange(event.target.checked)}
+            />
+            <span className="check-box">
+              <LuCheck size={11} aria-hidden="true" />
+            </span>
+            <span className="check-text">{t("option_desktop_shortcut")}</span>
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={deleteInstaller}
+              onChange={(event) => onDeleteInstallerChange(event.target.checked)}
+            />
+            <span className="check-box">
+              <LuCheck size={11} aria-hidden="true" />
+            </span>
+            <span className="check-text">{t("option_delete_installer")}</span>
+          </label>
+        </div>
+        <div className="foot-row">
+          <label className="check">
+            <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
+            <span className="check-box">
+              <LuCheck size={11} aria-hidden="true" />
+            </span>
+            <span className="check-text">{t("agree_prefix")}</span>
+          </label>
+          <button type="button" className="link-btn" onClick={() => setShowLicense(true)}>
+            {t("agree_terms_name")}
+          </button>
+          {agreed ? null : <span className="foot-hint">{t("agree_hint")}</span>}
+        </div>
       </footer>
 
       <LicensePage open={showLicense} onClose={() => setShowLicense(false)} />

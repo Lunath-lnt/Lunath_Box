@@ -123,11 +123,25 @@ async function bootstrap() {
     installBrowserMocks();
   }
 
-  // 移除 index.html 的预挂载加载态（主题底色 + 转圈），交给 React 渲染。
-  // 显式移除而不依赖 createRoot 清理容器子节点，行为确定。
-  document.getElementById("premount")?.remove();
+  const rootEl = document.getElementById("root")!;
+  const premount = document.getElementById("premount");
 
-  ReactDOM.createRoot(document.getElementById("root")!).render(<Root />);
+  ReactDOM.createRoot(rootEl).render(<Root />);
+
+  // v13.2.1：先让 React 渲染出内容，再撤预挂载层。
+  //  旧写法是「先 remove(premount) 再 render」：render 是异步调度，
+  //  这中间 root 容器是空的，浏览器如实画出背景色 —— 用户看到的就是「启动白屏一会儿，
+  //  然后才出现加载动画」。现在改成轮询到 root 里确实有节点为止再撤；
+  //  两层 loader 的尺寸/配色完全相同（34px 转圈、#fafafa / #0a0a0a），切换无感。
+  const dropPremount = () => {
+    if (!premount || !premount.isConnected) return;
+    if (rootEl.childElementCount > 0) {
+      premount.remove();
+      return;
+    }
+    requestAnimationFrame(dropPremount);
+  };
+  requestAnimationFrame(dropPremount);
 }
 
 void bootstrap();

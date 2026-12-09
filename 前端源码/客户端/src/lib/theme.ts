@@ -94,6 +94,11 @@ const theme = extendTheme({
       baseStyle: {
         borderRadius: "lg",
         fontWeight: "medium",
+        // v13.2.1：多语言防护。英语/日语文案普遍比中文长 1.5~2 倍，
+        //  按钮放在固定宽度的行里会被文字撑破，表现为「切到英文后排版错位」。
+        //  允许收缩 + 文本折行，宁可按钮高一点，也不要顶破整行。
+        minWidth: 0,
+        whiteSpace: "normal",
         // 所有按钮统一带过渡：换色、描边、阴影、按压位移都不该瞬间跳
         transition:
           "transform 0.14s ease-out, background-color 0.16s ease-out, color 0.16s ease-out, border-color 0.16s ease-out, box-shadow 0.16s ease-out",

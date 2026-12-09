@@ -22,7 +22,7 @@
     })();
   </script>
 </head>
-<body class="has-pager">
+<body class="has-pager is-log-loading">
 
 <!-- ░░ 动态极光背景 ░░ -->
 <div class="aurora" aria-hidden="true">
@@ -80,7 +80,8 @@
       <p class="sec-desc">记录 Lunath Box 每个版本的发展历程</p>
     </div>
 
-        <div class="log" id="logList"></div>
+        <!-- v13.2.1：加载态改用圈（原来空着的 .log-pager 会露出一个白点） -->
+    <div class="log" id="logList"><div class="log-loading"><span class="log-spinner"></span></div></div>
     <div class="log-pager" id="logPager"></div>
   </div>
 </section>
@@ -194,6 +195,9 @@
           render();list.scrollIntoView({behavior:'smooth',block:'start'});
         });});
       }else{pager.innerHTML='';pager.style.display='none';}
+      // v13.2.1：渲染完成 —— 撤加载态、露出页脚、分页器按需显示
+      document.body.classList.remove('is-log-loading');
+      if(tp>1){pager.style.display='flex';}else{pager.style.display='none';}
     }
     fetch('/config/changelog.json').then(function(r){return r.json();}).then(function(d){data=Array.isArray(d)?d:[];
       /* 下载链接与管理端 downloads.json 同步: latest 条目的 asset.url 优先用 exe_url */
@@ -202,7 +206,7 @@
         if(dl&&dl.exe_url){data.forEach(function(e){if(e.latest){e.asset=e.asset||{};e.asset.url=dl.exe_url;e.asset.name=e.asset.name||(dl.version||'')+'.exe';}});}
         render();
       });
-    }).catch(function(){list.innerHTML='<div class="log-entry in"><div class="log-body"><div class="log-group"><ul><li>更新日志加载失败</li></ul></div></div></div>';});
+    }).catch(function(){list.innerHTML='<div class="log-entry in"><div class="log-body"><div class="log-group"><ul><li>更新日志加载失败</li></ul></div></div></div>';document.body.classList.remove('is-log-loading');pager.style.display='none';});
   })();
 
 </script>

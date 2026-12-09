@@ -1,59 +1,65 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
+import { LuTriangleAlert } from "react-icons/lu";
+import { demoMode } from "../lib/bridge";
 
 interface ConfirmPageProps {
   onStart: () => void;
+  error?: string;
 }
 
-export default function ConfirmPage({ onStart }: ConfirmPageProps) {
+export default function ConfirmPage({ onStart, error }: ConfirmPageProps) {
   const { t } = useTranslation();
   const [installDir, setInstallDir] = useState("");
 
   useEffect(() => {
+    if (demoMode()) {
+      setInstallDir("C:\\Program Files\\LunathBox");
+      return;
+    }
     invoke<{ install_dir: string }>("get_install_info")
       .then((info) => setInstallDir(info.install_dir))
-      .catch(() => setInstallDir("未知"));
+      .catch(() => setInstallDir("—"));
   }, []);
 
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        flex: 1,
-        minHeight: 0,
-        justifyContent: "center",
-        gap: 16,
-      }}
-    >
-      <div className="glass-card">
-        <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" style={{ flexShrink: 0, marginTop: 1 }}>
-            <circle cx="10" cy="10" r="9" stroke="#ffffff" strokeWidth="1.5" />
-            <path d="M10 6v5" stroke="#ffffff" strokeWidth="1.5" strokeLinecap="round" />
-            <circle cx="10" cy="14" r="1" fill="#ffffff" />
-          </svg>
-          <div>
-            <p style={{ fontSize: 13, color: "rgba(255, 255, 255, 0.75)", lineHeight: 1.6, marginBottom: 8 }}>
-              {t("confirm_warning")}
-            </p>
-            <p style={{ fontSize: 12, color: "rgba(255, 255, 255, 0.55)" }}>
-              {t("confirm_location")}{" "}
-              <span style={{ color: "#ffffff", fontWeight: 500 }}>{installDir}</span>
-            </p>
+    <section className="page">
+      <header className="page-head">
+        <h1 className="page-title">{t("confirm_title")}</h1>
+        <p className="page-sub">{t("confirm_desc")}</p>
+      </header>
+
+      <div className="page-body">
+        <div className="card card-flat">
+          <div className="alert alert-soft">
+            <span className="error-icon">
+              <LuTriangleAlert size={14} aria-hidden="true" />
+            </span>
+            <span className="error-text">{t("confirm_warning")}</span>
+          </div>
+
+          <div className="target-line">
+            <span className="target-k">{t("confirm_location")}</span>
+            <span className="target-v" title={installDir || undefined}>{installDir || "—"}</span>
           </div>
         </div>
+
+        {error ? (
+          <div className="error-box">
+            <span className="error-icon">
+              <LuTriangleAlert size={14} aria-hidden="true" />
+            </span>
+            <p className="error-text">{error}</p>
+          </div>
+        ) : null}
       </div>
 
-      <button
-        type="button"
-        className="btn-primary mode-btn"
-        onClick={onStart}
-        style={{ maxWidth: 360, alignSelf: "center", width: "100%", marginTop: 4 }}
-      >
-        {t("confirm_btn")}
-      </button>
-    </div>
+      <footer className="page-foot page-foot-end">
+        <button type="button" className="btn btn-primary" onClick={onStart}>
+          {t("confirm_btn")}
+        </button>
+      </footer>
+    </section>
   );
 }

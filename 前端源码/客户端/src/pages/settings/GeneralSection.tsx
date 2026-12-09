@@ -1028,10 +1028,10 @@ function GeneralSettings() {
               value={language}
               onChange={handleLanguageChange}
               options={[
-                { value: SYSTEM_LANG, label: "跟随系统" },
-                { value: "zh", label: "简体中文" },
-                { value: "zh-TW", label: "繁體中文" },
-                { value: "ja", label: "日本語" },
+                { value: SYSTEM_LANG, label: t("settings.generalSettings.languageSystem") },
+                { value: "zh", label: t("settings.generalSettings.languages.zh") },
+                { value: "zh-TW", label: t("settings.generalSettings.languages.zh-TW") },
+                { value: "ja", label: t("settings.generalSettings.languages.ja") },
                 { value: "en", label: "English" },
               ]}
               width="min(11.25rem, 100%)"

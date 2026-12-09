@@ -937,6 +937,7 @@
     "randomQuote": "随机一言",
     "announcement": "公告",
     "announcementList": "公告列表",
+    "refreshAnnouncement": "刷新公告",
     "loading": "加载中...",
     "noAnnouncement": "暂无公告",
     "serverOffline": "暂时没连上服务器，稍后会自动重试",
@@ -2608,7 +2609,8 @@
       "autoStartModeDesc": "完整版加载全部功能；仅下载器只开分体式下载窗口",
       "autoStartModeFull": "完整版",
       "autoStartModeDownloader": "仅下载器",
-      "minimizedStartDisabledHint": "下载器模式下开机直接打开小窗，此开关不适用"
+      "minimizedStartDisabledHint": "下载器模式下开机直接打开小窗，此开关不适用",
+      "languageSystem": "跟随系统"
     },
     "appearanceSettings": {
       "title": "外观设置",
@@ -2720,7 +2722,10 @@
       "gridColumnsDesc": "内置工具与系统优化页的网格列数；默认每行 4 个。",
       "gridColumnsThree": "每行 3 个",
       "gridColumnsFour": "每行 4 个",
-      "resetQualityDefaults": "恢复默认配置"
+      "resetQualityDefaults": "恢复默认配置",
+      "themeSystem": "跟随系统",
+      "themeLight": "浅色",
+      "themeDark": "深色"
     },
     "networkSettings": {
       "title": "网络延迟测试",
@@ -2809,10 +2814,15 @@
         "downloadedBytes": "已下载 {{size}}",
         "noSizeHint": "服务器未提供文件大小，正在持续下载",
         "alreadyDownloading": "正在后台下载，可在弹窗里查看进度"
-      }
+      },
+      "eggProgress": "彩蛋触发中 {{current}}/5",
+      "eggRemaining": "还差 {{remaining}} 次",
+      "basedOn": "基于木流老师的 NexBox 二次开发 · 原项目 GPL-3.0 ·",
+      "feedbackDesc": "点击打开网页反馈页"
     },
     "extensionSettings": {
       "title": "浏览器扩展",
+      "openStore": "从商店获取",
       "description": "查看扩展与桌面端的连接状态，一键获取最新版扩展。",
       "installDownloadFailed": "扩展包下载失败，请稍后重试",
       "installVerifyFailed": "扩展包校验未通过，已中止安装",

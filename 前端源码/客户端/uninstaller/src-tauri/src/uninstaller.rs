@@ -17,8 +17,14 @@ const SCHEDULED_TASK_NAME: &str = "LunathBox";
 /// 需要结束的进程（主程序 + 硬件监控子进程）
 const APP_PROCESS_NAMES: &[&str] = &["lunathbox.exe", "LunathBoxMonitor.exe"];
 
-/// 随包分发的浏览器扩展 id（对应 installer 的 EXTENSION_ID，与扩展 manifest 的 key 一致）
-const BROWSER_EXTENSION_ID: &str = "edmkffcbijnhfjanpnnpifdgfkfgbini";
+/// 需要清理的浏览器扩展 id。
+/// - 商店版（v13.2.1 起由商店分发）
+/// - 旧自托管版（LunathBox-Extension-1.2.1，历史安装写进注册表的就是它）
+/// 两个都清，否则从旧版升级上来的机器会留下一条指向已删扩展的策略/注册项。
+const BROWSER_EXTENSION_IDS: &[&str] = &[
+    "cbmdmclfflfoljmgbplpgmlplhhppmon",
+    "edmkffcbijnhfjanpnnpifdgfkfgbini",
+];
 
 /// 安装器写入 ExtensionInstallAllowlist 的四家浏览器策略根键（HKCU）
 const BROWSER_POLICY_KEYS: &[&str] = &[
@@ -174,6 +180,13 @@ pub fn get_install_info() -> Result<UninstallInfo, String> {
     })
 }
 
+/// 卸载前预检：列出正在占用程序的进程名（不结束任何进程）。
+/// 前端拿到非空列表后弹窗询问用户，确认了才带 kill_blocking=true 重新调用 start_uninstall。
+#[tauri::command]
+pub fn detect_blocking_processes() -> Result<Vec<String>, String> {
+    Ok(running_process_names())
+}
+
 // ===== 卸载清理辅助函数 =====
 
 /// 隐藏窗口执行命令（失败返回 Err，不静默吞掉）
@@ -205,6 +218,29 @@ fn run_powercfg(args: &[&str]) -> Option<std::process::Output> {
 /// 注册表键是否存在（不存在/无权限都返回 false，不视作失败）
 fn reg_key_exists(root: RegKey, path: &str) -> bool {
     root.open_subkey_with_flags(path, KEY_READ).is_ok()
+}
+
+/// 查询当前正在运行的本产品进程名（用于卸载前询问用户，不主动结束任何进程）。
+///
+/// tasklist 用 csv 输出：命中时每行以引号开头，无命中时是 "INFO: No tasks..." 之类的提示行，
+/// 所以「首字符是引号」可以作为「该进程确实在跑」的判据。
+fn running_process_names() -> Vec<String> {
+    let mut running = Vec::new();
+    for name in APP_PROCESS_NAMES {
+        let filter = format!("imagename eq {}", name);
+        let Ok(out) = exec_hidden("tasklist", &["/fi", &filter, "/fo", "csv", "/nh"]) else {
+            continue;
+        };
+        let text = String::from_utf8_lossy(&out.stdout);
+        let hit = text
+            .lines()
+            .map(str::trim_start)
+            .any(|line| line.starts_with('"'));
+        if hit {
+            running.push(name.to_string());
+        }
+    }
+    running
 }
 
 /// 结束主程序与监控进程：不结束会因文件占用导致程序文件删不干净
@@ -318,7 +354,7 @@ fn cleanup_browser_extension(failures: &mut Vec<String>) {
         let ours: Vec<String> = key
             .enum_values()
             .filter_map(|v| v.ok())
-            .filter(|(_, val)| val.bytes == BROWSER_EXTENSION_ID.as_bytes())
+            .filter(|(_, val)| BROWSER_EXTENSION_IDS.iter().any(|id| val.bytes == id.as_bytes()))
             .map(|(name, _)| name)
             .collect();
         for name in &ours {
@@ -343,11 +379,13 @@ fn cleanup_browser_extension(failures: &mut Vec<String>) {
     }
 
     for base in BROWSER_EXTENSION_KEYS {
-        let ext = format!(r"{}\{}", base, BROWSER_EXTENSION_ID);
-        if let Err(e) = hkcu.delete_subkey_all(&ext) {
-            // 键本来就不存在（os error 2）视为已清理
-            if e.raw_os_error() != Some(2) {
-                failures.push(format!("删除扩展注册 {} 失败: {}", ext, e));
+        for id in BROWSER_EXTENSION_IDS {
+            let ext = format!(r"{}\{}", base, id);
+            if let Err(e) = hkcu.delete_subkey_all(&ext) {
+                // 键本来就不存在（os error 2）视为已清理
+                if e.raw_os_error() != Some(2) {
+                    failures.push(format!("删除扩展注册 {} 失败: {}", ext, e));
+                }
             }
         }
     }
@@ -564,7 +602,8 @@ fn cleanup_drivers() -> Vec<String> {
 }
 
 #[tauri::command]
-pub fn start_uninstall() -> Result<UninstallProgress, String> {
+pub fn start_uninstall(kill_blocking: Option<bool>) -> Result<UninstallProgress, String> {
+    let kill_blocking = kill_blocking.unwrap_or(false);
     let exe_path = std::env::current_exe().map_err(|e| format!("获取路径失败: {}", e))?;
 
     // 失败项与残留项分开统计：
@@ -584,8 +623,21 @@ pub fn start_uninstall() -> Result<UninstallProgress, String> {
         }
     };
 
-    // 0. 先结束主程序与监控进程，避免 exe/dll 被占用导致文件删不干净
-    stop_running_processes(&mut failures);
+    // 0. 主程序与监控进程会占用 exe/dll，导致文件删不干净。
+    //    v13.2.1：改成「先问再关」——只有在用户于确认弹窗里同意（kill_blocking=true）时才结束进程；
+    //    没同意就保持原样，直接告诉用户还有哪些进程在跑，让他自己关掉再重试，
+    //    避免用户什么都没点程序就被强杀。
+    if kill_blocking {
+        stop_running_processes(&mut failures);
+    } else {
+        let running = running_process_names();
+        if !running.is_empty() {
+            return Err(format!(
+                "以下程序仍在运行，会占用安装目录导致文件删不干净：\n{}\n\n请关闭后重新卸载，或在提示中选择「关闭并继续」。",
+                running.join("、")
+            ));
+        }
+    }
 
     // 1. 删除安装目录内容（除自身）：失败逐条记录，不再用 let _ 吞错
     delete_directory_contents(&install_dir, &exe_path, &mut failures);

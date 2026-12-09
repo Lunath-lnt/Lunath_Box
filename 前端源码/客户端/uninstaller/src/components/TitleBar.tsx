@@ -1,42 +1,77 @@
-import { getCurrentWindow } from "@tauri-apps/api/window";
-import { LuMinus, LuX } from "react-icons/lu";
 import { useCallback } from "react";
+import { useTranslation } from "react-i18next";
+import { LuInfo, LuMinus, LuMoon, LuSun, LuX } from "react-icons/lu";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { isTauri } from "../lib/bridge";
+import type { Theme } from "../App";
 
-export default function TitleBar() {
-  const handleMouseDown = useCallback(async (e: React.MouseEvent) => {
-    const target = e.target as HTMLElement;
-    if (target.closest("button")) return;
+interface TitleBarProps {
+  theme: Theme;
+  version: string;
+  isDemo: boolean;
+  onToggleTheme: () => void;
+}
+
+/** 与安装器同款标题栏：品牌 + 主题切换 + 最小化 / 关闭 */
+export default function TitleBar({ theme, version, isDemo, onToggleTheme }: TitleBarProps) {
+  const { t } = useTranslation();
+
+  const handleDrag = useCallback(async (event: React.MouseEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement;
+    if (target.closest("button, a, input, label")) return;
+    if (!isTauri()) return;
     try {
-      const appWindow = getCurrentWindow();
-      await appWindow.startDragging();
-    } catch { }
+      await getCurrentWindow().startDragging();
+    } catch {
+      // 拖动失败不影响按钮可用
+    }
   }, []);
 
-  const handleMinimize = async () => {
-    try {
-      const appWindow = getCurrentWindow();
-      await appWindow.minimize();
-    } catch { }
-  };
+  const handleMinimize = useCallback(async () => {
+    if (!isTauri()) return;
+    try { await getCurrentWindow().minimize(); } catch { /* 忽略 */ }
+  }, []);
 
-  const handleClose = async () => {
-    try {
-      const appWindow = getCurrentWindow();
-      await appWindow.close();
-    } catch { }
-  };
+  const handleClose = useCallback(async () => {
+    if (!isTauri()) return;
+    try { await getCurrentWindow().close(); } catch { /* 忽略 */ }
+  }, []);
+
+  const logoSrc = theme === "dark" ? "/logo/LunathBoxW.png" : "/logo/LunathBoxB.png";
 
   return (
-    <div className="titlebar" onMouseDown={handleMouseDown}>
-      <div className="titlebar-spacer" />
-      <div className="titlebar-controls">
-        <button className="titlebar-btn" onClick={handleMinimize} aria-label="最小化">
-          <LuMinus size={18} />
+    <header className="titlebar" onMouseDown={handleDrag}>
+      <div className="tb-brand">
+        <span className="tb-logo-wrap">
+          <img className="tb-logo" src={logoSrc} alt="" draggable={false} />
+        </span>
+        <span className="tb-name">Lunath Box</span>
+        <span className="tb-dot" aria-hidden="true" />
+        <span className="tb-sub">{t("app_uninstaller")}</span>
+        {version ? <span className="tb-version">v{version}</span> : null}
+      </div>
+
+      <div className="tb-actions">
+        {isDemo ? (
+          <span className="demo-chip" title={t("demo_mode_hint")}>
+            <LuInfo size={12} aria-hidden="true" />
+            {t("demo_mode")}
+          </span>
+        ) : null}
+
+        <button type="button" className="tb-btn" onClick={onToggleTheme} aria-label={t("theme_toggle")} title={t("theme_toggle")}>
+          {theme === "dark" ? <LuSun size={16} aria-hidden="true" /> : <LuMoon size={16} aria-hidden="true" />}
         </button>
-        <button className="titlebar-btn titlebar-btn-close" onClick={handleClose} aria-label="关闭">
-          <LuX size={18} />
+
+        <span className="tb-divider" aria-hidden="true" />
+
+        <button type="button" className="tb-btn" onClick={handleMinimize} aria-label={t("minimize")} title={t("minimize")}>
+          <LuMinus size={16} aria-hidden="true" />
+        </button>
+        <button type="button" className="tb-btn tb-btn-close" onClick={handleClose} aria-label={t("close")} title={t("close")}>
+          <LuX size={16} aria-hidden="true" />
         </button>
       </div>
-    </div>
+    </header>
   );
 }

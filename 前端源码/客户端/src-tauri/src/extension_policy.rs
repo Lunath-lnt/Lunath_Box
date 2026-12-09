@@ -25,8 +25,11 @@
 
 use serde::Serialize;
 
-/// 扩展稳定 ID（来自 manifest.json 的 key 公钥，sha256 → a-p 映射）
-pub const EXTENSION_ID: &str = "edmkffcbijnhfjanpnnpifdgfkfgbini";
+/// 浏览器扩展 ID —— v13.2.1 起改用**商店版**扩展。
+/// 商店 ID：https://microsoftedge.microsoft.com/addons/detail/cbmdmclfflfoljmgbplpgmlplhhppmon
+/// 旧的自托管包 ID（edmk…，LunathBox-Extension-1.2.1）继续在 extension_shared 的
+/// LEGACY_EXT_ID 里保留，只用于卸载/迁移时清理，不再作为安装目标。
+pub const EXTENSION_ID: &str = "cbmdmclfflfoljmgbplpgmlplhhppmon";
 
 /// 强制安装策略的更新地址（自托管 GUpdate protocol 2.0 清单）
 /// 必须是 https；扩展包 codebase 就在这里面声明

@@ -8,7 +8,7 @@
   <a href="https://gitcode.com/Lunath/Lunath_Box">
     <img src="https://gitcode.com/Lunath/Lunath_Box/star/badge.svg" alt="GitCode Stars">
   </a>
-  <img src="https://img.shields.io/badge/version-13.2.0-2dd4bf?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/version-13.2.1-2dd4bf?style=flat-square" alt="Version">
   <img src="https://img.shields.io/badge/Tauri-2-ffc131?style=flat-square&logo=tauri" alt="Tauri">
   <img src="https://img.shields.io/badge/React-19-61dafb?style=flat-square&logo=react" alt="React">
   <img src="https://img.shields.io/badge/Rust-stable-dea584?style=flat-square&logo=rust" alt="Rust">
@@ -26,16 +26,16 @@ Lunath Box 是一个 Windows 桌面游戏工具箱：把硬件监控、系统优
 
 基于木流老师（MuLiuSaMa）的 [NexBox](https://github.com/MuLiuSaMa/NexBox) 二次开发，遵循 GPL-3.0 开源，保留原作者署名与许可。
 
-- 当前版本：**v13.2.0**（2026-12-09）
+- 当前版本：**v13.2.1**（2026-12-09）
 - 平台：Windows 10 / 11 x86_64
 - 运行时：WebView2（Win11 自带，Win10 由安装器补齐）
 - 发行形态：EXE 安装包 + 免安装扩展套件
 
-## 下载 v13.2.0
+## 下载 v13.2.1
 
-- 直链：https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.2.0/Lunath_Box_13.2.0.exe
-- 安装包：`Lunath_Box_13.2.0.exe`，162,126,336 字节（154.6 MB）
-- SHA256：`EBB7D814FFFF41925D02636A222C9A260A7430BA0DD8E1FCA739249492B6C453`
+- 直链：https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.2.1/Lunath_Box_13.2.1.exe
+- 安装包：`Lunath_Box_13.2.1.exe`，162,389,504 字节（154.9 MB）
+- SHA256：`3052DABA3D334C74FD0CCD863EDDD41E6076EB78F1500D4A86BD21D6EFAB9723`
 
 
 ---
@@ -251,17 +251,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File installer/build-release.ps1 
 
 | 项 | 值 |
 | --- | --- |
-| 版本 | 13.2.0 |
-| 安装包 | Lunath_Box_13.2.0.exe |
-| 大小 | 162,126,336 字节（154.6 MB） |
-| SHA256 | `EBB7D814FFFF41925D02636A222C9A260A7430BA0DD8E1FCA739249492B6C453` |
-| 下载直链 | https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.2.0/Lunath_Box_13.2.0.exe |
+| 版本 | 13.2.1 |
+| 安装包 | Lunath_Box_13.2.1.exe |
+| 大小 | 162,389,504 字节（154.9 MB） |
+| SHA256 | `3052DABA3D334C74FD0CCD863EDDD41E6076EB78F1500D4A86BD21D6EFAB9723` |
+| 下载直链 | https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.2.1/Lunath_Box_13.2.1.exe |
 | 下载页 | https://box.lunath.cn/download.html |
 
 校验命令：
 
 ```powershell
-Get-FileHash .\Lunath_Box_13.2.0.exe -Algorithm SHA256
+Get-FileHash .\Lunath_Box_13.2.1.exe -Algorithm SHA256
 ```
 
 ---
@@ -275,6 +275,14 @@ Get-FileHash .\Lunath_Box_13.2.0.exe -Algorithm SHA256
 
 
 ---
+
+## v13.2.1 更新摘要
+
+- 安装器与卸载器统一同一套界面；卸载前先列占用进程，确认后再关闭继续。
+- 安装器首页新增「创建快捷方式」「安装后删除安装包」；覆盖安装沿用旧快捷方式位置。
+- 卸载器取得管理员权限，修复 Program Files 下删除失败。
+- 修复启动白屏、「通透质感」开关无效、更新日志页加载白点与页脚提前显示。
+- 浏览器扩展改走商店分发并新增「从商店获取」入口；公告支持手动刷新与正文链接跳转。
 
 ## v13.2.0 更新摘要
 

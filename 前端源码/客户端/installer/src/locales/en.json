@@ -45,6 +45,8 @@
   "error_space": "Insufficient disk space",
   "option_desktop_shortcut": "Create a desktop shortcut",
   "option_desktop_shortcut_desc": "Put a Lunath Box icon on your desktop for quick access.",
+  "option_delete_installer": "Delete the installer after setup",
+  "option_delete_installer_desc": "Remove the setup file once installation finishes to save space.",
   "btn_back": "Back",
   "btn_install": "Install",
   "install_title": "Installing",

@@ -1,4 +1,6 @@
-import { Box, Text, VStack, useColorModeValue, Modal, ModalOverlay, ModalContent, ModalHeader, ModalBody, ModalCloseButton, useDisclosure, Badge, Divider, HStack, Spinner } from "@chakra-ui/react";
+import { Box, Text, VStack, useColorModeValue, Modal, ModalOverlay, ModalContent, ModalHeader, ModalBody, ModalCloseButton, useDisclosure, Badge, Divider, HStack, Spinner, IconButton } from "@chakra-ui/react";
+import { RefreshCw } from "lucide-react";
+import { linkifyText } from "@/lib/linkify";
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
@@ -98,11 +100,28 @@ export function AnnouncementCard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** v13.2.1：点开公告时强制回源，不再吃 Rust 侧 30s 内存缓存（否则看到的还是旧内容） */
+  const reload = async () => {
+    setLoading(true);
+    try {
+      const response = await invoke<AnnouncementResponse>("get_announcements", { forceRefresh: true });
+      setAnnouncements(response.announce_list);
+      setSrcText(announcementSourceLine(response));
+      return true;
+    } catch (e) {
+      console.debug("[announcement] force refresh failed:", e);
+      setSrcText(t("home.serverOffline"));
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleOpenModal = async () => {
     setLoading(true);
     onOpen();
     try {
-      const response = await invoke<AnnouncementResponse>("get_announcements");
+      const response = await invoke<AnnouncementResponse>("get_announcements", { forceRefresh: true });
       setAnnouncements(response.announce_list);
       setSrcText(announcementSourceLine(response));
       const now = new Date().toISOString();
@@ -155,7 +174,22 @@ export function AnnouncementCard() {
     <Modal isOpen={isOpen} onClose={onClose} size="lg" scrollBehavior="inside">
       <ModalOverlay />
       <ModalContent maxH="80vh" bg={modalBg}>
-        <ModalHeader>{t("home.announcementList")}</ModalHeader>
+        <ModalHeader>
+          <HStack justify="space-between" pr={8} align="center">
+            <Text>{t("home.announcementList")}</Text>
+            {/* v13.2.1：手动刷新，强制回源，不吃 30s 内存缓存 */}
+            <IconButton
+              aria-label={t("home.refreshAnnouncement")}
+              title={t("home.refreshAnnouncement")}
+              icon={<RefreshCw size={14} />}
+              size="xs"
+              variant="ghost"
+              color={labelColor}
+              isLoading={loading}
+              onClick={() => void reload()}
+            />
+          </HStack>
+        </ModalHeader>
         {srcText && (
           <Text px={6} mt={2} fontSize="xs" color={labelColor} opacity={0.75}>
             {srcText}
@@ -207,7 +241,8 @@ export function AnnouncementCard() {
                       </Text>
                     </HStack>
                     <Text fontSize="sm" color={contentColor} whiteSpace="pre-wrap">
-                      {announcement.content}
+                      {/* v13.2.1：正文里的网址自动变成可点链接，点了走系统默认浏览器 */}
+                      {linkifyText(announcement.content, countColor)}
                     </Text>
                   </VStack>
                   {index < announcements.length - 1 && <Divider mt={2} />}

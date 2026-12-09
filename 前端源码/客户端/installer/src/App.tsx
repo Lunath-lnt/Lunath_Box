@@ -54,6 +54,8 @@ export default function App() {
   const [targetDir, setTargetDir] = useState("");
   const [dirValid, setDirValid] = useState(false);
   const [createDesktopShortcut, setCreateDesktopShortcut] = useState(true);
+  // v13.2.1：安装后删除安装包（首页勾选框，默认不勾，避免用户还想留着发给别人）
+  const [deleteInstaller, setDeleteInstaller] = useState(false);
 
   // 纯浏览器预览时把界面按真实窗口尺寸（720x450）框出来，
   // 这样截图看到的就是 Tauri 窗口里的样子；Tauri 里这段不会触发。
@@ -109,7 +111,7 @@ export default function App() {
   const handleQuick = useCallback(() => {
     if (!defaultDir) return;
     setTargetDir(defaultDir);
-    setCreateDesktopShortcut(true);
+    // v13.2.1：不再强行把「创建桌面快捷方式」改成勾选，尊重用户在首页的选择
     setStep(3);
   }, [defaultDir]);
 
@@ -152,14 +154,16 @@ export default function App() {
           isUpgrade={isUpgrade}
           ready={ready && Boolean(defaultDir)}
           defaultDir={defaultDir}
+          createDesktopShortcut={createDesktopShortcut}
+          onCreateDesktopShortcutChange={setCreateDesktopShortcut}
+          deleteInstaller={deleteInstaller}
+          onDeleteInstallerChange={setDeleteInstaller}
         />
       )}
       {step === 2 && (
         <SelectDirPage
           onDirChange={setTargetDir}
           onValidChange={setDirValid}
-          onShortcutChange={setCreateDesktopShortcut}
-          createDesktopShortcut={createDesktopShortcut}
           onInstall={handleInstallFromCustom}
           onBack={handleBackToMode}
         />
@@ -168,6 +172,7 @@ export default function App() {
         <InstallingPage
           targetDir={activeDir}
           createDesktopShortcut={createDesktopShortcut}
+          deleteInstaller={deleteInstaller}
           onComplete={handleInstallComplete}
         />
       )}

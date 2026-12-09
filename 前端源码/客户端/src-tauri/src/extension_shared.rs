@@ -15,7 +15,11 @@
 use std::path::{Path, PathBuf};
 
 /// 旧固定 ID 扩展（LunathBox-Extension-1.2.1，manifest key 推导）。
+/// v13.2.1 起扩展改走商店分发，本常量只用于清理历史遗留的注册项，不再用于安装。
 pub const LEGACY_EXT_ID: &str = "edmkffcbijnhfjanpnnpifdgfkfgbini";
+
+/// 商店版扩展 ID（Edge Add-ons），与 extension_policy::EXTENSION_ID 保持一致。
+pub const STORE_EXT_ID: &str = "cbmdmclfflfoljmgbplpgmlplhhppmon";
 
 /// 共享扩展版本（与 manifest、extension_pack::EXT_VERSION 一致）。
 pub fn shared_version() -> &'static str {

@@ -1,6 +1,7 @@
 {
   "name": "lunathbox",
-  "version": "13.2.0",
+  "version": "13.2.1",
+
 
   "private": true,
   "type": "module",

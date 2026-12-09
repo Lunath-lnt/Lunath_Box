@@ -86,7 +86,9 @@
     "restoreCenter": "復元センター",
     "screenOff": "画面オフ",
     "memoryRank": "メモリランキング",
-    "pingMonitor": "レイテンシ監視"
+    "pingMonitor": "レイテンシ監視",
+    "wallpaperEngine": "ダイナミック壁紙",
+    "steam": "Steam"
   },
   "customPage": {
     "title": "カスタムページ",
@@ -626,6 +628,7 @@
     "randomQuote": "ランダム名言",
     "announcement": "お知らせ",
     "announcementList": "お知らせ一覧",
+    "refreshAnnouncement": "お知らせを更新",
     "loading": "読み込み中...",
     "noAnnouncement": "お知らせはありません",
     "serverOffline": "サーバーに接続できません。自動的に再試行します",
@@ -2051,7 +2054,16 @@
       "autoStartModeDesc": "完全版は全機能を読み込みます。ダウンローダーのみの場合はコンパクトなダウンロードウィンドウだけを開きます",
       "autoStartModeFull": "完全版",
       "autoStartModeDownloader": "ダウンローダーのみ",
-      "minimizedStartDisabledHint": "ダウンローダーモードでは起動時にミニウィンドウを直接開くため、このスイッチは無効です"
+      "minimizedStartDisabledHint": "ダウンローダーモードでは起動時にミニウィンドウを直接開くため、このスイッチは無効です",
+      "languageSystem": "システム設定に合わせる",
+      "minimizedStartEnabled": "起動時の最小化を有効にしました",
+      "minimizedStartDisabled": "起動時の最小化を無効にしました",
+      "autoStartModeMusic": "オンライン音楽のみ",
+      "minimizedStartLabel": "起動時に最小化",
+      "searchBarLabel": "検索バー",
+      "homeHardwareModelLabel": "ハードウェアモデル",
+      "qqGroupCardLabel": "公式QQグループ",
+      "docsCardLabel": "ドキュメント"
     },
     "appearanceSettings": {
       "title": "外観設定",
@@ -2140,7 +2152,33 @@
         "red": "レッド",
         "yellow": "イエロー"
       },
-      "resetQualityDefaults": "Reset to defaults"
+      "resetQualityDefaults": "Reset to defaults",
+      "themeSystem": "システム設定に合わせる",
+      "themeLight": "ライト",
+      "themeDark": "ダーク",
+      "motionMax": "最大",
+      "fontSizeCompact": "コンパクト",
+      "fontSizeStandard": "標準",
+      "fontSizeLarge": "大きめ",
+      "fontSizeXlarge": "特大",
+      "fontWeightRegular": "標準",
+      "fontWeightStandard": "中",
+      "fontWeightBold": "太字",
+      "gridColumnsThree": "1行 3 個",
+      "gridColumnsFour": "1行 4 個",
+      "motionAutoLabel": "パフォーマンス自動調整",
+      "motionAutoDesc": "デバイス性能とリアルタイムのフレームレートに応じてモーション段階を自動で下げます",
+      "motionAutoCurrent": "現在の自動段階：",
+      "transparentTextureLabel": "透過テクスチャ",
+      "transparentTextureDesc": "カード下地の不透明度を下げて壁紙を透かします（ぼかしの有無は「リキッドグラス」で制御）",
+      "carouselLabel": "自動カルーセル",
+      "carouselDesc": "10秒ごとにプリセット壁紙を自動で切り替えます",
+      "fontSizeLabel": "文字サイズ",
+      "fontSizeDesc": "全体の文字サイズを調整します。標準では現在のレイアウトを維持します。",
+      "fontWeightLabel": "文字の太さ",
+      "fontWeightDesc": "見出しと本文の視覚的な重さを調整します。標準では現状を維持します。",
+      "gridColumnsLabel": "1行あたりのカード数",
+      "gridColumnsDesc": "内蔵ツールとシステム最適化ページのグリッド列数。既定は1行4個です。"
     },
     "sponsorSettings": {
       "title": "開発者を支援",
@@ -2194,7 +2232,13 @@
         "download": "ダウンロード",
         "restartInstall": "再起動してインストール",
         "skip": "後で"
-      }
+      },
+      "eggProgress": "イースターエッグ {{current}}/5",
+      "eggRemaining": "あと {{remaining}} 回",
+      "basedOn": "木流氏の NexBox をベースにした二次開発 · 原作プロジェクト GPL-3.0 ·",
+      "feedbackDesc": "クリックでフィードバックページを開きます",
+      "feedbackTitle": "フィードバック",
+      "qqGroup": "QQ グループ"
     },
     "networkSettings": {
       "title": "ネットワーク遅延テスト",
@@ -2217,10 +2261,14 @@
         "douyin": "Douyin",
         "jd": "JD.com",
         "zhihu": "Zhihu"
-      }
+      },
+      "customServerPlaceholder": "サーバーアドレスを入力（例: example.com）",
+      "addServer": "追加",
+      "remove": "削除"
     },
     "extensionSettings": {
       "title": "ブラウザ拡張機能",
+      "openStore": "ストアから入手",
       "description": "拡張機能とデスクトップアプリの接続状況を確認し、最新版を入手できます。",
       "refresh": "更新",
       "refreshing": "更新中…",
@@ -2352,7 +2400,10 @@
     "screenshotToggle": "ショートカットで画面撮影",
     "screenshotToggleDesc": "カーソルのある画面全体を撮影。形式と保存先はスクリーンショットページで設定します",
     "longShotToggle": "長尺スクショ（スクロール合成）",
-    "longShotToggleDesc": "押すと前面ウィンドウをスクロール合成。本アプリを前面に出す必要はありません"
+    "longShotToggleDesc": "押すと前面ウィンドウをスクロール合成。本アプリを前面に出す必要はありません",
+    "autoclicker": "オートクリッカー",
+    "autoclickerToggle": "オートクリッカーのホットキー切替",
+    "autoclickerToggleDesc": "ショートカットでオートクリックの開始/停止（中ボタン・サイドボタン対応）"
   },
   "diskHealth": {
     "title": "ディスク健全性",

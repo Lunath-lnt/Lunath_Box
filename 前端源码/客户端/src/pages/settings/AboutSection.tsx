@@ -74,8 +74,8 @@ function AboutSettings() {
     const remaining = 5 - logoClickCountRef.current;
     console.log("[AboutSettings] logo click count:", logoClickCountRef.current);
     toast({
-      title: `彩蛋触发中 ${logoClickCountRef.current}/5`,
-      description: `还差 ${remaining} 次`,
+      title: t("settings.aboutSettings.eggProgress", { current: logoClickCountRef.current }),
+      description: t("settings.aboutSettings.eggRemaining", { remaining }),
       status: "info",
       duration: 800,
       isClosable: false,
@@ -198,7 +198,7 @@ function AboutSettings() {
             </Text>
           </HStack>
           <Text fontSize="xs" color={subLabelColor} pointerEvents="none">
-            基于木流老师的 NexBox 二次开发 · 原项目 GPL-3.0 ·{" "}
+            {t("settings.aboutSettings.basedOn")}{" "}
             <Box
               as="span"
               color={getActiveColor()}
@@ -391,7 +391,7 @@ function AboutSettings() {
                 {t("settings.aboutSettings.feedbackTitle")}
               </Text>
               <Text fontSize="sm" color={subLabelColor} noOfLines={1}>
-                点击打开网页反馈页
+                {t("settings.aboutSettings.feedbackDesc")}
               </Text>
             </VStack>
             <Box color={useColorModeValue("gray.400", "#6b7280")} _groupHover={{ color: getActiveColor() }}>

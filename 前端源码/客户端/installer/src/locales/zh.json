@@ -45,6 +45,8 @@
   "error_space": "磁盘空间不足",
   "option_desktop_shortcut": "创建桌面快捷方式",
   "option_desktop_shortcut_desc": "在桌面放一个 Lunath Box 图标，随时打开。",
+  "option_delete_installer": "安装后删除安装包",
+  "option_delete_installer_desc": "装完自动删掉这个安装程序，省下磁盘空间。",
   "btn_back": "上一步",
   "btn_install": "开始安装",
   "install_title": "正在安装",

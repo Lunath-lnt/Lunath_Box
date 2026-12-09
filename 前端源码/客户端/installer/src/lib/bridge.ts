@@ -130,6 +130,8 @@ export async function closeInstallerWindow(): Promise<void> {
 export interface RunInstallOptions {
   targetDir: string;
   createDesktopShortcut: boolean;
+  /** v13.2.1：安装成功后删除安装包本体 */
+  deleteInstaller?: boolean;
   onProgress: ProgressHandler;
 }
 
@@ -168,6 +170,7 @@ export async function runInstall(options: RunInstallOptions): Promise<void> {
     await invoke("install", {
       targetDir: options.targetDir,
       createDesktopShortcut: options.createDesktopShortcut,
+      deleteInstaller: options.deleteInstaller ?? false,
     });
   } finally {
     if (unlisten) unlisten();

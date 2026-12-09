@@ -137,8 +137,12 @@ pub async fn fetch_announcements() -> Result<AnnouncementResponse, String> {
 }
 
 #[tauri::command]
-pub async fn get_announcements() -> AnnouncementResponse {
-    {
+pub async fn get_announcements(force_refresh: Option<bool>) -> AnnouncementResponse {
+    // v13.2.1：force_refresh=true 时跳过内存缓存直接回源。
+    //  之前无论前端调多少次，只要在 TTL 内就直接返回缓存，表现为「公告永远是旧的，
+    //  除非重启客户端」；用户点开公告按钮时期望看到的是最新内容，所以点开时传 true。
+    let force = force_refresh.unwrap_or(false);
+    if !force {
         let cache = get_memory_cache();
         if let Some(data) = cache.read().await.get() {
             return data;
@@ -173,7 +177,7 @@ pub async fn get_announcements() -> AnnouncementResponse {
 
 #[tauri::command]
 pub async fn get_important_announcements() -> Vec<Announcement> {
-    let announcements = get_announcements().await;
+    let announcements = get_announcements(None).await;
     announcements
         .announce_list
         .into_iter()

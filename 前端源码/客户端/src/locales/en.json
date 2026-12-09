@@ -1043,6 +1043,7 @@
     "randomQuote": "Random Quote",
     "announcement": "Announcement",
     "announcementList": "Announcements",
+    "refreshAnnouncement": "Refresh announcements",
     "loading": "Loading...",
     "noAnnouncement": "No announcements",
     "serverOffline": "Can't reach the server right now, retrying automatically",
@@ -2644,7 +2645,8 @@
       "autoStartModeDesc": "Full app loads everything; downloader-only opens just the compact download window",
       "autoStartModeFull": "Full app",
       "autoStartModeDownloader": "Downloader only",
-      "minimizedStartDisabledHint": "In downloader mode the mini window opens directly at boot; this switch does not apply"
+      "minimizedStartDisabledHint": "In downloader mode the mini window opens directly at boot; this switch does not apply",
+      "languageSystem": "Follow system"
     },
     "appearanceSettings": {
       "title": "Appearance Settings",
@@ -2740,7 +2742,26 @@
         "red": "Red",
         "yellow": "Yellow"
       },
-      "resetQualityDefaults": "Reset to defaults"
+      "resetQualityDefaults": "Reset to defaults",
+      "themeSystem": "Follow system",
+      "themeLight": "Light",
+      "themeDark": "Dark",
+      "motionMax": "Max",
+      "fontSizeCompact": "Compact",
+      "fontSizeStandard": "Standard",
+      "fontSizeLarge": "Large",
+      "fontSizeXlarge": "Extra large",
+      "fontWeightRegular": "Regular",
+      "fontWeightStandard": "Standard",
+      "fontWeightBold": "Bold",
+      "gridColumnsThree": "3 per row",
+      "gridColumnsFour": "4 per row",
+      "fontSizeLabel": "Font Size",
+      "fontSizeDesc": "Adjusts the global text size; the default level keeps the current layout.",
+      "fontWeightLabel": "Font Weight",
+      "fontWeightDesc": "Adjusts the visual weight of headings and body text; the default level keeps the current look.",
+      "gridColumnsLabel": "Cards per Row",
+      "gridColumnsDesc": "Grid columns on the Built-in Tools and System Optimization pages; 4 per row by default."
     },
     "networkSettings": {
       "title": "Network Latency Test",
@@ -2829,10 +2850,15 @@
         "downloadedBytes": "Downloaded {{size}}",
         "noSizeHint": "The server did not report a file size; download is still running",
         "alreadyDownloading": "Downloading in the background - open the dialog to see progress"
-      }
+      },
+      "eggProgress": "Easter egg {{current}}/5",
+      "eggRemaining": "{{remaining}} more to go",
+      "basedOn": "Second-party build based on NexBox by MuLiu · original project GPL-3.0 ·",
+      "feedbackDesc": "Opens the feedback page in your browser"
     },
     "extensionSettings": {
       "title": "Browser Extension",
+      "openStore": "Get from store",
       "description": "Check how the extension talks to the desktop app and get the latest extension build.",
       "installDownloadFailed": "Failed to download the extension package, please try again",
       "installVerifyFailed": "Package verification failed; installation aborted",

@@ -7,8 +7,6 @@ import { cx } from "../lib/classNames";
 interface SelectDirPageProps {
   onDirChange: (dir: string) => void;
   onValidChange: (valid: boolean) => void;
-  onShortcutChange?: (create: boolean) => void;
-  createDesktopShortcut?: boolean;
   onInstall: () => void;
   onBack: () => void;
 }
@@ -25,8 +23,6 @@ function formatSize(bytes: number): string {
 export default function SelectDirPage({
   onDirChange,
   onValidChange,
-  onShortcutChange,
-  createDesktopShortcut = true,
   onInstall,
   onBack,
 }: SelectDirPageProps) {
@@ -183,20 +179,8 @@ export default function SelectDirPage({
           ) : null}
         </div>
 
-        <div className="card card-flat">
-          <label className="switch-row">
-            <span className="switch-copy">
-              <span className="switch-title">{t("option_desktop_shortcut")}</span>
-              <span className="switch-desc">{t("option_desktop_shortcut_desc")}</span>
-            </span>
-            <input
-              type="checkbox"
-              checked={createDesktopShortcut}
-              onChange={(event) => onShortcutChange?.(event.target.checked)}
-            />
-            <span className="switch" aria-hidden="true" />
-          </label>
-        </div>
+        {/* v13.2.1：快捷方式勾选统一收到首页（与「我阅读并同意」同一套勾选框），
+            这里不再重复问一次，避免同一个开关两处可改、状态容易对不上。 */}
       </div>
 
       <footer className="page-foot page-foot-between">

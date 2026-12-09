@@ -33,7 +33,7 @@ pub fn detect_silent_install() -> Option<i32> {
     let target_dir = custom_dir.unwrap_or_else(get_default_install_path);
 
     // 与 GUI 默认行为保持一致：创建桌面快捷方式
-    match tauri::async_runtime::block_on(install_silent(target_dir, true)) {
+    match tauri::async_runtime::block_on(install_silent(target_dir, Some(true), Some(false))) {
         Ok(()) => Some(0),
         Err(e) => {
             eprintln!("LunathBox silent install failed: {}", e);

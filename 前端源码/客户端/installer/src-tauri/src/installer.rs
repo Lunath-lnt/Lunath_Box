@@ -321,24 +321,39 @@ fn kill_running_app() {
 #[tauri::command]
 pub async fn install_silent(
     target_dir: String,
-    create_desktop_shortcut: bool,
+    create_desktop_shortcut: Option<bool>,
+    delete_installer: Option<bool>,
 ) -> Result<(), String> {
-    install_core(None, &target_dir, create_desktop_shortcut).await
+    install_core(
+        None,
+        &target_dir,
+        create_desktop_shortcut.unwrap_or(true),
+        delete_installer.unwrap_or(false),
+    )
+    .await
 }
 
 #[tauri::command]
 pub async fn install(
     app: tauri::AppHandle,
     target_dir: String,
-    create_desktop_shortcut: bool,
+    create_desktop_shortcut: Option<bool>,
+    delete_installer: Option<bool>,
 ) -> Result<(), String> {
-    install_core(Some(&app), &target_dir, create_desktop_shortcut).await
+    install_core(
+        Some(&app),
+        &target_dir,
+        create_desktop_shortcut.unwrap_or(true),
+        delete_installer.unwrap_or(false),
+    )
+    .await
 }
 
 async fn install_core(
     app: Option<&tauri::AppHandle>,
     target_dir: &str,
     create_desktop_shortcut: bool,
+    delete_installer: bool,
 ) -> Result<(), String> {
     let target = PathBuf::from(target_dir);
 
@@ -365,6 +380,14 @@ async fn install_core(
     register_uninstall(&target_dir, env!("NEXBOX_APP_VERSION"))
         .map_err(|e| format!("无法注册卸载信息: {}", e))?;
 
+    // v13.2.1：先记下旧快捷方式原本在哪些位置，再删掉重建。
+    // 这样覆盖安装时「原来桌面有就还放桌面、原来只在开始菜单就还留开始菜单」，
+    // 不会因为这次没勾选就把用户原有的桌面图标弄丢（默认沿用旧位置，而不是一律丢到桌面）。
+    let previous_locations = existing_shortcut_locations("Lunath Box");
+    let had_desktop = previous_locations
+        .iter()
+        .any(|loc| *loc == "Desktop" || *loc == "CommonDesktop");
+
     // Remove any existing shortcuts to avoid duplicates from old version
     delete_existing_shortcuts("Lunath Box");
 
@@ -374,14 +397,57 @@ async fn install_core(
         eprintln!("创建开始菜单快捷方式失败 (非致命): {}", e);
     }
 
-    // Create Desktop shortcut if requested (non-fatal)
-    if create_desktop_shortcut {
+    // 桌面快捷方式：这次勾选了就建；没勾但旧版本桌面本来就有，也照旧位置补回来。
+    if create_desktop_shortcut || had_desktop {
         if let Err(e) = create_lnk_shortcut("Lunath Box", &exe_path, "Desktop") {
             eprintln!("创建桌面快捷方式失败 (非致命): {}", e);
         }
     }
 
+    // 安装成功后按用户勾选删掉安装包本体（延迟执行，安装器自己正占用这个 exe）
+    if delete_installer {
+        schedule_installer_self_delete();
+    }
+
     Ok(())
+}
+
+/// 探测旧快捷方式存在于哪些位置（必须在 delete_existing_shortcuts 之前调用）
+fn existing_shortcut_locations(name: &str) -> Vec<&'static str> {
+    let mut out = Vec::new();
+    for folder in ["Desktop", "CommonDesktop", "StartMenu", "UserPrograms"] {
+        if let Some(dir) = get_special_folder_path(folder) {
+            if Path::new(&dir).join(format!("{}.lnk", name)).exists() {
+                out.push(folder);
+            }
+        }
+    }
+    out
+}
+
+/// 安装完成后删除安装包自身。
+///
+/// 安装器 exe 此时正在运行，直接删会被系统拒绝，所以交给 cmd 延迟 2 秒后删：
+/// 那一刻安装器已经退出，句柄随之释放。删除失败不影响安装结果，只写日志。
+fn schedule_installer_self_delete() {
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let script = format!(
+        "timeout /t 2 /nobreak >nul & del /f /q \"{}\"",
+        exe.display()
+    );
+    let mut cmd = std::process::Command::new("cmd");
+    cmd.args(["/C", &script]);
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    if let Err(e) = cmd.spawn() {
+        eprintln!("安排删除安装包失败 (非致命): {}", e);
+    }
 }
 
 #[tauri::command]
