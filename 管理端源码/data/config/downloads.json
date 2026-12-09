@@ -1,10 +1,10 @@
 {
   "update_time": "2026-12-09",
   "follow_latest": false,
-  "exe_url": "https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.2.0/Lunath_Box_13.2.0.exe",
+  "exe_url": "https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.2.1/Lunath_Box_13.2.1.exe",
   "zip_url": "",
-  "version": "13.2.0",
-  "asset_name": "Lunath_Box_13.2.0.exe",
+  "version": "13.2.1",
+  "asset_name": "Lunath_Box_13.2.1.exe",
   "date": "2026-12-09",
   "req": "Windows 10 / 11 · x86_64",
   "clone_cmd": "git clone https://gitcode.com/Lunath/Lunath_Box.git\ncd Lunath_Box",
@@ -17,6 +17,6 @@
   ],
   "crx_url": "https://box.lunath.cn/downloads/Lunath_Download_Expand-1.2.2.zip",
   "changelog_url": "https://box.lunath.cn/changelog.html",
-  "size": 162126336,
-  "sha256": "ebb7d814ffff41925d02636a222c9a260a7430ba0dd8e1fca739249492b6c453"
+  "size": 162389504,
+  "sha256": "3052daba3d334c74fd0ccd863edd41e6076eb78f1500d4a86bd21d6efab9723"
 }

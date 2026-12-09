@@ -187,7 +187,8 @@
         if (dl.hasAttribute('data-busy')) return;
         dl.setAttribute('data-busy', '1');
         resolveDownload().then(function (url) {
-          if (url) go(url);
+          /* 下载地址在站外（GitCode 发行版），新标签打开；取不到才回落站内下载页 */
+          if (url) window.open(url, '_blank', 'noopener');
           else go(o.downloadFallback || 'download.html');
         }).catch(function () {
           go(o.downloadFallback || 'download.html');

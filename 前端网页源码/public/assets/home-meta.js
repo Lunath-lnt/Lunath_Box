@@ -3,7 +3,7 @@
     fetch('/api/releases/latest').then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}).then(function(rel){
       var v=(rel&&rel.tag_name)?String(rel.tag_name).replace(/^v/,''):'';
       if(!v)return;
-      var chips=document.querySelectorAll('.hero-kicker,.cta-desc');
+      var chips=document.querySelectorAll('.hero-chip,.cta-desc');
       chips.forEach(function(el){
         el.innerHTML=el.innerHTML.replace(/v\d+\.\d+\.\d+/g,'v'+v);
       });
