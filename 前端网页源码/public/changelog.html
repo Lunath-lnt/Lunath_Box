@@ -181,7 +181,7 @@
       var s=(page-1)*PER;
       list.innerHTML=data.slice(s,s+PER).map(entry).join('')||'<div class="log-entry in"><div class="log-body"><div class="log-group"><ul><li>暂无更新日志</li></ul></div></div></div>';
       list.querySelectorAll('[data-i]').forEach(function(el,i){el.style.animationDelay=(i*70)+'ms';});
-      list.querySelectorAll('.log-dl-btn').forEach(function(b){b.addEventListener('click',function(){var v=b.getAttribute('data-v');var e=data.find(function(x){return x.version===v;});if(e&&e.asset&&e.asset.url)window.location.href=e.asset.url;});});
+      list.querySelectorAll('.log-dl-btn').forEach(function(b){b.addEventListener('click',function(){var v=b.getAttribute('data-v');var e=data.find(function(x){return x.version===v;});if(e&&e.asset&&e.asset.url)window.open(e.asset.url,'_blank','noopener');});});
       if(tp>1){
         var b=[];
         b.push('<span class="log-pager-label">第 '+page+' / '+tp+' 页</span>');
