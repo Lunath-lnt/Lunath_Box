@@ -1,0 +1,31 @@
+[package]
+name = "lunathbox-display-filter"
+version = "13.3.0"
+edition = "2021"
+license = "GPL-3.0"
+publish = false
+
+[dependencies]
+chrono = "0.4"
+dirs = "5.0"
+futures-util = "0.3"
+log = "0.4"
+lunathbox-core = { path = "../lunathbox-core" }
+reqwest = { version = "0.11", features = ["stream", "json", "blocking", "cookies"] }
+rfd = "0.15"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["preserve_order"] }
+tauri = "2.10"
+tokio = { version = "1", features = ["full"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+zip = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_Devices_Display",
+] }
+winreg = "0.52"

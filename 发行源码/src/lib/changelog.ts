@@ -1,0 +1,183 @@
+"use client";
+
+import { fetchBox } from "@/lib/site";
+
+// 更新日志：与官网 changelog.html 读取同一份 /config/changelog.json，
+// 保证客户端「当前版本更新内容」和网页三段分组（修复 / 整理 / 开源）永远一致。
+// 不再走 /api/releases 的 body 拼接结果 —— 那个接口把分组压成一整段文字，在界面上糊成一片。
+
+const CACHE_TTL = 5 * 60 * 1000;
+
+export interface ChangelogGroup {
+  label: string;
+  items: string[];
+}
+
+export interface ChangelogEntry {
+  version: string;
+  date: string;
+  badge?: string;
+  latest?: boolean;
+  groups?: ChangelogGroup[];
+  /** 旧条目或服务器降级时的纯文本兜底 */
+  body?: string;
+  description?: string;
+  asset?: { name?: string; url?: string; size?: number };
+}
+
+let cache: { at: number; data: ChangelogEntry[] } | null = null;
+let pending: Promise<ChangelogEntry[]> | null = null;
+
+/** 拉取全量更新日志（带 5 分钟内存缓存，多个界面共用一次请求） */
+export async function fetchChangelog(force = false): Promise<ChangelogEntry[]> {
+  if (!force && cache && Date.now() - cache.at < CACHE_TTL) return cache.data;
+  if (pending) return pending;
+  pending = (async () => {
+    try {
+      const response = await fetchBox("changelog", "/config/changelog.json", { cache: "no-store" });
+      if (!response) return cache?.data ?? [];
+      const data = await response.json();
+      const list = Array.isArray(data) ? (data as ChangelogEntry[]) : [];
+      if (list.length) cache = { at: Date.now(), data: list };
+      return list.length ? list : (cache?.data ?? []);
+    } catch {
+      return cache?.data ?? [];
+    } finally {
+      pending = null;
+    }
+  })();
+  return pending;
+}
+
+/** 取指定版本的日志条目；版本号大小写与 v 前缀都不敏感，取不到时回退最新一条 */
+export async function fetchChangelogForVersion(version: string): Promise<ChangelogEntry | null> {
+  const list = await fetchChangelog();
+  if (!list.length) return null;
+  const want = String(version || "").replace(/^v/i, "");
+  const hit = list.find((e) => String(e.version || "").replace(/^v/i, "") === want);
+  return hit || list[0];
+}
+
+/** 归一化分组：过滤空组，保证渲染端拿到的一定是可展示的条目 */
+export function normalizeGroups(entry?: ChangelogEntry | null): ChangelogGroup[] {
+  if (!entry || !Array.isArray(entry.groups)) return [];
+  return entry.groups
+    .map((g) => {
+      // items 声明是数组，但线上 changelog.json 人手维护，写错成字符串/
+      // 对象时 (g.items || []).map 会直接抛 TypeError 把更新弹窗打崩
+      const raw = (g as { items?: unknown } | null | undefined)?.items;
+      const items = (Array.isArray(raw) ? raw : raw == null ? [] : [raw])
+        .map((i) => String(i).trim())
+        .filter(Boolean);
+      return { label: String(g?.label || "").trim(), items };
+    })
+    .filter((g) => g.items.length > 0);
+}
+
+/** 没有分组结构时的兜底正文 */
+export function fallbackBody(entry?: ChangelogEntry | null): string {
+  return String(entry?.body || entry?.description || "").trim();
+}
+
+/**
+ * 把"一堆文字"拆成和网页一样的分组。
+ *
+ * 为什么要它：changelog.json 拉不到时，界面只能退回发行版正文，
+ * 而发行版正文是一整篇 Markdown（## 安装 / ## 修复 / ## 署名 …），
+ * 直接铺出来就是用户反复圈的"更新说明糊成一片、不换行"。
+ * 这里只挑真正的更新分组，安装、源码、历史版本、署名这些一律不进弹窗。
+ *
+ * 认两种写法：
+ *   1) `## 修复` 这类小标题分节，节内 `- 条目`；
+ *   2) 没有小标题时，按条目开头的"修复：xxx""新增：xxx"归类。
+ * 两种都没有结果才让调用方回退到纯文本。
+ */
+const GROUP_LABELS = ["新增", "优化", "修复", "整理", "开源", "变更", "移除", "性能", "安全", "改进", "文档", "其他"];
+const MAX_GROUPS = 6;
+const MAX_ITEMS_PER_GROUP = 8;
+
+/** 去掉 Markdown 的行内记号，界面里不需要看到星号和反引号 */
+function stripInlineMarkdown(s: string): string {
+  return s
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\*([^*\n]+)\*/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** 标题清洗：去掉 "## "、"·"、"【】" 这类装饰，只留分组名 */
+function cleanLabel(s: string): string {
+  return stripInlineMarkdown(s.replace(/^[·•\-*#\s]+/, "").replace(/[【\[]([^】\]])[】\]]/g, "$1")).slice(0, 8);
+}
+
+export function groupsFromPlainText(text: string): ChangelogGroup[] {
+  const body = String(text || "").replace(/\r\n?/g, "\n");
+  if (!body.trim()) return [];
+
+  const order: string[] = [];
+  const buckets = new Map<string, string[]>();
+  const push = (label: string, item: string) => {
+    const key = label || "更新";
+    if (!buckets.has(key)) {
+      buckets.set(key, []);
+      order.push(key);
+    }
+    const arr = buckets.get(key)!;
+    if (arr.length < MAX_ITEMS_PER_GROUP && item && !arr.includes(item)) arr.push(item);
+  };
+
+  let section: string | null = null;
+  // 整篇里只要有 ## 小标题，标题之外的散文（项目简介、署名段）就一律不进弹窗
+  const hasHeading = /^#{1,6}\s+/m.test(body);
+  const isBareLink = (s: string) => /^https?:\/\/\S+$/i.test(s);
+  for (const rawLine of body.split("\n")) {
+    const line = rawLine.trim();
+    if (!line) continue;
+
+    const heading = line.match(/^#{1,6}\s+(.+?)\s*$/);
+    if (heading) {
+      const label = cleanLabel(heading[1]);
+      // 只认更新分组；安装 / 源码 / 历史版本 / 署名这些开的是另一类章节，置空当过滤器用
+      section = GROUP_LABELS.some((g) => label.includes(g)) ? label : "";
+      if (section) push(section, "");
+      continue;
+    }
+    if (section === "") continue; // 落在非更新章节里，丢掉
+
+    const bullet = line.match(/^[-*+•]\s+(.+)$/) || line.match(/^\d+[.)]\s+(.+)$/);
+    if (bullet) {
+      const text2 = stripInlineMarkdown(bullet[1]);
+      // section 为 null = 整篇没有小标题，这类条目归进"更新"，不能丢
+      if (text2.length > 3 && !isBareLink(text2)) push(section === null ? "更新" : section, text2);
+      continue;
+    }
+
+    // 没有小标题也没有破折号：靠"修复：xxx"这种前缀归类
+    if (!section && !hasHeading) {
+      const prefixed = line.match(/^(新增|优化|修复|整理|开源|变更|移除|性能|安全|改进)\s*[：:]\s*(.+)$/);
+      if (prefixed) {
+        push(cleanLabel(prefixed[1]), stripInlineMarkdown(prefixed[2]));
+        continue;
+      }
+      const plain = stripInlineMarkdown(line);
+      if (plain.length > 6 && !isBareLink(plain)) push("", plain);
+    }
+  }
+
+  return order
+    .filter((label) => label !== "")
+    .slice(0, MAX_GROUPS)
+    .map((label) => ({ label, items: buckets.get(label)!.filter(Boolean) }))
+    .filter((g) => g.items.length > 0);
+}
+
+/**
+ * 统一取分组：优先服务器结构化数据，其次把兜底正文拆成同样的三段式。
+ * 调用方（更新弹窗、关于页）只认这一个入口，两条路径的观感才不会分叉。
+ */
+export function resolveGroups(entry: ChangelogEntry | null | undefined, extraBody?: string): ChangelogGroup[] {
+  const structured = normalizeGroups(entry);
+  if (structured.length) return structured;
+  return groupsFromPlainText(fallbackBody(entry) || extraBody || "");
+}

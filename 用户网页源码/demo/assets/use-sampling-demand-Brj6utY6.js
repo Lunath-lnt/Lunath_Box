@@ -1,0 +1,1 @@
+import{r as t,a5 as e}from"./index-CYV4UFA0.js";function n(a){t.useEffect(()=>(e("set_sampling_demand",{scope:a,active:!0}).catch(()=>{}),()=>{e("set_sampling_demand",{scope:a,active:!1}).catch(()=>{})}),[a])}export{n as u};

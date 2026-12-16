@@ -1,0 +1,42 @@
+[package]
+name = "lunathbox-core"
+version = "13.3.0"
+edition = "2021"
+license = "GPL-3.0"
+publish = false
+
+[dependencies]
+dirs = "5.0"
+libloading = "0.8"
+log = "0.4"
+nvml-wrapper = "0.10"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["preserve_order"] }
+sysinfo = "0.30"
+tauri = "2.10"
+thiserror = "2"
+
+[target.'cfg(windows)'.dependencies]
+winapi = { version = "0.3", features = ["winuser", "windef", "handleapi", "winbase", "winnt", "fileapi", "ioapiset", "errhandlingapi", "ntdef", "iphlpapi", "iptypes"] }
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_GdiPlus",
+    "Win32_UI_Accessibility",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Power",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Threading",
+    "Win32_System_Diagnostics_Etw",
+    "Win32_System_Time",
+    "Win32_System_SystemInformation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_Networking_WinSock",
+    "Win32_System_Registry",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+] }
+winreg = "0.52"
+wmi = "0.14"

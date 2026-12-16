@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- 与官网同款盒子图标（vite.svg 是脚手架默认 logo，演示站标签页不得使用） -->
+    <link rel="icon" type="image/x-icon" href="/demo/favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lunath Box</title>
+    <style>
+      * {
+        -webkit-user-select: none;
+        -moz-user-select: none;
+        -ms-user-select: none;
+        user-select: none;
+      }
+      
+      html, body {
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+      }
+      
+      img {
+        -webkit-user-drag: none;
+        -khtml-user-drag: none;
+        -moz-user-drag: none;
+        -o-user-drag: none;
+        user-drag: none;
+        pointer-events: none;
+      }
+
+      /* 预挂载加载态：应用 JS 就绪前先显示对应主题的 UI 底色 + 居中转圈，
+         而不是白屏/先露图片再蹦元素。底色与应用 index.css 兜底值同一套
+         （浅 #fafafa / 深 #0a0a0a）。React 首次渲染前由 main.tsx 移除。 */
+      #premount {
+        position: fixed; inset: 0; z-index: 2147483647;
+        display: grid; place-items: center;
+        background: #fafafa;
+      }
+      #premount-spinner {
+        box-sizing: border-box;
+        width: 34px; height: 34px; border-radius: 50%;
+        border: 3px solid #111827; border-top-color: transparent;
+        animation: premount-spin .8s linear infinite;
+      }
+      @keyframes premount-spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) {
+        #premount-spinner {
+          box-sizing: border-box; animation-duration: .001ms; animation-iteration-count: 1; }
+      }
+    </style>
+    <script>
+      document.addEventListener('DOMContentLoaded', function() {
+        document.addEventListener('contextmenu', function(e) {
+          e.preventDefault();
+          return false;
+        });
+        
+        document.addEventListener('selectstart', function(e) {
+          e.preventDefault();
+          return false;
+        });
+        
+        document.addEventListener('dragstart', function(e) {
+          e.preventDefault();
+          return false;
+        });
+        
+        document.addEventListener('keydown', function(e) {
+          if (e.key === 'F5' || (e.ctrlKey && e.key === 'r')) {
+            e.preventDefault();
+            return false;
+          }
+          
+          if (e.key === 'F12') {
+            e.preventDefault();
+            return false;
+          }
+          
+          if (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'i' || e.key === 'J' || e.key === 'j' || e.key === 'C' || e.key === 'c')) {
+            e.preventDefault();
+            return false;
+          }
+          
+          if (e.ctrlKey && (e.key === 'U' || e.key === 'u')) {
+            e.preventDefault();
+            return false;
+          }
+        });
+      });
+    </script>
+    <script type="module" crossorigin src="/demo/assets/index-CYV4UFA0.js"></script>
+    <link rel="stylesheet" crossorigin href="/demo/assets/index-CJJ4ftsc.css">
+  </head>
+  <body>
+    <!-- 预挂载层必须放在 #root 外面：#root 交给 React 托管后，React 会把首次渲染前
+         容器里的既有子节点当作"自己该清的旧节点"，而 main.tsx 的 dropPremount 也会
+         按 frame 轮询去 remove 它。两边都删同一个节点时，后到的一侧就会抛
+         NotFoundError: Failed to execute 'removeChild' on 'Node'（demo 站偶发）。
+         挪成 #root 的兄弟节点后，React 容器里从头到尾只有 React 自己创建的节点。 -->
+    <div id="premount" aria-label="正在加载"><div id="premount-spinner"></div></div>
+    <div id="root"></div>
+    <script>
+      /* 预挂载主题：首帧就按已保存的主题铺底色，避免深色用户先看到白底。
+         读取顺序与应用一致：lunathbox-theme-mode → chakra-ui-color-mode → 系统偏好。
+         官网 iframe 会通过 lunathbox-theme-sync 消息同步深浅，加载期间也响应。 */
+      (function () {
+        function resolve() {
+          /* 官网演示框加载时带 ?theme=light|dark：首帧就与官网同色，
+             避免浅色官网上先闪一屏深色预挂载。 */
+          try {
+            var q = new URLSearchParams(location.search).get('theme');
+            if (q === 'light' || q === 'dark') return q;
+          } catch (e) {}
+          try {
+            var m = localStorage.getItem('lunathbox-theme-mode');
+            if (m === 'light' || m === 'dark') return m;
+            var c = localStorage.getItem('chakra-ui-color-mode');
+            if (c === 'light' || c === 'dark') return c;
+          } catch (e) {}
+          return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        function paint(mode) {
+          var dark = mode === 'dark';
+          var box = document.getElementById('premount');
+          if (box) box.style.background = dark ? '#0a0a0a' : '#fafafa';
+          var sp = document.getElementById('premount-spinner');
+          if (sp) {
+            sp.style.borderColor = dark ? '#f5f5f7' : '#111827';
+            sp.style.borderTopColor = 'transparent';
+          }
+          /* 提前挂上 Chakra 的深色类：index.css 的 :root.chakra-ui-dark 兜底底色
+             随之生效，预挂载层移除后到 Chakra 接管之间也不会闪白。 */
+          document.documentElement.classList.toggle('chakra-ui-dark', dark);
+        }
+        paint(resolve());
+        window.addEventListener('message', function (e) {
+          var d = e.data;
+          if (d && d.type === 'lunathbox-theme-sync' && (d.mode === 'light' || d.mode === 'dark')) paint(d.mode);
+        });
+      })();
+    </script>
+  </body>
+</html>

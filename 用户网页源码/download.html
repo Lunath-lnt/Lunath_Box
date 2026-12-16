@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="下载 Lunath Box — 为现代玩家打造的游戏工具箱。集成硬件信息、辅助准星、显示滤镜、悬浮面板、显卡改写、音乐播放器、N 卡设置、三角洲 DLSS、屏幕取色器、鼠标回报率检测、磁盘测速等工具，以及内存清理、着色器缓存清理、内存限制、ACE 优化、关闭 Windows 更新、外设/网络/电源管理、启动项管理、系统体检、网络延迟监测、优化还原中心等系统优化。官网极速下载，纯本地运行，不上传任何隐私数据。">
+  <link rel="icon" href="logo/LunathBoxB.png" type="image/png">
+  <link rel="alternate icon" href="favicon.ico" type="image/x-icon">
+  <link rel="shortcut icon" href="logo/LunathBoxB.png" type="image/png">
+  <title>下载 Lunath Box - Windows 安装包下载（版本 / 大小 / 安装步骤）</title>
+  <link rel="canonical" href="https://box.lunath.cn/download.html">
+  <link rel="stylesheet" href="styles.index.css?v=155">
+  <script>
+    (function () {
+      /* 进入页面始终回到顶部：避免浏览器恢复滚动位置，导致导航状态(全宽/胶囊)不一致 */
+      if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+      window.scrollTo(0, 0);
+      document.documentElement.classList.add('js');
+      var s = localStorage.getItem('lunathbox-theme');
+      var dark = s ? s === 'dark' : false;
+      if (dark) document.documentElement.classList.add('dark');
+    })();
+  </script>
+  <style>
+    .page-head.dlp-page-head { padding-top: 28px; }
+    /* 下载页首屏：参考 nexbox.cn 的「大标题 + 胶囊按钮 + 设备预览」，仅本页使用 */
+    .dl-hero { padding: calc(var(--nav-h) + 64px) 0 10px; }
+    .dl-hero .page-head { max-width: 1080px; margin: 0 auto; padding: 0 24px; text-align: center; }
+    .dl-hero .sec-title { font-size: clamp(36px, 5.4vw, 62px); letter-spacing: -.03em; line-height: 1.06; }
+    .dl-hero .sec-desc { margin: 14px auto 0; max-width: 640px; }
+    .dl-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; margin-top: 28px; }
+    .dl-btn {
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 14px 28px; border-radius: 999px; border: 1px solid transparent;
+      font-weight: 700; font-size: 15px; cursor: pointer; text-decoration: none;
+      background: var(--text); color: var(--bg);
+      transition: transform .28s cubic-bezier(.22,1,.36,1), box-shadow .28s cubic-bezier(.22,1,.36,1), background-color .2s ease;
+    }
+    .dl-btn:hover { transform: translateY(-2px); box-shadow: 0 16px 34px -20px rgba(0,0,0,.55); }
+    .dl-btn svg { width: 19px; height: 19px; }
+    .dl-btn--ghost { background: transparent; color: var(--text); border-color: var(--border-strong); }
+    .dl-btn--ghost:hover { background: var(--surface-2); }
+    .dl-preview { position: relative; max-width: 960px; margin: clamp(30px, 4.6vw, 54px) auto 0; padding: 0 24px; }
+    .dl-monitor {
+      position: relative; padding: 12px 12px 0; border-radius: 20px 20px 12px 12px;
+      background: var(--surface); border: 1px solid var(--border-strong);
+      box-shadow: 0 46px 90px -56px rgba(0,0,0,.62), 0 0 0 1px rgba(255,255,255,.03) inset;
+    }
+    .dl-monitor-screen { border-radius: 11px; overflow: hidden; aspect-ratio: 16 / 10; background: #0b0b0f; }
+    .dl-monitor-screen img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .dl-monitor-neck {
+      display: block; width: 88px; height: 46px; margin: 0 auto;
+      background: linear-gradient(var(--surface), var(--border-strong));
+      clip-path: polygon(30% 0, 70% 0, 86% 100%, 14% 100%);
+    }
+    .dl-monitor-base { display: block; width: 250px; max-width: 60%; height: 12px; margin: 0 auto; border-radius: 999px; background: var(--border-strong); }
+    .dl-hero-meta { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 22px; color: var(--text-3); font-size: 13px; }
+    .dl-hero-meta span { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); }
+    @media (max-width: 640px) {
+      .dl-hero { padding-top: calc(var(--nav-h) + 40px); }
+      .dl-monitor { padding: 8px 8px 0; }
+      .dl-monitor-neck { height: 30px; width: 66px; }
+      .dl-monitor-base { height: 9px; }
+      .dl-btn { padding: 12px 20px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ░░ 动态极光背景 ░░ -->
+<div class="aurora" aria-hidden="true">
+  <span class="b1"></span><span class="b2"></span><span class="b3"></span><span class="b4"></span><span class="b5"></span>
+</div>
+
+<!-- ░░ NAV ░░ -->
+<nav class="nav">
+  <div class="container nav-inner">
+    <a class="nav-brand" href="index.html">
+      <span class="brand-mark" aria-hidden="true"><img class="brand-img" src="logo/LunathBox-mark.png" alt="" /></span>
+      <span class="brand-word">Lunath Box</span></a>
+    <ul class="nav-links">
+      <li><a href="index.html">主页</a></li>
+      <li><a href="download.html" class="active">下载</a></li>
+      <li><a href="changelog.html">更新日志</a></li>
+      <li><a href="docs.html">使用文档</a></li>
+      <li><a href="love.html">新境</a></li>
+    </ul>
+    <div class="nav-right">
+      <button class="theme-toggle" id="themeToggle" aria-label="切换主题">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+      <button class="btn btn-invert" id="navDl" type="button">GitCode仓库</button>
+      <button class="nav-menu-btn" id="menuBtn" aria-label="菜单">
+        <svg viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round">
+          <line x1="3" y1="7" x2="21" y2="7"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="17" x2="21" y2="17"></line>
+        </svg>
+      </button>
+    </div>
+  </div>
+</nav>
+<!-- 抽屉移出 nav：避免 backdrop-filter 嵌套失效导致浮岛抽屉无模糊 -->
+<div class="nav-drawer" id="drawer">
+  <ul class="nav-drawer-links">
+    <li><a href="index.html">主页</a></li>
+    <li><a href="download.html">下载</a></li>
+    <li><a href="changelog.html">更新日志</a></li>
+    <li><a href="docs.html">使用文档</a></li>
+    <li><a href="love.html">新境</a></li>
+  </ul>
+</div>
+
+
+<!-- ░░ DOWNLOAD HERO: 大标题 + 胶囊按钮 + 设备预览 ░░ -->
+<section class="dl-hero">
+  <div class="page-head">
+    <div class="sec-head reveal">
+      <h1 class="sec-title">下载 Lunath Box</h1>
+      <p class="sec-desc">Windows 10 / 11 · 免费 · 纯本地运行 · 无广告无捆绑</p>
+    </div>
+    <div class="dl-actions reveal">
+      <button class="dl-btn" id="dlHeroBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+        Windows 版下载
+      </button>
+    </div>
+    <div class="dl-hero-meta reveal">
+      <span>EXE 安装程序</span><span>x86_64</span><span id="dlHeroVer">v13.3.0</span><span id="dlHeroSize">读取中…</span>
+    </div>
+    <div class="dl-preview reveal">
+      <div class="dl-monitor">
+        <div class="dl-monitor-screen">
+          <img src="assets/shots/hero-home.webp?v=prism" alt="Lunath Box 主界面" width="1280" height="800" loading="lazy" decoding="async" />
+        </div>
+        <span class="dl-monitor-neck" aria-hidden="true"></span>
+        <span class="dl-monitor-base" aria-hidden="true"></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ░░ DOWNLOAD ░░ -->
+<section>
+  <div class="container page-head dlp-page-head">
+    <!-- 主下载卡：平台标识 / 版本 大小 日期 / 主下载按钮 -->
+    <div class="dlp-hero reveal">
+      <div class="dlp-hero-main">
+        <div class="dlp-plat">
+          <span class="dlp-plat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.4 10.3 4.4v7.2H3V5.4Zm0 13.2 7.3 1v-7.1H3v6.1Zm8.5 1.2L21 21v-8.6h-9.5v7.4Zm0-15.6v7.3H21V3l-9.5 1.2Z"/></svg></span>
+          <span class="dlp-plat-name">Windows</span>
+          <span class="dlp-plat-badge">正式版</span>
+          <span class="dlp-plat-arch">x64</span>
+        </div>
+
+        <h2 class="dlp-title">Lunath Box <span id="dlVer">待公布</span></h2>
+        <p class="dlp-sub">官方安装包，双击安装并自动创建快捷方式；安装完成后即可使用全部内置工具。</p>
+
+        <dl class="dlp-meta">
+          <div><dt>版本</dt><dd id="dlMetaVer">待公布</dd></div>
+          <div><dt>文件大小</dt><dd id="dlSize">—</dd></div>
+          <div><dt>发布日期</dt><dd id="dlDate">—</dd></div>
+          <div><dt>系统要求</dt><dd id="dlReq">Windows 10 / 11 · x86_64</dd></div>
+        </dl>
+
+        <div class="dlp-actions">
+          <button class="btn btn-invert dlp-cta" id="dlMainBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+            <span class="dlp-cta-label">下载 Windows 安装包</span>
+            <span class="dlp-cta-meta" id="dlCtaMeta">EXE</span>
+          </button>
+        </div>
+
+        <p class="dlp-hint"><span id="dlNote">官方直链，由 GitCode 发行版提供，不经第三方下载器。</span><a class="dlp-hint-link" href="changelog.html">查看更新日志 →</a></p>
+        <p class="dlp-hint dlp-hint--fail" id="dlFail" hidden></p>
+      </div>
+
+      <aside class="dlp-hero-side">
+        <div class="dlp-file">
+          <svg class="dlp-file-mark" viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M50 4 90 27v46L50 96 10 73V27L50 4Z"/><path d="M10 27 50 50l40-23M50 50v46"/></svg>
+          <div class="dlp-file-head">
+            <span class="dlp-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>
+            <div>
+              <b>安装包</b>
+              <span>Windows Installer</span>
+            </div>
+          </div>
+          <div class="dlp-file-name" id="dlFileName">Lunath_Box_x.x.x.exe</div>
+          <ul class="dlp-file-spec">
+            <li><span>平台</span><b>Windows 10 / 11</b></li>
+            <li><span>架构</span><b>x86_64</b></li>
+            <li><span>大小</span><b id="dlSize2">—</b></li>
+            <li><span>格式</span><b>EXE 安装程序</b></li>
+          </ul>
+          <div class="dlp-file-foot"><span class="dlp-dot" aria-hidden="true"></span><span id="dlSrcText">官方直链 · GitCode 发行版</span></div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- 安装步骤 -->
+    <div class="dlp-sec-head reveal"><h2>安装步骤</h2><span>3 Steps</span></div>
+    <ol class="dlp-steps reveal">
+      <li class="dlp-step">
+        <span class="dlp-step-n">01</span>
+        <h3>运行安装包</h3>
+        <p>双击下载好的 EXE。Windows 会提示需要管理员权限 —— 安装器要写入安装目录与卸载信息，属正常行为。</p>
+      </li>
+      <li class="dlp-step">
+        <span class="dlp-step-n">02</span>
+        <h3>选择目录并安装</h3>
+        <p>确认安装位置后点「立即安装」。安装器会先清理旧版本，快捷方式始终指向当前安装。</p>
+      </li>
+      <li class="dlp-step">
+        <span class="dlp-step-n">03</span>
+        <h3>完成并启用扩展</h3>
+        <p>安装完成后启动应用；如需接管浏览器下载，在「设置 → 扩展」里一键安装浏览器扩展。</p>
+      </li>
+    </ol>
+
+    <!-- 官方下载渠道 / 更新日志摘要入口 -->
+    <div class="dlp-panels" id="dl-channels">
+      <section class="dlp-panel reveal">
+        <div class="dlp-panel-head">
+          <h2>官方下载渠道</h2>
+          <span class="dlp-panel-tag">GitCode</span>
+        </div>
+        <p class="dlp-panel-desc">安装包统一发布在 GitCode 发行版，下面是官方直链。</p>
+        <div class="dlp-links" id="dlMirrors">
+          <button class="dlp-link" type="button" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+            <span>官方直链</span>
+            <span class="dlp-link-meta">读取中…</span>
+          </button>
+        </div>
+        <p class="dlp-panel-foot hint" id="dlMirrorNote">正在读取官方下载配置…</p>
+      </section>
+
+      <section class="dlp-panel reveal">
+        <div class="dlp-panel-head">
+          <h2>更新日志</h2>
+          <span class="dlp-panel-tag" id="logBadge">最新</span>
+        </div>
+        <p class="dlp-panel-desc"><b id="logVer">—</b><span class="dlp-dotsep">·</span><span id="logDate">—</span> 的改动摘要</p>
+        <ul class="dlp-log" id="logList"><li>正在获取更新日志…</li></ul>
+        <a class="dlp-more" href="changelog.html">查看完整更新日志 →</a>
+      </section>
+    </div>
+
+    <div class="dl-note reveal">
+      <b>下载提示</b>：若浏览器提示「保留文件」或下载拦截，选择保留即可；安装过程需要管理员权限属正常行为。
+      使用问题请查阅 <a href="docs.html">使用文档</a>；程序内可在「问题反馈」提交日志。
+    </div>
+  </div>
+</section>
+<!-- ░░ FOOTER ░░ -->
+<footer>
+  <div class="container footer-inner">
+    <div class="footer-brand">
+      <span class="brand-mark" aria-hidden="true"><img class="brand-img" src="logo/LunathBox-mark.png" alt="" /></span>
+      <span class="brand-word">Lunath Box</span>
+    </div>
+    <div class="footer-note">
+      为现代玩家打造的游戏工具箱<br>
+      <span style="opacity:.7">© 2026 Lunath Box · All rights reserved</span> <span id="icp-line" style="display:none"></span>
+    </div>
+  </div>
+</footer>
+
+<script>
+  (function () {
+    var btn = document.getElementById('themeToggle');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var dark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('lunathbox-theme', dark ? 'dark' : 'light');
+    });
+  })();
+  (function () {
+    var menuBtn = document.getElementById('menuBtn');
+    var drawer = document.getElementById('drawer');
+    if (menuBtn && drawer) {
+      menuBtn.addEventListener('click', function () { drawer.classList.toggle('open'); });
+      document.addEventListener('click', function (e) {
+        if (!drawer.contains(e.target) && !menuBtn.contains(e.target)) drawer.classList.remove('open');
+      });
+    }
+  })();
+  /* 灵动岛导航：下拉后收缩为居中悬浮胶囊 */
+  (function () {
+    var nav = document.querySelector('.nav');
+    if (!nav) return;
+    var pinned = false;
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function update() {
+      var p = (window.scrollY || window.pageYOffset) > 60;
+      if (p !== pinned) { pinned = p; nav.classList.toggle('is-pinned', p); }
+    }
+    window.addEventListener('scroll', update, { passive: true });
+    if (!reduce) update();
+  })();
+  /* 载入显现（参考 nexbox.cn）：加载时首屏从上到下依次淡入，不依赖 IO；首屏以下滚到哪里淡入到哪里 */
+  (function () {
+    var els = [].slice.call(document.querySelectorAll('.reveal'));
+    var vh = window.innerHeight || document.documentElement.clientHeight;
+    var first = els.filter(function (el) {
+      var r = el.getBoundingClientRect();
+      return r.top < vh - 30 && r.bottom > 0;
+    });
+    first.forEach(function (el, i) {
+      setTimeout(function () { el.classList.add('in'); }, i * 90);
+    });
+    var rest = els.filter(function (el) { return first.indexOf(el) === -1; });
+    if (!('IntersectionObserver' in window)) {
+      rest.forEach(function (el) { el.classList.add('in'); });
+      return;
+    }
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e, i) {
+        if (e.isIntersecting) {
+          setTimeout(function () { e.target.classList.add('in'); }, (i % 5) * 90);
+          io.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
+    rest.forEach(function (el) { io.observe(el); });
+  })();
+</script>
+
+
+
+<script>
+  /* 下载链接运行时解析 + 主卡信息渲染（下载页）
+     ── 数据契约保持不变（字段名不动，线上 /config/*.json 直接可用）：
+        /config/downloads.json : version / date / req / exe_url / asset_name / repos[].url
+        /config/changelog.json : [{ version, date, badge, latest, groups:[{label, items}], asset:{ url, size } }]
+        /api/releases/latest   : { name, published_at, assets:[{ name, browser_download_url }] }
+     ── 单一官方直链（v13.2.0）：安装包统一由 GitCode 发行版提供，不再维护主备两条地址，
+        也不再把安装包托管在服务器上；链接不在 HTML 中出现，运行时才解析。 */
+  (function () {
+    var PROBE_TIMEOUT_MS = 10000;
+    function byId(id) { return document.getElementById(id); }
+    function txt(id, v) { var el = byId(id); if (el && v) el.textContent = v; }
+    function openUrl(u) { if (!u) return; window.open(u, '_blank', 'noopener'); }
+    function fmtSize(b) {
+      if (!b || isNaN(b)) return '';
+      var mb = b / 1048576;
+      return mb >= 1024 ? (mb / 1024).toFixed(2) + ' GB' : mb.toFixed(1) + ' MB';
+    }
+    function baseName(u) {
+      if (!u) return '';
+      var parts = String(u).split('?')[0].split('#')[0].split('/');
+      return parts[parts.length - 1] || '';
+    }
+
+    /* 主地址可达性探测：no-cors 下拿不到状态码，能 resolve 即视为服务器可达 */
+    function probe(url) {
+      return new Promise(function (resolve) {
+        if (!url) { resolve(false); return; }
+        var done = false;
+        var t = setTimeout(function () { if (!done) { done = true; resolve(false); } }, PROBE_TIMEOUT_MS);
+        fetch(url, { method: 'HEAD', mode: 'no-cors' }).then(function () {
+          if (!done) { done = true; clearTimeout(t); resolve(true); }
+        }).catch(function () {
+          if (!done) { done = true; clearTimeout(t); resolve(true); }
+        });
+      });
+    }
+
+    var S = { primary: '', repo: '', version: '' };
+    var mainBtn = byId('dlMainBtn');
+    var failNote = byId('dlFail');
+
+    function showFail(msg, retry) {
+      if (mainBtn) { mainBtn.disabled = true; mainBtn.setAttribute('aria-disabled', 'true'); }
+      if (!failNote) return;
+      failNote.hidden = false;
+      failNote.textContent = msg;
+      if (retry) {
+        failNote.classList.add('dlp-hint--retry');
+        failNote.addEventListener('click', function () { location.reload(); });
+      }
+    }
+
+    function linkRow(label, meta, handler) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'dlp-link';
+      var svgNS = 'http://www.w3.org/2000/svg';
+      var svg = document.createElementNS(svgNS, 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '2');
+      svg.setAttribute('aria-hidden', 'true');
+      var p = document.createElementNS(svgNS, 'path');
+      p.setAttribute('d', 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3');
+      svg.appendChild(p);
+      b.appendChild(svg);
+      var s = document.createElement('span');
+      s.textContent = label;
+      b.appendChild(s);
+      if (meta) {
+        var m = document.createElement('span');
+        m.className = 'dlp-link-meta';
+        m.textContent = meta;
+        b.appendChild(m);
+      }
+      if (handler) b.addEventListener('click', handler);
+      else { b.disabled = true; b.setAttribute('aria-disabled', 'true'); }
+      return b;
+    }
+
+    function renderChannels() {
+      var box = byId('dlMirrors');
+      var note = byId('dlMirrorNote');
+      if (box) {
+        box.innerHTML = '';
+        if (S.primary) {
+          box.appendChild(linkRow('GitCode 发行版直链', '官方', function () { openUrl(S.primary); }));
+        } else {
+          box.appendChild(linkRow('下载地址', '暂未配置', null));
+        }
+      }
+      if (note) {
+        note.textContent = S.primary ? '安装包统一发布在 GitCode 发行版，点击即可开始下载。' : '下载地址暂未配置：请稍后刷新页面。';
+      }
+      if (byId('dlSrcText')) {
+        byId('dlSrcText').textContent = '官方直链 · GitCode 发行版';
+      }
+    }
+
+    function applyVersion(dl, rel) {
+      var v = dl.version || (rel && rel.name) || '';
+      if (v) {
+        v = String(v);
+        txt('dlVer', v);
+        txt('dlMetaVer', v);
+        S.version = v.replace(/^v/i, '');
+      }
+      if (dl.date) txt('dlDate', dl.date);
+      else if (rel && rel.published_at) txt('dlDate', String(rel.published_at).slice(0, 10));
+      if (dl.req) txt('dlReq', dl.req);
+    }
+
+    function applySize(cl) {
+      if (!Array.isArray(cl) || !cl.length) return;
+      var entry = null;
+      if (S.version) {
+        entry = cl.filter(function (e) { return e && String(e.version || '').replace(/^v/i, '') === S.version; })[0] || null;
+      }
+      if (!entry) entry = cl.filter(function (e) { return e && e.latest; })[0] || cl[0];
+      if (!entry) return;
+      var size = entry.asset && entry.asset.size;
+      var s = fmtSize(size);
+      if (s) {
+        txt('dlSize', s);
+        txt('dlSize2', s);
+        txt('dlCtaMeta', 'EXE · ' + s);
+      }
+      var name = entry.asset && baseName(entry.asset.url);
+      if (!name && S.version) name = 'Lunath_Box_' + S.version + '.exe';
+      if (name && /\.exe$/i.test(name)) txt('dlFileName', name);
+    }
+
+    function renderChangelog(cl) {
+      var list = byId('logList');
+      if (!list) return;
+      if (!Array.isArray(cl) || !cl.length) {
+        list.innerHTML = '';
+        var li0 = document.createElement('li');
+        li0.textContent = '更新日志暂时获取失败，可直接前往更新日志页面查看。';
+        list.appendChild(li0);
+        return;
+      }
+      var e = cl.filter(function (x) { return x && x.latest; })[0] || cl[0];
+      if (!e) return;
+      txt('logVer', e.version);
+      txt('logDate', e.date);
+      if (e.badge) txt('logBadge', e.badge);
+      var items = [];
+      (e.groups || []).forEach(function (g) {
+        if (g && /^新增/.test(String(g.label || '')) && g.items && g.items.length) {
+          items = items.concat(g.items);
+        }
+      });
+      if (!items.length) {
+        (e.groups || []).forEach(function (g) { (g.items || []).forEach(function (i) { items.push(i); }); });
+      }
+      items = items.slice(0, 3);
+      list.innerHTML = '';
+      if (!items.length) {
+        var li1 = document.createElement('li');
+        li1.textContent = '该版本以问题修复与细节优化为主。';
+        list.appendChild(li1);
+        return;
+      }
+      items.forEach(function (t) {
+        var li = document.createElement('li');
+        li.textContent = t;
+        list.appendChild(li);
+      });
+    }
+
+    if (mainBtn) {
+      mainBtn.addEventListener('click', function () {
+        if (!S.primary) return;
+        openUrl(S.primary);
+      });
+    }
+
+    function loadAll() {
+      fetch('/config/downloads.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+        .then(function (dl) {
+          if (dl === null) {
+            renderChannels();
+            renderChangelog(null);
+            showFail('配置加载失败，点击重试。', true);
+            return;
+          }
+          dl = dl || {};
+          var relP = fetch('/api/releases/latest').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+          var clP = fetch('/config/changelog.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+          Promise.all([relP, clP]).then(function (res) {
+            var rel = res[0];
+            var cl = res[1];
+            var assets = (rel && rel.assets) || [];
+
+            /* 官方直链统一指向 GitCode 发行版；配置里给了 exe_url 就用它，
+               否则按版本号拼 GitCode 发行版直链，不再回落到服务器地址。 */
+            var primary = dl.exe_url || '';
+            if (!primary) {
+              var gv = String(dl.version || '').replace(/^v/i, '');
+              var gname = dl.asset_name || ('Lunath_Box_' + gv + '.exe');
+              if (gv) primary = 'https://gitcode.com/Lunath/Lunath_Box/releases/download/v' + gv + '/' + gname;
+            }
+            S.primary = primary;
+        
+            applyVersion(dl, rel);
+            applySize(cl);
+            renderChannels();
+            renderChangelog(cl);
+
+            if (!primary && !fallback) {
+              showFail((rel === null) ? '版本信息暂时获取失败，请稍后刷新重试。' : '官方安装包尚未发布，敬请期待。', rel === null);
+            }
+          });
+        });
+    }
+    loadAll();
+  })();
+</script>
+
+<script>
+  (function(){
+    fetch('/config/site.json').then(function(r){return r.json();}).then(function(c){
+      if(!c)return;
+      document.querySelectorAll('[data-slot]').forEach(function(el){
+        var k=el.getAttribute('data-slot');var u=c[k];
+        if(u){var im=el.querySelector('.slot-img');if(im){im.src=u;el.classList.add('has-img');}}
+      });
+      var ic=document.getElementById('icp-line');if(ic){if(c.icp){ic.textContent=c.icp;ic.style.display='';}}
+    }).catch(function(){});
+  })();
+</script>
+
+<!-- 导航「GitCode仓库」按钮：跳转由 assets/dl-nav.js 运行时解析（与其它页面一致） -->
+<script src="assets/dl-nav.js?v=3" defer></script>
+<script src="assets/hidden-links.js?v=3" defer></script>
+
+<script>
+  window.addEventListener('DOMContentLoaded', function () {
+    var heroBtn = document.getElementById('dlHeroBtn');
+    var mainBtn = document.getElementById('dlMainBtn');
+    if (heroBtn && mainBtn) heroBtn.addEventListener('click', function () { mainBtn.click(); });
+    function sync() {
+      var v = (document.getElementById('dlVer') || {}).textContent;
+      var sz = (document.getElementById('dlSize') || {}).textContent;
+      var hv = document.getElementById('dlHeroVer');
+      var hs = document.getElementById('dlHeroSize');
+      if (hv && v && v !== '待公布') hv.textContent = v;
+      if (hs && sz && sz !== '—') hs.textContent = sz;
+    }
+    sync();
+    setInterval(sync, 1200);
+  });
+</script>
+
+</body>
+</html>

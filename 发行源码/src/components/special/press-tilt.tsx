@@ -1,0 +1,137 @@
+"use client";
+
+import { Box, BoxProps } from "@chakra-ui/react";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+interface PressTiltProps extends BoxProps {
+  /** 下沉倾斜最大角度（deg），默认 9 */
+  maxTilt?: number;
+  children: React.ReactNode;
+}
+
+interface Press {
+  nx: number; // -0.5..0.5，右侧为正
+  ny: number; // -0.5..0.5，下方为正
+}
+
+/**
+ * 「3D 局部按压下沉（跟随光标）」：按下并按住时，光标落到哪里，
+ * 哪里就作为下沉支点在空间里下陷，整张卡片随之 3D 倾斜；按住期间移动
+ * 光标会实时重算倾斜，让下沉点始终跟随光标；松开后弹性回弹复原。
+ */
+export function PressTilt({
+  maxTilt = 9,
+  children,
+  ...boxProps
+}: PressTiltProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [press, setPress] = useState<Press | null>(null);
+  const [tiltEnabled, setTiltEnabled] = useState(() => {
+    if (typeof document === "undefined") return false;
+    return document.documentElement.dataset.motion !== "off" &&
+      !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  });
+  const pendingPointRef = useRef<{ x: number; y: number } | null>(null);
+  const moveRafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const media = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const sync = () => {
+      const enabled = root.dataset.motion !== "off" && !media?.matches;
+      setTiltEnabled(enabled);
+      if (!enabled) {
+        setPress(null);
+        pendingPointRef.current = null;
+      }
+    };
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { attributes: true, attributeFilter: ["data-motion"] });
+    media?.addEventListener("change", sync);
+    sync();
+    return () => {
+      observer.disconnect();
+      media?.removeEventListener("change", sync);
+      if (moveRafRef.current !== null) cancelAnimationFrame(moveRafRef.current);
+    };
+  }, []);
+
+  const computePress = useCallback((clientX: number, clientY: number): Press | null => {
+    const el = containerRef.current;
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return null;
+    return {
+      nx: (clientX - rect.left) / rect.width - 0.5,
+      ny: (clientY - rect.top) / rect.height - 0.5,
+    };
+  }, []);
+
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!tiltEnabled || e.button !== 0) return;
+      const next = computePress(e.clientX, e.clientY);
+      if (!next) return;
+      // 捕获指针，离开卡片后仍持续追踪移动，实现「按住滑动实时下沉」
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      setPress(next);
+    },
+    [computePress, tiltEnabled],
+  );
+
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!tiltEnabled || !press) return;
+      pendingPointRef.current = { x: e.clientX, y: e.clientY };
+      if (moveRafRef.current !== null) return;
+      moveRafRef.current = requestAnimationFrame(() => {
+        moveRafRef.current = null;
+        const point = pendingPointRef.current;
+        pendingPointRef.current = null;
+        if (!point) return;
+        const next = computePress(point.x, point.y);
+        if (next) setPress(next);
+      });
+    },
+    [press, computePress, tiltEnabled],
+  );
+
+  const release = useCallback(() => {
+    pendingPointRef.current = null;
+    if (moveRafRef.current !== null) {
+      cancelAnimationFrame(moveRafRef.current);
+      moveRafRef.current = null;
+    }
+    setPress(null);
+  }, []);
+
+  const tiltX = press ? -press.ny * maxTilt : 0; // 下沉点在上半区 → rotateX 让上侧后仰（按哪边哪边沉）
+  const tiltY = press ? press.nx * maxTilt : 0; // 下沉点在左半区 → rotateY 让左侧后仰（按哪边哪边沉）
+
+  return (
+    <Box
+      ref={containerRef}
+      position="relative"
+      userSelect="none"
+      touchAction="none"
+      onPointerDown={tiltEnabled ? handlePointerDown : undefined}
+      onPointerMove={tiltEnabled ? handlePointerMove : undefined}
+      onPointerUp={tiltEnabled ? release : undefined}
+      onPointerLeave={tiltEnabled ? release : undefined}
+      onPointerCancel={tiltEnabled ? release : undefined}
+      transform={tiltEnabled && press
+        ? `perspective(760px) rotateX(${tiltX}deg) rotateY(${tiltY}deg) scale(0.975)`
+        : "none"}
+      transformStyle="preserve-3d"
+      css={{
+        // 按住时尽量跟手（短过渡），松开时弹性回弹
+        transition: tiltEnabled && press
+          ? "transform 0.05s linear"
+          : "transform 0.42s cubic-bezier(0.34, 1.4, 0.64, 1)",
+      }}
+      {...boxProps}
+    >
+      {children}
+    </Box>
+  );
+}

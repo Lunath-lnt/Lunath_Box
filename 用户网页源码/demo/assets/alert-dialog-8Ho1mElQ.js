@@ -1,0 +1,1 @@
+import{f as r,j as a}from"./index-CYV4UFA0.js";import{b as s,M as i}from"./App-DHN8KwLt.js";function f(t){const{leastDestructiveRef:o,...e}=t;return a.jsx(i,{...e,initialFocusRef:o})}const c=r((t,o)=>a.jsx(s,{ref:o,role:"alertdialog",...t}));export{c as A,f as a};

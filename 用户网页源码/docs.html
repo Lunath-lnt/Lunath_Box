@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Lunath Box 使用文档 — 安装更新、硬件监控、系统优化、显示滤镜、游戏辅助、音乐播放器、工具箱与常见问题完整说明。">
+  <link rel="icon" href="logo/LunathBoxB.png" type="image/png">
+  <link rel="alternate icon" href="favicon.ico" type="image/x-icon">
+  <link rel="shortcut icon" href="logo/LunathBoxB.png" type="image/png">
+  <title>使用文档 - Lunath Box 使用说明与常见问题</title>
+  <link rel="canonical" href="https://box.lunath.cn/docs.html">
+  <link rel="stylesheet" href="styles.index.css?v=155">
+  <style>
+    /* ── 文档页：左侧目录 + 右侧正文 ── */
+    .doc-wrap {
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr);
+      gap: 40px;
+      align-items: start;
+      margin-top: 30px;
+    }
+    .doc-toc {
+      position: sticky;
+      top: calc(var(--nav-h) + 20px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      max-height: calc(100vh - var(--nav-h) - 44px);
+      overflow-y: auto;
+    }
+    .doc-toc-title {
+      font-size: 12px;
+      letter-spacing: .12em;
+      color: var(--text-3);
+      margin-bottom: 12px;
+      text-transform: uppercase;
+    }
+    .doc-toc ol { list-style: none; margin: 0; padding: 0; }
+    .doc-toc li { margin: 0 0 3px; }
+    .doc-toc a {
+      display: block;
+      padding: 6px 9px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      color: var(--text-2);
+      text-decoration: none;
+      transition: background .18s ease, color .18s ease;
+    }
+    .doc-toc a:hover { background: var(--surface-2); color: var(--text); }
+    .doc-toc a.active { color: var(--c-blue); background: var(--surface-2); }
+
+    .doc-body { min-width: 0; }
+    .doc-sec {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 18px;
+      scroll-margin-top: calc(var(--nav-h) + 20px);
+    }
+    .doc-sec > h2 {
+      font-size: 19px;
+      margin-bottom: 6px;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .doc-sec > h2 .doc-idx {
+      font-size: 12px;
+      color: var(--c-blue);
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      padding: 2px 7px;
+      letter-spacing: .04em;
+    }
+    .doc-sec > p { color: var(--text-2); font-size: 14px; margin-bottom: 12px; }
+    .doc-sec h3 { font-size: 14.5px; margin: 18px 0 8px; color: var(--text); }
+    .doc-sec ul, .doc-sec ol { margin: 0 0 10px 20px; }
+    .doc-sec li { color: var(--text-2); font-size: 13.5px; line-height: 1.9; }
+    .doc-sec code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1px 6px;
+      color: var(--text);
+    }
+    .doc-note {
+      border-left: 3px solid var(--c-blue);
+      background: var(--surface-2);
+      border-radius: 0 10px 10px 0;
+      padding: 11px 14px;
+      font-size: 13px;
+      color: var(--text-2);
+      line-height: 1.85;
+      margin: 12px 0;
+    }
+    .doc-faq { border-top: 1px solid var(--border); padding-top: 14px; margin-top: 14px; }
+    .doc-faq:first-of-type { border-top: none; padding-top: 0; margin-top: 0; }
+    .doc-q { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+    .doc-a { font-size: 13.5px; color: var(--text-2); line-height: 1.9; }
+    .doc-table { width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-size: 13px; }
+    .doc-table th, .doc-table td {
+      border: 1px solid var(--border);
+      padding: 9px 11px;
+      text-align: left;
+      color: var(--text-2);
+    }
+    .doc-table th { background: var(--surface-2); color: var(--text); font-weight: 600; }
+    @media (max-width: 900px) {
+      .doc-wrap { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+      .doc-toc { position: static; max-height: none; }
+    }
+  </style>
+  <script>
+    (function () {
+      document.documentElement.classList.add('js');
+      var s = localStorage.getItem('lunathbox-theme');
+      var dark = s ? s === 'dark' : false;
+      if (dark) document.documentElement.classList.add('dark');
+    })();
+  </script>
+</head>
+<body>
+
+<div class="aurora" aria-hidden="true">
+  <span class="b1"></span><span class="b2"></span><span class="b3"></span><span class="b4"></span><span class="b5"></span>
+</div>
+
+<nav class="nav">
+  <div class="container nav-inner">
+    <a class="nav-brand" href="index.html">
+      <span class="brand-mark" aria-hidden="true"><img class="brand-img" src="logo/LunathBox-mark.png" alt="" /></span>
+      <span class="brand-word">Lunath Box</span></a>
+    <ul class="nav-links">
+      <li><a href="index.html">主页</a></li>
+      <li><a href="download.html">下载</a></li>
+      <li><a href="changelog.html">更新日志</a></li>
+      <li><a href="docs.html" class="active">使用文档</a></li>
+      <li><a href="love.html">新境</a></li>
+    </ul>
+    <div class="nav-right">
+      <button class="theme-toggle" id="themeToggle" aria-label="切换主题">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+      <button class="btn btn-invert" id="navDl" type="button">GitCode仓库</button>
+      <button class="nav-menu-btn" id="menuBtn" aria-label="菜单">
+        <svg viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round">
+          <line x1="3" y1="7" x2="21" y2="7"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="17" x2="21" y2="17"></line>
+        </svg>
+      </button>
+    </div>
+  </div>
+</nav>
+<div class="nav-drawer" id="drawer">
+  <ul class="nav-drawer-links">
+    <li><a href="index.html">主页</a></li>
+    <li><a href="download.html">下载</a></li>
+    <li><a href="changelog.html">更新日志</a></li>
+    <li><a href="docs.html">使用文档</a></li>
+    <li><a href="love.html">新境</a></li>
+  </ul>
+</div>
+
+<section>
+  <div class="container page-head">
+    <div class="sec-head reveal">
+      <div class="sec-eyebrow">Docs</div>
+      <h1 class="sec-title">使用文档</h1>
+      <p class="sec-desc">从安装到各个功能模块的使用说明，以及常见问题处理。左侧目录可直接跳转。</p>
+    </div>
+
+    <div class="doc-wrap">
+      <aside class="doc-toc" aria-label="文档目录">
+        <div class="doc-toc-title">目录</div>
+        <ol id="docToc">
+          <li><a href="#start">1. 安装与更新</a></li>
+          <li><a href="#ui">2. 界面与导航</a></li>
+          <li><a href="#hardware">3. 硬件监控</a></li>
+          <li><a href="#optimize">4. 系统优化</a></li>
+          <li><a href="#display">5. 显示增强与滤镜</a></li>
+          <li><a href="#game">6. 游戏辅助</a></li>
+          <li><a href="#launch">7. 启动进程优化</a></li>
+          <li><a href="#music">8. 音乐播放器</a></li>
+          <li><a href="#tools">9. 工具箱</a></li>
+          <li><a href="#hotkey">10. 热键</a></li>
+          <li><a href="#settings">11. 设置与更新</a></li>
+          <li><a href="#faq">12. 常见问题</a></li>
+        </ol>
+      </aside>
+
+      <div class="doc-body">
+        <section class="doc-sec reveal" id="start">
+          <h2><span class="doc-idx">01</span>安装与更新</h2>
+          <p>Lunath Box 是 Windows 桌面程序，安装包为单文件自解压安装器。</p>
+          <h3>系统要求</h3>
+          <table class="doc-table">
+            <tr><th>项目</th><th>要求</th></tr>
+            <tr><td>操作系统</td><td>Windows 10 22H2 及以上，仅 64 位</td></tr>
+            <tr><td>磁盘空间</td><td>建议预留 300 MB 以上</td></tr>
+            <tr><td>运行环境</td><td>部分硬件读取功能需要 .NET Framework 4.8</td></tr>
+          </table>
+          <h3>安装方式</h3>
+          <ul>
+            <li>从「下载」页获取安装包，双击运行。</li>
+            <li>选择「快速安装」会沿用上次安装目录；「自定义安装」可指定目录。</li>
+            <li>安装器会自动结束正在运行的程序本体，避免文件占用导致安装卡住。</li>
+            <li>安装完成后开始菜单与桌面会生成快捷方式。</li>
+          </ul>
+          <div class="doc-note">系统优化、注册表调整、进程优先级等操作需要管理员权限。程序会请求提权，否则相关功能会提示失败。</div>
+          <h3>更新</h3>
+          <ul>
+            <li>打开「设置 → 关于」，点击版本卡片即可检查更新。</li>
+            <li>发现新版本后可在线下载，下载完成后点击重启即自动安装。</li>
+            <li>更新源指向 <code>box.lunath.cn</code>，仅检查版本信息，不收集个人数据。</li>
+          </ul>
+        </section>
+
+        <section class="doc-sec reveal" id="ui">
+          <h2><span class="doc-idx">02</span>界面与导航</h2>
+          <ul>
+            <li>左侧为功能导航，可在「设置 → 外观」中切换为顶部导航。</li>
+            <li>顶部搜索框支持全局搜索，快捷键 <code>Ctrl + K</code>，可直达功能页或工具。</li>
+            <li>顶部「游戏模式」开关会临时降低自身资源占用，适合游戏进行时开启。</li>
+            <li>右上角齿轮为设置入口；窗口按钮在右侧，支持最小化到托盘。</li>
+            <li>主题支持深浅色；主色可在「设置 → 外观」中自定义，默认品牌蓝。</li>
+          </ul>
+        </section>
+
+        <section class="doc-sec reveal" id="hardware">
+          <h2><span class="doc-idx">03</span>硬件监控</h2>
+          <p>读取 CPU、主板、内存、显卡、硬盘与风扇等信息，并展示实时温度与占用。</p>
+          <h3>数据来源</h3>
+          <ul>
+            <li>基础型号与规格来自 Windows WMI，兼容性最好。</li>
+            <li>温度、风扇、显存、占用等细粒度数据由内置传感器组件读取。</li>
+            <li>NVIDIA 显卡会额外通过 NVML 读取显存与温度。</li>
+          </ul>
+          <h3>传感器组件</h3>
+          <ul>
+            <li>程序启动时会拉起一个轻量传感器进程，随主程序一起退出。</li>
+            <li>若该进程被安全软件拦截，温度与显存可能显示为空，其余信息不受影响。</li>
+            <li>可选安装 PawnIO 内核驱动以获取更细的电压与风扇数据，不安装也能正常使用。</li>
+          </ul>
+        </section>
+
+        <section class="doc-sec reveal" id="optimize">
+          <h2><span class="doc-idx">04</span>系统优化</h2>
+          <p>包含电源计划、后台服务、存储感知、内存清理、着色器缓存清理、鼠标键盘延迟、网络参数、Windows 更新管理等模块。</p>
+          <h3>使用建议</h3>
+          <ul>
+            <li>修改前程序会记录原值，可在同一页面点击恢复。</li>
+            <li>建议一次只改一到两项并观察效果，便于定位问题。</li>
+            <li>涉及注册表的项目在改动前建议先创建系统还原点。</li>
+          </ul>
+          <div class="doc-note">「关闭 Windows 更新」「内存限制」这类项目影响面较大，请在理解作用后再开启。</div>
+        </section>
+
+        <section class="doc-sec reveal" id="display">
+          <h2><span class="doc-idx">05</span>显示增强与滤镜</h2>
+          <ul>
+            <li><strong>游戏准星</strong>：屏幕叠加准星，可调样式、大小与颜色，支持保存预设。</li>
+            <li><strong>悬浮面板</strong>：游戏内显示占用、温度、帧率等信息，位置与内容可自定义。</li>
+            <li><strong>显示滤镜</strong>：内置多组 ICC 预设，可调整Gamma、对比度与色温。</li>
+            <li><strong>GPU 改名</strong>：修改显卡在系统中的显示名称，改前会备份原值。</li>
+            <li><strong>DLSS 预设</strong>：切换 DLSS 模型预设，仅支持 NVIDIA RTX 显卡。</li>
+            <li><strong>屏幕检测</strong>：坏点、残影、均匀性等显示器自检。</li>
+          </ul>
+        </section>
+
+        <section class="doc-sec reveal" id="game">
+          <h2><span class="doc-idx">06</span>游戏辅助</h2>
+          <ul>
+            <li><strong>游戏进程优化</strong>：为指定游戏进程提升 CPU 优先级、安排核心亲和性，可选写入注册表实现长期生效。</li>
+            <li><strong>反作弊优化</strong>：对反作弊进程做优先级与亲和性限制，降低其抢占游戏资源的情况。</li>
+            <li><strong>网络优化</strong>：DNS 与 TCP 参数调优，并提供延迟测试。</li>
+            <li><strong>外设优化</strong>：鼠标键盘回报率与相关注册表项调整。</li>
+            <li><strong>帧率与录制</strong>：查看游戏帧率，浏览与清理 N 卡录制文件。</li>
+          </ul>
+          <div class="doc-note">不要把反作弊相关进程直接结束，只做优先级限制即可，避免触发游戏保护。</div>
+        </section>
+
+        <section class="doc-sec reveal" id="launch">
+          <h2><span class="doc-idx">07</span>启动进程优化</h2>
+          <p>为指定的可执行程序配置启动增强：选定程序后，在它启动时自动应用高优先级配置，退出后自动还原。</p>
+          <h3>可以配置的内容</h3>
+          <ul>
+            <li>CPU 优先级、CPU 亲和性（指定使用哪些核心）</li>
+            <li>磁盘 I/O 优先级、内存优先级</li>
+            <li>GPU 调度优先级</li>
+            <li>关闭能效模式（EcoQoS），避免被系统降频调度</li>
+          </ul>
+          <h3>工作方式</h3>
+          <ul>
+            <li>支持选择目录或直接选择 exe 文件，可同时添加多个程序。</li>
+            <li>后台实时监控目标进程，检测到启动即应用配置，进程退出后恢复原状态。</li>
+            <li>勾选「永久增强」会写入映像劫持项，使配置在进程创建时即生效，重启后仍然有效，取消勾选即移除。</li>
+          </ul>
+          <div class="doc-note">永久增强需要管理员权限。若对系统关键进程使用，可能影响系统稳定性，建议只用于游戏或专业软件。</div>
+        </section>
+
+        <section class="doc-sec reveal" id="music">
+          <h2><span class="doc-idx">08</span>音乐播放器</h2>
+          <ul>
+            <li>支持歌单、搜索、播放历史与桌面歌词。</li>
+            <li>桌面歌词为独立窗口，可置顶显示在游戏或其他程序之上。</li>
+            <li>部分音源需要额外依赖包，程序会在需要时提示下载。</li>
+          </ul>
+        </section>
+
+        <section class="doc-sec reveal" id="tools">
+          <h2><span class="doc-idx">09</span>工具箱</h2>
+          <p>工具箱分为四个板块，内容由官方后台统一维护，程序会在联网时自动同步。</p>
+          <ul>
+            <li><strong>官方推荐</strong>：官方挑选的常用工具，带推荐标记。</li>
+            <li><strong>社区工具</strong>：社区提交并审核过的工具。</li>
+            <li><strong>第三方工具</strong>：常用系统工具集合，可关联本地已安装的程序。</li>
+            <li><strong>外设驱动</strong>：主流外设品牌驱动与配置软件的官方入口。</li>
+          </ul>
+          <div class="doc-note">在「官方推荐」中可切换分类查看；点开条目即可跳转官网或运行本地已关联的程序。</div>
+        </section>
+
+        <section class="doc-sec reveal" id="hotkey">
+          <h2><span class="doc-idx">10</span>热键</h2>
+          <ul>
+            <li>「设置 → 热键」中可为悬浮面板、准星、滤镜、自动连点、音乐控制分别设置全局热键。</li>
+            <li>点击录制框后按下组合键即可绑定；按 Esc 长按可绑定 Esc，短按则解除绑定。</li>
+            <li>顶部有全局总开关，关闭后所有热键暂停生效。</li>
+          </ul>
+          <div class="doc-note">热键需要包含 Ctrl、Alt、Shift 或 Win 中的至少一个修饰键，单独的字母键无法注册为全局热键。</div>
+        </section>
+
+        <section class="doc-sec reveal" id="settings">
+          <h2><span class="doc-idx">11</span>设置与更新</h2>
+          <table class="doc-table">
+            <tr><th>分类</th><th>内容</th></tr>
+            <tr><td>通用</td><td>开机自启、托盘行为、语言等</td></tr>
+            <tr><td>外观</td><td>主题色、深浅色、导航位置、背景、字体</td></tr>
+            <tr><td>高级</td><td>日志、数据目录、重置设置等</td></tr>
+            <tr><td>热键</td><td>各功能全局热键绑定</td></tr>
+            <tr><td>网络</td><td>更新源与公告获取相关设置</td></tr>
+            <tr><td>关于</td><td>版本、更新检查、更新日志与反馈入口</td></tr>
+          </table>
+        </section>
+
+        <section class="doc-sec reveal" id="faq">
+          <h2><span class="doc-idx">12</span>常见问题</h2>
+
+          <div class="doc-faq">
+            <div class="doc-q">安装或系统优化时提示权限不足</div>
+            <div class="doc-a">这些功能需要管理员权限。请在快捷方式上右键选择「以管理员身份运行」，或在系统设置中允许程序提权。</div>
+          </div>
+          <div class="doc-faq">
+            <div class="doc-q">温度或显存显示为空</div>
+            <div class="doc-a">通常是传感器组件被安全软件拦截，或显卡驱动较旧导致读取接口不可用。可尝试将程序加入安全软件白名单后重启，或更新显卡驱动。部分虚拟机与集显驱动本身不提供该数据。</div>
+          </div>
+          <div class="doc-faq">
+            <div class="doc-q">热键设置后没有反应</div>
+            <div class="doc-a">热键需要包含 Ctrl、Alt、Shift 或 Win 中的至少一个修饰键。另外请确认顶部热键总开关处于开启状态，且该组合键未被其他软件占用。</div>
+          </div>
+          <div class="doc-faq">
+            <div class="doc-q">在线更新下载失败</div>
+            <div class="doc-a">多为网络波动或运营商拦截所致。可稍后重试，或在下载页手动下载安装包覆盖安装，安装器会保留原有设置。</div>
+          </div>
+          <div class="doc-faq">
+            <div class="doc-q">游戏内看不到悬浮面板</div>
+            <div class="doc-a">请确认使用无边框或窗口化模式运行游戏。独占全屏下覆盖层可能无法显示，部分带有强反作弊的游戏会限制覆盖层，属于正常现象。</div>
+          </div>
+          <div class="doc-faq">
+            <div class="doc-q">如何完全卸载并清除数据</div>
+            <div class="doc-a">从开始菜单或安装目录运行卸载程序即可。程序配置保存在用户目录下，卸载后若需彻底清除，可手动删除对应数据目录。</div>
+          </div>
+          <div class="doc-faq">
+            <div class="doc-q">反馈问题的正确方式</div>
+            <div class="doc-a">可在「问题反馈」页在线提交，或加入交流群。提交时请附上版本号、系统版本与复现步骤，信息越完整处理越快。</div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer style="border-top:1px solid var(--border);padding:28px 0;text-align:center;color:var(--text-3);font-size:13px">
+  © 2026 Lunath Box · box.lunath.cn
+</footer>
+
+
+<script>
+/* 载入显现（参考 nexbox.cn）：加载时首屏从上到下依次淡入，不依赖 IO；首屏以下滚到哪里淡入到哪里。
+   本页此前只有目录 scrollspy 的 IO，.reveal 无人点亮导致 .js 下正文永久隐藏——补齐。 */
+(function () {
+  var els = [].slice.call(document.querySelectorAll('.reveal'));
+  var vh = window.innerHeight || document.documentElement.clientHeight;
+  var first = els.filter(function (el) {
+    var r = el.getBoundingClientRect();
+    return r.top < vh - 30 && r.bottom > 0;
+  });
+  first.forEach(function (el, i) {
+    setTimeout(function () { el.classList.add('in'); }, i * 90);
+  });
+  var rest = els.filter(function (el) { return first.indexOf(el) === -1; });
+  if (!('IntersectionObserver' in window)) {
+    rest.forEach(function (el) { el.classList.add('in'); });
+    return;
+  }
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e, i) {
+      if (e.isIntersecting) {
+        setTimeout(function () { e.target.classList.add('in'); }, (i % 5) * 90);
+        io.unobserve(e.target);
+      }
+    });
+  }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
+  rest.forEach(function (el) { io.observe(el); });
+})();
+</script>
+<script>
+/* 文档目录高亮：滚动时同步当前章节 */
+(function () {
+  var links = Array.prototype.slice.call(document.querySelectorAll('#docToc a'));
+  if (!links.length || !('IntersectionObserver' in window)) return;
+  var map = {};
+  links.forEach(function (a) {
+    var id = a.getAttribute('href').slice(1);
+    var sec = document.getElementById(id);
+    if (sec) map[id] = a;
+  });
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      var a = map[e.target.id];
+      if (!a) return;
+      if (e.isIntersecting) {
+        links.forEach(function (x) { x.classList.remove('active'); });
+        a.classList.add('active');
+      }
+    });
+  }, { rootMargin: '-20% 0px -70% 0px', threshold: 0 });
+  Object.keys(map).forEach(function (id) { io.observe(document.getElementById(id)); });
+})();
+</script>
+<script src="assets/site-nav.js?v=3"></script>
+<script src="assets/dl-nav.js?v=3" defer></script>
+<script src="assets/hidden-links.js?v=3" defer></script>
+</body>
+</html>

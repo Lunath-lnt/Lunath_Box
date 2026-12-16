@@ -1,0 +1,894 @@
+{
+  "page": {
+    "title": "系统优化 2.0",
+    "subtitle": "和 1.0 完全分开的清单：左边按分类翻，右边勾选后统一应用，需要时可以生成报告",
+    "back": "返回",
+    "scan": "扫描状态",
+    "scanning": "扫描中...",
+    "scanDone": "扫描完成：已应用 {{applied}} / {{total}} 项",
+    "scanFailed": "扫描失败：{{error}}",
+    "lastScan": "上次扫描 {{time}}",
+    "neverScanned": "还没扫描过",
+    "notScannedHint": "扫描失败时下面的状态是配置表里的默认值，不代表注册表真实状态",
+    "applySelected": "应用已选（{{count}}）",
+    "restoreApplied": "恢复已应用",
+    "generateReport": "生成报告",
+    "selectAll": "全选本类",
+    "clearSelection": "清空选择",
+    "selectedCount": "已选 {{count}} 项",
+    "recommendTitle": "推荐",
+    "recommendHint": "低风险且不需要重启的项，最多 {{limit}} 个",
+    "recommendEmpty": "暂时没有符合条件的推荐项",
+    "recommendAddAll": "全部加入已选",
+    "allCategories": "全部",
+    "itemUnit": "{{count}} 项",
+    "rebootBadge": "重启生效",
+    "appliedBadge": "已应用",
+    "apply": "应用",
+    "restore": "还原",
+    "working": "执行中...",
+    "loading": "加载中...",
+    "emptyCategory": "这一类暂时没有可用项",
+    "riskConfirmTitle": "操作前请确认",
+    "riskConfirmBody": "这些操作会直接修改注册表，可能影响系统行为，出问题由你自己负责。确认后不再提示。",
+    "riskConfirmOk": "我知道了",
+    "highRiskTitle": "高风险项二次确认",
+    "highRiskBody": "本次要应用的项里有 {{count}} 个高风险项，确认继续吗？",
+    "confirmApply": "确认应用",
+    "cancel": "取消",
+    "applyDone": "已应用 {{count}} 项",
+    "applyFailed": "应用失败：{{error}}",
+    "restoreDone": "已恢复 {{count}} 项",
+    "restoreFailed": "恢复失败：{{error}}",
+    "nothingSelected": "先勾选要应用的项",
+    "rebootNotice": "其中 {{count}} 项要重启才生效",
+    "reportTitle": "优化报告",
+    "reportEmpty": "还没扫描过，先点「扫描状态」再生成报告。",
+    "reportGeneratedAt": "生成时间",
+    "reportTotal": "清单总项数",
+    "reportApplied": "已应用",
+    "reportPending": "未应用",
+    "reportRiskDist": "风险分布",
+    "reportReboot": "需要重启",
+    "reportCategories": "分类分布",
+    "reportSource": "状态来源",
+    "reportSourceScan": "后端扫描（注册表真实状态）",
+    "reportSourceConfig": "未扫描（数字来自配置表，不是真实状态）",
+    "reportCopy": "复制报告",
+    "reportCopied": "已复制",
+    "reportClose": "关闭",
+    "riskNoteLabel": "风险说明",
+    "appliedSummary": "已应用 {{applied}} / {{total}} 项",
+    "reportBefore": "改前已应用",
+    "reportAfter": "改后已应用",
+    "reportAppliedList": "已应用项清单",
+    "nothingApplied": "现在没有已应用的项"
+  },
+  "category": {
+    "gaming": "游戏与图形优化",
+    "gpu": "显卡优化",
+    "performance": "系统性能调优",
+    "privacy": "隐私与遥测",
+    "ai": "Windows AI 优化",
+    "services": "系统服务精简",
+    "disk": "磁盘与文件系统",
+    "apps": "应用与界面",
+    "network": "网络优化",
+    "explorer": "资源管理器",
+    "audio": "音频优化"
+  },
+  "risk": {
+    "low": "低风险",
+    "medium": "中风险",
+    "high": "高风险"
+  },
+  "items": {
+    "mmcssGameConfig": {
+      "title": "MMCSS 完整游戏配置",
+      "desc": "设置游戏任务最高优先级、GPU 优先级 8、禁用懒模式"
+    },
+    "gamePriority": {
+      "title": "优先考虑游戏责任",
+      "desc": "提升 MMCSS Games 任务优先级，确保游戏获得更多 CPU 资源"
+    },
+    "directXAutoHDR": {
+      "title": "启用 DirectX AutoHDR",
+      "desc": "启用 DirectX 自动高动态范围，提升画面质量"
+    },
+    "directXFlipModel": {
+      "title": "启用 DirectX Flip Model",
+      "desc": "强制 Flip Model 呈现，减少帧延迟"
+    },
+    "directXVRR": {
+      "title": "启用 DirectX VRR 优化",
+      "desc": "启用可变刷新率优化，减少画面撕裂"
+    },
+    "disableDXMaxWindow": {
+      "title": "禁用 DX 最大化窗口模式",
+      "desc": "全局禁用最大化窗口模式，避免 DWM 延迟"
+    },
+    "disableGPUPreemption": {
+      "title": "禁用 GPU 抢占",
+      "desc": "禁用 GPU 抢占，降低输入延迟"
+    },
+    "disableGameBar": {
+      "title": "禁用 GameBar 提示",
+      "desc": "禁用 GameBar 控制器快捷键和启动面板"
+    },
+    "disableGameDVR": {
+      "title": "禁用 Game DVR",
+      "desc": "禁用 Game DVR 后台录制，释放系统资源"
+    },
+    "disableBcastDVR": {
+      "title": "禁用广播 DVR 服务",
+      "desc": "禁用 BcastDVRUserService 服务"
+    },
+    "disableAutoColorMgmt": {
+      "title": "关闭自动色彩管理",
+      "desc": "关闭 DirectX 自动色彩管理，减少 GPU 开销"
+    },
+    "gameMode": {
+      "title": "游戏模式",
+      "desc": "开启 Windows 游戏模式，系统在玩游戏时自动暂停后台任务，优先分配资源给游戏"
+    },
+    "win32Priority": {
+      "title": "调整处理器以获得最佳性能",
+      "desc": "配置 Windows 在前台程序与后台服务之间分配 CPU 时间。程序模式响应更灵敏（推荐）"
+    },
+    "systemResponsiveness": {
+      "title": "游戏系统响应能力",
+      "desc": "减少 MMCSS 保留给后台的 CPU 时间，让游戏获得更多 CPU 资源"
+    },
+    "hags": {
+      "title": "硬件加速GPU调度",
+      "desc": "开启硬件加速 GPU 调度，让 GPU 管理自身内存与调度，降低延迟"
+    },
+    "backgroundServices": {
+      "title": "优化后台服务",
+      "desc": "将 Windows 服务启动超时从 60 秒缩短到 30 秒，略微加快启动速度"
+    },
+    "disableMpo": {
+      "title": "禁用 MPO（多平面覆盖层）",
+      "desc": "禁用多平面覆盖层合成，可修复多显示器下的闪烁、黑屏和卡顿问题"
+    },
+    "lowLatencyThreshold": {
+      "title": "NVIDIA 低延迟阈值优化",
+      "desc": "调整 GPU 调度器各项延迟阈值到最低值，减少输入延迟"
+    },
+    "perCpuDPC": {
+      "title": "启用 NVIDIA Per-CPU DPC",
+      "desc": "GPU 中断分散到多核处理，降低单核延迟"
+    },
+    "imageSharpening": {
+      "title": "启用 NVIDIA 锐化",
+      "desc": "启用 Image Sharpening 全局锐化，提升画面清晰度"
+    },
+    "disableGpuPowerMgmt": {
+      "title": "禁用 NVIDIA GPU 电源管理",
+      "desc": "关闭运行时电源管理和 ASPM，保持最高性能"
+    },
+    "disableHDCP": {
+      "title": "禁用 NVIDIA HDCP",
+      "desc": "禁用 HDCP 握手开销，降低显示延迟"
+    },
+    "disableWriteCombining": {
+      "title": "禁用 NVIDIA 写合并",
+      "desc": "关闭 Write Combining，降低 GPU 延迟"
+    },
+    "disableClockGating": {
+      "title": "禁用 NVIDIA 时钟门控",
+      "desc": "禁用 BLCG/ELCG/ELPG/FSPG/SLCG，防止降频"
+    },
+    "disableTelemetry": {
+      "title": "禁用 NVIDIA 遥测",
+      "desc": "禁用 GeForce Experience 遥测数据收集"
+    },
+    "disableDriverLog": {
+      "title": "禁用 NVIDIA 驱动日志",
+      "desc": "关闭驱动内部日志，并重置显示容器日志（缓解 621.14/621.24 狂写 SSD）"
+    },
+    "lockPState0": {
+      "title": "锁定 NVIDIA P-State 0",
+      "desc": "锁定最高性能状态，防止 GPU 降频"
+    },
+    "disableMiracastOverlay": {
+      "title": "禁用 Miracast 和 Overlay",
+      "desc": "禁用 Miracast 投屏和驱动叠加层"
+    },
+    "shaderCache": {
+      "title": "强制启用 AMD Shader Cache",
+      "desc": "强制开启着色器缓存，减少游戏卡顿"
+    },
+    "amdPowerOptimization": {
+      "title": "AMD 显卡功耗优化",
+      "desc": "禁用 ULPS、门控与动态调频，减少 GPU 电源状态切换延迟"
+    },
+    "intelGraphicsOptimization": {
+      "title": "Intel 显卡优化",
+      "desc": "禁用异步翻转与自适应垂直同步，减少显示延迟与画面撕裂"
+    },
+    "intelTSX": {
+      "title": "启用 Intel TSX",
+      "desc": "启用事务性同步扩展，提升多线程性能（仅 Intel）"
+    },
+    "mergeSvcHost": {
+      "title": "合并 ServiceHost 进程",
+      "desc": "增大拆分阈值，减少 svchost 进程数"
+    },
+    "shortenTaskTimeout": {
+      "title": "缩短任务超时",
+      "desc": "HungAppTimeout=1000, WaitToKillApp=2000"
+    },
+    "shortenServiceTimeout": {
+      "title": "缩短服务超时",
+      "desc": "WaitToKillServiceTimeout=2000，加速关机"
+    },
+    "mouseHoverDelay": {
+      "title": "鼠标悬停延迟优化",
+      "desc": "MouseHoverTime 从 400ms 降到 10ms"
+    },
+    "disableStartupDelay": {
+      "title": "禁用启动延迟",
+      "desc": "StartupDelayInMSec=0，开机立即可用"
+    },
+    "disablePowerSaving": {
+      "title": "禁用省电模式",
+      "desc": "禁用 PowerThrottling 和休眠（不建议笔记本使用）"
+    },
+    "nvmeTuning": {
+      "title": "NVMe 调优",
+      "desc": "连续内存分配、禁用日志和空闲节能"
+    },
+    "disableMenuDelay": {
+      "title": "禁用菜单显示延迟",
+      "desc": "菜单悬停后立即打开（MenuShowDelay=0），提高响应速度"
+    },
+    "keyboardLatency": {
+      "title": "优化键盘延迟",
+      "desc": "重复延迟设为最短、重复速度设为最快，输入响应更跟手"
+    },
+    "disableAutoComplete": {
+      "title": "禁用自动完成",
+      "desc": "禁用运行对话框和资源管理器的自动完成与自动建议，减少干扰"
+    },
+    "disableWindowShake": {
+      "title": "禁用窗口摇晃",
+      "desc": "拖住标题栏摇晃不再最小化其他窗口，避免误触"
+    },
+    "enableLowDiskCheck": {
+      "title": "启用低磁盘空间检查",
+      "desc": "开启磁盘空间不足自动检查，防止磁盘写满影响性能"
+    },
+    "disableLinkResolve": {
+      "title": "禁用链接解析",
+      "desc": "失效快捷方式不再全盘搜索和联网查找目标，加快打开速度"
+    },
+    "excludeWUDrivers": {
+      "title": "从 Windows 更新排除驱动程序",
+      "desc": "阻止 Windows Update 自动推送驱动更新，避免驱动被覆盖产生兼容性问题"
+    },
+    "ifeoProcessTuning": {
+      "title": "IFEO 系统进程优化",
+      "desc": "映像劫持拦截兼容性遥测进程，并降低搜索索引等后台进程优先级"
+    },
+    "disableTelemetrySvc": {
+      "title": "禁用遥测服务",
+      "desc": "禁用 DiagTrack 和 dmwappushservice 服务"
+    },
+    "disableCEIP": {
+      "title": "禁用 CEIP-SQM",
+      "desc": "禁用客户体验改善计划"
+    },
+    "disableDotNetTelemetry": {
+      "title": "禁用 DotNet 遥测",
+      "desc": "DOTNET_CLI_TELEMETRY_OPTOUT=1"
+    },
+    "disableAppImpactTelemetry": {
+      "title": "禁用应用影响遥测（含代理）",
+      "desc": "禁用 AITEnable 策略，同时关闭 AIT 代理"
+    },
+    "disableLicenseTelemetry": {
+      "title": "禁用许可遥测",
+      "desc": "NoGenTicket=1，停止许可遥测"
+    },
+    "disableScheduledDiag": {
+      "title": "禁用计划诊断",
+      "desc": "禁用计划诊断执行"
+    },
+    "disableWebcamTelemetry": {
+      "title": "禁用网络摄像头遥测",
+      "desc": "webcam ConsentStore=Deny"
+    },
+    "disableWritingFeedback": {
+      "title": "禁用写入反馈",
+      "desc": "禁用手写输入反馈收集"
+    },
+    "disableErrorReporting": {
+      "title": "禁用 Windows 错误报告",
+      "desc": "禁用 WER，停止错误数据上传"
+    },
+    "disableAdvertisingId": {
+      "title": "关闭广告 ID",
+      "desc": "关闭个性化广告标识，阻止应用跟踪活动投放定向广告"
+    },
+    "disableAdsPromotional": {
+      "title": "关闭广告、建议和推广",
+      "desc": "总开关：禁用开始菜单、锁屏、设置、通知中心等处的全部广告、建议和推广内容"
+    },
+    "disableOnlineSpeechRecognition": {
+      "title": "关闭在线语音识别",
+      "desc": "禁止将语音数据发送到 Microsoft 云端处理"
+    },
+    "disableTailoredExperiences": {
+      "title": "关闭定制体验",
+      "desc": "关闭「量身定制的体验」：Windows 会用你的诊断数据生成个性化提示与建议，关闭后不再推送这类内容。"
+    },
+    "disableLockScreenSpotlight": {
+      "title": "关闭锁屏 Spotlight",
+      "desc": "锁屏不再显示必应每日图片和推广内容"
+    },
+    "disableInkingDictionary": {
+      "title": "关闭墨迹书写词典",
+      "desc": "禁止使用键入和手写历史创建个性化词典"
+    },
+    "disableFeedbackRequests": {
+      "title": "禁止 Windows 反馈请求",
+      "desc": "关闭 Windows 反馈请求：系统不再弹窗问「是否愿意提供反馈」。"
+    },
+    "disableNewsAndInterests": {
+      "title": "禁用新闻和兴趣",
+      "desc": "禁用任务栏新闻和兴趣信息流，减少后台活动和干扰"
+    },
+    "disableCloudOptimizedContent": {
+      "title": "禁用云优化内容",
+      "desc": "禁用云优化内容（应用更新和文件同步），减少带宽占用"
+    },
+    "disableEdgeTelemetry": {
+      "title": "禁用 Edge 遥测",
+      "desc": "关闭 Edge 个性化报告、反馈和指标上报，并禁用 Edge 更新服务"
+    },
+    "disableVisualStudioTelemetry": {
+      "title": "禁用 Visual Studio 遥测",
+      "desc": "关闭 VS 遥测开关、反馈收集与 SQM 客户体验计划"
+    },
+    "disableChromeTelemetry": {
+      "title": "禁用 Chrome 遥测",
+      "desc": "关闭 Chrome 指标上报、清理上报和反馈收集"
+    },
+    "disableFirefoxTelemetry": {
+      "title": "禁用 Firefox 遥测",
+      "desc": "通过企业策略关闭 Firefox 遥测和默认浏览器代理"
+    },
+    "disableActivityFeed": {
+      "title": "禁用活动反馈",
+      "desc": "关闭时间线活动源，不再记录和显示最近活动"
+    },
+    "disableCdp": {
+      "title": "禁用 CDP 客户数据平台",
+      "desc": "阻止客户数据平台收集数据进行分析和定向推荐"
+    },
+    "disableDiagnosticsToast": {
+      "title": "禁用诊断弹窗",
+      "desc": "诊断数据反馈级别设为基本，减少诊断相关弹窗"
+    },
+    "disableHandwritingSharing": {
+      "title": "禁用手写数据共享",
+      "desc": "阻止手写样本与 Microsoft 服务共享"
+    },
+    "disableTextInputCollection": {
+      "title": "禁用文本输入数据收集",
+      "desc": "阻止 Windows 存储和分析输入的语言数据"
+    },
+    "disableInputPersonalization": {
+      "title": "禁用输入个性化",
+      "desc": "通过策略关闭输入法云个性化（预测文本、自动修正学习）"
+    },
+    "disableActivityUploads": {
+      "title": "禁用活动上传",
+      "desc": "阻止将用户活动记录上传到 Microsoft 云端"
+    },
+    "disableMessageSync": {
+      "title": "禁用消息同步",
+      "desc": "阻止短信和通知跨设备同步，消息仅保留在本机"
+    },
+    "disableSettingSync": {
+      "title": "禁用设置同步",
+      "desc": "禁止凭据与应用设置跨设备同步"
+    },
+    "disableVoiceActivation": {
+      "title": "禁用语音激活",
+      "desc": "强制拒绝应用的语音激活权限，防止应用监听语音命令"
+    },
+    "disableFindMyDevice": {
+      "title": "禁用查找我的设备",
+      "desc": "关闭设备定位上报，丢失设备时将无法远程定位"
+    },
+    "disableCopilot": {
+      "title": "关闭 Windows Copilot",
+      "desc": "通过组策略禁用 Copilot，并移除 Shell 集成、键盘硬件键和运行时"
+    },
+    "disableRecallSnapshots": {
+      "title": "关闭 Recall 快照",
+      "desc": "禁止 Windows Recall 保存活动快照"
+    },
+    "blockRecallEnablement": {
+      "title": "阻止启用 Recall",
+      "desc": "禁止通过策略启用 Windows Recall 功能"
+    },
+    "disableAiDataAnalysis": {
+      "title": "关闭 AI 数据分析",
+      "desc": "禁止 Windows AI 分析用户数据用于个性化和推荐"
+    },
+    "disableClickToDo": {
+      "title": "关闭 Click to Do",
+      "desc": "禁用 Windows Click to Do AI 功能"
+    },
+    "disableAiSettingsAgent": {
+      "title": "关闭 AI 设置代理",
+      "desc": "禁用 AI 驱动的设置代理功能"
+    },
+    "disableAgentConnectors": {
+      "title": "关闭 AI Agent 连接器",
+      "desc": "禁止 AI 代理通过连接器访问外部服务"
+    },
+    "disableAgentWorkspaces": {
+      "title": "关闭 AI Agent 工作区",
+      "desc": "禁用 Windows AI Agent 工作区功能"
+    },
+    "disableRemoteAgentConnectors": {
+      "title": "关闭远程 Agent 连接器",
+      "desc": "禁止 AI 代理通过远程连接器访问远程服务"
+    },
+    "disableSensorSvc": {
+      "title": "禁用传感器服务",
+      "desc": "禁用 SensrSvc 和 SensorDataService"
+    },
+    "disableFaxSvc": {
+      "title": "禁用传真服务",
+      "desc": "禁用 Fax 服务"
+    },
+    "disablePrintSvc": {
+      "title": "禁用打印服务",
+      "desc": "禁用打印后台处理程序 Spooler"
+    },
+    "disableMapsBroker": {
+      "title": "禁用下载地图管理器",
+      "desc": "禁用 MapsBroker 服务"
+    },
+    "disableUCPD": {
+      "title": "禁用 UCPD",
+      "desc": "禁用 User Choice Protection Driver"
+    },
+    "disableDCOM": {
+      "title": "禁用 DCOM",
+      "desc": "禁用分布式组件对象模型"
+    },
+    "disableStorageSense": {
+      "title": "禁用 StorageSense",
+      "desc": "禁用存储感知自动清理"
+    },
+    "disableAutoMaintenance": {
+      "title": "禁用自动维护",
+      "desc": "MaintenanceDisabled=1"
+    },
+    "disableAppCompat": {
+      "title": "禁用应用程序兼容性",
+      "desc": "禁用兼容性引擎和 PCA"
+    },
+    "disableStepRecorder": {
+      "title": "禁用步骤记录器",
+      "desc": "DisableUAR=1"
+    },
+    "disablePerfTips": {
+      "title": "禁用性能提醒",
+      "desc": "禁用性能改进建议"
+    },
+    "disableRemoteRegistry": {
+      "title": "禁用远程注册表",
+      "desc": "禁用 RemoteRegistry 服务，阻止远程访问本机注册表"
+    },
+    "disableSysMain": {
+      "title": "禁用 SysMain",
+      "desc": "关闭 SysMain（Superfetch）服务并禁用预取器，SSD 系统建议禁用"
+    },
+    "disableSystemRestore": {
+      "title": "禁用系统还原",
+      "desc": "通过策略禁用系统还原点创建，不删除已存在的还原点"
+    },
+    "disableSMBv1": {
+      "title": "禁用 SMBv1",
+      "desc": "禁用存在高危漏洞的 SMBv1 协议（勒索病毒主要传播途径），提升安全性"
+    },
+    "disableSMBv2": {
+      "title": "禁用 SMBv2",
+      "desc": "禁用 SMBv2 协议，局域网文件共享将无法使用，请谨慎开启"
+    },
+    "disable8dot3": {
+      "title": "禁用 8.3 文件名",
+      "desc": "NtfsDisable8dot3NameCreation=1，减少磁盘开销"
+    },
+    "disableNtfsEncryption": {
+      "title": "禁用 NTFS 加密",
+      "desc": "NtfsDisableEncryption=1"
+    },
+    "disableLastAccess": {
+      "title": "禁用最后访问更新",
+      "desc": "NtfsDisableLastAccessUpdate，减少磁盘写入"
+    },
+    "disableReservedStorage": {
+      "title": "禁用更新保留存储",
+      "desc": "释放约 7GB 保留空间"
+    },
+    "disableFullFsSearch": {
+      "title": "禁用搜索全文件系统",
+      "desc": "仅搜索索引位置，减少磁盘扫描"
+    },
+    "ntfsMftZone": {
+      "title": "NTFS MFT 区域保留",
+      "desc": "预留 25%-37% 磁盘空间给主文件表，减少碎片"
+    },
+    "disableBackgroundApps": {
+      "title": "禁用后台应用",
+      "desc": "GlobalUserDisabled=1"
+    },
+    "disableEdgeStartupBoost": {
+      "title": "禁用 Edge 启动加速",
+      "desc": "禁用 Edge 预启动和后台运行"
+    },
+    "slimEdgeAds": {
+      "title": "精简 Edge 广告推荐",
+      "desc": "禁用侧边栏、广告、购物助手等"
+    },
+    "disableSearchWebView2": {
+      "title": "禁用搜索 WebView2",
+      "desc": "禁用 Search WebView2 渲染"
+    },
+    "addCopyMoveContextMenu": {
+      "title": "添加复制/移动上下文菜单",
+      "desc": "右键菜单添加「复制到文件夹」和「移动到文件夹」选项"
+    },
+    "disableStoreAutoUpdate": {
+      "title": "禁用商店自动更新",
+      "desc": "禁止 Microsoft Store 自动更新应用，并关闭消费者特性和推广弹窗"
+    },
+    "disableUAC": {
+      "title": "禁用 UAC 用户帐户控制",
+      "desc": "关闭用户帐户控制，程序运行不再弹出权限确认框，需重启生效。恶意程序可能静默获取管理员权限，请谨慎开启。"
+    },
+    "disableCFG": {
+      "title": "禁用控制流保护 (CFG)",
+      "desc": "关闭内核控制流保护，可能减少 CPU 分支预测开销，需重启生效。会降低漏洞利用防护能力。"
+    },
+    "disableSEHOP": {
+      "title": "禁用 SEHOP 异常处理保护",
+      "desc": "关闭结构化异常处理覆盖保护，可能提升老游戏兼容性，需重启生效。降低漏洞利用防护能力。"
+    },
+    "disableSmartScreen": {
+      "title": "禁用 SmartScreen",
+      "desc": "关闭应用启动时的信誉检查，可能加快程序启动速度，无需等待云端验证。"
+    },
+    "disableSecurityNotifications": {
+      "title": "关闭安全通知气泡",
+      "desc": "关闭安全中心通知气泡，游戏时不会被通知弹窗打断。"
+    },
+    "disableMapAutoUpdate": {
+      "title": "关闭离线地图自动更新",
+      "desc": "阻止离线地图后台自动下载，避免占用带宽。"
+    },
+    "disableFirewallSvc": {
+      "title": "禁用 Windows 防火墙服务",
+      "desc": "停止并禁用 MpsSvc 防火墙服务，关闭网络流量过滤。主机将暴露于网络攻击，请谨慎开启。"
+    },
+    "networkThrottlingOff": {
+      "title": "禁用网络节流索引",
+      "desc": "将 NetworkThrottlingIndex 设为最大值，解除系统对多媒体流量每 10ms 的批量节流，降低网络延迟。"
+    },
+    "disableDiagAutoLogger": {
+      "title": "禁用诊断自动记录器",
+      "desc": "关闭 AutoLogger-Diagtrack-Listener，阻止遥测诊断 trace 后台持续写盘。"
+    },
+    "disableWifiSense": {
+      "title": "禁用 Wi-Fi 感知",
+      "desc": "关闭 Wi-Fi 自动连接开放热点与共享，提升隐私与连接稳定性。"
+    },
+    "lockTcpAutoTuning": {
+      "title": "锁定 TCP 自动调优为禁用",
+      "desc": "将 TcpAutotuningLevel 固定为禁用，部分游戏场景下可降低延迟，需重启生效。"
+    },
+    "disableECN": {
+      "title": "禁用 ECN 显式拥塞通知",
+      "desc": "关闭显式拥塞通知，避免部分路由器兼容性问题，需重启生效。"
+    },
+    "disableRSC": {
+      "title": "禁用接收段合并 (RSC)",
+      "desc": "关闭 IPv4 接收段合并，降低游戏数据包聚合延迟，需重启生效。"
+    },
+    "enableRSS": {
+      "title": "启用接收方缩放 (RSS)",
+      "desc": "启用接收方缩放，多核并行处理网络中断，提升网络吞吐与稳定性，需重启生效。"
+    },
+    "enableTcp1323Opts": {
+      "title": "启用 RFC1323 时间戳",
+      "desc": "启用 TCP 时间戳与窗口缩放选项，改善高带宽延迟积链路表现，需重启生效。"
+    },
+    "enableCTCP": {
+      "title": "启用复合 TCP (CTCP)",
+      "desc": "将拥塞提供程序设为 CTCP，提升高延迟链路吞吐，需重启生效。"
+    },
+    "increaseMaxUserPort": {
+      "title": "提高最大用户端口数",
+      "desc": "将最大临时端口提升至 65534，避免大量短连接时端口耗尽。"
+    },
+    "shortenTcpTimedWait": {
+      "title": "缩短 TIME_WAIT 等待",
+      "desc": "将 TIME_WAIT 缩短至 30 秒，加快端口回收，适合高频短连接场景。"
+    },
+    "setDefaultTTL": {
+      "title": "规范化默认 TTL",
+      "desc": "将默认 TTL 设为 64，改善部分游戏服务器对路由跳数的判定。"
+    },
+    "setTcpMaxDupAcks": {
+      "title": "调整快速重传阈值",
+      "desc": "将重复 ACK 阈值设为 2，加快丢包时的快速重传触发。"
+    },
+    "preferIPv4": {
+      "title": "优先使用 IPv4",
+      "desc": "调整前缀策略优先 IPv4，避免 IPv6 隧道路由抖动导致的延迟波动。"
+    },
+    "disableQosScheduler": {
+      "title": "禁用 QoS 数据包调度限制",
+      "desc": "将 QoS 保留带宽限制设为 0%，释放被系统保留的 20% 带宽。"
+    },
+    "disableDeliveryOpt": {
+      "title": "禁用传递优化下载",
+      "desc": "将传递优化下载模式设为旁路，阻止系统向其他设备上传/下载更新分片。"
+    },
+    "disableLmhosts": {
+      "title": "禁用 LMHOSTS 查询",
+      "desc": "关闭 NetBIOS 的 LMHOSTS 文件解析，减少名称解析等待。"
+    },
+    "optimizeDnsCache": {
+      "title": "优化 DNS 客户端缓存策略",
+      "desc": "调整 DNS 缓存 TTL 与失败缓存时间，加快解析刷新、减少坏缓存影响。"
+    },
+    "optimizeAfdWindows": {
+      "title": "优化 Winsock AFD 缓冲区",
+      "desc": "增大 AFD 默认收发窗口至 65535，提升高带宽应用吞吐。"
+    },
+    "denyAppRadios": {
+      "title": "拒绝应用使用无线电",
+      "desc": "在系统应用权限层将「无线电」设为全局拒绝，所有应用无法获取该权限。"
+    },
+    "denyAppMessaging": {
+      "title": "拒绝应用访问短信/聊天",
+      "desc": "在系统应用权限层将「短信/聊天」设为全局拒绝，所有应用无法获取该权限。"
+    },
+    "denyAppEmail": {
+      "title": "拒绝应用访问邮箱",
+      "desc": "在系统应用权限层将「邮箱」设为全局拒绝，所有应用无法获取该权限。"
+    },
+    "denyAppCalendar": {
+      "title": "拒绝应用访问日历",
+      "desc": "在系统应用权限层将「日历」设为全局拒绝，所有应用无法获取该权限。"
+    },
+    "denyAppContacts": {
+      "title": "拒绝应用访问联系人",
+      "desc": "在系统应用权限层将「联系人」设为全局拒绝，所有应用无法获取该权限。"
+    },
+    "denyAppCamera": {
+      "title": "拒绝应用访问相机",
+      "desc": "在系统应用权限层将「相机」设为全局拒绝，所有应用无法获取该权限。"
+    },
+    "denyAppPhoneCalls": {
+      "title": "拒绝应用拨打电话",
+      "desc": "在系统应用权限层将「拨打电话」设为全局拒绝，所有应用无法获取该权限。"
+    },
+    "denyAppCallHistory": {
+      "title": "拒绝应用访问通话记录",
+      "desc": "在系统应用权限层将「通话记录」设为全局拒绝，所有应用无法获取该权限。"
+    },
+    "denyAppTrustedDevices": {
+      "title": "拒绝应用访问受信任设备",
+      "desc": "在系统应用权限层将「受信任设备」设为全局拒绝，所有应用无法获取该权限。"
+    },
+    "denyAppMotion": {
+      "title": "拒绝应用访问运动数据",
+      "desc": "在系统应用权限层将「运动数据」设为全局拒绝，所有应用无法获取该权限。"
+    },
+    "denyAppTasks": {
+      "title": "拒绝应用访问任务",
+      "desc": "在系统应用权限层将「任务」设为全局拒绝，所有应用无法获取该权限。"
+    },
+    "denyAppNotifications": {
+      "title": "拒绝应用读取系统通知",
+      "desc": "在系统应用权限层将「系统通知」设为全局拒绝，所有应用无法获取该权限。"
+    },
+    "denyAppAccountInfo": {
+      "title": "拒绝应用访问账户信息",
+      "desc": "在系统应用权限层将「账户信息」设为全局拒绝，所有应用无法获取该权限。"
+    },
+    "denyAppDiagnostics": {
+      "title": "拒绝应用读取诊断信息",
+      "desc": "在系统应用权限层将「诊断信息」设为全局拒绝，所有应用无法获取该权限。"
+    },
+    "skipPrivacyExperience": {
+      "title": "跳过 OOBE 隐私同意屏",
+      "desc": "新用户/新设备首次登录不再弹出隐私设置选择屏。"
+    },
+    "hideMostUsedApps": {
+      "title": "隐藏最常用应用列表",
+      "desc": "停止跟踪程序启动记录，开始菜单不再显示最常用应用，保护使用习惯隐私。"
+    },
+    "blockLanguageListAccess": {
+      "title": "阻止网站读取语言列表",
+      "desc": "禁止网站通过 Accept-Language 获取系统语言列表，减少浏览器指纹特征。"
+    },
+    "disableCloudContent": {
+      "title": "关闭云推荐内容",
+      "desc": "关闭消费者特性、聚焦壁纸与第三方推荐等云端内容下发。"
+    },
+    "disableInventoryCollector": {
+      "title": "停用 Inventory Collector",
+      "desc": "停止系统收集软件清单并上传遥测。"
+    },
+    "disableSystemCamera": {
+      "title": "禁用系统级摄像头",
+      "desc": "通过策略禁用摄像头设备，所有应用均无法调用（如需视频通话请关闭此项）。"
+    },
+    "disableOneDriveSync": {
+      "title": "停用 OneDrive 文件同步",
+      "desc": "通过策略停用 OneDrive 文件同步引擎，减少后台网络与磁盘活动。"
+    },
+    "disableUpnpSharing": {
+      "title": "关闭 UPnP 设备发现",
+      "desc": "禁用 SSDPSRV 与 upnphost 服务，关闭 UPnP 发现与共享，降低局域网暴露面（部分游戏联机/PMP 可能受影响）。"
+    },
+    "showFileExtensions": {
+      "title": "显示文件扩展名",
+      "desc": "资源管理器显示已知文件类型的扩展名，便于识别可疑程序。"
+    },
+    "showHiddenFiles": {
+      "title": "显示隐藏文件",
+      "desc": "在资源管理器中显示隐藏的文件与文件夹，便于排查问题（注意误删风险）。"
+    },
+    "removeThumbnailDelay": {
+      "title": "移除缩略图悬停延迟",
+      "desc": "任务栏预览缩略图立即出现，无需等待 400ms 延迟。"
+    },
+    "disableStartupSound": {
+      "title": "禁用系统启动声音",
+      "desc": "开机时不播放系统启动声音。"
+    },
+    "disableEdgeGameAssist": {
+      "title": "禁用 Edge 游戏助手",
+      "desc": "关闭 Edge 游戏助手覆盖层，避免游戏时 GPU 资源竞争。"
+    },
+    "disableEdgeGameAssistPolicy": {
+      "title": "禁用 Edge 游戏助手（策略）",
+      "desc": "通过机器策略禁用 Edge 游戏助手，防止 Edge 更新后自动重新启用。"
+    },
+    "disableWindowsTips": {
+      "title": "禁用 Windows 提示",
+      "desc": "关闭系统欢迎体验与使用技巧推送。"
+    },
+    "disableSuggestedApps": {
+      "title": "禁用建议应用推广",
+      "desc": "关闭 OEM 预装推荐、静默安装应用等推广入口。"
+    },
+    "disableClipboardHistory": {
+      "title": "禁用剪贴板历史",
+      "desc": "关闭 Win+V 剪贴板历史记录，保护剪贴板隐私。"
+    },
+    "disableFocusAssist": {
+      "title": "禁用专注助手通知屏蔽",
+      "desc": "全局允许通知横幅显示，避免专注助手拦截游戏通知。"
+    },
+    "taskbarEndTask": {
+      "title": "任务栏右键结束任务",
+      "desc": "在任务栏右键菜单中显示「结束任务」，直接结束未响应程序（仅 Windows 11）。"
+    },
+    "disableSpectreMeltdown": {
+      "title": "禁用 Spectre/Meltdown 缓解",
+      "desc": "关闭 CPU 漏洞缓解措施以提升性能，需重启生效。系统将暴露于已知侧信道攻击，仅建议隔离环境使用。"
+    },
+    "preferDedicatedGpu": {
+      "title": "全局优先独立显卡",
+      "desc": "将全局 GPU 首选项设为高性能独显，避免游戏/应用误用核显（混合显卡机型适用）。"
+    },
+    "disableDwmAnimations": {
+      "title": "禁用 DWM 窗口动画",
+      "desc": "关闭 Aero Peek 预览与窗口缩略图休眠动画，减少桌面合成开销。"
+    },
+    "disableXboxGameMonitoring": {
+      "title": "禁用 Xbox 游戏监控服务",
+      "desc": "停止并禁用 xbgm 服务，减少后台资源占用。"
+    },
+    "disableMouseAcceleration": {
+      "title": "禁用鼠标加速（原始输入）",
+      "desc": "关闭鼠标指针加速曲线，1:1 物理移动对应指针位移，FPS 游戏跟枪更稳。"
+    },
+    "optimizeKeyboardResponse": {
+      "title": "优化键盘响应速度",
+      "desc": "键盘重复延迟设为最短、重复率设为最高，输入响应更跟手。"
+    },
+    "disableMouseTrails": {
+      "title": "禁用鼠标指针轨迹",
+      "desc": "关闭鼠标指针拖尾显示，消除渲染开销。"
+    },
+    "disableSnapToDefault": {
+      "title": "禁用自动跳转默认按钮",
+      "desc": "关闭对话框打开时指针自动跳到默认按钮的行为，避免误点。"
+    },
+    "disableTouchFeedback": {
+      "title": "禁用触控视觉反馈",
+      "desc": "关闭触控点按下/滑动的视觉特效。"
+    },
+    "disablePenFeedback": {
+      "title": "禁用手写笔视觉反馈",
+      "desc": "关闭手写笔书写时的墨迹高亮特效。"
+    },
+    "disableWindowsSearchSvc": {
+      "title": "停用 Windows Search 索引",
+      "desc": "停止并禁用 WSearch 索引服务，释放磁盘 I/O 与内存（开始菜单搜索将变慢）。"
+    },
+    "disableDmwappushSvc": {
+      "title": "禁用遥测推送服务",
+      "desc": "停止并禁用 dmwappushservice（WAP 推送消息路由，与诊断遥测关联）。"
+    },
+    "disableWalletSvc": {
+      "title": "关闭钱包服务",
+      "desc": "停止并禁用 WalletService（微软钱包，桌面端几乎不用）。"
+    },
+    "disableXboxServices": {
+      "title": "停用 Xbox 关联服务（6 项）",
+      "desc": "禁用 XboxGipSvc、XblAuthManager、XblGameSave、XboxNetApiSvc、GamingServices、GamingServicesNet 六项服务（不玩 Xbox/微软商店游戏可关）。"
+    },
+    "disableBluetoothSvc": {
+      "title": "禁用蓝牙支持服务",
+      "desc": "停止并禁用 bthserv（不用蓝牙设备可关，蓝牙键鼠/耳机将失效）。"
+    },
+    "disableWerSvc": {
+      "title": "禁用错误报告服务",
+      "desc": "停止并禁用 WerSvc 错误报告服务，配合策略级禁用更彻底。"
+    },
+    "enableLargePages": {
+      "title": "启用大页面",
+      "desc": "将 LargePageMinimum 设为 2MB 大页面，需重启生效。可能提高内存占用，需配合锁页权限，仅特定负载收益。"
+    },
+    "optimizeSystemCache": {
+      "title": "优化系统缓存策略",
+      "desc": "将 LargeSystemCache 设为 0（应用程序优先），避免文件缓存挤占应用内存。"
+    },
+    "keepPageFileAtShutdown": {
+      "title": "关机不清除页面文件",
+      "desc": "关闭「关机时清除虚拟内存页面文件」，显著加快关机速度（安全性略有降低）。"
+    },
+    "disableAudioEnhancements": {
+      "title": "禁用系统音频增强",
+      "desc": "关闭系统音效处理（增强/均衡等 APO），降低音频链路延迟。"
+    },
+    "disableSpatialAudio": {
+      "title": "禁用空间音效",
+      "desc": "关闭 Windows 空间音效处理，减少音频渲染开销。"
+    },
+    "disableCommDucking": {
+      "title": "禁用通信音量降低",
+      "desc": "通话时不再自动压低其他声音（设为「不执行任何操作」）。"
+    },
+    "gameAudioLatencySensitive": {
+      "title": "游戏任务延迟敏感标记",
+      "desc": "为 MMCSS Games 任务启用 Latency Sensitive，调度器优先保障游戏音频线程。"
+    },
+    "audioServiceNoDelay": {
+      "title": "音频服务立即启动",
+      "desc": "取消 Windows Audio 服务的延迟自动启动，开机后声音更快就绪。"
+    }
+  },
+  "options": {
+    "win32Priority": {
+      "program": "程序",
+      "background": "后台服务",
+      "extreme": "极致前台"
+    }
+  }
+}

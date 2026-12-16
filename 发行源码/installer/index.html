@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/x-icon" href="/src-tauri/icons/icon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Lunath Box 安装程序</title>
+    <script>
+      // 首帧之前定好主题，避免浅色页面闪一下深色底
+      (function () {
+        try {
+          var q = new URLSearchParams(location.search).get("theme");
+          var saved = null;
+          try {
+            saved = localStorage.getItem("lunathbox.installer.theme");
+          } catch (e) {}
+          var system = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          var theme = q === "light" || q === "dark" ? q : saved === "light" || saved === "dark" ? saved : system;
+          document.documentElement.dataset.theme = theme;
+        } catch (e) {}
+      })();
+    </script>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #eef1fa;
+      }
+      html[data-theme="dark"],
+      html[data-theme="dark"] body {
+        background: #0c1020;
+      }
+
+      /* ── 启动骨架（首帧不依赖 React 加载，JS 挂载后 #root 内容会被整体替换） ──
+         背景：实测旧版在 WebView2 初始化 + JS bundle 解析 + React 挂载期间，
+         窗口是一块无任何反馈的纯色空白（见 installer-perf 改前测量：空白约 1.3–2.0s）。
+         这里先放静态品牌位 + 转圈 + 占位条，保证用户第一眼就看到“程序在启动”，
+         而不是白屏等待。骨架全部内联，不请求外部资源，避免 CSS/JS 阻塞首帧。
+         补充：窗口现在是创建时隐藏、等 React 挂载并发来就绪信号才显示
+         （见 src/App.tsx 与 src-tauri/src/lib.rs），所以正常启动根本看不到这份骨架 ——
+         白屏那段时间窗口不显示。只有前端迟迟没就绪、Rust 超时兜底把窗口放出来时，
+         它才作为第二道防线出现，保证窗口里不是空白。 */
+      #boot-skeleton {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 20px;
+        box-sizing: border-box;
+        padding: 24px;
+        font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Segoe UI",
+          ui-sans-serif, system-ui, sans-serif;
+        color: #1b2340;
+      }
+      .boot-brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 16px;
+        font-weight: 600;
+        letter-spacing: 0.2px;
+      }
+      .boot-logo {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #5b7cfa 0%, #8a5bfa 100%);
+        box-shadow: 0 6px 16px -6px rgba(91, 124, 250, 0.7);
+      }
+      .boot-spinner {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        border: 3px solid rgba(91, 124, 250, 0.18);
+        border-top-color: #5b7cfa;
+        animation: boot-spin 0.9s linear infinite;
+      }
+      .boot-bars {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        width: min(320px, 70%);
+      }
+      .boot-bar {
+        height: 13px;
+        border-radius: 7px;
+        background: rgba(27, 35, 64, 0.08);
+      }
+      .boot-bar.short {
+        width: 55%;
+      }
+      .boot-tip {
+        font-size: 12px;
+        color: rgba(27, 35, 64, 0.55);
+      }
+      @keyframes boot-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      html[data-theme="dark"] #boot-skeleton {
+        color: #e7ecff;
+      }
+      html[data-theme="dark"] .boot-bar {
+        background: rgba(231, 236, 255, 0.1);
+      }
+      html[data-theme="dark"] .boot-tip {
+        color: rgba(231, 236, 255, 0.5);
+      }
+      html[data-theme="dark"] .boot-spinner {
+        border-color: rgba(138, 155, 250, 0.2);
+        border-top-color: #8a9bfa;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <!-- 静态启动骨架：React 挂载后由 ReactDOM 清空 #root 并替换为正式界面 -->
+      <div id="boot-skeleton" role="status" aria-live="polite">
+        <div class="boot-brand">
+          <span class="boot-logo" aria-hidden="true"></span>
+          <span>Lunath Box 安装程序</span>
+        </div>
+        <div class="boot-spinner" aria-hidden="true"></div>
+        <div class="boot-bars" aria-hidden="true">
+          <div class="boot-bar"></div>
+          <div class="boot-bar short"></div>
+        </div>
+        <div class="boot-tip">正在准备安装环境…</div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

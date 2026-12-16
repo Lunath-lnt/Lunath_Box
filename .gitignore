@@ -1,51 +1,70 @@
-# 依赖与构建产物
+# Dependencies, caches and build output
 node_modules/
-.build-tmp/
+target/
 dist/
 dist-demo/
 build/
-target/
-obj/
-gen/schemas/
-*.node
-
-# 运行时与缓存
+.build-cache/
+.build-tmp/
 .vite/
 __pycache__/
+bin/
+obj/
+gen/
+*.pdb
 *.log
-logs/
 *.tmp
 
-# 密钥与凭据：本仓库绝不包含任何令牌、密码或私钥
+# Release artifacts and generated payloads
+发行版/
+payload.zip
+*.msi
+*.msix
+*.crx
+
+# Credentials and runtime data
 *.key
 *.pem
 *.pfx
 *.p12
 *.jks
 *.keystore
+.env
+.env.*
+secrets/
+*.db
+*.sqlite
+*.sqlite-*
 token.txt
 *token*.txt
 *令牌*
-*.env
-.env*
-secrets/
+.adminkey
+cloudlink.env
+secret.key
 
-# 打包产物（安装包本体不入库，只有源码）
-发布版/
-Lunath_Box_*.exe
-*.apk
-*.msix
-*.crx
-installer/src-tauri/payload.zip
+# Closed-source server and deployment content must stay outside this repository
+管理平台源码/
+管理端源码/
+管理端网页源码/
+server.cjs
+deploy.sh
+nginx-box*.conf
+box-backend.service
+cloudlink/
 
-# 编辑器与系统
+# Third-party binaries not cleared for public redistribution
+*.exe
+*.dll
+*.sys
+*.node
+*.lib
+*.cat
+R560-developer/
+nvidiaProfileInspector.exe.config
+Reference.xml
+
+# Editors and OS files
 .idea/
 .vscode/
 .DS_Store
 Thumbs.db
-
-# 例外：运行时必须随包分发的第三方二进制（显卡/显示器/反作弊配套工具）
-!前端源码/客户端/nvidiaProfileInspector.exe
-!前端源码/客户端/src-tauri/resources/binaries/**
-!前端源码/客户端/src-tauri/resources/qishui-auth/*.dll
-!前端源码/客户端/src-tauri/resources/qishui-auth/*.node

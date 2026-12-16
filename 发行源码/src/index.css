@@ -1,0 +1,1725 @@
+/* 大小未知时的不确定态进度条：色块来回扫，不假装真实进度 */
+@keyframes accelIndeterminate {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(480%); }
+}
+.accel-indeterminate > div {
+  animation: accelIndeterminate 1.6s ease-in-out infinite;
+  border-radius: var(--lb-radius-md);
+}
+@media (prefers-reduced-motion: reduce) {
+  .accel-indeterminate > div { animation: none; width: 100% !important; opacity: 0.35; }
+}
+
+/* 自定义字体改由 src/lib/runtime-fonts.ts 在运行时从安装目录 resources/fonts 注入：
+   字体合计 34MB，内嵌进 dist 会让 release 编译的 rustc 峰值多出约 0.9GB，
+   顶穿本机 85% 内存红线。字体文件仍随安装包分发，功能不变。 */
+
+/* 思源宋体 Heavy（沉浸式歌词专用） */
+:root {
+  font-family: var(--app-font-family, system-ui), "Segoe UI", "Microsoft YaHei", sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+
+  color-scheme: light dark;
+  /* 底色必须与视觉基线一致：原来留着 Vite 模板的 #242424 + 白字，
+     壁纸万一没铺出来（合成器冻结/图挂了），整屏就是一块深灰黑 ——
+     这就是"启动后整体黑化"的最后兜底。浅色 #fafafa / 深色 #0a0a0a，
+     与 main-layout、theme.ts 的兜底值保持同一套。 */
+  background-color: #fafafa;
+  color: #1a202c;
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  /* 界面圆角（v13.3.2 设置项）：全站圆角的唯一来源。
+     Chakra 的 radii 令牌与下面 index.css 里的圆角都指向这几个变量，
+     运行时由 src/lib/appearance-radius.ts 按滑杆值 0~100 覆写（100 = 直角，0 = 最圆）。
+     这里的默认值 = 滑杆默认 60 = 13.2.1 的圆角（2 / 4 / 6 / 8 / 12 / 16 / 24px，真圆 9999px），
+     所以 JS 还没跑起来的第一帧就是 13.2.1 的样子，不会跳一下。 */
+  --lb-radius-sm: 2px;
+  --lb-radius-base: 4px;
+  --lb-radius-md: 6px;
+  --lb-radius-lg: 8px;
+  --lb-radius-xl: 12px;
+  --lb-radius-2xl: 16px;
+  --lb-radius-3xl: 24px;
+  --lb-radius-full: 9999px;
+
+  /* 克制动效令牌：交互反馈 160ms / 状态切换 240ms / 浮层进入 280ms / 退出 140ms */
+  --lb-motion-ease: cubic-bezier(0.2, 0, 0, 1);
+  --lb-motion-fast: 160ms;
+  --lb-motion-base: 240ms;
+  --lb-motion-overlay: 280ms;
+  --lb-motion-exit: 140ms;
+
+  /* 统一表面边缘与贴地阴影，不覆盖主题主色、圆角、阴影档位与八套风格规则 */
+  --lb-border-strong: rgba(15, 23, 42, 0.18);
+  --lb-card-border-hover: color-mix(in srgb, var(--theme-primary, #3b82f6) 22%, var(--lb-border-strong));
+  --lb-card-highlight: rgba(255, 255, 255, 0.72);
+  --lb-card-shadow-ambient: rgba(15, 23, 42, 0.1);
+}
+
+/* 深色模式下的同位兜底：Chakra 会在 html 上挂 chakra-ui-dark 类 */
+:root.chakra-ui-dark,
+:root[data-color-mode="dark"] {
+  background-color: #0a0a0a;
+  color: #e0e0e0;
+  --lb-border-strong: rgba(255, 255, 255, 0.2);
+  --lb-card-highlight: rgba(255, 255, 255, 0.08);
+  --lb-card-shadow-ambient: rgba(0, 0, 0, 0.52);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+/* 全局隐藏滚动条（保留滚动功能）：
+   所有滚动条不再渲染，视觉上彻底消除滚动条出现/消失/闪烁（含横向滚动条闪烁）；
+   页面滚动照常工作（滚轮/拖拽/键盘均可）。 */
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+}
+
+/* 视口级禁止横向滚动（兜底）：
+   果冻弹跳动画（scale 1.05）会把 fixed 导航栏等元素瞬时放大，
+   transform 溢出计入 scrollable overflow，可能在 body/html 层产生横向滚动条。 */
+html,
+body {
+  overflow-x: hidden;
+}
+
+#root {
+  width: 100%;
+  height: 100vh;
+}
+
+[data-backdrop-filter] {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+.chakra-ui-backdrop {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+/* 全局滚动条样式 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 10px 0;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--theme-primary, #3b82f6);
+  border-radius: 3px;
+  min-height: 40px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--theme-primary-hover, #7fd1c1);
+}
+
+/* 碟片旋转动画 */
+@keyframes vinylSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* MiniMusicPlayer 按钮慢速旋转动画 */
+@keyframes spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ============================================================
+   果冻弹跳缩放动画（scale 弹性，非上下位移）
+   ============================================================ */
+@keyframes jellyBounce {
+  0% {
+    transform: scale(1) translateZ(0);
+  }
+  18% {
+    transform: scale(1.05) translateZ(0);
+  }
+  38% {
+    transform: scale(0.97) translateZ(0);
+  }
+  58% {
+    transform: scale(1.02) translateZ(0);
+  }
+  76% {
+    transform: scale(0.99) translateZ(0);
+  }
+  100% {
+    transform: scale(1) translateZ(0);
+  }
+}
+
+/* 果冻弹跳的轻量版（用于导航栏按钮） */
+@keyframes jellyBounceSubtle {
+  0% {
+    transform: scale(1) translateZ(0);
+  }
+  22% {
+    transform: scale(1.06) translateZ(0);
+  }
+  48% {
+    transform: scale(0.97) translateZ(0);
+  }
+  72% {
+    transform: scale(1.015) translateZ(0);
+  }
+  100% {
+    transform: scale(1) translateZ(0);
+  }
+}
+
+/* 导航栏外层容器专用（侧边模式，需保留 translateY(-50%) 定位） */
+@keyframes jellyBounceSidebarLeft {
+  0% {
+    transform: translateY(-50%) translateZ(0) scale(1);
+  }
+  18% {
+    transform: translateY(-50%) translateZ(0) scale(1.05);
+  }
+  38% {
+    transform: translateY(-50%) translateZ(0) scale(0.97);
+  }
+  58% {
+    transform: translateY(-50%) translateZ(0) scale(1.02);
+  }
+  76% {
+    transform: translateY(-50%) translateZ(0) scale(0.99);
+  }
+  100% {
+    transform: translateY(-50%) translateZ(0) scale(1);
+  }
+}
+
+/* 导航栏外层容器专用（顶部模式，需保留 translateX(-50%) 定位） */
+@keyframes jellyBounceSidebarTop {
+  0% {
+    transform: translateX(-50%) translateZ(0) scale(1);
+  }
+  18% {
+    transform: translateX(-50%) translateZ(0) scale(1.05);
+  }
+  38% {
+    transform: translateX(-50%) translateZ(0) scale(0.97);
+  }
+  58% {
+    transform: translateX(-50%) translateZ(0) scale(1.02);
+  }
+  76% {
+    transform: translateX(-50%) translateZ(0) scale(0.99);
+  }
+  100% {
+    transform: translateX(-50%) translateZ(0) scale(1);
+  }
+}
+
+/* ============================================================
+   触发规则
+   ============================================================ */
+
+/* 路由切换时，JS 在 body 添加 .jelly-bounce-active，
+   所有带 jelly-bounce-* className 的元素播放动画。
+   动画结束后 JS 移除该 class，这样异步加载的内容不会触发动画。 */
+body.jelly-bounce-enabled.jelly-bounce-active .jelly-bounce-card,
+body.jelly-bounce-enabled.jelly-bounce-active .jelly-bounce-tool-card,
+body.jelly-bounce-enabled.jelly-bounce-active .jelly-bounce-menu-item,
+body.jelly-bounce-enabled.jelly-bounce-active .jelly-bounce-button {
+  animation: jellyBounce 0.62s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* 跳过弹跳：局部卡片（如首页反馈/QQ群卡片）不需要路由切换弹跳动画 */
+body.jelly-bounce-enabled.jelly-bounce-active .jelly-bounce-card.no-bounce {
+  animation: none !important;
+}
+
+body.jelly-bounce-enabled.jelly-bounce-active .jelly-bounce-nav-button {
+  animation: jellyBounceSubtle 0.56s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+body.jelly-bounce-enabled.jelly-bounce-active .jelly-bounce-sidebar-left {
+  animation: jellyBounceSidebarLeft 0.62s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+body.jelly-bounce-enabled.jelly-bounce-active .jelly-bounce-sidebar-top {
+  animation: jellyBounceSidebarTop 0.62s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* 导航栏状态切换时触发（通过 JS 添加 .jelly-bouncing class） */
+body.jelly-bounce-enabled .jelly-bounce-sidebar-content.jelly-bouncing {
+  animation: jellyBounce 0.62s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+body.jelly-bounce-enabled .jelly-bounce-nav-button.jelly-bouncing {
+  animation: jellyBounceSubtle 0.56s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+body.jelly-bounce-enabled .jelly-bounce-sidebar-left.jelly-bouncing {
+  animation: jellyBounceSidebarLeft 0.62s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+body.jelly-bounce-enabled .jelly-bounce-sidebar-top.jelly-bouncing {
+  animation: jellyBounceSidebarTop 0.62s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ============================================================
+   透明液态玻璃效果 (Transparent Liquid Glass Effect)
+   参考 Mineradio 项目：SVG feDisplacementMap 实现边缘折射
+   配合多层 inset 阴影营造深度感
+   ============================================================ */
+
+/* 基础类：SVG 折射液态玻璃
+   不设置 position，避免覆盖组件自身的 position（如 sidebar 的 fixed） */
+.real-liquid-glass {
+  isolation: isolate;
+}
+
+/* ── 多层 inset 阴影：模拟玻璃边缘高光 + 内部深度 ──
+   白色 inset 阴影：模拟玻璃边缘的光线折射（细微高光）
+   深色 inset 阴影：模拟玻璃内部的深度和暗角
+   外部阴影：投影 */
+.real-liquid-glass {
+  box-shadow:
+    inset 0 0 2px 1px rgba(255, 255, 255, 0.18),
+    inset 0 0 10px 4px rgba(255, 255, 255, 0.06),
+    inset 0 4px 16px rgba(0, 0, 0, 0.04),
+    inset 0 8px 24px rgba(0, 0, 0, 0.03),
+    0 4px 16px rgba(0, 0, 0, 0.08),
+    0 8px 24px rgba(0, 0, 0, 0.04);
+}
+
+/* 暗色模式：减弱白色高光，增强深色阴影 */
+.chakra-ui-dark .real-liquid-glass {
+  box-shadow:
+    inset 0 0 2px 1px rgba(255, 255, 255, 0.1),
+    inset 0 0 10px 4px rgba(255, 255, 255, 0.03),
+    inset 0 4px 16px rgba(0, 0, 0, 0.12),
+    inset 0 8px 24px rgba(0, 0, 0, 0.08),
+    0 4px 16px rgba(0, 0, 0, 0.2),
+    0 8px 24px rgba(0, 0, 0, 0.1);
+}
+
+/* SVG 滤镜容器：隐藏不占空间 */
+.real-liquid-glass-svg-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* ============================================================
+   启动页背景层（仿 Mineradio WebGL 霓虹线）
+   背景结构：网格渐变（底层）→ WebGL canvas（动画）→ 暗角 → 噪点
+   ============================================================ */
+.lunathbox-splash {
+  background: #010304; /* 深蓝黑，非纯黑 */
+  overflow: hidden;
+  color: #fff;
+}
+/* 演示站的精简启动页：只铺 UI 底色 + 居中转圈，必须与预挂载层（#fafafa / #0a0a0a）
+   同一套颜色。上面 .lunathbox-splash 的深蓝黑是主程序启动页专用，
+   不覆盖的话浅色官网上会「浅色转圈 → 一屏近黑 → 界面」，看起来就是两段加载。 */
+.lunathbox-splash.lunathbox-splash-plain {
+  background: #fafafa;
+  color: inherit;
+}
+.chakra-ui-dark .lunathbox-splash.lunathbox-splash-plain {
+  background: #0a0a0a;
+}
+
+/* 渐变斜光 + 细网格线 + 呼吸（对应 Mineradio #splash::before） */
+.lunathbox-splash-grid {
+  position: absolute;
+  inset: -8%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      115deg,
+      transparent 0%,
+      rgba(255, 83, 103, 0.055) 24%,
+      transparent 42%,
+      rgba(244, 210, 138, 0.052) 62%,
+      transparent 82%
+    ),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 54px),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.02) 0 1px, transparent 1px 46px),
+    linear-gradient(180deg, #020606 0%, #050607 42%, #000 100%);
+  filter: blur(0.4px);
+  opacity: 0.9;
+  animation: lunathbox-splash-breathe 7s ease-in-out infinite alternate;
+}
+
+/* WebGL 霓虹线动画画布（对应 Mineradio #splash-canvas） */
+.lunathbox-splash-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* 四周暗角（对应 Mineradio #splash::after） */
+.lunathbox-splash-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.82),
+      transparent 21%,
+      transparent 79%,
+      rgba(0, 0, 0, 0.82)
+    ),
+    linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0.68),
+      transparent 32%,
+      transparent 64%,
+      rgba(0, 0, 0, 0.74)
+    );
+}
+
+/* 胶片噪点（对应 Mineradio .splash-bg-noise） */
+.lunathbox-splash-noise {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0.038;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+  mix-blend-mode: screen;
+}
+
+@keyframes lunathbox-splash-breathe {
+  0% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.035);
+  }
+}
+
+/* 桌面歌词 - 细条主题色音量滑块 */
+input.lyrics-vol-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--vol-color) 0%,
+    var(--vol-color) var(--vol-fill, 50%),
+    rgba(255, 255, 255, 0.22) var(--vol-fill, 50%),
+    rgba(255, 255, 255, 0.22) 100%
+  );
+  outline: none;
+  cursor: pointer;
+}
+input.lyrics-vol-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--vol-color);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+}
+
+/* ============================================================
+   全局动效（纯 CSS）：页面切换 / 背景换图 / 卡片与导航反馈
+   统一走克制动效令牌：反馈 160ms / 状态 240ms / 浮层 280ms。
+   ============================================================ */
+
+/* 路由内容进入：淡入 + 轻微上浮（main-layout 与 ContentFrame 都挂 .lunathbox-page，
+   并用 key={pathname} 让换页时重挂载一次，从而重新播放动画） */
+@keyframes lunathbox-page-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.996);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+.lunathbox-page {
+  animation: lunathbox-page-in var(--lb-motion-base) var(--lb-motion-ease) both;
+}
+
+/* 换页时把滚动位置带回顶部由 use-esc-back / 各页面自己处理，
+   这里只负责"进入"这一段动效；页面内二级面板（设置子页等）用同一条曲线，
+   保证所有层级的切换看起来是同一套动作。 */
+@keyframes lunathbox-panel-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0) scale(0.997);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+.lunathbox-panel {
+  animation: lunathbox-panel-in var(--lb-motion-base) var(--lb-motion-ease) both;
+}
+
+/* 页面内 Tabs 的二级切换也走同一条曲线。
+   Chakra 的 TabPanel 靠 hidden 属性切显隐：从 hidden 变成可见的那一刻，
+   元素重新开始匹配下面这条规则，动画自动重播，不需要 key 重挂载、
+   也不会把已经加载好的面板重新拉一遍数据（重挂载 = 重新发 IPC = 卡顿）。 */
+[role="tabpanel"]:not([hidden]) {
+  animation: lunathbox-panel-in var(--lb-motion-base) var(--lb-motion-ease) both;
+}
+
+/* 浮层（下拉、气泡、右键菜单）统一进入动效 */
+@keyframes lunathbox-pop-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -2px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+.lunathbox-pop {
+  animation: lunathbox-pop-in var(--lb-motion-overlay) var(--lb-motion-ease) backwards;
+  transform-origin: top center;
+}
+.lunathbox-pop.opens-up { transform-origin: bottom center; }
+.lunathbox-pop.is-closing,
+.lunathbox-pop.is-closing-up { animation: lunathbox-pop-out var(--lb-motion-exit) var(--lb-motion-ease) both; pointer-events: none; }
+.lunathbox-pop.is-closing-up { animation-name: lunathbox-pop-out-up; }
+@keyframes lunathbox-pop-out {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(0, -2px, 0) scale(0.992); }
+}
+@keyframes lunathbox-pop-out-up {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(0, 2px, 0) scale(0.992); }
+}
+.lunathbox-select-trigger { font: inherit; }
+.lunathbox-select-menu { isolation: isolate; }
+
+/* 长文字轮播：位移量 --marquee-x 由组件测量后写入，动画跑在合成器线程上。
+   两端各留 8% 停留，节奏与旧版逐帧 JS 实现一致，但不占主线程。 */
+@keyframes lunath-marquee {
+  0%,
+  8% {
+    transform: translate3d(0, 0, 0);
+  }
+  92%,
+  100% {
+    transform: translate3d(var(--marquee-x, 0px), 0, 0);
+  }
+}
+.lunath-marquee {
+  animation: lunath-marquee 12s linear infinite;
+}
+/* 这里刻意不写 will-change:transform（旧版是常驻的）：
+   轮播是"元素在即一直在动"，没有"动画结束"这个时机可挂钩，所以"只在动画期间挂"
+   在无限动画上等价于常驻；而 transform 关键帧本身就会被引擎提升到合成器线程，
+   常驻 will-change 只是让每个轮播项长期各占一层显存（长列表里就是几十层）。
+   动效关闭档（data-motion="off"）下动画被压成一次性 1ms，更不该预留合成层。 */
+
+/* 界面风格切换：整个外壳淡入一次，避免"啪"地换了一套皮 */
+@keyframes lunathbox-shell-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.lunath-glass-nav,
+.lunath-dock,
+.lunath-console-nav,
+.lunath-mosaic-nav,
+.lunath-paper-nav {
+  animation: lunathbox-shell-in var(--lb-motion-base) var(--lb-motion-ease) both;
+}
+
+/* 次元玻璃导航：胶囊逐颗错峰进场（--nav-i 由组件按序号写入） */
+@keyframes lunath-glass-pill-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-6px, 0, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+.lunath-glass-pill {
+  animation: lunath-glass-pill-in var(--lb-motion-base) var(--lb-motion-ease) both;
+  animation-delay: calc(var(--nav-i, 0) * 22ms);
+}
+
+/* 次元玻璃侧栏（§3.5）：首尾胶囊的呼吸间距。
+   组件给 nav 加了上下各 10px 的 padding（滚动容器里 padding 会计入可滚动区域，
+   margin 不会；::before/::after 在 flex column 里又会变成带 gap 的额外项）。
+   这里补上短窗口下的节奏压缩：默认 1160×784 的可用高度 = 784 - 56 - 14 = 714，
+   10 颗 60px 胶囊 + 9×14 间距 = 726，正好差 12px，首尾会同时被裁掉一点。
+   高度 ≤860 时收到 58px / 12px 后，总高 10×58 + 9×12 + 20(组件 padding) = 708，
+   首屏就能完整放下「首页」和「设置」；更高的窗口保持 60/14 原节奏。
+   注意 .lunath-glass-nav 也被 prism 壳复用，prism 的 gap:10 靠更高权重生效，
+   这里不要加 !important 去覆盖它。 */
+.lunath-glass-nav {
+  overscroll-behavior-y: contain;
+  scroll-padding-block: 10px;
+}
+/* 逐档压缩：11 颗胶囊在矮窗口里必须整列放得下，否则首屏底部会出现半颗被裁的胶囊
+   （用户 Box1 圈的就是这个）。可用高度 = 窗口高 - 56(顶栏) - 14(底边) - 20(上下 padding)：
+   60/14 需 ≥816，58/12 需 ≥778，52/10 需 ≥700，46/8 需 ≥622（最小窗口 640 逻辑高正好放得下）。 */
+@media (max-height: 820px) {
+  .lunath-glass-nav {
+    gap: 12px;
+  }
+  .lunath-glass-nav .lunath-glass-pill > span {
+    height: 58px;
+  }
+}
+@media (max-height: 780px) {
+  .lunath-glass-nav {
+    gap: 10px;
+  }
+  .lunath-glass-nav .lunath-glass-pill > span {
+    height: 52px;
+  }
+}
+@media (max-height: 700px) {
+  .lunath-glass-nav {
+    gap: 8px;
+  }
+  .lunath-glass-nav .lunath-glass-pill > span {
+    height: 46px;
+  }
+}
+
+/* 悬停"弹起"的元件必须浮在邻居上面。
+   DOM 里靠后的兄弟后画，抬起 2px 就会把上一个的描边和投影压住，
+   看起来正是"弹起来反而有遮挡"。抬起的地方一律 position: relative，
+   hover 时抬 z-index，弹起才真的是浮起来。
+   .lunath-lift 给组件里用 _hover transform 的卡片当公共开关。 */
+.lunath-glass-pill,
+.lunath-dock-item,
+.jelly-bounce-nav-button,
+.lunath-window-btn,
+.lunath-lift {
+  position: relative;
+}
+.lunath-glass-pill:hover,
+.lunath-dock-item:hover,
+.jelly-bounce-nav-button:hover,
+.lunath-window-btn:hover,
+.lunath-lift:hover {
+  z-index: 4;
+}
+/* 背景没铺出来时（启动阶段 / 无背景模式），身后就是纯色，模糊纯属白烧 GPU。
+   用 :not([data-bg-on="1"]) 而不是 [data-bg-on="0"]：属性还没写上的首帧也不会开模糊。 */
+:root:not([data-bg-on="1"]) .lunath-glass-pill > span,
+:root:not([data-bg-on="1"]) #main-sidebar,
+:root:not([data-bg-on="1"]) .lunath-dock,
+:root:not([data-bg-on="1"]) .lunath-console-nav,
+:root:not([data-bg-on="1"]) .lunath-mosaic-nav,
+:root:not([data-bg-on="1"]) .lunath-frost,
+:root[data-ui-style="glass"]:not([data-bg-on="1"]) .jelly-bounce-card {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* 次元玻璃下的页面卡片：透出壁纸 + 毛玻璃（底色由 useCardFrost 给成半透明） */
+
+/* ── 棱镜晶体（prism）风格：斜切棱柱导航、菱形节点 ──
+   顶部不渲染光带，避免 WebView2 在非整数缩放时把模糊边缘光栅化为横贯蓝线。 */
+
+:root[data-ui-style="prism"] .lunath-glass-pill {
+  clip-path: polygon(10% 0, 100% 0, 90% 100%, 0 100%);
+}
+
+:root[data-ui-style="prism"] .lunath-glass-pill > span {
+  border-radius: var(--lb-radius-md);
+}
+
+:root[data-ui-style="prism"] .lunath-glass-pill[aria-current="page"] > span {
+  border-radius: var(--lb-radius-base);
+  box-shadow: 0 0 14px rgba(34, 211, 238, 0.45);
+}
+
+:root[data-ui-style="prism"] .lunath-glass-nav {
+  gap: 10px;
+}
+:root[data-ui-style="glass"][data-bg-on="1"] .lunath-frost {
+  /* 半径从 12 收到 10：逐帧模糊的填充成本随半径增长，观感几乎无差别 */
+  backdrop-filter: blur(10px) saturate(150%);
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
+}
+
+/* ============================================================
+   经典侧栏落在壁纸上时的一体感：
+   原来侧栏是实心白块，贴上全站壁纸后像贴了一张纸。
+   这里只换底色与描边，不动尺寸与拖动逻辑。
+   ============================================================ */
+:root[data-ui-style="classic"][data-bg-on="1"] #main-sidebar {
+  background: rgba(255, 255, 255, 0.58) !important;
+  border-color: rgba(255, 255, 255, 0.6) !important;
+  /* 侧栏是常驻大面：模糊半径从 16 收到 10，滚动时这块的重绘成本降一大截 */
+  backdrop-filter: blur(10px) saturate(160%);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+  /* 原来是一层 0 12px 32px 无负扩散的阴影：32px 的糊边会从四条边一起渗出来，
+     贴在浅色壁纸上就是一圈灰雾，用户说的"阴影异常"有一半是它。
+     拆成"贴地小影 + 带负扩散的大影"两层：负扩散把阴影往回收，
+     只在下缘留一点距离感，不再糊一圈。 */
+  box-shadow:
+    0 2px 6px rgba(15, 23, 42, 0.06),
+    0 14px 28px -12px rgba(15, 23, 42, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6) !important;
+}
+:root[data-ui-style="classic"][data-bg-on="1"][data-color-mode="dark"] #main-sidebar {
+  background: rgba(16, 20, 28, 0.58) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.28),
+    0 14px 28px -12px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+/* 卡片透出一点壁纸，但文字可读性优先，透明度只降一点点 */
+:root[data-ui-style="classic"][data-bg-on="1"] .jelly-bounce-card {
+  background: rgba(255, 255, 255, 0.86) !important;
+}
+:root[data-ui-style="classic"][data-bg-on="1"][data-color-mode="dark"] .jelly-bounce-card {
+  background: rgba(17, 17, 17, 0.82) !important;
+}
+
+/* 卡片反馈：用亮度与阴影，不用 transform。
+   transform 会给 position:fixed 的子元素创建包含块，
+   卡片里的浮层/下拉会跟着错位，这里刻意避开。
+   （transition 加 !important：LiquidGlassCard 通过 emotion 类自带 transition，
+   运行时注入的样式排在后面，同优先级会盖掉这里的过渡设置。）
+   这里以前还带 `backdrop-filter 0.45s ease`，而且因为 !important 是全站生效的：
+   换风格时几十个毛玻璃面的模糊值各播 0.45 s 过渡，实测一次点风格卡主线程 66–86 ms 长任务
+   （#4 操作卡顿的实测来源，见进度日志 4.13）。backdrop-filter 的动画是逐帧重算模糊，
+   没有合成器加速，所以只让它瞬变，其余属性照常过渡。 */
+.jelly-bounce-card {
+  transition:
+    filter var(--lb-motion-fast) var(--lb-motion-ease),
+    box-shadow var(--lb-motion-base) var(--lb-motion-ease),
+    border-color var(--lb-motion-base) var(--lb-motion-ease),
+    background-color var(--lb-motion-base) var(--lb-motion-ease),
+    opacity var(--lb-motion-fast) var(--lb-motion-ease) !important;
+}
+.jelly-bounce-card:not([data-disabled="1"]):hover {
+  filter: brightness(1.025) saturate(1.02);
+}
+.jelly-bounce-card[data-disabled="1"] {
+  opacity: 0.56;
+  filter: grayscale(0.08) saturate(0.72);
+  pointer-events: none;
+  cursor: not-allowed;
+  user-select: none;
+}
+
+/* 导航按钮：悬停轻抬、按下回弹 */
+.jelly-bounce-nav-button {
+  transition:
+    transform var(--lb-motion-fast) var(--lb-motion-ease),
+    background-color var(--lb-motion-fast) var(--lb-motion-ease),
+    color var(--lb-motion-fast) var(--lb-motion-ease),
+    border-color var(--lb-motion-fast) var(--lb-motion-ease),
+    box-shadow var(--lb-motion-fast) var(--lb-motion-ease),
+    opacity var(--lb-motion-fast) var(--lb-motion-ease);
+}
+.jelly-bounce-nav-button:hover {
+  transform: translateY(-1px);
+}
+.jelly-bounce-nav-button:active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* 通用按钮按压反馈 */
+.jelly-bounce-button {
+  transition:
+    transform var(--lb-motion-fast) var(--lb-motion-ease),
+    box-shadow var(--lb-motion-base) var(--lb-motion-ease),
+    background-color var(--lb-motion-fast) var(--lb-motion-ease),
+    border-color var(--lb-motion-base) var(--lb-motion-ease),
+    color var(--lb-motion-fast) var(--lb-motion-ease),
+    filter var(--lb-motion-fast) var(--lb-motion-ease),
+    opacity var(--lb-motion-fast) var(--lb-motion-ease);
+}
+.jelly-bounce-button:active {
+  transform: scale(0.97);
+}
+
+/* 快捷启动卡左上角的拖拽角标（阴影异常修复）：
+   原来它 24 小时画着一颗 25% 黑角的直角，贴在白卡上像一块脏影，
+   用户两次圈出来的"阴影异常"就是它。
+   它本质是"这张卡可以拖边改大小"的把手提示，那就该在把手上才出现：
+   悬停整张卡或悬停角区时才淡入，热区（14x14 的父盒）一点没动。 */
+.lunath-resize-grip {
+  opacity: 0;
+  transition: opacity 0.16s ease-out;
+}
+.lunath-resize-card:hover .lunath-resize-grip,
+.lunath-resize-card:focus-within .lunath-resize-grip {
+  opacity: 1;
+}
+
+/* ============================================================
+   次元玻璃（data-ui-style="glass"）：卡片统一毛玻璃
+   LiquidGlassCard 的底色来自 emotion 类，这里用 !important 统一覆盖，
+   不需要改动 59 处调用点。
+
+   所有 backdrop-filter 都挂在 [data-bg-on="1"] 上：
+   启动阶段（背景还没出现）和"无背景"模式下，身后是纯色，
+   再模糊一遍只是白烧 GPU —— 这是操作卡顿的一个真实来源。
+   半径从 18px 压到 14px，视觉上几乎无差别，填充成本低一截。
+   ============================================================ */
+:root[data-ui-style="glass"] .jelly-bounce-card {
+  background: rgba(255, 255, 255, 0.5) !important;
+  border-color: rgba(255, 255, 255, 0.62) !important;
+  /* 同经典侧栏那处一起改：一层大模糊无负扩散 = 一圈灰雾；
+     两层（贴地 + 负扩散）才像"浮在壁纸上"。 */
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.05),
+    0 8px 20px -10px rgba(15, 23, 42, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55) !important;
+}
+:root[data-ui-style="glass"][data-color-mode="dark"] .jelly-bounce-card {
+  background: rgba(14, 17, 24, 0.5) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.24),
+    0 8px 20px -10px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+}
+:root[data-ui-style="glass"][data-bg-on="1"] .jelly-bounce-card {
+  /* 半径 14 → 10：一屏几十张卡片各自逐帧重算模糊是滚动掉帧的主因，
+     半径降一档观感几乎不动，填充成本明显下降 */
+  backdrop-filter: blur(10px) saturate(165%);
+  -webkit-backdrop-filter: blur(10px) saturate(165%);
+}
+/* 滚动中（html[data-scrolling="1"]，滚动结束 120ms 后由 JS 移除）临时摘掉卡片的毛玻璃：
+   逐帧模糊没有合成器加速，滚动时几十张卡片同时重算直接把帧时间拉长。
+   只关 backdrop-filter，底色/描边/阴影/圆角一律不动，滚动停下来立刻恢复。 */
+:root[data-scrolling="1"] .jelly-bounce-card,
+:root[data-scrolling="1"] .lunath-frost {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+:root[data-ui-style="glass"][data-bg-on="1"] .jelly-bounce-card:hover {
+  background: rgba(255, 255, 255, 0.6) !important;
+  border-color: rgba(255, 255, 255, 0.8) !important;
+}
+:root[data-ui-style="glass"][data-bg-on="1"][data-color-mode="dark"] .jelly-bounce-card:hover {
+  background: rgba(22, 26, 36, 0.6) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+}
+
+/* ============================================================
+   透明质感（data-transparent-texture="1"，默认开）
+   语义与「液态玻璃」分开，两者互不从属：
+     · 液态玻璃 = 有没有磨砂（backdrop-filter 那条路）
+     · 透明质感 = 底衬多实（只动底色不透明度）
+   底色 alpha 由 JS 写到 --lunathbox-surface-alpha（浅色 0.35 / 深色 0.34），
+   这里只覆盖 background：blur / saturate / 边框 / 阴影 / 圆角一律沿用上面的原规则。
+   ============================================================ */
+/* v13.2.1：改成对「全部 UI 风格」生效。
+   选择器写 [data-ui-style]（只判断这个属性存在，不绑具体值）——与上面 data-shadow
+   那组完全同一套写法。旧写法绑死了 glass / classic 两个值，其余五种风格
+   （dock / console / mosaic / paper / prism）下勾选「通透质感」毫无反应，是用户反馈的开关失效。 */
+:root[data-transparent-texture="1"][data-ui-style]:not([data-ui-style="paper"]):not([data-ui-style="nova"]) .jelly-bounce-card {
+  background: rgba(255, 255, 255, var(--lunathbox-surface-alpha, 0.35)) !important;
+}
+:root[data-transparent-texture="1"][data-ui-style]:not([data-ui-style="paper"]):not([data-ui-style="nova"])[data-color-mode="dark"] .jelly-bounce-card {
+  background: rgba(14, 17, 24, var(--lunathbox-surface-alpha, 0.34)) !important;
+}
+/* hover 也要跟着走，否则鼠标一移上去就被上面 data-ui-style="glass" 的「变实」规则盖回不透明，
+   表现为「勾了通透质感，一点鼠标就又不透了」。这里只是比常态稍实一点点，仍保持通透。 */
+:root[data-transparent-texture="1"][data-ui-style]:not([data-ui-style="paper"]):not([data-ui-style="nova"]) .jelly-bounce-card:hover {
+  background: rgba(255, 255, 255, calc(var(--lunathbox-surface-alpha, 0.35) + 0.12)) !important;
+}
+:root[data-transparent-texture="1"][data-ui-style]:not([data-ui-style="paper"]):not([data-ui-style="nova"])[data-color-mode="dark"] .jelly-bounce-card:hover {
+  background: rgba(14, 17, 24, calc(var(--lunathbox-surface-alpha, 0.34) + 0.14)) !important;
+}
+/* 滚动时摘掉逐帧毛玻璃，同时临时补足卡片底衬，避免壁纸变清晰后文字对比突然下降；
+   停止滚动 120ms 后恢复原通透度，不改变布局和边框。 */
+:root[data-scrolling="1"][data-ui-style="glass"][data-bg-on="1"] .jelly-bounce-card,
+:root[data-scrolling="1"][data-transparent-texture="1"][data-ui-style]:not([data-ui-style="paper"]):not([data-ui-style="nova"]) .jelly-bounce-card {
+  background: rgba(255, 255, 255, 0.78) !important;
+}
+:root[data-scrolling="1"][data-ui-style="glass"][data-bg-on="1"][data-color-mode="dark"] .jelly-bounce-card,
+:root[data-scrolling="1"][data-transparent-texture="1"][data-ui-style]:not([data-ui-style="paper"]):not([data-ui-style="nova"])[data-color-mode="dark"] .jelly-bounce-card {
+  background: rgba(14, 17, 24, 0.74) !important;
+}
+/* 键盘和读屏用户的可交互玻璃面保持可见焦点，不改尺寸。 */
+.jelly-bounce-card[role="button"]:focus-visible,
+.jelly-bounce-card[tabindex]:focus-visible {
+  outline: 2px solid var(--theme-primary, #3b82f6);
+  outline-offset: 2px;
+}
+
+/* 顶栏玻璃风格：不再完全透明——13 用户实测「按钮显得有遮挡」：
+   未滚动时页面标题会顶进透明顶栏与窗口圆钮硬叠。给一层向下渐隐的
+   常亮薄纱（浅/深两态，比 scrolled 遮罩淡），内容在按钮下方自然淡出，
+   按钮保持磨砂圆钮的观感 */
+:root[data-ui-style="glass"] .lunathbox-titlebar {
+  background: linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0.5) 62%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+:root[data-ui-style="glass"][data-color-mode="dark"] .lunathbox-titlebar {
+  background: linear-gradient(
+    to bottom,
+    rgba(14, 17, 24, 0.72) 0%,
+    rgba(14, 17, 24, 0.5) 62%,
+    rgba(14, 17, 24, 0) 100%
+  );
+}
+
+/* 次元玻璃：窗口控制圆钮与卡片同一张面。
+   原来按钮是 whiteAlpha.800，比 0.5 的卡片白一整档，
+   顶栏一排白钮 + 半透卡片就是"一处白一处不白"。有壁纸时才接管，
+   无壁纸的纯色底仍用原来的实心钮保证可见。
+
+   §3.6：接管背景时连 hover/active 一起接管。原来只写了基态 background
+   !important，emotion 的悬停背景被压掉，关闭键最后是"白底 + 白图标 +
+   一圈红影"，在浅色壁纸上等于看不见。现在四个窗口钮共用一套悬停态
+   （抬起 + 更实的面 + 深色图标），关闭键额外整颗变红、图标转白、阴影加深。 */
+:root[data-ui-style="glass"][data-bg-on="1"] .lunath-window-btn {
+  background: rgba(255, 255, 255, 0.5) !important;
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  color: #1f2937 !important;
+}
+:root[data-ui-style="glass"][data-bg-on="1"] .lunath-window-btn:hover {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(255, 255, 255, 0.95);
+  color: #0f172a !important;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18);
+}
+:root[data-ui-style="glass"][data-bg-on="1"] .lunath-window-btn:active {
+  background: rgba(15, 23, 42, 0.12) !important;
+  border-color: rgba(15, 23, 42, 0.2);
+  color: #0f172a !important;
+}
+:root[data-ui-style="glass"][data-bg-on="1"][data-color-mode="dark"] .lunath-window-btn {
+  background: rgba(14, 17, 24, 0.5) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.86) !important;
+}
+:root[data-ui-style="glass"][data-bg-on="1"][data-color-mode="dark"] .lunath-window-btn:hover {
+  background: rgba(255, 255, 255, 0.2) !important;
+  border-color: rgba(255, 255, 255, 0.38);
+  color: #ffffff !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+:root[data-ui-style="glass"][data-bg-on="1"][data-color-mode="dark"] .lunath-window-btn:active {
+  background: rgba(0, 0, 0, 0.55) !important;
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #ffffff !important;
+}
+/* 关闭键：浅色/深色壁纸下都用同一颗实红，图标转白才看得出"这是关闭" */
+:root[data-ui-style="glass"][data-bg-on="1"] .lunath-window-close:hover,
+:root[data-ui-style="glass"][data-bg-on="1"][data-color-mode="dark"] .lunath-window-close:hover {
+  background: #e5484d !important;
+  border-color: #e5484d;
+  color: #ffffff !important;
+  box-shadow:
+    0 8px 20px rgba(220, 38, 38, 0.52),
+    0 2px 6px rgba(15, 23, 42, 0.22);
+}
+:root[data-ui-style="glass"][data-bg-on="1"] .lunath-window-close:active,
+:root[data-ui-style="glass"][data-bg-on="1"][data-color-mode="dark"] .lunath-window-close:active {
+  background: #c22f36 !important;
+  border-color: #c22f36;
+  color: #ffffff !important;
+}
+
+/* ============================================================
+   顶栏遮罩已移除（§3.9）
+   原来下滚时会在标题栏下方点亮一层 0.94 白 + 模糊、再向下多铺 26px 的
+   .lunathbox-titlebar-scrim。真机截图（Box3）里那 26px 在浅色壁纸上就是
+   一道明显白带，与壁纸/卡片的接缝也很硬。真实截图对比过「保留（融合）」
+   与「删除」：保留的模糊层会在卡片标题上留下一条拖影，删除后内容清晰、
+   没有白条也没有切边。顶栏自身的常亮渐变薄纱（上面的 .lunathbox-titlebar
+   规则）仍然承担"内容在按钮下方淡出"的职责。
+   data-scrolled 标记保留：以后要加滚动反馈（阴影/描边）直接用它，
+   不要再铺白色填充。
+   ============================================================ */
+:root[data-ui-style="glass"][data-bg-on="1"] #global-search input {
+  background: rgba(255, 255, 255, 0.5) !important;
+  border-color: rgba(255, 255, 255, 0.66) !important;
+  backdrop-filter: blur(10px) saturate(160%);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+}
+:root[data-ui-style="glass"][data-bg-on="1"][data-color-mode="dark"] #global-search input {
+  background: rgba(16, 20, 28, 0.5) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+:root[data-ui-style="glass"] #global-search input::placeholder {
+  color: rgba(60, 60, 60, 0.62);
+}
+:root[data-ui-style="glass"][data-color-mode="dark"] #global-search input::placeholder {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* 窗口控制圆钮：所有风格统一"悬停抬起 / 按下回弹"，关闭键整颗变红 */
+.lunath-window-btn {
+  transition:
+    transform var(--lb-motion-fast) var(--lb-motion-ease),
+    background-color var(--lb-motion-fast) var(--lb-motion-ease),
+    border-color var(--lb-motion-fast) var(--lb-motion-ease),
+    color var(--lb-motion-fast) var(--lb-motion-ease),
+    box-shadow var(--lb-motion-base) var(--lb-motion-ease) !important;
+}
+.lunath-window-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16);
+}
+.lunath-window-btn:active {
+  transform: translateY(0) scale(0.96);
+}
+.lunath-window-close:hover {
+  box-shadow:
+    0 8px 20px rgba(220, 38, 38, 0.55),
+    0 2px 6px rgba(0, 0, 0, 0.18);
+}
+.lunath-window-close:active {
+  box-shadow: 0 3px 10px rgba(220, 38, 38, 0.38);
+}
+
+/* 细滚动条：跟随主题强调色，玻璃风格下再压一点存在感 */
+:root[data-ui-style="glass"] #app-main-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+:root[data-ui-style="glass"] #app-main-scroll::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+}
+
+/* ============================================================
+   通用过渡：让"所有切换"都有过程，而不是瞬间跳变。
+   只给颜色/阴影/位移这类便宜属性加过渡，不给 width/height 加，
+   后者会触发整页重排，是掉帧的主要来源。
+   ============================================================ */
+.chakra-tabs__tab {
+  transition:
+    color var(--lb-motion-fast) var(--lb-motion-ease),
+    background-color var(--lb-motion-base) var(--lb-motion-ease),
+    border-color var(--lb-motion-base) var(--lb-motion-ease),
+    box-shadow var(--lb-motion-base) var(--lb-motion-ease),
+    transform var(--lb-motion-fast) var(--lb-motion-ease),
+    opacity var(--lb-motion-fast) var(--lb-motion-ease);
+}
+.chakra-accordion__button {
+  transition:
+    color var(--lb-motion-fast) var(--lb-motion-ease),
+    background-color var(--lb-motion-base) var(--lb-motion-ease),
+    border-color var(--lb-motion-base) var(--lb-motion-ease),
+    box-shadow var(--lb-motion-fast) var(--lb-motion-ease),
+    opacity var(--lb-motion-fast) var(--lb-motion-ease);
+}
+.chakra-menu__menu-list,
+.chakra-popover__popper,
+.chakra-tooltip__popper {
+  animation: lunathbox-pop-in var(--lb-motion-overlay) var(--lb-motion-ease) backwards;
+}
+.chakra-switch__track {
+  transition:
+    background-color var(--lb-motion-base) var(--lb-motion-ease),
+    opacity var(--lb-motion-fast) var(--lb-motion-ease);
+}
+.chakra-switch__thumb {
+  transition:
+    transform var(--lb-motion-fast) var(--lb-motion-ease),
+    background-color var(--lb-motion-fast) var(--lb-motion-ease),
+    opacity var(--lb-motion-fast) var(--lb-motion-ease);
+}
+.chakra-slider__thumb,
+.chakra-slider__track {
+  transition:
+    background-color var(--lb-motion-fast) var(--lb-motion-ease),
+    box-shadow var(--lb-motion-base) var(--lb-motion-ease);
+}
+.chakra-button {
+  transition:
+    transform var(--lb-motion-fast) var(--lb-motion-ease),
+    background-color var(--lb-motion-fast) var(--lb-motion-ease),
+    color var(--lb-motion-fast) var(--lb-motion-ease),
+    border-color var(--lb-motion-base) var(--lb-motion-ease),
+    box-shadow var(--lb-motion-base) var(--lb-motion-ease),
+    filter var(--lb-motion-fast) var(--lb-motion-ease),
+    opacity var(--lb-motion-fast) var(--lb-motion-ease);
+}
+.chakra-button:active {
+  transform: scale(0.97);
+}
+/* 输入框聚焦：描边淡入，不要"啪"地出现 */
+.chakra-input,
+.chakra-textarea,
+.chakra-select {
+  transition:
+    border-color var(--lb-motion-fast) var(--lb-motion-ease),
+    box-shadow var(--lb-motion-fast) var(--lb-motion-ease),
+    background-color var(--lb-motion-fast) var(--lb-motion-ease),
+    color var(--lb-motion-fast) var(--lb-motion-ease);
+}
+
+/* 无障碍：系统开了"减少动态效果"时，只保留不引起位移的反馈 */
+@media (prefers-reduced-motion: reduce) {
+  .lunathbox-page,
+  .lunathbox-panel,
+  [role="tabpanel"]:not([hidden]),
+  .lunathbox-pop,
+  .lunath-glass-pill,
+  .lunath-glass-nav,
+  .lunath-dock,
+  .lunath-console-nav,
+  .lunath-mosaic-nav,
+  .lunath-paper-nav,
+  .chakra-menu__menu-list,
+  .chakra-popover__popper,
+  .chakra-tooltip__popper {
+    animation: none !important;
+  }
+  .jelly-bounce-card,
+  .jelly-bounce-nav-button,
+  .jelly-bounce-button,
+  .lunath-window-btn,
+  .chakra-button,
+  .chakra-tabs__tab,
+  .chakra-accordion__button,
+  .chakra-menu__menuitem,
+  .chakra-menu__menuitem-option,
+  .chakra-switch__track,
+  .chakra-switch__thumb,
+  .chakra-input,
+  .chakra-textarea,
+  .chakra-select,
+  .lunath-glass-pill > span,
+  .lunath-dock-item > span,
+  .lunath-console-nav a > div,
+  .lunath-mosaic-nav a > span,
+  .lunath-paper-nav a > span > span,
+  .lunath-nova-navitem,
+  .lunath-nova-winbtn {
+    transition-duration: 1ms !important;
+  }
+  .jelly-bounce-nav-button:hover,
+  .jelly-bounce-nav-button:active,
+  .jelly-bounce-button:hover,
+  .jelly-bounce-button:active,
+  .lunath-window-btn:hover,
+  .lunath-window-btn:active,
+  .chakra-button:hover,
+  .chakra-button:active,
+  .chakra-tabs__tab:active,
+  .lunath-glass-pill:hover > span,
+  .lunath-glass-pill:active > span,
+  .lunath-dock-item:hover > span,
+  .lunath-dock-item:active > span,
+  .lunath-mosaic-nav .lunath-lift:hover > span,
+  .lunath-mosaic-nav .lunath-lift:active > span {
+    transform: none !important;
+  }
+}
+
+/* ============================================================
+   界面质感（设置 - 外观）：动效等级 + 阴影强度
+   档位由 lib/appearance-quality.ts 写到 <html> 的 data-motion / data-shadow 上，
+   standard 是现状，一个字节都不改；只有另外两档才覆盖。
+   选择器统一带 [data-ui-style]：玻璃卡片和经典侧栏的原规则是
+   (0,4,0)/(1,3,0) 的权重，不带这个属性会压不过它们，切档没反应。
+   ============================================================ */
+
+/* 静默切换：切档瞬间 <html> 带 data-motion-switching="1"（下一帧由 JS 移除）。
+   这一帧里把过渡与动画时长全部压掉 —— 否则几十个元素会在同一帧一起重算
+   transition/animation（换界面风格时实测过一次 66–86ms 的长任务），
+   表现为"一改设置就卡一下"。 */
+:root[data-motion-switching="1"] * {
+  transition: none !important;
+  animation-duration: 0s !important;
+}
+
+/* 动效关掉：只留颜色变化，位移与缩放一并收掉（对晕动症的人友好） */
+:root[data-motion="off"] * {
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+  scroll-behavior: auto !important;
+}
+:root[data-motion="off"] .jelly-bounce-nav-button:hover,
+:root[data-motion="off"] .jelly-bounce-nav-button:active,
+:root[data-motion="off"] .jelly-bounce-button:hover,
+:root[data-motion="off"] .jelly-bounce-button:active,
+:root[data-motion="off"] .lunath-window-btn:hover,
+:root[data-motion="off"] .lunath-window-btn:active,
+:root[data-motion="off"] .chakra-button:hover,
+:root[data-motion="off"] .chakra-button:active,
+:root[data-motion="off"] .chakra-tabs__tab:active,
+:root[data-motion="off"] .lunath-glass-pill:hover > span,
+:root[data-motion="off"] .lunath-glass-pill:active > span,
+:root[data-motion="off"] .lunath-dock-item:hover > span,
+:root[data-motion="off"] .lunath-dock-item:active > span,
+:root[data-motion="off"] .lunath-mosaic-nav .lunath-lift:hover > span,
+:root[data-motion="off"] .lunath-mosaic-nav .lunath-lift:active > span {
+  transform: none !important;
+}
+
+/* 动效细腻：入场更长、收得更缓，弹跳幅度不变（只调时间，不加新的位移） */
+:root[data-motion="rich"] .lunathbox-page {
+  animation-duration: 0.42s;
+  animation-timing-function: var(--lb-motion-ease);
+}
+:root[data-motion="rich"] .lunathbox-panel,
+:root[data-motion="rich"] .lunathbox-shell {
+  animation-duration: 0.34s;
+}
+:root[data-motion="rich"] .lunathbox-pop,
+:root[data-motion="rich"] .chakra-menu__menu-list,
+:root[data-motion="rich"] .chakra-popover__popper,
+:root[data-motion="rich"] .chakra-tooltip__popper {
+  animation-duration: 0.32s;
+}
+:root[data-motion="rich"] .jelly-bounce-card {
+  transition:
+    filter 0.22s var(--lb-motion-ease),
+    box-shadow 0.26s var(--lb-motion-ease),
+    border-color 0.26s var(--lb-motion-ease),
+    background-color 0.5s var(--lb-motion-ease) !important;
+}
+
+/* ── 阴影：轻柔档 ── 只留贴地那一层，远处那层收到几乎看不见 */
+:root[data-shadow="soft"][data-ui-style] .jelly-bounce-card {
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 4px 10px -6px rgba(15, 23, 42, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5) !important;
+}
+:root[data-shadow="soft"][data-ui-style][data-color-mode="dark"] .jelly-bounce-card {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.2),
+    0 4px 10px -6px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+:root[data-shadow="soft"][data-ui-style] #main-sidebar {
+  box-shadow:
+    0 1px 3px rgba(15, 23, 42, 0.05),
+    0 8px 18px -12px rgba(15, 23, 42, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5) !important;
+}
+:root[data-shadow="soft"][data-ui-style][data-color-mode="dark"] #main-sidebar {
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.22),
+    0 8px 18px -12px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+
+/* ── 阴影：明显档 ── 贴地层加重 + 远层扩散，深色壁纸下想看清轮廓选这档 */
+:root[data-shadow="bold"][data-ui-style] .jelly-bounce-card {
+  box-shadow:
+    0 2px 4px rgba(15, 23, 42, 0.08),
+    0 14px 30px -8px rgba(15, 23, 42, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55) !important;
+}
+:root[data-shadow="bold"][data-ui-style][data-color-mode="dark"] .jelly-bounce-card {
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.34),
+    0 14px 30px -8px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+:root[data-shadow="bold"][data-ui-style] #main-sidebar {
+  box-shadow:
+    0 3px 8px rgba(15, 23, 42, 0.1),
+    0 18px 34px -10px rgba(15, 23, 42, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6) !important;
+}
+:root[data-shadow="bold"][data-ui-style][data-color-mode="dark"] #main-sidebar {
+  box-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.36),
+    0 18px 34px -10px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+
+/* ============================================================
+   v12.8.5 可调整性：字号 / 字重 / 卡片列数 / 四档动效
+   全部挂在 <html> 的 dataset 上；standard(100%, 500, 4, normal)
+   不覆盖任何旧规则，确保“当前所有配置默认”就是升级前的观感。
+   ============================================================ */
+
+/* 字号：只缩放文字，不改变布局单位，避免整页尺寸失控 */
+:root[data-font-size="compact"] { font-size: 14px; }
+:root[data-font-size="standard"] { font-size: 16px; }
+:root[data-font-size="large"] { font-size: 17.5px; }
+:root[data-font-size="xlarge"] { font-size: 19px; }
+
+/* 字重：只抬高/收敛正文与标题的可见粗细，不动字体族 */
+:root[data-font-weight="regular"] :is(h1,h2,h3,h4,h5,h6) { font-weight: 500 !important; }
+:root[data-font-weight="regular"] :is(button,p,label,span) { font-weight: 400; }
+:root[data-font-weight="standard"] :is(h1,h2,h3,h4,h5,h6) { font-weight: 700; }
+:root[data-font-weight="bold"] :is(h1,h2,h3,h4,h5,h6) { font-weight: 800 !important; }
+:root[data-font-weight="bold"] :is(button,p,label) { font-weight: 550; }
+
+/* 四档动效：normal 即原 standard。 */
+:root[data-motion="max"] .lunathbox-page {
+  animation-duration: 0.54s;
+  animation-timing-function: var(--lb-motion-ease);
+}
+:root[data-motion="max"] .lunathbox-panel,
+:root[data-motion="max"] .lunathbox-shell { animation-duration: 0.46s; }
+:root[data-motion="max"] .lunathbox-pop,
+:root[data-motion="max"] .chakra-menu__menu-list,
+:root[data-motion="max"] .chakra-popover__popper,
+:root[data-motion="max"] .chakra-tooltip__popper { animation-duration: 0.3s; }
+:root[data-motion="max"] .jelly-bounce-card {
+  transition:
+    filter 0.28s var(--lb-motion-ease),
+    box-shadow 0.32s var(--lb-motion-ease),
+    border-color 0.32s var(--lb-motion-ease),
+    background-color 0.6s var(--lb-motion-ease) !important;
+}
+:root[data-motion="max"] .jelly-bounce-nav-button,
+:root[data-motion="max"] .jelly-bounce-button,
+:root[data-motion="max"] .lunath-window-btn {
+  transition-duration: 0.26s !important;
+}
+
+/* ============================================================
+   每行卡片数量（data-grid-columns="3"）的兜底样式
+   view-grid 已经按列数换过 Chakra 的尺寸属性（3 列更高、内间距更大、图标与标题各升一级），
+   这里再兜一层：万一有卡片没拿到那份 props（或 dataset 先到、React 后渲染），
+   也能保证 3 列是"更高更好看"而不是四列高度硬套在宽卡上。
+   4 列不写任何覆盖 —— 即升级前的原样。
+   ============================================================ */
+:root[data-grid-columns="3"] .lunath-grid-card {
+  min-height: 132px !important;
+  padding: 20px !important;
+  /* 与 view-grid 的 pl={CARD_PAD + 3} 对齐（5+3 格 = 32px）：
+     兜底样式只是补位，不能把"图标一侧多留一格"压平 */
+  padding-left: 32px !important;
+}
+:root[data-grid-columns="3"] .lunath-grid-card-title {
+  font-size: 1rem !important;
+  line-height: 1.4 !important;
+}
+/* 全局唯一的原生加载转圈：与 index.html 预挂载层、官网演示加载层逐像素一致
+   （34px 圈 / 3px 边 / 上方缺口 / .8s 一圈；浅色浅底黑圈，深色黑底白圈）。 */
+.lunathbox-native-loader {
+  position: fixed; inset: 0;
+  display: grid; place-items: center;
+  background: #fafafa;
+}
+.chakra-ui-dark .lunathbox-native-loader { background: #0a0a0a; }
+.lunathbox-native-spinner {
+  box-sizing: border-box;
+  width: 34px; height: 34px; border-radius: 50%;
+  border: 3px solid #111827; border-top-color: transparent;
+  animation: lunathbox-native-spin .8s linear infinite;
+}
+.chakra-ui-dark .lunathbox-native-spinner {
+  border-color: #f5f5f7; border-top-color: transparent;
+}
+@keyframes lunathbox-native-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .lunathbox-native-spinner { animation-duration: .001ms; animation-iteration-count: 1; }
+}
+
+/* ============================================================
+   v13.1.0 全局可用性：选区、键盘焦点与选中态只保留一层轮廓。
+   鼠标悬停/已选中不再叠两套阴影；文字选区不再继承标题阴影。
+   ============================================================ */
+::selection {
+  background: color-mix(in srgb, var(--theme-primary, #3b82f6) 32%, transparent);
+  color: inherit;
+  text-shadow: none;
+}
+
+:where(button, a, [role="button"], input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--theme-primary, #3b82f6) !important;
+  outline-offset: 2px !important;
+  box-shadow: none !important;
+}
+
+#main-sidebar a[aria-current="page"],
+#main-sidebar a[aria-current="page"] [role="button"],
+button[aria-pressed="true"],
+button[aria-selected="true"] {
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+.jelly-bounce-card:focus-within {
+  border-color: var(--theme-primary, #3b82f6) !important;
+}
+
+/* ============================================================
+   极简控制台（data-ui-style="nova"）—— 第 8 套界面风格
+   ------------------------------------------------------------
+   与前七套的差别是结构性的，不只是换色：
+   1) 没有常驻左侧图标栏，导航变成顶部一条横向可滚动的主导航；
+   2) 没有独立标题栏，搜索框 / 页面标题 / 窗口控制并进 44px 命令条；
+   3) 内容区全宽铺开，左右内边距至少 32px，卡片间距更大、信息密度更低。
+   质感走"实色卡片 + 1px 细边 + 极轻阴影"，不用任何毛玻璃。
+   圆角一律吃 var(--lb-radius-*)，与全站圆角滑杆联动。
+   本段所有选择器都带 [data-ui-style="nova"]，不涉及其它七套风格。
+   ============================================================ */
+
+/* 画布兜底底色：命令条、主导航与内容区之外的露底区域 */
+:root[data-ui-style="nova"] {
+  background-color: #fbfbfc;
+}
+:root[data-ui-style="nova"][data-color-mode="dark"] {
+  background-color: #0b0b0c;
+}
+
+/* ── 命令条（44px）：搜索框 + 页面标题 + 窗口控制 ── */
+:root[data-ui-style="nova"] .lunath-nova-cmd {
+  background: #ffffff;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  transition: box-shadow var(--lb-motion-base) var(--lb-motion-ease);
+}
+:root[data-ui-style="nova"][data-color-mode="dark"] .lunath-nova-cmd {
+  background: #0e0f11;
+  border-bottom-color: rgba(255, 255, 255, 0.09);
+}
+/* 主滚动区一旦开始滚动，命令条加一条极轻的投影，区分"压在内容上"的层次 */
+:root[data-ui-style="nova"][data-scrolling="1"] .lunath-nova-cmd {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+:root[data-ui-style="nova"][data-scrolling="1"][data-color-mode="dark"] .lunath-nova-cmd {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+/* 页面标题：与搜索框之间用一道 1px 竖线分开，像控制台的状态标签 */
+:root[data-ui-style="nova"] .lunath-nova-cmd-title {
+  padding-left: 0.75rem;
+  border-left: 1px solid rgba(15, 23, 42, 0.1);
+  color: #111827;
+}
+:root[data-ui-style="nova"][data-color-mode="dark"] .lunath-nova-cmd-title {
+  border-left-color: rgba(255, 255, 255, 0.12);
+  color: #f4f4f5;
+}
+
+/* 搜索框：命令条里要更宽、要平（去掉玻璃与胶囊），才像一条命令输入 */
+:root[data-ui-style="nova"] .lunath-nova-search .chakra-input__group {
+  width: clamp(13rem, 24vw, 26rem) !important;
+}
+:root[data-ui-style="nova"] .lunath-nova-search input {
+  height: 1.875rem;
+  border-radius: var(--lb-radius-md) !important;
+  background: #f6f6f7 !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: #111827;
+  font-size: 0.8125rem;
+}
+:root[data-ui-style="nova"] .lunath-nova-search input::placeholder {
+  color: rgba(15, 23, 42, 0.42);
+}
+:root[data-ui-style="nova"][data-color-mode="dark"] .lunath-nova-search input {
+  background: #151619 !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+  color: #f4f4f5;
+}
+:root[data-ui-style="nova"][data-color-mode="dark"] .lunath-nova-search input::placeholder {
+  color: rgba(255, 255, 255, 0.42);
+}
+
+/* 窗口按钮：方形细边按钮，悬停才显底色，关闭键悬停变红 */
+:root[data-ui-style="nova"] .lunath-nova-winbtn {
+  color: rgba(15, 23, 42, 0.62);
+  background: transparent;
+  backdrop-filter: none;
+  transition:
+    background-color var(--lb-motion-fast) var(--lb-motion-ease),
+    color var(--lb-motion-fast) var(--lb-motion-ease),
+    box-shadow var(--lb-motion-fast) var(--lb-motion-ease),
+    opacity var(--lb-motion-fast) var(--lb-motion-ease);
+}
+:root[data-ui-style="nova"] .lunath-nova-winbtn:hover {
+  background: rgba(15, 23, 42, 0.06);
+  color: #111827;
+}
+:root[data-ui-style="nova"][data-color-mode="dark"] .lunath-nova-winbtn {
+  color: rgba(255, 255, 255, 0.62);
+}
+:root[data-ui-style="nova"][data-color-mode="dark"] .lunath-nova-winbtn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+:root[data-ui-style="nova"] .lunath-nova-winbtn-close:hover {
+  background: #e5484d;
+  color: #ffffff;
+}
+
+/* ── 横向主导航（56px，可横向滚动） ── */
+:root[data-ui-style="nova"] .lunath-nova-nav {
+  background: #ffffff;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+:root[data-ui-style="nova"] .lunath-nova-nav::-webkit-scrollbar {
+  height: 0;
+  display: none;
+}
+:root[data-ui-style="nova"][data-color-mode="dark"] .lunath-nova-nav {
+  background: #0e0f11;
+  border-bottom-color: rgba(255, 255, 255, 0.09);
+}
+
+/* 单个导航项：整条高度做"标签页"，激活态用底部 2px 主色块，不用胶囊 */
+:root[data-ui-style="nova"] .lunath-nova-navitem {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  flex: 0 0 auto;
+  padding: 0 0.875rem;
+  text-decoration: none;
+  color: rgba(15, 23, 42, 0.6);
+  box-shadow: inset 0 -2px 0 transparent;
+  transition:
+    color var(--lb-motion-fast) var(--lb-motion-ease),
+    background-color var(--lb-motion-fast) var(--lb-motion-ease),
+    box-shadow var(--lb-motion-base) var(--lb-motion-ease),
+    opacity var(--lb-motion-fast) var(--lb-motion-ease);
+}
+:root[data-ui-style="nova"] .lunath-nova-navitem:hover {
+  color: #111827;
+  background: rgba(15, 23, 42, 0.04);
+}
+:root[data-ui-style="nova"] .lunath-nova-navitem[data-active="1"] {
+  color: var(--theme-primary, #3b82f6);
+  box-shadow: inset 0 -2px 0 var(--theme-primary, #3b82f6);
+}
+:root[data-ui-style="nova"][data-color-mode="dark"] .lunath-nova-navitem {
+  color: rgba(255, 255, 255, 0.6);
+}
+:root[data-ui-style="nova"][data-color-mode="dark"] .lunath-nova-navitem:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+}
+:root[data-ui-style="nova"][data-color-mode="dark"] .lunath-nova-navitem[data-active="1"] {
+  color: var(--theme-primary, #63a4ff);
+}
+
+/* ── 内容区：更大的卡片间距（只放大页面顶层的栅格，不动卡片内部布局） ── */
+:root[data-ui-style="nova"] #app-main-scroll .lunathbox-page > .chakra-simple-grid,
+:root[data-ui-style="nova"] #app-main-scroll .lunathbox-page > .chakra-grid {
+  gap: 1.5rem !important;
+}
+:root[data-ui-style="nova"] #app-main-scroll .lunathbox-page > .chakra-stack {
+  gap: 1.25rem !important;
+}
+
+/* ── 实色卡片：1px 细边 + 极轻阴影，彻底关掉毛玻璃 ── */
+:root[data-ui-style="nova"] .jelly-bounce-card {
+  background: #ffffff !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+:root[data-ui-style="nova"] .jelly-bounce-card:hover {
+  filter: none;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+}
+:root[data-ui-style="nova"][data-color-mode="dark"] .jelly-bounce-card {
+  background: #141518 !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+}
+:root[data-ui-style="nova"][data-color-mode="dark"] .jelly-bounce-card:hover {
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+/* 阴影单列一条：带上 [data-shadow] 与设置项同权重，再靠"写在后面"取胜，
+   这样"柔和/厚重"两档阴影不会把 nova 的极轻阴影顶掉 */
+:root[data-ui-style="nova"][data-shadow] .jelly-bounce-card {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+:root[data-ui-style="nova"][data-shadow][data-color-mode="dark"] .jelly-bounce-card {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* nova 不叠壁纸，壁纸相关的高斯模糊与折射层一律不参与计算 */
+:root[data-ui-style="nova"] .lunath-frost {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* nova 走实色卡片：用 #app-main-scroll 提权重，压过上面「通透质感」那组 !important
+   （那组对全部风格生效，权重 0,5,0，普通类选择器赢不了它）。
+   这是本风格的固定观感，就像次元玻璃固定半透明一样。 */
+:root[data-ui-style="nova"] #app-main-scroll .jelly-bounce-card,
+:root[data-ui-style="nova"] #app-main-scroll .jelly-bounce-card:hover {
+  background: #ffffff !important;
+}
+:root[data-ui-style="nova"][data-color-mode="dark"] #app-main-scroll .jelly-bounce-card,
+:root[data-ui-style="nova"][data-color-mode="dark"] #app-main-scroll .jelly-bounce-card:hover {
+  background: #141518 !important;
+}
+
+/* 素纸与极简控制台的语义是实面排版，不参与壁纸透底/毛玻璃；
+   个别页面直接读 liquidGlassEnabled 时由 BackgroundProvider 先置为 false，
+   这里再兜住历史 class 与外部样式。 */
+:root[data-ui-style="paper"] .jelly-bounce-card,
+:root[data-ui-style="paper"] .lunath-frost,
+:root[data-ui-style="paper"] .lunath-glass-pill > span,
+:root[data-ui-style="nova"] .jelly-bounce-card,
+:root[data-ui-style="nova"] .lunath-frost,
+:root[data-ui-style="nova"] .lunath-glass-pill > span {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* ============================================================
+   v13.3.0 收尾：克制质感与交互反馈（不改布局尺寸与八套风格语义）
+   ============================================================ */
+
+/* 无调用方阴影的卡片补一层极轻的贴地层次；:where 保持零权重，不覆盖现有 boxShadow。 */
+:where(:root[data-ui-style]:not([data-ui-style="paper"]):not([data-ui-style="nova"]):not([data-ui-style="glass"]) .jelly-bounce-card) {
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.045),
+    0 10px 24px -18px var(--lb-card-shadow-ambient),
+    inset 0 1px 0 var(--lb-card-highlight);
+}
+:where(:root.chakra-ui-dark[data-ui-style]:not([data-ui-style="paper"]):not([data-ui-style="nova"]):not([data-ui-style="glass"]) .jelly-bounce-card),
+:where(:root[data-color-mode="dark"][data-ui-style]:not([data-ui-style="paper"]):not([data-ui-style="nova"]):not([data-ui-style="glass"]) .jelly-bounce-card) {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.24),
+    0 12px 28px -18px var(--lb-card-shadow-ambient),
+    inset 0 1px 0 var(--lb-card-highlight);
+}
+
+.jelly-bounce-card:not([data-disabled="1"]):hover {
+  border-color: var(--lb-card-border-hover);
+}
+.jelly-bounce-card[data-interactive="1"]:not([data-disabled="1"]):active {
+  filter: brightness(0.985) saturate(1.01);
+}
+
+/* 导航壳层统一反馈节奏，保留各风格既有位移幅度与配色。 */
+#main-sidebar .jelly-bounce-nav-button {
+  transition:
+    transform var(--lb-motion-fast) var(--lb-motion-ease),
+    background-color var(--lb-motion-fast) var(--lb-motion-ease),
+    color var(--lb-motion-fast) var(--lb-motion-ease),
+    border-color var(--lb-motion-fast) var(--lb-motion-ease),
+    box-shadow var(--lb-motion-fast) var(--lb-motion-ease),
+    opacity var(--lb-motion-fast) var(--lb-motion-ease) !important;
+}
+#main-sidebar .jelly-bounce-nav-button > div > span,
+.lunath-glass-pill > span,
+.lunath-dock-item > span,
+.lunath-console-nav a > div,
+.lunath-mosaic-nav a > span,
+.lunath-paper-nav a > span > span {
+  transition:
+    transform var(--lb-motion-fast) var(--lb-motion-ease),
+    background-color var(--lb-motion-fast) var(--lb-motion-ease),
+    color var(--lb-motion-fast) var(--lb-motion-ease),
+    border-color var(--lb-motion-base) var(--lb-motion-ease),
+    box-shadow var(--lb-motion-base) var(--lb-motion-ease),
+    opacity var(--lb-motion-fast) var(--lb-motion-ease);
+}
+
+/* 按钮、输入、开关、标签页、菜单与折叠区的统一反馈。 */
+.chakra-button:disabled,
+.chakra-button[aria-disabled="true"],
+.chakra-button[data-disabled="1"] {
+  cursor: not-allowed;
+  opacity: 0.52;
+  filter: saturate(0.72);
+  transform: none !important;
+}
+
+.chakra-input:not(:disabled):not([aria-invalid="true"]):hover,
+.chakra-textarea:not(:disabled):not([aria-invalid="true"]):hover,
+.chakra-select:not(:disabled):not([aria-invalid="true"]):hover {
+  border-color: var(--lb-border-strong);
+}
+.chakra-input:not(:disabled):not([aria-invalid="true"]):focus,
+.chakra-textarea:not(:disabled):not([aria-invalid="true"]):focus,
+.chakra-select:not(:disabled):not([aria-invalid="true"]):focus {
+  border-color: var(--theme-primary, #3b82f6);
+}
+.chakra-input:disabled,
+.chakra-textarea:disabled,
+.chakra-select:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.chakra-switch:has(input:focus-visible) .chakra-switch__track {
+  outline: 2px solid var(--theme-primary, #3b82f6);
+  outline-offset: 2px;
+}
+.chakra-switch:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+.chakra-switch:has(input:disabled) .chakra-switch__track,
+.chakra-switch:has(input:disabled) .chakra-switch__thumb {
+  cursor: not-allowed;
+}
+
+.chakra-tabs__tab:not([disabled]):not([aria-disabled="true"]):active {
+  transform: translateY(1px);
+}
+.chakra-tabs__tab[disabled],
+.chakra-tabs__tab[aria-disabled="true"],
+.chakra-accordion__button[disabled],
+.chakra-accordion__button[aria-disabled="true"],
+.chakra-menu__menuitem[aria-disabled="true"],
+.chakra-menu__menuitem[data-disabled],
+.chakra-menu__menuitem-option[aria-disabled="true"],
+.chakra-menu__menuitem-option[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.chakra-menu__menuitem,
+.chakra-menu__menuitem-option {
+  transition:
+    background-color var(--lb-motion-fast) var(--lb-motion-ease),
+    color var(--lb-motion-fast) var(--lb-motion-ease),
+    opacity var(--lb-motion-fast) var(--lb-motion-ease);
+}
