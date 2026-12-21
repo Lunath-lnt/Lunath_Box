@@ -14,7 +14,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { useAppStartup } from "@/contexts/app-startup-context";
+import { useAppStartupHotkeys } from "@/contexts/app-startup-context";
 import { store } from "@/lib/store";
 import type {
   DisplayInfo,
@@ -50,7 +50,7 @@ import { PreviewComparer } from "./display-filter/preview-comparer";
 import { CurrentSettingsPanel } from "./display-filter/current-settings-panel";
 import { DisplayFilterDialogs } from "./display-filter/dialogs";
 export default function DisplayFilterPage() {
-  const { filterHotkey, saveFilterHotkey } = useAppStartup();
+  const { filterHotkey, saveFilterHotkey } = useAppStartupHotkeys();
   const [settings, setSettings] = useState<FilterSettings>({
     temperature: 6500,
     brightness: 100,

@@ -1139,6 +1139,7 @@ export default function NvidiaRecordingPage() {
         isOpen={!!detailVideo}
         onClose={closeDetails}
         size="2xl"
+        isCentered
         scrollBehavior="inside"
         closeOnOverlayClick
         returnFocusOnClose={false}

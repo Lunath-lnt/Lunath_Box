@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, ReactNode, useEffect, useRef } from "react";
+import { createContext, useContext, useState, ReactNode, useEffect, useMemo, useRef } from "react";
 import { IS_DEMO_BUILD } from "@/lib/build-flags";
 import { fetchBox } from "@/lib/site";
 import { withTimeout } from "@/lib/async-timeout";
@@ -10,6 +10,11 @@ import { store } from "@/lib/store";
 import { type HardwareInfo, getHardwareInfo } from "@/lib/hardware";
 import i18n from "@/lib/i18n";
 import { runStartupQueue } from "@/lib/startup-scheduler";
+import {
+  createDefaultOverlayDisplayItems,
+  normalizeOverlayDisplayItems,
+  type OverlayDisplayItem,
+} from "@/lib/overlay-items";
 
 declare global {
   interface Window {
@@ -34,13 +39,7 @@ export const DEFAULT_MUSIC_PREV_HOTKEY = "Alt+[";
 export const DEFAULT_MUSIC_NEXT_HOTKEY = "Alt+]";
 export const DEFAULT_MUSIC_PLAYPAUSE_HOTKEY = "Alt+Space";
 
-interface DisplayItem {
-  id: string;
-  label: string;
-  enabled: boolean;
-}
-
-type DisplayItems = DisplayItem[];
+type DisplayItems = OverlayDisplayItem[];
 
 interface CustomOverlayItem {
   id: string;
@@ -158,32 +157,7 @@ interface AppStartupContextType {
 }
 
 const DEFAULT_OVERLAY_SETTINGS: OverlaySettings = {
-  display_items: [
-    { id: "time", label: "时间", enabled: false },
-    { id: "fps", label: "FPS", enabled: true },
-    { id: "fps_1low", label: "1% Low", enabled: false },
-    { id: "fps_01low", label: "0.1% Low", enabled: false },
-    { id: "cpu_temp", label: "CPU温度", enabled: false },
-    { id: "cpu_usage", label: "CPU占用", enabled: true },
-    { id: "cpu_fan_speed", label: "CPU风扇转速", enabled: false },
-    { id: "cpu_clock", label: "CPU频率", enabled: false },
-    { id: "cpu_voltage", label: "CPU电压", enabled: false },
-    { id: "cpu_power", label: "CPU功耗", enabled: false },
-    { id: "gpu_temp", label: "GPU温度", enabled: true },
-    { id: "gpu_usage", label: "GPU占用", enabled: true },
-    { id: "gpu_fan_speed", label: "GPU风扇转速", enabled: false },
-    { id: "gpu_power", label: "GPU功耗", enabled: false },
-    { id: "gpu_clock", label: "GPU频率", enabled: false },
-    { id: "gpu_voltage", label: "GPU电压", enabled: false },
-    { id: "gpu_vram", label: "GPU显存占用", enabled: false },
-    { id: "gpu_memory_clock", label: "GPU显存频率", enabled: false },
-    { id: "memory_usage", label: "内存占用", enabled: true },
-    { id: "ssd_temp", label: "硬盘温度", enabled: false },
-    { id: "game_ping", label: "游戏延迟", enabled: true },
-    { id: "delta_password", label: "三角洲密码", enabled: false },
-    { id: "net_down", label: "下载速率", enabled: false },
-    { id: "net_up", label: "上传速率", enabled: false },
-  ],
+  display_items: createDefaultOverlayDisplayItems(),
   custom_items: [],
   opacity: 200,
   style: "default",
@@ -214,7 +188,7 @@ const KNOWN_OVERLAY_FONTS = [
   "YouYuan",
 ];
 
-const AppStartupContext = createContext<AppStartupContextType>({
+const DEFAULT_APP_STARTUP: AppStartupContextType = {
   isStartupComplete: false,
   startupProgress: 0,
   startupMessage: i18n.t("appStartup.starting"),
@@ -264,10 +238,59 @@ const AppStartupContext = createContext<AppStartupContextType>({
   saveScreenshotHotkeyEnabled: async () => {},
   longShotHotkeyEnabled: true,
   saveLongShotHotkeyEnabled: async () => {},
-});
+};
+
+export type AppStartupCoreValue = Pick<
+  AppStartupContextType,
+  | "isStartupComplete"
+  | "startupProgress"
+  | "startupMessage"
+  | "siteConfig"
+  | "hardwareInfo"
+  | "tools"
+  | "initTools"
+>;
+
+export type AppStartupOverlayValue = Pick<
+  AppStartupContextType,
+  "overlaySettings" | "saveOverlaySettings"
+>;
+
+export type AppStartupHotkeysValue = Omit<
+  AppStartupContextType,
+  | "isStartupComplete"
+  | "startupProgress"
+  | "startupMessage"
+  | "siteConfig"
+  | "hardwareInfo"
+  | "tools"
+  | "initTools"
+  | "overlaySettings"
+  | "saveOverlaySettings"
+>;
+
+const AppStartupContext = createContext<AppStartupContextType>(DEFAULT_APP_STARTUP);
+const AppStartupCoreContext = createContext<AppStartupCoreValue>(DEFAULT_APP_STARTUP);
+const AppStartupOverlayContext = createContext<AppStartupOverlayValue>(DEFAULT_APP_STARTUP);
+const AppStartupHotkeysContext = createContext<AppStartupHotkeysValue>(DEFAULT_APP_STARTUP);
 
 export function useAppStartup() {
   return useContext(AppStartupContext);
+}
+
+/** 启动核心、壁纸、硬件与工具列表：不跟随 23 项后台热键初始化逐条重渲染。 */
+export function useAppStartupCore(): AppStartupCoreValue {
+  return useContext(AppStartupCoreContext);
+}
+
+/** 悬浮框设置：启动完成后的后台加载只影响显式订阅它的页面。 */
+export function useAppStartupOverlay(): AppStartupOverlayValue {
+  return useContext(AppStartupOverlayContext);
+}
+
+/** 热键配置：仅设置或热键相关页面订阅，硬件、布局与首页不随之刷新。 */
+export function useAppStartupHotkeys(): AppStartupHotkeysValue {
+  return useContext(AppStartupHotkeysContext);
 }
 
 export function AppStartupProvider({ children }: { children: ReactNode }) {
@@ -380,7 +403,7 @@ export function AppStartupProvider({ children }: { children: ReactNode }) {
         try {
           const rustSettings = await invoke<OverlaySettings>("get_overlay_current_settings");
           if (rustSettings) {
-            savedSettings = { ...rustSettings, _version: 4 };
+            savedSettings = { ...rustSettings, _version: 5 };
           }
         } catch {
           // 忽略，继续走默认
@@ -392,25 +415,23 @@ export function AppStartupProvider({ children }: { children: ReactNode }) {
         // 处理旧格式（对象）到新格式（数组）的迁移
         let displayItems: DisplayItems;
         if (Array.isArray(savedSettings.display_items)) {
-          // 新格式数组：检查版本，过旧则重置顺序和标签，保留启用状态
-          const currentVersion = 4;
+          // 新格式数组：极旧版本重建顺序；v4 起保留用户顺序并补齐分类/新显示项。
+          const currentVersion = 5;
           const savedVersion = savedSettings._version ?? 1;
-          if (savedVersion < currentVersion) {
-            // 版本过旧：用默认项重建，只保留启用状态
+          if (savedVersion < 4) {
+            // v1-v3：用默认项重建，只保留启用状态
             const savedMap = new Map(savedSettings.display_items.map((i) => [i.id, i.enabled]));
-            displayItems = DEFAULT_OVERLAY_SETTINGS.display_items.map((d) => ({
+            displayItems = createDefaultOverlayDisplayItems().map((d) => ({
               ...d,
               enabled: savedMap.has(d.id) ? savedMap.get(d.id)! : d.enabled,
             }));
             needsMigration = true;
           } else {
-            // 最新版本，补充可能缺失的项，移除已废弃的项
-            const defaultItems = DEFAULT_OVERLAY_SETTINGS.display_items;
-            const defaultIds = new Set(defaultItems.map((i) => i.id));
-            displayItems = [
-              ...savedSettings.display_items.filter((i) => defaultIds.has(i.id)),
-              ...defaultItems.filter((i) => !savedSettings.display_items.some((s) => s.id === i.id)),
-            ];
+            const normalized = normalizeOverlayDisplayItems(savedSettings.display_items);
+            displayItems = normalized.items;
+            if (normalized.changed || savedVersion < currentVersion) {
+              needsMigration = true;
+            }
           }
         } else if (!savedSettings.display_items || typeof savedSettings.display_items !== "object") {
           // 形状完全不对（Rust 侧还没配置过 / 演示模式给了空壳）：直接用默认项重建，
@@ -420,36 +441,20 @@ export function AppStartupProvider({ children }: { children: ReactNode }) {
         } else {
           // 旧格式：对象，需要迁移
           needsMigration = true;
-          const oldItems = savedSettings.display_items as unknown as {
-            fps: boolean;
-            cpu_usage: boolean;
-            gpu_temp: boolean;
-            gpu_usage: boolean;
-            memory_usage: boolean;
-            delta_password: boolean;
-            game_ping: boolean;
-          };
-          displayItems = [
-            { id: "fps", label: "FPS", enabled: oldItems.fps ?? true },
-            { id: "fps_1low", label: "1% Low", enabled: false },
-            { id: "fps_01low", label: "0.1% Low", enabled: false },
-            { id: "cpu_usage", label: "CPU占用", enabled: oldItems.cpu_usage ?? true },
-            { id: "gpu_temp", label: "GPU温度", enabled: oldItems.gpu_temp ?? true },
-            { id: "gpu_usage", label: "GPU占用", enabled: oldItems.gpu_usage ?? true },
-            { id: "gpu_fan_speed", label: "GPU风扇转速", enabled: false },
-            { id: "gpu_power", label: "GPU功耗", enabled: false },
-            { id: "gpu_clock", label: "GPU频率", enabled: false },
-            { id: "gpu_vram", label: "GPU显存占用", enabled: false },
-            { id: "memory_usage", label: "内存占用", enabled: oldItems.memory_usage ?? true },
-            { id: "game_ping", label: "游戏延迟", enabled: oldItems.game_ping ?? true },
-            { id: "delta_password", label: "三角洲密码", enabled: oldItems.delta_password ?? true },
-          ];
+          const oldItems = savedSettings.display_items as unknown as Record<string, unknown>;
+          displayItems = createDefaultOverlayDisplayItems().map((item) => {
+            const legacyValue = oldItems[item.id];
+            return {
+              ...item,
+              enabled: typeof legacyValue === "boolean" ? legacyValue : item.enabled,
+            };
+          });
         }
         if (needsMigration) {
           settingsToUse = {
             ...DEFAULT_OVERLAY_SETTINGS,
             ...savedSettings,
-            _version: 4,
+            _version: 5,
             display_items: displayItems,
           };
           await store.set("overlay-settings", settingsToUse);
@@ -1176,61 +1181,103 @@ const saveOverlaySettings = async (settings: OverlaySettings) => {
      
   }, []);
 
+  const coreValue = useMemo<AppStartupCoreValue>(
+    () => ({
+      isStartupComplete,
+      startupProgress,
+      startupMessage,
+      siteConfig,
+      hardwareInfo,
+      tools,
+      initTools,
+    }),
+    [isStartupComplete, startupProgress, startupMessage, siteConfig, hardwareInfo, tools],
+  );
+
+  const overlayValue = useMemo<AppStartupOverlayValue>(
+    () => ({
+      overlaySettings,
+      saveOverlaySettings,
+    }),
+    [overlaySettings],
+  );
+
+  const hotkeysValue = useMemo<AppStartupHotkeysValue>(
+    () => ({
+      overlayHotkey,
+      saveOverlayHotkey,
+      crosshairHotkey,
+      saveCrosshairHotkey,
+      filterHotkey,
+      saveFilterHotkey,
+      autoclickerHotkey,
+      saveAutoclickerHotkey,
+      musicPrevHotkey,
+      saveMusicPrevHotkey,
+      musicNextHotkey,
+      saveMusicNextHotkey,
+      musicPlayPauseHotkey,
+      saveMusicPlayPauseHotkey,
+      lyricsBtnHotkey,
+      saveLyricsBtnHotkey,
+      screenshotHotkey,
+      saveScreenshotHotkey,
+      longShotHotkey,
+      saveLongShotHotkey,
+      hotkeysEnabled,
+      saveHotkeysEnabled,
+      overlayHotkeyEnabled,
+      saveOverlayHotkeyEnabled,
+      crosshairHotkeyEnabled,
+      saveCrosshairHotkeyEnabled,
+      filterHotkeyEnabled,
+      saveFilterHotkeyEnabled,
+      autoclickerHotkeyEnabled,
+      saveAutoclickerHotkeyEnabled,
+      musicPrevHotkeyEnabled,
+      saveMusicPrevHotkeyEnabled,
+      musicNextHotkeyEnabled,
+      saveMusicNextHotkeyEnabled,
+      musicPlayPauseHotkeyEnabled,
+      saveMusicPlayPauseHotkeyEnabled,
+      screenshotHotkeyEnabled,
+      saveScreenshotHotkeyEnabled,
+      longShotHotkeyEnabled,
+      saveLongShotHotkeyEnabled,
+    }),
+    [
+      overlayHotkey,
+      crosshairHotkey,
+      filterHotkey,
+      autoclickerHotkey,
+      musicPrevHotkey,
+      musicNextHotkey,
+      musicPlayPauseHotkey,
+      lyricsBtnHotkey,
+      screenshotHotkey,
+      longShotHotkey,
+      hotkeysEnabled,
+      overlayHotkeyEnabled,
+      crosshairHotkeyEnabled,
+      filterHotkeyEnabled,
+      autoclickerHotkeyEnabled,
+      musicPrevHotkeyEnabled,
+      musicNextHotkeyEnabled,
+      musicPlayPauseHotkeyEnabled,
+      screenshotHotkeyEnabled,
+      longShotHotkeyEnabled,
+    ],
+  );
+
   return (
-    <AppStartupContext.Provider
-      value={{
-        isStartupComplete,
-        startupProgress,
-        startupMessage,
-        siteConfig,
-        hardwareInfo,
-        tools,
-        initTools,
-        overlaySettings,
-        saveOverlaySettings,
-        overlayHotkey,
-        saveOverlayHotkey,
-        crosshairHotkey,
-        saveCrosshairHotkey,
-        filterHotkey,
-        saveFilterHotkey,
-        autoclickerHotkey,
-        saveAutoclickerHotkey,
-        musicPrevHotkey,
-        saveMusicPrevHotkey,
-        musicNextHotkey,
-        saveMusicNextHotkey,
-        musicPlayPauseHotkey,
-        saveMusicPlayPauseHotkey,
-        lyricsBtnHotkey,
-        saveLyricsBtnHotkey,
-        screenshotHotkey,
-        saveScreenshotHotkey,
-        longShotHotkey,
-        saveLongShotHotkey,
-        hotkeysEnabled,
-        saveHotkeysEnabled,
-        overlayHotkeyEnabled,
-        saveOverlayHotkeyEnabled,
-        crosshairHotkeyEnabled,
-        saveCrosshairHotkeyEnabled,
-        filterHotkeyEnabled,
-        saveFilterHotkeyEnabled,
-        autoclickerHotkeyEnabled,
-        saveAutoclickerHotkeyEnabled,
-        musicPrevHotkeyEnabled,
-        saveMusicPrevHotkeyEnabled,
-        musicNextHotkeyEnabled,
-        saveMusicNextHotkeyEnabled,
-        musicPlayPauseHotkeyEnabled,
-        saveMusicPlayPauseHotkeyEnabled,
-        screenshotHotkeyEnabled,
-        saveScreenshotHotkeyEnabled,
-        longShotHotkeyEnabled,
-        saveLongShotHotkeyEnabled,
-      }}
-    >
-      {children}
-    </AppStartupContext.Provider>
+    <AppStartupCoreContext.Provider value={coreValue}>
+      <AppStartupOverlayContext.Provider value={overlayValue}>
+        <AppStartupHotkeysContext.Provider value={hotkeysValue}>
+          <AppStartupContext.Provider value={{ ...coreValue, ...overlayValue, ...hotkeysValue }}>
+            {children}
+          </AppStartupContext.Provider>
+        </AppStartupHotkeysContext.Provider>
+      </AppStartupOverlayContext.Provider>
+    </AppStartupCoreContext.Provider>
   );
 }

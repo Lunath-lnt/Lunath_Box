@@ -78,6 +78,7 @@ interface HostsView {
   lines: HostsLine[];
   duplicates: string[];
   backups: string[];
+  writable: boolean;
   note: string;
 }
 
@@ -179,6 +180,9 @@ export default function FileKitPage() {
 
   // ---- hosts ----
   const [hosts, setHosts] = useState<HostsView | null>(null);
+  const [hostsLoading, setHostsLoading] = useState(true);
+  const [hostsError, setHostsError] = useState(false);
+  const hostsRequestRef = useRef(0);
 
   const pickDir = useCallback(async (): Promise<string> => {
     const { open } = await import("@tauri-apps/plugin-dialog");
@@ -187,15 +191,27 @@ export default function FileKitPage() {
   }, [t]);
 
   const loadHosts = useCallback(async () => {
+    const requestId = ++hostsRequestRef.current;
+    setHostsLoading(true);
+    setHostsError(false);
     try {
-      setHosts(await invoke<HostsView>("filekit_hosts"));
+      const next = await invoke<HostsView>("filekit_hosts");
+      if (requestId !== hostsRequestRef.current) return;
+      setHosts(next);
     } catch (err) {
-      toast({ title: t("filekit.hostsFail"), description: String(err), status: "warning", duration: 4000, isClosable: true });
+      if (requestId !== hostsRequestRef.current) return;
+      console.error("Failed to load hosts view:", err);
+      setHostsError(true);
+    } finally {
+      if (requestId === hostsRequestRef.current) setHostsLoading(false);
     }
-  }, [toast, t]);
+  }, []);
 
   useEffect(() => {
-    loadHosts();
+    void loadHosts();
+    return () => {
+      hostsRequestRef.current += 1;
+    };
   }, [loadHosts]);
 
   useEffect(() => {
@@ -761,6 +777,20 @@ export default function FileKitPage() {
             {/* ---------- hosts ---------- */}
             <TabPanel px={0}>
               <VStack align="stretch" spacing={3}>
+                {hostsLoading && (
+                  <HStack spacing={2} color={sub}>
+                    <Spinner size="xs" />
+                    <Text fontSize="xs">{t("syscheck.loading")}</Text>
+                  </HStack>
+                )}
+                {!hostsLoading && hostsError && (
+                  <HStack spacing={3}>
+                    <Text fontSize="sm" color="red.400">{t("filekit.hostsFail")}</Text>
+                    <Button size="xs" variant="outline" onClick={() => void loadHosts()}>
+                      {t("home.randomImage.retry")}
+                    </Button>
+                  </HStack>
+                )}
                 {hosts && (
                   <>
                     <HStack spacing={2} wrap="wrap">

@@ -121,6 +121,11 @@ import { CSS } from "@dnd-kit/utilities";
 import { DesktopLyricsSettingsModal } from "@/components/DesktopLyricsSettingsModal";
 import { useCoverColor, useCoverEdgeColor } from "@/hooks/use-cover-color";
 import { isOverlayOpen } from "@/hooks/use-esc-back";
+import {
+  isEditableShortcutTarget,
+  isInteractiveShortcutTarget,
+  resolveMusicShortcut,
+} from "@/lib/music-shortcuts";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslation } from "react-i18next";
 // ═══════════════════════════════════════════════
@@ -393,6 +398,63 @@ export default function MusicPage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // 音乐页内快捷键：输入框/按钮焦点、弹窗和 MV 播放时让位，避免抢占原生键盘行为。
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const state = useMusicStore.getState();
+      const action = resolveMusicShortcut({
+        key: event.key,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        altKey: event.altKey,
+        shiftKey: event.shiftKey,
+        repeat: event.repeat,
+        isComposing: event.isComposing,
+        defaultPrevented: event.defaultPrevented,
+        editableTarget: isEditableShortcutTarget(event.target),
+        interactiveTarget: isInteractiveShortcutTarget(event.target),
+        overlayOpen: isOverlayOpen(),
+        hasSong: Boolean(state.currentSong && state.audioRef),
+        mediaPlaying: Boolean(playingMv),
+      });
+      if (!action) return;
+      event.preventDefault();
+
+      switch (action.type) {
+        case "toggle-play":
+          void state.togglePlay();
+          break;
+        case "toggle-mute":
+          state.toggleMute();
+          break;
+        case "prev":
+          state.prevTrack();
+          break;
+        case "next":
+          state.nextTrack();
+          break;
+        case "seek": {
+          const audio = state.audioRef;
+          if (!audio) break;
+          const rawDuration = audio.duration;
+          const max =
+            Number.isFinite(rawDuration) && rawDuration > 0
+              ? rawDuration
+              : Number.POSITIVE_INFINITY;
+          const target = Math.min(
+            max,
+            Math.max(0, audio.currentTime + action.deltaSeconds),
+          );
+          state.seekTo(target);
+          break;
+        }
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [playingMv]);
 
   // 自动加载推荐歌单（登录后且无推荐数据时）
   useEffect(() => {

@@ -924,6 +924,25 @@ async fn handle_extension_ping(Query(query): Query<ExtensionPingQuery>) -> Json<
 /// 下载扩展包到系统下载目录。
 /// 地址一律来自服务器配置（或内置占位），不接受调用方自带的 URL。
 static EXT_DL_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// 校验刚下载到受管下载目录的扩展包；声明摘要不符时删除残包并把结果改为失败。
+fn apply_extension_checksum(result: &mut ExtensionDownloadResult, expected_sha256: &str) {
+    result.expected_sha256 = expected_sha256.to_string();
+    if expected_sha256.is_empty() {
+        return;
+    }
+    result.verified = result.sha256.eq_ignore_ascii_case(expected_sha256);
+    if result.verified {
+        return;
+    }
+    if !result.path.is_empty() {
+        let _ = std::fs::remove_file(&result.path);
+        result.path.clear();
+    }
+    result.success = false;
+    result.error = Some("扩展包 SHA-256 校验失败，已删除不可信文件，请稍后重试。".to_string());
+}
+
 async fn handle_extension_download() -> Json<ExtensionDownloadResult> {
     // 下载落盘 → 校验 → 原子换名到一键安装目录：整段互斥，防止并发下载互相覆盖
     let _guard = EXT_DL_LOCK.lock().await;
@@ -933,11 +952,7 @@ async fn handle_extension_download() -> Json<ExtensionDownloadResult> {
 
     match download_to_downloads(&package.url, &file_name).await {
         Ok(mut result) => {
-            result.expected_sha256 = package.sha256.clone();
-            // 服务器给了 sha256 才校验；没给就不谎报"校验通过"
-            if !package.sha256.is_empty() {
-                result.verified = result.sha256.eq_ignore_ascii_case(&package.sha256);
-            }
+            apply_extension_checksum(&mut result, &package.sha256);
             // 共享扩展安装走内嵌 extension_install_shared，不从云端下载包注册旧 CRX。
             Json(result)
         }
@@ -1052,6 +1067,48 @@ mod tests {
         // 前缀伪装域名不得绕过：BASES 无尾斜杠，但要求剩余部分以 "/" 开头，
         // 所以 box.lunath.cn.evil.com 的剩余部分以 "." 开头，会被拒绝。
         assert!(!url_allowed("https://box.lunath.cn.evil.com/x.crx"));
+    }
+
+    #[test]
+    fn 扩展摘要不符时返回失败并删除残包() {
+        let path = std::env::temp_dir().join(format!(
+            "lunathbox-extension-checksum-{}.zip",
+            std::process::id()
+        ));
+        std::fs::write(&path, b"downloaded extension bytes").unwrap();
+        let mut result = ExtensionDownloadResult {
+            success: true,
+            path: path.to_string_lossy().to_string(),
+            file_name: "extension.zip".to_string(),
+            size: 25,
+            sha256: "a".repeat(64),
+            verified: false,
+            expected_sha256: String::new(),
+            error: None,
+        };
+        apply_extension_checksum(&mut result, &"b".repeat(64));
+        assert!(!result.success);
+        assert!(!result.verified);
+        assert!(result.path.is_empty());
+        assert!(result.error.as_deref().unwrap_or("").contains("SHA-256"));
+        assert!(!path.exists(), "校验失败的扩展包必须删除");
+
+        std::fs::write(&path, b"verified bytes").unwrap();
+        let mut ok = ExtensionDownloadResult {
+            success: true,
+            path: path.to_string_lossy().to_string(),
+            file_name: "extension.zip".to_string(),
+            size: 14,
+            sha256: "c".repeat(64),
+            verified: false,
+            expected_sha256: String::new(),
+            error: None,
+        };
+        apply_extension_checksum(&mut ok, &"C".repeat(64));
+        assert!(ok.success);
+        assert!(ok.verified);
+        assert!(path.exists());
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]

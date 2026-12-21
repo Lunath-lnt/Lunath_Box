@@ -33,8 +33,6 @@ pub struct PushConfig {
     /// 令牌文件路径；留空则读环境变量 LB_BOT_TOKEN
     pub token_file: String,
     pub boot_summary: bool,
-    /// 远端指令通道；默认关闭，开启后也只做只读采集
-    pub remote_enabled: bool,
 }
 
 impl Default for PushConfig {
@@ -46,7 +44,6 @@ impl Default for PushConfig {
             webhook_url: String::new(),
             token_file: String::new(),
             boot_summary: false,
-            remote_enabled: false,
         }
     }
 }
@@ -698,10 +695,10 @@ mod tests {
     }
 }
 
-// ====================== 远端指令通道（需求 33 的另一半） ======================
+// ====================== 本机只读诊断指令 ======================
 //
-// push_bot 原本只做「本机 → 手机」的单向推送。需求 33 写的是「远端指令控制」，
-// 只推不算数，所以这里补一条回程：桌面端长轮询取回手机下发的指令并执行。
+// push_bot 只做「本机 → 手机」的单向推送。这里明确不实现接收远端指令的轮询或回调，
+// 下面的入口只由本机界面主动触发，展示本机只读诊断结果，避免把不存在的远控链路包装成功能。
 //
 // 安全边界（远程执行面最容易被当成后门，这里逐条收紧）：
 // 1. 只接受白名单里的固定指令，不接受任何形式的自由 shell 命令；
@@ -709,10 +706,10 @@ mod tests {
 // 3. 只做只读或可还原的动作（查状态、取日志摘要），不结束进程、不改系统设置；
 // 4. 令牌只从环境变量或本机令牌文件读，绝不写盘、不进日志；
 // 5. 远端来的执行结果一律标注「来自远端」，本地日志留痕便于事后核对；
-// 6. 开关默认关闭，未显式开启时不发起任何轮询。
+// 6. 没有任何入站网络监听、轮询或指令队列；update_id 仅用于本地界面日志区分。
 
 /// 可远程触发的指令白名单；不在表内的一律拒绝
-const REMOTE_ALLOW: [&str; 5] = ["status", "perf", "brief", "netguard", "ping"];
+const REMOTE_ALLOW: [&str; 4] = ["status", "perf", "brief", "netguard"];
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -771,24 +768,15 @@ pub async fn remote_cmd_status() -> Result<serde_json::Value, String> {
     Ok(serde_json::json!({
         "allowed": REMOTE_ALLOW,
         "configured": check_configured(&cfg).0,
-        "enabled": cfg.remote_enabled,
-        "note": "远端指令只做只读采集，不结束进程也不改系统设置"
+        "enabled": true,
+        "mode": "local-readonly",
+        "note": "仅本机界面主动触发只读诊断；不监听网络、不接收手机指令，也不改系统设置"
     }))
 }
 
 #[tauri::command]
 pub async fn remote_cmd_run(app: tauri::AppHandle, cmd: RemoteCmd) -> Result<RemoteResult, String> {
-    // 总开关必须在后端闭环：前端按钮禁用只是体验层，任何本机 invoke 都不能绕过它直接执行。
-    let cfg = load_config();
-    if !cfg.remote_enabled {
-        return Ok(RemoteResult {
-            update_id: cmd.update_id,
-            cmd: cmd.cmd.clone(),
-            accepted: false,
-            output: "远端指令通道总开关未开启（remote_enabled 关闭），已拒绝执行。".to_string(),
-            at: now_ms(),
-        });
-    }
+    // 这不是远端通道：只允许本机 WebView 主动调用白名单内的只读诊断。
     if let Err(e) = remote_allowed(&cmd) {
         return Ok(RemoteResult {
             update_id: cmd.update_id,
@@ -799,7 +787,7 @@ pub async fn remote_cmd_run(app: tauri::AppHandle, cmd: RemoteCmd) -> Result<Rem
         });
     }
     let output = remote_execute(&cmd)?;
-    log::info!("[远端指令] 已执行 {}（只读）", cmd.cmd);
+    log::info!("[本机诊断] 已执行 {}（只读）", cmd.cmd);
     let _ = &app;
     Ok(RemoteResult {
         update_id: cmd.update_id,
@@ -818,7 +806,7 @@ mod remote_tests {
     /// 远程执行面：白名单必须挡得住一切不在表内的指令。
     #[test]
     fn only_allowlisted_commands_pass() {
-        for name in ["status", "perf", "brief", "netguard", "ping"] {
+        for name in ["status", "perf", "brief", "netguard"] {
             let c = RemoteCmd {
                 cmd: name.into(),
                 arg: String::new(),
@@ -836,6 +824,7 @@ mod remote_tests {
             "reg add",
             "del C:\\\\Windows",
             "status; shutdown",
+            "ping",
         ] {
             let c = RemoteCmd {
                 cmd: name.into(),
@@ -887,13 +876,12 @@ mod remote_tests {
         assert!(remote_allowed(&c).is_err(), "超长参数必须被拒绝");
     }
 
-    /// 默认配置下远端通道是关闭的。
+    /// 旧配置文件中即使残留 remoteEnabled 字段也不会被解释成入站远控开关。
     #[test]
-    fn remote_disabled_by_default() {
-        assert!(
-            !PushConfig::default().remote_enabled,
-            "远端指令默认必须关闭"
-        );
+    fn remote_flag_is_not_part_of_push_config() {
+        let value = serde_json::to_value(PushConfig::default()).unwrap();
+        assert!(value.get("remoteEnabled").is_none());
+        assert!(value.get("remote_enabled").is_none());
     }
 }
 
@@ -907,7 +895,7 @@ mod remote_exec_tests {
     /// 这条测的是「点下去会怎样」，只读校验。
     #[test]
     fn every_allowlisted_command_returns_text() {
-        for name in ["status", "perf", "brief", "netguard", "ping"] {
+        for name in ["status", "perf", "brief", "netguard"] {
             let cmd = RemoteCmd {
                 cmd: name.into(),
                 arg: String::new(),

@@ -6,12 +6,12 @@ import type { HardwareInfo } from "@/lib/hardware";
 import { getHardwareInfo } from "@/lib/hardware";
 import { useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { useAppStartup } from "@/contexts/app-startup-context";
+import { useAppStartupCore } from "@/contexts/app-startup-context";
 
 export default function HardwareModelCard() {
   const { t } = useTranslation();
   // 复用应用启动时已缓存的硬件信息，避免每次进入主页重新加载
-  const { hardwareInfo: startupHardwareInfo } = useAppStartup();
+  const { hardwareInfo: startupHardwareInfo } = useAppStartupCore();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hardware, setHardware] = useState<HardwareInfo | null>(startupHardwareInfo);

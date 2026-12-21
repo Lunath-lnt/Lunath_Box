@@ -13,6 +13,7 @@ import { useEffect, useLayoutEffect, useRef, useState, memo, useCallback, type R
 import { useTranslation } from "react-i18next";
 import i18n from "@/lib/i18n";
 import { Box, VStack, Spinner, Text } from "@chakra-ui/react";
+import { useDragScroll } from "@/hooks/use-drag-scroll";
 
 interface VirtualizedSongListProps<T> {
   items: T[];
@@ -65,7 +66,7 @@ function VirtualizedSongListInner<T>({
   hasMoreServer = false,
 }: VirtualizedSongListProps<T>) {
   const { t } = useTranslation();
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useDragScroll<HTMLDivElement>();
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(0);
   const rafRef = useRef<number | null>(null);

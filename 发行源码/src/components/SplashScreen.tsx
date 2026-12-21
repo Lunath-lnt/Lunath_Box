@@ -1,4 +1,4 @@
-import { useAppStartup } from "@/contexts/app-startup-context";
+import { useAppStartupCore } from "@/contexts/app-startup-context";
 import { asset } from "@/lib/asset-path";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import { Box, Center, useColorModeValue } from "@chakra-ui/react";
@@ -40,7 +40,7 @@ interface SplashScreenProps {
 }
 
 export function SplashScreen({ reveal = false, plain = false }: SplashScreenProps) {
-  const { startupProgress } = useAppStartup();
+  const { startupProgress } = useAppStartupCore();
   const { getActiveColor } = useThemeColor();
   const primaryColor = getActiveColor();
   const plainBg = useColorModeValue("#fafafa", "#0a0a0a");

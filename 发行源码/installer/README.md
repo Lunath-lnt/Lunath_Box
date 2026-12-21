@@ -7,7 +7,7 @@
 
 ## 正确发布流程
 
-    cd 前端源码\客户端\installer
+    cd 源码\客户端\installer
     powershell -NoProfile -ExecutionPolicy Bypass -File build-release.ps1
 
 链路（缺任何一步都会重演历史事故）：
@@ -22,7 +22,7 @@
    客户端 package.json 的 version，否则 throw；缺 monitor\LunathBoxMonitor.exe 也 throw）
 5. installer   build-installer.ps1 先编译不含载荷的安装器基座，再用
    tools\append-payload.mjs 把 payload.zip 原样追加到 PE 尾部，复制到
-   发行版\Lunath_Box_<version>.exe，同时校验图标组、requireAdministrator 清单、版本资源
+   发行包\Lunath_Box_<version>.exe，同时校验图标组、requireAdministrator 清单、版本资源
 6. verify      tools\verify-package.ps1 复核：图标 / 清单 / 自解压结构（内嵌 payload.zip）/
    载荷内主程序与卸载器版本，并比对 exe 尾部载荷的 SHA256 与 payload.zip 是否一致。
 
@@ -48,7 +48,7 @@
 ## 本地回归
 
     # 覆盖升级 + 不留双份（会临时摆一份旧 12.7.0，跑完自动清理）
-    powershell -NoProfile -ExecutionPolicy Bypass -File tools\test-upgrade.ps1 -InstallerExe ..\..\发行版\Lunath_Box_12.8.0.exe -ExpectedVersion 12.8.0 -BackupDir <旧安装备份>
+    powershell -NoProfile -ExecutionPolicy Bypass -File tools\test-upgrade.ps1 -InstallerExe ..\..\..\发行包\Lunath_Box_14.0.0.exe -ExpectedVersion 14.0.0 -BackupDir <旧安装备份>
 
     # 看 exe 资源（图标组 / 清单等级 / 版本）
-    powershell -NoProfile -ExecutionPolicy Bypass -File tools\Get-ExeResources.ps1 -Path ..\..\发行版\Lunath_Box_12.8.0.exe
+    powershell -NoProfile -ExecutionPolicy Bypass -File tools\Get-ExeResources.ps1 -Path ..\..\..\发行包\Lunath_Box_14.0.0.exe

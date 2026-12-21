@@ -329,11 +329,34 @@ fn prune_empty_dirs(dirs: Vec<PathBuf>, policy: &CleanupPolicy, skipped: &mut Ve
     }
 }
 
+fn run_recycle_cleanup_with<FRead, FEmpty>(
+    mut read_visible_size: FRead,
+    empty_recycle_bin: FEmpty,
+) -> Result<(u64, Vec<String>), String>
+where
+    FRead: FnMut() -> u64,
+    FEmpty: FnOnce() -> Result<(), String>,
+{
+    let before = read_visible_size();
+    empty_recycle_bin()?;
+    let after = read_visible_size();
+    let freed = before.saturating_sub(after);
+    let skipped = if after > 0 {
+        vec![format!("回收站仍有 {} 未能清除", format_size(after))]
+    } else {
+        Vec::new()
+    };
+    Ok((freed, skipped))
+}
+
+fn clean_recycle_bin_now() -> Result<(u64, Vec<String>), String> {
+    run_recycle_cleanup_with(current_user_visible_size, empty_all_recycle_bins)
+}
+
 fn clean_quick_spec(spec: &QuickCleanSpec, policy: &CleanupPolicy) -> (u64, Vec<String>) {
     if spec.kind == QuickCleanKind::RecycleBin {
-        let size = current_user_visible_size();
-        return match empty_all_recycle_bins() {
-            Ok(_) => (size, Vec::new()),
+        return match clean_recycle_bin_now() {
+            Ok(result) => result,
             Err(error) => (0, vec![format!("清空回收站失败: {}", error)]),
         };
     }
@@ -1332,16 +1355,25 @@ pub async fn clean_storage_items(item_ids: Vec<String>) -> Result<CleanResult, S
 
 #[tauri::command]
 pub async fn empty_recycle_bin_cmd() -> Result<CleanResult, String> {
-    let size = current_user_visible_size();
-    match empty_all_recycle_bins() {
-        Ok(_) => Ok(CleanResult {
-            success: true,
-            message: "回收站已清空".to_string(),
-            freed_bytes: size,
-            skipped_files: Vec::new(),
-        }),
-        Err(error) => Err(format!("清空回收站失败: {}", error)),
-    }
+    let (freed, skipped) =
+        clean_recycle_bin_now().map_err(|error| format!("清空回收站失败: {}", error))?;
+    let message = if freed == 0 && skipped.is_empty() {
+        "回收站本来为空".to_string()
+    } else if skipped.is_empty() {
+        format!("回收站已清空，释放 {}", format_size(freed))
+    } else {
+        format!(
+            "回收站清理完成，释放 {}；{}",
+            format_size(freed),
+            skipped.join("；")
+        )
+    };
+    Ok(CleanResult {
+        success: true,
+        message,
+        freed_bytes: freed,
+        skipped_files: skipped,
+    })
 }
 
 fn format_size(bytes: u64) -> String {
@@ -1628,5 +1660,45 @@ mod tests {
         assert_eq!(freed, 12);
         assert!(skipped.is_empty());
         assert!(!file.exists());
+    }
+
+    #[test]
+    fn recycle_cleanup_reports_post_clean_delta_and_remaining_items() {
+        let mut readings = std::collections::VecDeque::from([100u64, 20u64]);
+        let (freed, skipped) = run_recycle_cleanup_with(
+            || readings.pop_front().unwrap_or(0),
+            || Ok(()),
+        )
+        .unwrap();
+        assert_eq!(freed, 80);
+        assert_eq!(skipped.len(), 1);
+        assert!(skipped[0].contains("回收站仍有"));
+        assert!(readings.is_empty(), "清理后必须重新读取一次可见大小");
+    }
+
+    #[test]
+    fn recycle_cleanup_failure_does_not_claim_freed_space() {
+        let calls = std::cell::Cell::new(0);
+        let result = run_recycle_cleanup_with(
+            || {
+                calls.set(calls.get() + 1);
+                100
+            },
+            || Err("shell failed".to_string()),
+        );
+        assert!(result.is_err());
+        assert_eq!(calls.get(), 1, "Shell 清空失败后不得再读取并伪造结果");
+    }
+
+    #[test]
+    fn recycle_cleanup_handles_concurrent_growth_without_underflow() {
+        let mut readings = std::collections::VecDeque::from([100u64, 140u64]);
+        let (freed, skipped) = run_recycle_cleanup_with(
+            || readings.pop_front().unwrap_or(0),
+            || Ok(()),
+        )
+        .unwrap();
+        assert_eq!(freed, 0);
+        assert_eq!(skipped.len(), 1);
     }
 }

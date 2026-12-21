@@ -8,7 +8,21 @@
 # 版本真值: 客户端 package.json (scripts\sync-version.mjs 同步其余 10 处)
 $ErrorActionPreference = "Stop"
 $InstallerProject = "$Root\installer"
-$ReleaseDir = if ($env:LUNATHBOX_RELEASE_DIR) { $env:LUNATHBOX_RELEASE_DIR } else { Join-Path (Resolve-Path (Split-Path $Root)).Path '发行版' }
+$RootParent = (Resolve-Path (Split-Path $Root)).Path
+$GrandParent = Split-Path $RootParent -Parent
+$DefaultReleaseDir = if ((Split-Path $RootParent -Leaf) -eq '源码' -and (Test-Path -LiteralPath (Join-Path $GrandParent '文档\公开'))) {
+    Join-Path $GrandParent '发行包'
+} else {
+    Join-Path $RootParent '发行版'
+}
+$ReleaseDir = if ($env:LUNATHBOX_RELEASE_DIR) { $env:LUNATHBOX_RELEASE_DIR } else { $DefaultReleaseDir }
+$PackageManager = if (Get-Command pnpm -ErrorAction SilentlyContinue) {
+    'pnpm'
+} elseif (Get-Command npm -ErrorAction SilentlyContinue) {
+    'npm'
+} else {
+    $null
+}
 if (-not (Test-Path -LiteralPath $ReleaseDir)) { New-Item -ItemType Directory -Path $ReleaseDir -Force | Out-Null }
 
 $ClientVersion = (Get-Content "$Root\package.json" -Raw | ConvertFrom-Json).version
@@ -18,6 +32,35 @@ if ($ClientVersion -ne $CargoVersion) {
 }
 Write-Host "Main app version: $ClientVersion" -ForegroundColor Cyan
 
+function Invoke-PackageCommand([string]$Dir, [string[]]$ArgList) {
+    if (-not $PackageManager) { throw 'pnpm/npm 都不在 PATH 里，无法构建安装器前端' }
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    Push-Location $Dir
+    try {
+        & $PackageManager @ArgList 2>&1 | ForEach-Object { Write-Host $_ }
+        $code = $LASTEXITCODE
+    } finally {
+        Pop-Location
+        $ErrorActionPreference = $prevEap
+    }
+    if ($code -ne 0) { throw ($PackageManager + ' ' + ($ArgList -join ' ') + ' 失败, exit=' + $code) }
+}
+
+function Invoke-NodeCommand([string]$Dir, [string]$Script, [string[]]$ArgList) {
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    Push-Location $Dir
+    try {
+        & node $Script @ArgList 2>&1 | ForEach-Object { Write-Host $_ }
+        $code = $LASTEXITCODE
+    } finally {
+        Pop-Location
+        $ErrorActionPreference = $prevEap
+    }
+    if ($code -ne 0) { throw ('node ' + $Script + ' 失败, exit=' + $code) }
+}
+
 $payloadZip = "$InstallerProject\src-tauri\payload.zip"
 if (-not (Test-Path -LiteralPath $payloadZip)) {
     throw "缺少 $payloadZip：先跑 installer\pack-payload.ps1"
@@ -26,20 +69,13 @@ $payloadAge = (Get-Item -LiteralPath $payloadZip).LastWriteTime
 Write-Host ("payload.zip: {0:N1} MB, {1}" -f ((Get-Item -LiteralPath $payloadZip).Length / 1MB), $payloadAge) -ForegroundColor Cyan
 
 if (-not $SkipBuild) {
-    if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { throw "npm 不在 PATH 里" }
+    if (-not $PackageManager) { throw "pnpm/npm 都不在 PATH 里" }
+    Write-Host ("安装器前端包管理器: " + $PackageManager)
     if (-not (Test-Path -LiteralPath (Join-Path $InstallerProject 'node_modules'))) {
-        Push-Location $InstallerProject
-        try {
-            $prevEap = $ErrorActionPreference
-            $ErrorActionPreference = 'Continue'
-            try {
-                & npm ci --no-audit --no-fund --legacy-peer-deps 2>&1 | ForEach-Object { Write-Host $_ }
-            } finally {
-                $ErrorActionPreference = $prevEap
-            }
-            if ($LASTEXITCODE -ne 0) { throw ("installer npm ci failed, exit=" + $LASTEXITCODE) }
-        } finally {
-            Pop-Location
+        if ($PackageManager -eq 'pnpm' -and (Test-Path -LiteralPath (Join-Path $InstallerProject 'pnpm-lock.yaml'))) {
+            Invoke-PackageCommand $InstallerProject @('install', '--frozen-lockfile', '--reporter=append-only', '--config.strict-dep-builds=false')
+        } else {
+            Invoke-PackageCommand $InstallerProject @('ci', '--no-audit', '--no-fund', '--legacy-peer-deps')
         }
     }
     Push-Location $InstallerProject
@@ -60,14 +96,8 @@ if (-not $SkipBuild) {
             $needsFrontend = ((($state -join "`n").Trim()) -ne 'HIT')
         }
         if ($needsFrontend) {
-            $prevEap = $ErrorActionPreference
-            $ErrorActionPreference = 'Continue'
-            try {
-                & npm run build 2>&1 | ForEach-Object { Write-Host $_ }
-            } finally {
-                $ErrorActionPreference = $prevEap
-            }
-            if ($LASTEXITCODE -ne 0) { throw ("Installer frontend build failed, exit=" + $LASTEXITCODE) }
+            Invoke-NodeCommand $InstallerProject (Join-Path $Root 'scripts\sync-version.mjs') @('--check')
+            Invoke-NodeCommand $InstallerProject (Join-Path $InstallerProject 'node_modules\vite\bin\vite.js') @('build')
             $prevEap = $ErrorActionPreference
             $ErrorActionPreference = 'Continue'
             $written = & node $cacheScript write $stamp $InstallerProject @inputs
@@ -96,7 +126,7 @@ if (-not $SkipBuild) {
 }
 
 # 安装器独立 target，不与主程序/卸载器共享指纹。
-$TargetDir = "$InstallerProject\src-tauri\target"
+$TargetDir = if ($env:CARGO_TARGET_DIR) { [System.IO.Path]::GetFullPath($env:CARGO_TARGET_DIR) } else { "$InstallerProject\src-tauri\target" }
 $builtExe = Join-Path $TargetDir "release\lunathbox-installer.exe"
 if (-not (Test-Path -LiteralPath $builtExe)) { throw "未找到构建产物: $builtExe" }
 
@@ -139,7 +169,12 @@ $size = (Get-Item -LiteralPath $outputPath).Length
 $nl = [Environment]::NewLine
 $shaText = "文件: $outputName" + $nl + "SHA256: $hash" + $nl + "大小: $size bytes" + $nl + "生成时间: " + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
 Set-Content -LiteralPath (Join-Path $ReleaseDir "SHA256值.txt") -Value $shaText -Encoding UTF8
-Set-Content -LiteralPath (Join-Path $ReleaseDir ($outputName + ".sha256")) -Value $hashLower -Encoding ascii
+$hashFileText = $hashLower + "  " + $outputName + "`n"
+[System.IO.File]::WriteAllText(
+    (Join-Path $ReleaseDir ($outputName + ".sha256")),
+    $hashFileText,
+    (New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false)
+)
 
 Write-Host ""
 Write-Host "=== SUCCESS ===" -ForegroundColor Green

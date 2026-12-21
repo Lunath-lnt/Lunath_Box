@@ -11,12 +11,13 @@ import {
   IconButton,
   Switch,
   Tooltip,
+  Spinner,
 } from "@chakra-ui/react";
 import { useDynamicIsland } from "@/components/ui/dynamic-island";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Gauge, Cpu, Zap, Settings2, Shield, Info } from "lucide-react";
+import { ArrowLeft, Gauge, Cpu, Zap, Settings2, Shield, Info, RefreshCw } from "lucide-react";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
 import { useBackground } from "@/contexts/background-context";
 import { useNavigate } from "react-router-dom";
@@ -172,7 +173,10 @@ export default function AntiCheatOptimizePage() {
   const [states, setStates] = useState<Record<string, Record<Field, OptionState>>>({});
   const [autoDetect, setAutoDetect] = useState<Record<string, AcAutoDetectStatus | null>>({});
   const [autoDetectLoading, setAutoDetectLoading] = useState<Record<string, boolean>>({});
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const isMountedRef = useRef(true);
+  const loadRequestRef = useRef(0);
 
   const setOpt = (key: string, field: Field, patch: Partial<OptionState>) => {
     setStates((prev) => {
@@ -181,23 +185,37 @@ export default function AntiCheatOptimizePage() {
     });
   };
 
+  const loadGroups = useCallback(async () => {
+    const requestId = ++loadRequestRef.current;
+    setLoading(true);
+    setLoadError(false);
+    try {
+      const gs = await invoke<AcGroup[]>("anticheat_get_groups");
+      if (!isMountedRef.current || requestId !== loadRequestRef.current) return;
+      const nextGroups = Array.isArray(gs) ? gs : [];
+      setGroups(nextGroups);
+      const init: Record<string, Record<Field, OptionState>> = {};
+      nextGroups.forEach((g) => {
+        init[g.key] = { priority: EMPTY, affinity: EMPTY, efficiency: EMPTY, registry: EMPTY };
+      });
+      setStates(init);
+    } catch (e) {
+      if (!isMountedRef.current || requestId !== loadRequestRef.current) return;
+      console.error("Failed to load anti-cheat groups:", e);
+      setLoadError(true);
+    } finally {
+      if (isMountedRef.current && requestId === loadRequestRef.current) setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     isMountedRef.current = true;
-    invoke<AcGroup[]>("anticheat_get_groups")
-      .then((gs) => {
-        if (!isMountedRef.current) return;
-        setGroups(gs);
-        const init: Record<string, Record<Field, OptionState>> = {};
-        gs.forEach((g) => {
-          init[g.key] = { priority: EMPTY, affinity: EMPTY, efficiency: EMPTY, registry: EMPTY };
-        });
-        setStates(init);
-      })
-      .catch((e) => console.error("Failed to load anti-cheat groups:", e));
+    void loadGroups();
     return () => {
       isMountedRef.current = false;
+      loadRequestRef.current += 1;
     };
-  }, []);
+  }, [loadGroups]);
 
   // 轮询每个分组的自动检测状态（仅在状态实际变化时更新，避免无谓重渲染导致滚动卡顿）
   useEffect(() => {
@@ -374,22 +392,37 @@ export default function AntiCheatOptimizePage() {
           {t("optimization.aceOptimize.desc")}
         </Text>
 
-        {groups.length === 0 && (
-          <Text color={subTextColor} fontSize="sm">{t("optimization.memoryCleanup.loading")}</Text>
+        {loading ? (
+          <HStack justify="center" spacing={2} py={16} color={subTextColor}>
+            <Spinner size="sm" />
+            <Text fontSize="sm">{t("syscheck.loading")}</Text>
+          </HStack>
+        ) : loadError ? (
+          <VStack justify="center" spacing={3} py={16}>
+            <Text color={subTextColor} fontSize="sm">{t("pageError.title")}</Text>
+            <Button
+              size="sm"
+              variant="outline"
+              leftIcon={<RefreshCw size={14} />}
+              onClick={() => void loadGroups()}
+            >
+              {t("home.randomImage.retry")}
+            </Button>
+          </VStack>
+        ) : (
+          <SimpleGrid columns={{ base: 1, md: 2, xl: 3, "2xl": 4 }} spacing={5}>
+            {groups.map((g) => {
+              const content = cardContent(g);
+              return liquidGlassEnabled ? (
+                <LiquidGlassCard key={g.key} p={5}>{content}</LiquidGlassCard>
+              ) : (
+                <Box key={g.key} bg={cardBg} borderRadius="xl" p={5} border="1px solid" borderColor={borderColor}>
+                  {content}
+                </Box>
+              );
+            })}
+          </SimpleGrid>
         )}
-
-        <SimpleGrid columns={{ base: 1, md: 2, xl: 3, "2xl": 4 }} spacing={5}>
-          {groups.map((g) => {
-            const content = cardContent(g);
-            return liquidGlassEnabled ? (
-              <LiquidGlassCard key={g.key} p={5}>{content}</LiquidGlassCard>
-            ) : (
-              <Box key={g.key} bg={cardBg} borderRadius="xl" p={5} border="1px solid" borderColor={borderColor}>
-                {content}
-              </Box>
-            );
-          })}
-        </SimpleGrid>
       </Box>
     </Box>
   );

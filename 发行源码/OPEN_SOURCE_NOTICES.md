@@ -1,12 +1,12 @@
-Lunath Box 13.3.0 开源与版权说明
+Lunath Box 14.0.0 开源与版权说明
 
 本项目是基于木流老师的 NexBox 二次开发版本，主体按 GPL-3.0 发布。
 原项目地址：https://github.com/MuLiuSaMa/NexBox
 
-本版本在既有基础上完成了界面动效统一、安装器与卸载器修复、PawnIO 驱动安装修复、
+本版本在既有基础上完成了界面动效与精细度收口、安装器与卸载器修复、PawnIO 驱动安装修复、
 存储清理白名单与重解析点防护、右键菜单扩展、内置问题反馈、官网演示站修复、
-云盘直链客户端接入，以及页面误刷新与后台稳定性修复。完整许可证文本见同目录
-`LICENSE.md`，闭源范围见项目 `文档/协议/闭源范围说明.md`。
+云盘直链解析、30 天回收站与管理接口配套、硬件与显示工具增强，以及页面刷新与后台稳定性修复。
+完整许可证文本见交付文档目录中的 `LICENSE.md`。
 
 分发本项目或修改版本时，请保留 `LICENSE.md`、原项目版权与作者信息、源码中的第三方许可证和
 免责声明，并提供对应的完整源代码。`nx-dl-engine` 含有来自 FluxDown 的 AGPL-3.0 相关代码；
@@ -39,12 +39,12 @@ React、Chart.js、Tauri、Rust 生态库、`winapp2.ini` 及其他组件仍按�
 - `installer/src-tauri/payload.zip`
   打包流程生成的中间载荷，不进入源码仓库。
 - 所有 `.exe`、`.dll`、`.sys`、`.node`、`.lib`、`.pdb`、`.cat` 以及构建缓存均由
-  `发行源码/scripts/package-opensource.ps1` 排除。
+  客户端源码根目录的 `scripts/package-opensource.ps1` 排除。
 
 传感器服务是主程序读取 CPU、显卡、硬盘实时数据的子进程，构建安装包前必须先编译：
 
 ```powershell
-cd 发行源码
+cd 客户端源码目录
 dotnet build monitor/LunathBoxMonitor.csproj -c Release
 ```
 
@@ -53,7 +53,7 @@ dotnet build monitor/LunathBoxMonitor.csproj -c Release
 
 二、构建完整性自检
 
-补齐本地依赖后，可在 `发行源码/src-tauri` 目录检查 Tauri 资源声明是否完整：
+补齐本地依赖后，可在 `客户端源码目录/src-tauri` 检查 Tauri 资源声明是否完整：
 
 ```powershell
 node -e "for(const r of require('./tauri.conf.json').bundle.resources){const p=require('path').resolve('.',r.replace(/\/\*$/,''));try{require('fs').statSync(p)}catch(e){console.log('缺失 '+r)}}"

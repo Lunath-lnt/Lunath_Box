@@ -97,9 +97,8 @@ function InfoRow({
   valueColor?: string;
   children?: React.ReactNode;
 }) {
-  const adaptiveText = useAdaptiveTextColor();
-  const labelColor = adaptiveText.text;
-  const valueTextColor = adaptiveText.text;
+  const labelColor = useColorModeValue("gray.800", "white");
+  const valueTextColor = useColorModeValue("gray.800", "white");
   return (
     <HStack justify="space-between" align="center" spacing={4}>
       <Text fontSize="sm" color={labelColor} flexShrink={0}>
@@ -128,8 +127,8 @@ function ExtensionSettings() {
   const warnFg = useColorModeValue("yellow.700", "yellow.300");
   const errFg = useColorModeValue("red.700", "red.300");
   const mutedFg = useColorModeValue("gray.500", "gray.400");
-  const labelColor = adaptiveTitle.text;
-  const subLabelColor = adaptiveTitle.text;
+  const labelColor = useColorModeValue("gray.800", "white");
+  const subLabelColor = useColorModeValue("gray.600", "gray.300");
   const hairline = useColorModeValue("gray.100", "#262626");
 
   const [bridgeState, setBridgeState] = useState<BridgeState>("unknown");
@@ -304,7 +303,8 @@ function ExtensionSettings() {
     });
     try {
       const result = await downloadExtensionPackage(bridgePort);
-      if (!result.ok) {
+      // 兼容尚未升级摘要策略的旧桥接：只要服务器声明了摘要，就必须确认一致才允许打开目录。
+      if (!result.ok || (result.expectedSha256 && !result.verified)) {
         toast({
           title: t("settings.extensionSettings.downloadFailed"),
           status: "error",

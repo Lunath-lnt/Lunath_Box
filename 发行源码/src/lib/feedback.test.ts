@@ -103,7 +103,7 @@ describe("内置反馈提交", () => {
       contact: "123456",
       version: APP_VERSION,
     });
-    expect(APP_VERSION).toBe("13.3.0");
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/);
   });
 
   it("提交失败：限流、容量满、服务异常、网络超时都返回短状态码且不记录输入", async () => {

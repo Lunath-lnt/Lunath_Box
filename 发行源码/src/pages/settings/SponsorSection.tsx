@@ -47,8 +47,8 @@ function handleQrError(
 function SponsorSettings() {
   const { t } = useTranslation();
   const adaptiveTitle = useAdaptiveTextColor();
-  const labelColor = adaptiveTitle.text;
-  const subLabelColor = adaptiveTitle.text;
+  const labelColor = useColorModeValue("gray.800", "white");
+  const subLabelColor = useColorModeValue("gray.600", "gray.300");
   const cardBorder = useColorModeValue("gray.200", "#333333");
   const { getActiveColor, getContrastTextColor } = useThemeColor();
   const [sponsors, setSponsors] = useState<SponsorItem[]>([]);

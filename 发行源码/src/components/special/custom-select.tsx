@@ -5,6 +5,10 @@ import { useState, useRef, useEffect, useCallback, useId } from "react";
 import { createPortal } from "react-dom";
 import { LiquidGlassCard } from "./liquid-glass-card";
 import { useThemeColor } from "@/contexts/theme-color-context";
+import {
+  computeFloatingDropdownPosition,
+  type FloatingDropdownPosition,
+} from "@/lib/floating-dropdown";
 
 interface SelectOption {
   value: string;
@@ -17,18 +21,11 @@ interface CustomSelectProps {
   onChange: (value: string) => void;
   options: SelectOption[];
   width?: string;
+  size?: "xs" | "sm";
   placeholder?: string;
   direction?: "up" | "down" | "auto";
   disabled?: boolean;
   "aria-label"?: string;
-}
-
-interface DropdownPosition {
-  top: number;
-  left: number;
-  width: number;
-  maxHeight: number;
-  opensUp: boolean;
 }
 
 /** 桌面端统一选择器：浮层使用同一套主题，支持键盘、滚动跟随和双向展开。 */
@@ -37,6 +34,7 @@ export function CustomSelect({
   onChange,
   options,
   width = "8.75rem",
+  size = "sm",
   placeholder,
   direction = "auto",
   disabled = false,
@@ -47,7 +45,7 @@ export function CustomSelect({
   const [closing, setClosing] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const activeIndexRef = useRef(-1);
-  const [position, setPosition] = useState<DropdownPosition | null>(null);
+  const [position, setPosition] = useState<FloatingDropdownPosition | null>(null);
   const selectRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -55,32 +53,26 @@ export function CustomSelect({
 
   const textColor = useColorModeValue("gray.700", "#ffffff");
   const iconColor = useColorModeValue("gray.500", "#a0a0a0");
-  const dropdownBg = useColorModeValue("white", "#17191f");
   const itemBgActive = useColorModeValue("rgba(15,23,42,0.07)", "rgba(255,255,255,0.09)");
   const itemText = useColorModeValue("gray.600", "#d4d4d8");
   const { getActiveColor, getBorderColor } = useThemeColor();
   const itemTextActive = useColorModeValue("gray.900", "#ffffff");
   const selectedIndex = options.findIndex((option) => option.value === value);
   const selectedOption = selectedIndex >= 0 ? options[selectedIndex] : undefined;
+  const compact = size === "xs";
 
   const updatePosition = useCallback(() => {
     const trigger = selectRef.current;
     if (!trigger) return;
     const rect = trigger.getBoundingClientRect();
-    const viewportPadding = 8;
-    const gap = 6;
-    const below = window.innerHeight - rect.bottom - viewportPadding - gap;
-    const above = rect.top - viewportPadding - gap;
-    const opensUp = direction === "up" || (direction === "auto" && below < 220 && above > below);
-    const available = opensUp ? above : below;
-    const top = opensUp ? Math.max(viewportPadding, rect.top - gap - Math.min(420, available)) : rect.bottom + gap;
-    setPosition({
-      top,
-      left: Math.max(viewportPadding, Math.min(rect.left, window.innerWidth - rect.width - viewportPadding)),
-      width: Math.min(rect.width, window.innerWidth - viewportPadding * 2),
-      maxHeight: Math.max(48, Math.min(420, available)),
-      opensUp,
-    });
+    setPosition(
+      computeFloatingDropdownPosition({
+        trigger: rect,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        direction,
+      }),
+    );
   }, [direction]);
 
   const close = useCallback((restoreFocus = false) => {
@@ -197,9 +189,9 @@ export function CustomSelect({
           aria-disabled={disabled}
           disabled={disabled}
           w="100%"
-          minH="2.5rem"
-          px={3}
-          py={2}
+          minH={compact ? "1.875rem" : "2.5rem"}
+          px={compact ? 2.5 : 3}
+          py={compact ? 1 : 2}
           textAlign="left"
           cursor={disabled ? "not-allowed" : "pointer"}
           opacity={disabled ? 0.55 : 1}
@@ -209,8 +201,8 @@ export function CustomSelect({
           _focusVisible={{ outline: "2px solid", outlineColor: getActiveColor(), outlineOffset: "2px" }}
         >
           <HStack justify="space-between" spacing={2}>
-            <Text fontSize="sm" color={textColor} noOfLines={1} minW={0}>{selectedOption?.label || placeholder || value}</Text>
-            <LuChevronDown size={16} color={iconColor} aria-hidden="true" style={{ transform: isOpen && !closing ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.18s ease-out", flexShrink: 0 }} />
+            <Text fontSize={compact ? "xs" : "sm"} color={textColor} noOfLines={1} minW={0}>{selectedOption?.label || placeholder || value}</Text>
+            <LuChevronDown size={compact ? 14 : 16} color={iconColor} aria-hidden="true" style={{ transform: isOpen && !closing ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.18s ease-out", flexShrink: 0 }} />
           </HStack>
         </LiquidGlassCard>
       </Box>
@@ -227,63 +219,72 @@ export function CustomSelect({
           top={position.top}
           left={position.left}
           width={position.width}
-          maxH={position.maxHeight}
-          p={1}
-          bg={dropdownBg}
-          border="1px solid"
-          borderColor={getBorderColor()}
-          borderRadius="xl"
-          boxShadow="0 12px 36px rgba(0,0,0,0.2)"
+          maxH={`${position.maxHeight}px`}
           zIndex="popover"
-          overflowY="auto"
-          overscrollBehavior="contain"
           onKeyDown={onListKeyDown}
-          sx={{
-            WebkitOverflowScrolling: "touch",
-            // 不显示任何滚动条：仍可滚轮/键盘滚动，但视觉上只保留干净的面板
-            scrollbarWidth: "none",
-            msOverflowStyle: "none",
-            "&::-webkit-scrollbar": { display: "none", width: 0, height: 0 },
-          }}
         >
-          {options.map((option, index) => {
-            const selected = option.value === value;
-            return <Box
-              as="button"
-              type="button"
-              role="option"
-              id={`${listboxId}-${index}`}
-              aria-selected={selected}
-              tabIndex={-1}
-              key={option.value}
-              w="100%"
-              h="2.5rem"
-              flexShrink={0}
-              display="flex"
-              alignItems="center"
-              px={3}
-              borderRadius="lg"
-              cursor="pointer"
-              bg={selected || activeIndex === index ? itemBgActive : "transparent"}
-              color={selected ? itemTextActive : itemText}
-              _hover={{ bg: itemBgActive }}
-              _focusVisible={{ outline: "2px solid", outlineColor: getActiveColor(), outlineOffset: "-2px" }}
-              onPointerEnter={() => {
-                activeIndexRef.current = index;
-                setActiveIndex(index);
+          <LiquidGlassCard
+            w="100%"
+            p={1}
+            borderRadius="xl"
+            borderColor={getBorderColor()}
+            boxShadow="0 12px 36px rgba(0,0,0,0.2)"
+            overflow="hidden"
+          >
+            <Box
+              maxH={`${Math.max(1, position.maxHeight - 8)}px`}
+              overflowY="auto"
+              overscrollBehavior="contain"
+              sx={{
+                WebkitOverflowScrolling: "touch",
+                // 不显示任何滚动条：仍可滚轮/键盘滚动，但视觉上只保留干净的玻璃面板
+                scrollbarWidth: "none",
+                msOverflowStyle: "none",
+                "&::-webkit-scrollbar": { display: "none", width: 0, height: 0 },
               }}
-              onClick={() => choose(index)}
-              transition="background-color 0.14s ease-out, color 0.14s ease-out"
             >
-              <HStack justify="space-between" spacing={2} w="100%" align="center">
-                <HStack spacing={2} align="center" minW={0} flex={1}>
-                  <Text fontSize="sm" minW={0} noOfLines={1} title={option.label} lineHeight="1.4">{option.label}</Text>
-                  {option.badge && <Badge fontSize="xs" colorScheme="purple" variant="subtle" px={1.5} borderRadius="full" flexShrink={0}>{option.badge}</Badge>}
-                </HStack>
-                {selected && <LuCheck size={16} color={getActiveColor()} aria-hidden="true" style={{ flexShrink: 0 }} />}
-              </HStack>
-            </Box>;
-          })}
+              {options.map((option, index) => {
+                const selected = option.value === value;
+                return (
+                  <Box
+                    as="button"
+                    type="button"
+                    role="option"
+                    id={`${listboxId}-${index}`}
+                    aria-selected={selected}
+                    tabIndex={-1}
+                    key={option.value}
+                    w="100%"
+                    h={compact ? "2rem" : "2.5rem"}
+                    flexShrink={0}
+                    display="flex"
+                    alignItems="center"
+                    px={compact ? 2.5 : 3}
+                    borderRadius="lg"
+                    cursor="pointer"
+                    bg={selected || activeIndex === index ? itemBgActive : "transparent"}
+                    color={selected ? itemTextActive : itemText}
+                    _hover={{ bg: itemBgActive }}
+                    _focusVisible={{ outline: "2px solid", outlineColor: getActiveColor(), outlineOffset: "-2px" }}
+                    onPointerEnter={() => {
+                      activeIndexRef.current = index;
+                      setActiveIndex(index);
+                    }}
+                    onClick={() => choose(index)}
+                    transition="background-color 0.14s ease-out, color 0.14s ease-out"
+                  >
+                    <HStack justify="space-between" spacing={2} w="100%" align="center">
+                      <HStack spacing={2} align="center" minW={0} flex={1}>
+                        <Text fontSize={compact ? "xs" : "sm"} minW={0} noOfLines={1} title={option.label} lineHeight="1.4">{option.label}</Text>
+                        {option.badge && <Badge fontSize="xs" colorScheme="purple" variant="subtle" px={1.5} borderRadius="full" flexShrink={0}>{option.badge}</Badge>}
+                      </HStack>
+                      {selected && <LuCheck size={16} color={getActiveColor()} aria-hidden="true" style={{ flexShrink: 0 }} />}
+                    </HStack>
+                  </Box>
+                );
+              })}
+            </Box>
+          </LiquidGlassCard>
         </Box>, document.body
       )}
     </>

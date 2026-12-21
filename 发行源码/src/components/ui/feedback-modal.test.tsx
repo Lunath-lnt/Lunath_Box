@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { APP_VERSION } from "@/lib/app-version";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -90,6 +91,14 @@ vi.mock("@chakra-ui/react", async () => {
   };
 });
 
+vi.mock("@/components/special/custom-select", () => ({
+  CustomSelect: ({ value, options }: { value: string; options: Array<{ value: string; label: string }> }) => (
+    <div role="combobox" aria-label="custom-select">
+      {options.find((option) => option.value === value)?.label ?? value}
+    </div>
+  ),
+}));
+
 import { FeedbackModal } from "./feedback-modal";
 
 describe("内置问题反馈弹窗", () => {
@@ -102,7 +111,7 @@ describe("内置问题反馈弹窗", () => {
     expect(opened).toContain("feedback.title");
     expect(opened).toContain("feedback.versionLabel");
     expect(opened).toContain("feedback.versionAuto");
-    expect(opened).toContain("13.3.0");
+    expect(opened).toContain(APP_VERSION);
     expect(opened).toContain("feedback.submit");
     expect(opened).toContain("feedback.cancel");
     expect(opened).toContain("feedback.antiAbuse");

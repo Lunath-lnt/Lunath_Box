@@ -6,14 +6,18 @@ import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
-import { LuCopy, LuMinus, LuMoon, LuSquare, LuSun, LuX } from "react-icons/lu";
+import { LuBell, LuCopy, LuMinus, LuMoon, LuSquare, LuSun, LuX } from "react-icons/lu";
 import { useNavItems } from "@/hooks/use-nav-items";
 import { useThemeMode } from "@/contexts/theme-mode-context";
 import { store } from "@/lib/store";
 import { GlobalSearch } from "../global-search";
 import { CloseConfirmDialog } from "../../CloseConfirmDialog";
-import { ContentFrame, NavGlyph } from "./shared";
+import { ContentFrame, NavGlyph, useSurface } from "./shared";
 import { UI_Z } from "@/lib/ui-layers";
+import {
+  NotificationHistoryModal,
+  useNotificationHistory,
+} from "../notification-center";
 
 /**
  * 极简控制台（nova）：第 8 套界面风格，结构上与前七套完全不同
@@ -40,16 +44,19 @@ const SIDE_PAD = "clamp(2rem, 3.5vw, 3.5rem)";
 export function NovaShell({ children }: { children: ReactNode }) {
   const items = useNavItems();
   const location = useLocation();
+  const surface = useSurface();
   const { t } = useTranslation();
   const { colorMode } = useColorMode();
   const { setThemeMode } = useThemeMode();
   const dark = colorMode === "dark";
+  const { unread } = useNotificationHistory();
 
   const [isMaximized, setIsMaximized] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showCloseDialog, setShowCloseDialog] = useState(false);
   // 沉浸页面（如在线音乐的整页模式）全屏时把搜索与标题淡出，只留窗口按钮
   const [pageFs, setPageFs] = useState(false);
+  const [notificationOpen, setNotificationOpen] = useState(false);
 
   // 当前页面标题：先用导航条目的无障碍标签精确命中，
   // 子页面（/optimize/xxx 这类）退到前缀最长的父级条目标签，都命中不了再用兜底文案。
@@ -249,6 +256,35 @@ export function NovaShell({ children }: { children: ReactNode }) {
         <Box flex="1" />
 
         <Flex align="center" gap={0.5} className="lunath-nova-winbtns">
+          <Box position="relative">
+            <IconButton
+              {...winBtnProps}
+              aria-label={t("notificationCenter.title")}
+              icon={<LuBell size={15} />}
+              onClick={() => setNotificationOpen(true)}
+            />
+            {unread > 0 && (
+              <Box
+                as="span"
+                position="absolute"
+                top="-2px"
+                right="-2px"
+                minW="14px"
+                h="14px"
+                px="3px"
+                borderRadius="full"
+                bg="red.500"
+                color="white"
+                fontSize="8px"
+                fontWeight="700"
+                lineHeight="14px"
+                textAlign="center"
+                pointerEvents="none"
+              >
+                {unread > 99 ? "99+" : unread}
+              </Box>
+            )}
+          </Box>
           <IconButton
             {...winBtnProps}
             aria-label={dark ? t("nova.switchToLight") : t("nova.switchToDark")}
@@ -310,7 +346,12 @@ export function NovaShell({ children }: { children: ReactNode }) {
             >
               <Flex as="span" align="center" gap={2}>
                 <Box display="flex" flexShrink={0}>
-                  <NavGlyph item={item} size={16} />
+                  <NavGlyph
+                    item={item}
+                    size={16}
+                    active={isActive}
+                    accent={surface.accent}
+                  />
                 </Box>
                 <Text as="span" fontSize="0.8125rem" fontWeight={isActive ? 600 : 500} whiteSpace="nowrap">
                   {item.shortLabel}
@@ -336,6 +377,10 @@ export function NovaShell({ children }: { children: ReactNode }) {
         onClose={() => setShowCloseDialog(false)}
         onCloseApp={(savePreference) => performClose(savePreference)}
         onMinimizeToTray={(savePreference) => performMinimizeToTray(savePreference)}
+      />
+      <NotificationHistoryModal
+        isOpen={notificationOpen}
+        onClose={() => setNotificationOpen(false)}
       />
     </>
   );

@@ -11,7 +11,7 @@ import {
 } from "react";
 import { store } from "@/lib/store";
 
-export type UiStyle = "classic" | "dock" | "console" | "mosaic" | "paper" | "glass" | "prism" | "nova";
+export type UiStyle = "aurora" | "classic" | "dock" | "console" | "mosaic" | "paper" | "glass" | "prism" | "nova";
 
 export interface UiStyleMeta {
   id: UiStyle;
@@ -28,6 +28,14 @@ export interface UiStyleMeta {
 }
 
 export const UI_STYLES: UiStyleMeta[] = [
+  {
+    id: "aurora",
+    name: "极光指挥舱",
+    desc: "全新旗舰布局：流线侧轨、实时系统健康评分、智能建议与全宽指挥舱",
+    swatch: ["#18C98F", "#0B1220", "#F2F7FF"],
+    nameKey: "auroraShell.name",
+    descKey: "auroraShell.desc",
+  },
   {
     id: "classic",
     name: "经典侧栏",
@@ -89,7 +97,7 @@ export const UI_STYLES: UiStyleMeta[] = [
  * 只在"用户从没挑过"时生效：已显式选过风格的老用户，settings.json 里存着自己的值，
  * 升级后仍是他原来那套；这里改默认值不会影响他。
  */
-export const DEFAULT_UI_STYLE: UiStyle = "glass";
+export const DEFAULT_UI_STYLE: UiStyle = "aurora";
 
 const STYLE_KEY = "lunathbox_ui_style";
 

@@ -172,7 +172,7 @@ export function AnnouncementCard() {
   );
 
   const modalContent = (
-    <Modal isOpen={isOpen} onClose={onClose} size="lg" scrollBehavior="inside">
+    <Modal isOpen={isOpen} onClose={onClose} size="lg" isCentered scrollBehavior="inside">
       <ModalOverlay />
       <ModalContent
         maxH="80vh"

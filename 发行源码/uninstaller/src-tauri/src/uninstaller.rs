@@ -217,6 +217,38 @@ fn resolve_self_delete_dir(_exe_path: &Path) -> Result<PathBuf, String> {
     Err("无法从落盘标记或注册表确认安装目录，已中止自删以防误删非应用文件".to_string())
 }
 
+fn vbs_quote(value: &str) -> String {
+    format!("\"{}\"", value.replace('"', "\"\""))
+}
+
+fn build_cleanup_vbs(exe_path: &Path, install_dir: &Path, vbs_path: &Path) -> String {
+    let exe = vbs_quote(&exe_path.display().to_string());
+    let dir = vbs_quote(&install_dir.display().to_string());
+    let script = vbs_quote(&vbs_path.display().to_string());
+    format!(
+        r#"Set WMI = GetObject("winmgmts:root\cimv2")
+Set Processes = WMI.ExecQuery("SELECT * FROM Win32_Process WHERE Name='uninstlunathbox.exe'")
+For Each P In Processes
+    P.Terminate()
+Next
+WScript.Sleep 3000
+Set F = CreateObject("Scripting.FileSystemObject")
+On Error Resume Next
+F.DeleteFile {exe}, True
+F.DeleteFolder {dir}, True
+F.DeleteFile {script}, True
+"#
+    )
+}
+
+/// 自删脚本与安装目录标记都只在自删流程使用；成功派生脚本后连父目录一起收掉。
+fn cleanup_marker_file(marker: &Path) {
+    let _ = fs::remove_file(marker);
+    if let Some(parent) = marker.parent() {
+        let _ = fs::remove_dir(parent);
+    }
+}
+
 #[tauri::command]
 pub fn get_install_info() -> Result<UninstallInfo, String> {
     // 展示真实安装目录（来自注册表），与后续删除目标保持一致
@@ -854,23 +886,7 @@ pub fn self_delete() -> Result<(), String> {
     let _ = fs::create_dir_all(&temp_dir);
     let vbs_path = temp_dir.join("lunathbox_cleanup.vbs");
 
-    let exe_str = exe_path.display().to_string();
-    let dir_str = install_dir.display().to_string();
-
-    let vbs_content = format!(
-        r#"Set WMI = GetObject("winmgmts:root\cimv2")
-Set Processes = WMI.ExecQuery("SELECT * FROM Win32_Process WHERE Name='uninstlunathbox.exe'")
-For Each P In Processes
-    P.Terminate()
-Next
-WScript.Sleep 3000
-Set F = CreateObject("Scripting.FileSystemObject")
-On Error Resume Next
-F.DeleteFile "{}", True
-F.DeleteFolder "{}", True
-"#,
-        exe_str, dir_str
-    );
+    let vbs_content = build_cleanup_vbs(&exe_path, &install_dir, &vbs_path);
 
     // VBS 文件使用 UTF-16 LE + BOM 确保中文路径正确解析
     let mut vbs_bytes: Vec<u8> = vec![0xFF, 0xFE];
@@ -892,7 +908,7 @@ F.DeleteFolder "{}", True
 
     // 自删脚本已派生，标记文件使命完成，best-effort 删除，不留持久化残留
     if let Some(marker) = install_dir_marker_path() {
-        let _ = fs::remove_file(&marker);
+        cleanup_marker_file(&marker);
     }
 
     Ok(())
@@ -1222,5 +1238,38 @@ mod tests {
         assert!(dir.join("keep_me.txt").exists(), "他人文件必须保留");
         assert!(dir.join("Lunath_APP").exists(), "非本产品名前缀必须保留");
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn cleanup_vbs_removes_installer_directory_and_itself() {
+        let script = build_cleanup_vbs(
+            Path::new(r"C:\Program Files\Lunath Box\uninstlunathbox.exe"),
+            Path::new(r"C:\Program Files\Lunath Box"),
+            Path::new(r"C:\Users\Alice\AppData\Local\Temp\lunathbox_cleanup.vbs"),
+        );
+        assert!(script.contains(
+            r#"F.DeleteFile "C:\Program Files\Lunath Box\uninstlunathbox.exe", True"#
+        ));
+        assert!(script.contains(r#"F.DeleteFolder "C:\Program Files\Lunath Box", True"#));
+        assert!(script.contains(
+            r#"F.DeleteFile "C:\Users\Alice\AppData\Local\Temp\lunathbox_cleanup.vbs", True"#
+        ));
+    }
+
+    #[test]
+    fn marker_cleanup_removes_empty_dedicated_directory() {
+        let root = std::env::temp_dir()
+            .join("lunathbox_test_data")
+            .join(format!("marker_cleanup_{}", std::process::id()));
+        let marker = root.join("install_dir.txt");
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        fs::write(&marker, b"test").unwrap();
+
+        cleanup_marker_file(&marker);
+
+        assert!(!marker.exists());
+        assert!(!root.exists(), "标记文件删除后空的专用目录也必须一并收掉");
+        let _ = fs::remove_dir(root.parent().unwrap());
     }
 }

@@ -3,6 +3,10 @@
 import { Box, useColorMode } from "@chakra-ui/react";
 import { asset } from "@/lib/asset-path";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  backgroundRotationIntervalMs,
+  startBackgroundRotation,
+} from "@/lib/background-rotation";
 
 /**
  * 管理端下发的全站背景。
@@ -55,9 +59,18 @@ interface ManagedBackgroundProps {
   dim?: number;
   /** 首张壁纸真正解码上屏（或确定取不到）时回调一次，用于"先出背景再进主界面"的时序 */
   onReady?: () => void;
+  /** 与设置中的壁纸轮播间隔保持一致（秒） */
+  intervalSec?: number;
 }
 
-export function ManagedBackground({ urls, blur, rotate, dim = 1, onReady }: ManagedBackgroundProps) {
+export function ManagedBackground({
+  urls,
+  blur,
+  rotate,
+  dim = 1,
+  onReady,
+  intervalSec = 30,
+}: ManagedBackgroundProps) {
   const { colorMode } = useColorMode();
   const [broken, setBroken] = useState<Record<string, boolean>>({});
   const [index, setIndex] = useState(0);
@@ -79,14 +92,13 @@ export function ManagedBackground({ urls, blur, rotate, dim = 1, onReady }: Mana
   }, [index, usable.length]);
 
   useEffect(() => {
-    if (!rotate || usable.length < 2) return;
-    const timer = setInterval(() => {
-      // 窗口最小化 / 收到托盘时不推进轮播，省 CPU 也省流量
-      if (document.hidden) return;
-      setIndex((prev) => (prev + 1) % usable.length);
-    }, 30000);
-    return () => clearInterval(timer);
-  }, [rotate, usable.length]);
+    return startBackgroundRotation({
+      enabled: rotate && usable.length >= 2,
+      intervalMs: backgroundRotationIntervalMs(intervalSec),
+      isHidden: () => document.hidden,
+      onTick: () => setIndex((prev) => (prev + 1) % usable.length),
+    });
+  }, [rotate, usable.length, intervalSec]);
 
   const dark = colorMode === "dark";
   // 遮罩刻意压得很轻：壁纸是主角，只保证文字可读，不要把图洗成一片白

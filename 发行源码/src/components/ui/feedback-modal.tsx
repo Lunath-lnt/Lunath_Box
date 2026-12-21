@@ -13,7 +13,6 @@ import {
   ModalFooter,
   ModalHeader,
   ModalOverlay,
-  Select,
   Text,
   Textarea,
   VStack,
@@ -24,6 +23,7 @@ import { useTranslation } from "react-i18next";
 import { LuBug, LuCheck, LuInfo } from "react-icons/lu";
 import { APP_VERSION } from "@/lib/app-version";
 import { useThemeColor } from "@/contexts/theme-color-context";
+import { CustomSelect } from "@/components/special/custom-select";
 import {
   FEEDBACK_LIMITS,
   FEEDBACK_TYPES,
@@ -257,20 +257,18 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
                     <FormLabel fontSize="sm" color={textColor}>
                       {t("feedback.typeLabel")}
                     </FormLabel>
-                    <Select
+                    <CustomSelect
                       value={draft.type}
-                      onChange={(event) => updateDraft("type", event.target.value)}
-                      isDisabled={isSubmitting}
-                      bg={inputBg}
-                      borderColor={borderColor}
-                      {...focusProps}
-                    >
-                      {FEEDBACK_TYPES.map((type) => (
-                        <option key={type} value={type}>
-                          {t(TYPE_LABEL_KEYS[type] ?? "feedback.types.other")}
-                        </option>
-                      ))}
-                    </Select>
+                      onChange={(value) => updateDraft("type", value)}
+                      options={FEEDBACK_TYPES.map((type) => ({
+                        value: type,
+                        label: t(TYPE_LABEL_KEYS[type] ?? "feedback.types.other"),
+                      }))}
+                      width="100%"
+                      disabled={isSubmitting}
+                      placeholder={t("feedback.typeLabel")}
+                      aria-label={t("feedback.typeLabel")}
+                    />
                     {fieldErrors.type && (
                       <FormErrorMessage fontSize="xs">{fieldErrorText("type")}</FormErrorMessage>
                     )}

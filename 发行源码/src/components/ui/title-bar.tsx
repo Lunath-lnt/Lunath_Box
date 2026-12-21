@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { asset } from "@/lib/asset-path";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
-import { LuMinus, LuSquare, LuCopy, LuX, LuMoon, LuSun } from "react-icons/lu";
+import { LuMinus, LuSquare, LuCopy, LuX, LuMoon, LuSun, LuBell } from "react-icons/lu";
 import { useCallback, useState, useEffect } from "react";
 import { GlobalSearch } from "./global-search";
 import { GameModeSwitch } from "./game-mode-switch";
@@ -14,6 +14,10 @@ import { store } from "@/lib/store";
 import { useThemeMode } from "@/contexts/theme-mode-context";
 import { useUiStyle } from "@/contexts/ui-style-context";
 import { UI_Z } from "@/lib/ui-layers";
+import {
+  NotificationHistoryModal,
+  useNotificationHistory,
+} from "./notification-center";
 
 export function TitleBar() {
   const { t } = useTranslation();
@@ -28,6 +32,7 @@ export function TitleBar() {
   const { colorMode } = useColorMode();
   const { setThemeMode } = useThemeMode();
   const { style } = useUiStyle();
+  const { unread } = useNotificationHistory();
 
   const [showCloseDialog, setShowCloseDialog] = useState(false);
   const [searchBarVisible, setSearchBarVisible] = useState(true);
@@ -36,6 +41,7 @@ export function TitleBar() {
   const [isMaximized, setIsMaximized] = useState(false);
   // 音乐沉浸页面级全屏状态：全屏时淡出搜索框/游戏模式，左上角显示"缩小"按钮
   const [pageFs, setPageFs] = useState(false);
+  const [notificationOpen, setNotificationOpen] = useState(false);
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -337,6 +343,46 @@ export function TitleBar() {
             >
               {gameModeVisible && <GameModeSwitch />}
             </Box>
+            <Box position="relative">
+              <IconButton
+                icon={<LuBell size={17} />}
+                aria-label={t("notificationCenter.title")}
+                className="lunath-window-btn"
+                variant="solid"
+                borderRadius="full"
+                bg={bgColor}
+                backdropFilter="blur(12px) saturate(150%)"
+                color={iconColor}
+                h="2.25rem"
+                minW="2.25rem"
+                w="2.25rem"
+                _hover={{ color: hoverColor, bg: minimizeHoverBg }}
+                _active={{ color: hoverColor, bg: minimizeHoverBg }}
+                onClick={() => setNotificationOpen(true)}
+              />
+              {unread > 0 && (
+                <Box
+                  as="span"
+                  position="absolute"
+                  top="-3px"
+                  right="-3px"
+                  minW="16px"
+                  h="16px"
+                  px="4px"
+                  borderRadius="full"
+                  bg={closeHoverColor}
+                  color="white"
+                  fontSize="9px"
+                  fontWeight="700"
+                  lineHeight="16px"
+                  textAlign="center"
+                  pointerEvents="none"
+                  boxShadow="0 1px 4px rgba(0,0,0,0.3)"
+                >
+                  {unread > 99 ? "99+" : unread}
+                </Box>
+              )}
+            </Box>
             {/* 浅/深快捷切换：三态主题下点一下就在浅色与深色之间来回，
                 再点第 3 次不回到"跟随系统"（那是设置页的事），避免用户按半天按不回来 */}
             <IconButton
@@ -440,6 +486,10 @@ export function TitleBar() {
         onClose={() => setShowCloseDialog(false)}
         onCloseApp={(savePreference) => performClose(savePreference)}
         onMinimizeToTray={(savePreference) => performMinimizeToTray(savePreference)}
+      />
+      <NotificationHistoryModal
+        isOpen={notificationOpen}
+        onClose={() => setNotificationOpen(false)}
       />
     </>
   );

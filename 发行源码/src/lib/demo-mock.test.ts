@@ -201,6 +201,98 @@ describe("演示模式：关键页面 mock 与 Rust 返回形状一致", () => {
     expect(mod.demoHandleIPC("get_screenshot_options").value).toMatchObject({ format: "png" });
   });
 
+  it("Aurora 演示首页有真实形状的 30 分钟监控历史", async () => {
+    const mod = await demoModule();
+    const history = mod.demoHandleIPC("monitor_history").value as Array<{
+      t: number;
+      cpu: number;
+      memPct: number;
+      cpuTemp: number;
+      gpuTemp: number;
+      gpuUsage: number;
+    }>;
+    expect(history).toHaveLength(60);
+    expect(history[0].t).toBeLessThan(history[history.length - 1].t);
+    expect(history.every((row) => Number.isFinite(row.cpu) && row.cpu >= 0 && row.cpu <= 100)).toBe(
+      true,
+    );
+    expect(history[0].cpu).toBeGreaterThan(history[history.length - 1].cpu);
+  });
+
+  it("反作弊优化、加速中心、文件工具箱、传感器与竖排悬浮窗都有可渲染只读数据", async () => {
+    const mod = await demoModule();
+
+    const groups = mod.demoHandleIPC("anticheat_get_groups").value as Array<{
+      key: string;
+      processes: string[];
+    }>;
+    expect(groups).toHaveLength(8);
+    expect(groups[0]).toMatchObject({ key: "ace" });
+    expect(groups[0].processes.length).toBeGreaterThan(0);
+    expect(mod.demoHandleIPC("anticheat_get_auto_detect_status", { groupKey: "ace" }).value).toMatchObject({
+      enabled: false,
+      is_running: false,
+      currently_optimized: [],
+    });
+
+    expect(mod.demoHandleIPC("boost_get_config").value).toMatchObject({
+      suppressBackground: true,
+      prioritizeGame: true,
+      powerPlan: true,
+    });
+    expect(mod.demoHandleIPC("boost_status").value).toMatchObject({
+      active: false,
+      steps: [],
+      gameExe: null,
+    });
+    const sessions = mod.demoHandleIPC("perf_list", { limit: 60 }).value as Array<{ stage: string }>;
+    expect(sessions.length).toBeGreaterThanOrEqual(2);
+    expect(sessions.some((session) => session.stage === "during")).toBe(true);
+    expect(mod.demoHandleIPC("perf_state").value).toBeNull();
+    expect(mod.demoHandleIPC("perf_driver_compare").value).toHaveLength(2);
+
+    expect(mod.demoHandleIPC("filekit_hosts").value).toMatchObject({
+      path: expect.stringContaining("hosts"),
+      duplicates: [],
+      writable: false,
+    });
+    expect(mod.demoHandleIPC("filekit_progress").value).toEqual({
+      files: 0,
+      bytes: 0,
+      running: false,
+    });
+    expect(mod.demoHandleIPC("update_overlay_settings", { settings: {} }).value).toMatchObject({
+      success: true,
+    });
+    expect(mod.demoHandleIPC("restore_filter_state", { displayIndex: null, autoApply: false }).value).toMatchObject({
+      success: true,
+      degraded: false,
+    });
+
+    const sensors = mod.demoHandleIPC("get_all_sensors").value as {
+      updatedAt: string;
+      sensors: Array<{ hardware: string; hardwareType: string; name: string; sensorType: string; value: number; unit?: string }>;
+    };
+    expect(Date.parse(sensors.updatedAt)).not.toBeNaN();
+    expect(sensors.sensors.length).toBeGreaterThan(8);
+    expect(sensors.sensors.every((sensor) => (
+      typeof sensor.hardware === "string"
+      && typeof sensor.hardwareType === "string"
+      && typeof sensor.name === "string"
+      && typeof sensor.sensorType === "string"
+      && Number.isFinite(sensor.value)
+    ))).toBe(true);
+
+    const overlay = mod.demoHandleIPC("get_overlay_current_settings").value as {
+      opacity: number;
+      display_items: unknown[];
+      custom_items: unknown[];
+    };
+    expect(overlay.opacity).toBe(200);
+    expect(Array.isArray(overlay.display_items)).toBe(true);
+    expect(Array.isArray(overlay.custom_items)).toBe(true);
+  });
+
   it("未知命令不再返回万能空对象，未知 API 也不伪造成功响应", async () => {
     const mod = await demoModule();
     expect(mod.demoHandleIPC("definitely_not_a_command")).toEqual({ handled: false });

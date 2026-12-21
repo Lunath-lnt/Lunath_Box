@@ -36,25 +36,23 @@ import { RemoteMonitorDialog } from "@/components/remote-monitor-dialog";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
 import { useAdaptiveTextColor } from "@/hooks/use-adaptive-text-color";
 import { useBackground } from "@/contexts/background-context";
-import { useAppStartup } from "@/contexts/app-startup-context";
+import { useAppStartupHotkeys, useAppStartupOverlay } from "@/contexts/app-startup-context";
 import { useNavigate } from "react-router-dom";
 import { CustomSelect } from "@/components/special/custom-select";
 import { HotkeyRecorder } from "@/components/hotkey-recorder";
-import { DraggableDisplayItems, DisplayItem } from "@/components/DraggableDisplayItems";
+import { DraggableDisplayItems } from "@/components/DraggableDisplayItems";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import { CustomColorPicker } from "@/components/special/custom-color-picker";
 import { ThemeSwitch } from "@/components/special/theme-switch";
 import { hexToRgba } from "@/lib/color-utils";
 import { store } from "@/lib/store";
 import { useSamplingDemand } from "@/hooks/use-sampling-demand";
+import {
+  createDefaultOverlayDisplayItems,
+  type OverlayDisplayItem,
+} from "@/lib/overlay-items";
 
-interface DisplayItemConfig {
-  id: string;
-  label: string;
-  enabled: boolean;
-}
-
-type DisplayItems = DisplayItemConfig[];
+type DisplayItems = OverlayDisplayItem[];
 
 interface CustomOverlayItem {
   id: string;
@@ -98,6 +96,7 @@ interface HardwareData {
   gpu_memory_clock: number | null;
   memory_usage: number | null;
   ssd_temp: number | null;
+  motherboard_temp: number | null;
   delta_password: string | null;
   game_ping: number | null;
   gpu_vram_used: number | null;
@@ -106,39 +105,8 @@ interface HardwareData {
   net_up_speed: number | null;
 }
 
-const DEFAULT_DISPLAY_ITEMS: DisplayItems = [
-  { id: "time", label: "时间", enabled: false },
-  { id: "fps", label: "FPS", enabled: false },
-  { id: "fps_1low", label: "1% Low", enabled: false },
-  { id: "fps_01low", label: "0.1% Low", enabled: false },
-  { id: "cpu_temp", label: "CPU温度", enabled: false },
-  { id: "cpu_usage", label: "CPU占用", enabled: true },
-  { id: "cpu_fan_speed", label: "CPU风扇转速", enabled: false },
-  { id: "cpu_clock", label: "CPU频率", enabled: false },
-  { id: "cpu_voltage", label: "CPU电压", enabled: false },
-  { id: "cpu_power", label: "CPU功耗", enabled: false },
-  { id: "gpu_temp", label: "GPU温度", enabled: true },
-  { id: "gpu_usage", label: "GPU占用", enabled: true },
-  { id: "gpu_fan_speed", label: "GPU风扇转速", enabled: false },
-  { id: "gpu_power", label: "GPU功耗", enabled: false },
-  { id: "gpu_clock", label: "GPU频率", enabled: false },
-  { id: "gpu_voltage", label: "GPU电压", enabled: false },
-  { id: "gpu_vram", label: "GPU显存占用", enabled: false },
-  { id: "gpu_memory_clock", label: "GPU显存频率", enabled: false },
-  { id: "memory_usage", label: "内存占用", enabled: true },
-  { id: "ssd_temp", label: "硬盘温度", enabled: false },
-  { id: "game_ping", label: "游戏延迟", enabled: false },
-  { id: "delta_password", label: "三角洲密码", enabled: false },
-  { id: "net_down", label: "下载速率", enabled: false },
-  { id: "net_up", label: "上传速率", enabled: false },
-  // v13.2.0 新增监控项
-  { id: "net_time", label: "网络时间", enabled: false },
-  { id: "gpu_vram_used", label: "显存已用", enabled: false },
-  { id: "gpu_vram_total", label: "显存总量", enabled: false },
-];
-
 const DEFAULT_SETTINGS: OverlaySettings = {
-  display_items: DEFAULT_DISPLAY_ITEMS,
+  display_items: createDefaultOverlayDisplayItems(),
   custom_items: [],
   opacity: 200,
   style: "default",
@@ -292,7 +260,8 @@ export default function OverlayPanelPage() {
   useSamplingDemand("hardware");
   const { t } = useTranslation();
   const toast = useDynamicIsland("panels");
-  const { overlaySettings, saveOverlaySettings, overlayHotkey, saveOverlayHotkey } = useAppStartup();
+  const { overlaySettings, saveOverlaySettings } = useAppStartupOverlay();
+  const { overlayHotkey, saveOverlayHotkey } = useAppStartupHotkeys();
   const navigate = useNavigate();
   const adaptiveTitle = useAdaptiveTextColor();
 
@@ -315,6 +284,7 @@ export default function OverlayPanelPage() {
     gpu_memory_clock: null,
     memory_usage: null,
     ssd_temp: null,
+    motherboard_temp: null,
     delta_password: null,
     game_ping: null,
     gpu_vram_used: null,
@@ -420,6 +390,7 @@ export default function OverlayPanelPage() {
           gpu_memory_clock: data.gpu_memory_clock ?? prev.gpu_memory_clock,
           memory_usage: data.memory_usage ?? prev.memory_usage,
           ssd_temp: data.ssd_temp ?? prev.ssd_temp,
+          motherboard_temp: data.motherboard_temp ?? prev.motherboard_temp,
           delta_password: data.delta_password ?? prev.delta_password,
           game_ping: data.game_ping ?? prev.game_ping,
           gpu_vram_used: data.gpu_vram_used ?? prev.gpu_vram_used,

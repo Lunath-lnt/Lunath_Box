@@ -1,6 +1,8 @@
 "use client";
 
 import { fetchBox } from "@/lib/site";
+import { APP_VERSION } from "@/lib/app-version";
+import bundledV14 from "@/data/changelog-v14.json";
 
 // 更新日志：与官网 changelog.html 读取同一份 /config/changelog.json，
 // 保证客户端「当前版本更新内容」和网页三段分组（修复 / 整理 / 开源）永远一致。
@@ -25,23 +27,102 @@ export interface ChangelogEntry {
   asset?: { name?: string; url?: string; size?: number };
 }
 
+/**
+ * 随客户端内置的当前版本更新日志。
+ *
+ * 远端 `/config/changelog.json` 可能尚未同步 14.0.0，或在断网时不可达；
+ * 这份数据是当前版本的权威兜底，任何情况下都应出现在全量日志里。
+ */
+export const BUILTIN_CHANGELOG: ChangelogEntry[] = [{ ...(bundledV14 as unknown as ChangelogEntry), version: APP_VERSION }];
 let cache: { at: number; data: ChangelogEntry[] } | null = null;
 let pending: Promise<ChangelogEntry[]> | null = null;
+
+/** 把版本号统一成不带 v 前缀的形式，兼容历史数据里的 v / V / vv 前缀。 */
+export function normalizeChangelogVersion(version: string): string {
+  return String(version || "").trim().replace(/^v+/i, "");
+}
+
+/** 展示用版本号：始终只带一个 v。 */
+export function formatChangelogVersion(version: string): string {
+  const normalized = normalizeChangelogVersion(version);
+  return normalized ? `v${normalized}` : "";
+}
+
+/** 语义化版本比较：仅用于排序和判定“最新”，缺位按 0，预发布版排在正式版之前。 */
+export function compareChangelogVersions(left: string, right: string): number {
+  const parse = (value: string) => {
+    const normalized = normalizeChangelogVersion(value);
+    const [core, ...preParts] = normalized.split("-");
+    const nums = core.split(".").map((part) => {
+      const match = /^\d+/.exec(part);
+      return match ? Number(match[0]) : 0;
+    });
+    return { nums, pre: preParts.join("-") };
+  };
+  const a = parse(left);
+  const b = parse(right);
+  for (let i = 0; i < Math.max(a.nums.length, b.nums.length); i += 1) {
+    const diff = (a.nums[i] || 0) - (b.nums[i] || 0);
+    if (diff !== 0) return diff;
+  }
+  if (!a.pre && b.pre) return 1;
+  if (a.pre && !b.pre) return -1;
+  return a.pre.localeCompare(b.pre, "en", { numeric: true });
+}
+
+/** 归一化条目，避免服务端写 v13.3.0 时被界面再次拼成 vv13.3.0。 */
+export function normalizeChangelogEntry(entry: ChangelogEntry): ChangelogEntry {
+  const version = normalizeChangelogVersion(entry.version);
+  return {
+    ...entry,
+    version,
+    date: String(entry.date || "").trim(),
+  };
+}
+
+/**
+ * 内置日志始终存在；远端同版本条目被内置内容替换，整体按版本号倒序，
+ * “最新”只属于真正版本最高的条目，避免旧客户端把自身版本误标为最新。
+ */
+export function mergeChangelogEntries(remote: ChangelogEntry[] = []): ChangelogEntry[] {
+  const builtin = BUILTIN_CHANGELOG.map(normalizeChangelogEntry);
+  const builtinVersions = new Set(builtin.map((item) => item.version));
+  const seen = new Set(builtinVersions);
+  const history = (Array.isArray(remote) ? remote : [])
+    .filter((item): item is ChangelogEntry => Boolean(item && typeof item === "object"))
+    .map(normalizeChangelogEntry)
+    .filter((item) => {
+      if (!item.version || seen.has(item.version)) return false;
+      seen.add(item.version);
+      return true;
+    })
+    .map((item) => ({ ...item, latest: false }));
+  const sorted = [...builtin, ...history].sort((a, b) =>
+    compareChangelogVersions(b.version, a.version),
+  );
+  const newest = sorted[0]?.version;
+  return sorted.map((item, index) => ({ ...item, latest: index === 0 && item.version === newest }));
+}
 
 /** 拉取全量更新日志（带 5 分钟内存缓存，多个界面共用一次请求） */
 export async function fetchChangelog(force = false): Promise<ChangelogEntry[]> {
   if (!force && cache && Date.now() - cache.at < CACHE_TTL) return cache.data;
   if (pending) return pending;
   pending = (async () => {
+    const fallback = cache?.data ?? mergeChangelogEntries([]);
     try {
       const response = await fetchBox("changelog", "/config/changelog.json", { cache: "no-store" });
-      if (!response) return cache?.data ?? [];
+      if (!response) return fallback;
       const data = await response.json();
       const list = Array.isArray(data) ? (data as ChangelogEntry[]) : [];
-      if (list.length) cache = { at: Date.now(), data: list };
-      return list.length ? list : (cache?.data ?? []);
+      if (list.length) {
+        const merged = mergeChangelogEntries(list);
+        cache = { at: Date.now(), data: merged };
+        return merged;
+      }
+      return fallback;
     } catch {
-      return cache?.data ?? [];
+      return fallback;
     } finally {
       pending = null;
     }
@@ -51,11 +132,30 @@ export async function fetchChangelog(force = false): Promise<ChangelogEntry[]> {
 
 /** 取指定版本的日志条目；版本号大小写与 v 前缀都不敏感，取不到时回退最新一条 */
 export async function fetchChangelogForVersion(version: string): Promise<ChangelogEntry | null> {
+  const hit = await findChangelogForVersion(version);
+  if (hit) return hit;
+  const list = await fetchChangelog();
+  return list[0] || null;
+}
+
+/** 严格按版本匹配，找不到返回 null；更新弹窗据此回退到发行接口正文。 */
+export async function findChangelogForVersion(version: string): Promise<ChangelogEntry | null> {
   const list = await fetchChangelog();
   if (!list.length) return null;
-  const want = String(version || "").replace(/^v/i, "");
-  const hit = list.find((e) => String(e.version || "").replace(/^v/i, "") === want);
-  return hit || list[0];
+  const want = normalizeChangelogVersion(version);
+  return list.find((e) => normalizeChangelogVersion(e.version) === want) || null;
+}
+
+/** 全量日志默认优先定位当前版本；当前版本不在列表时回退第一条 */
+export function preferredChangelogVersion(
+  entries: ChangelogEntry[],
+  currentVersion: string,
+): string {
+  if (!entries.length) return "";
+  const want = normalizeChangelogVersion(currentVersion);
+  return entries.find((entry) => normalizeChangelogVersion(entry.version) === want)?.version
+    || entries[0].version
+    || "";
 }
 
 /** 归一化分组：过滤空组，保证渲染端拿到的一定是可展示的条目 */
@@ -180,4 +280,35 @@ export function resolveGroups(entry: ChangelogEntry | null | undefined, extraBod
   const structured = normalizeGroups(entry);
   if (structured.length) return structured;
   return groupsFromPlainText(fallbackBody(entry) || extraBody || "");
+}
+
+/** 按版本/日期/分组条目/正文过滤全量日志，空格分词按 AND 匹配 */
+export function filterChangelogEntries(
+  entries: ChangelogEntry[],
+  query: string,
+  currentVersion: string,
+  onlyCurrent = false,
+): ChangelogEntry[] {
+  const tokens = String(query || "")
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+  const current = normalizeChangelogVersion(currentVersion);
+
+  return entries.filter((entry) => {
+    if (onlyCurrent && normalizeChangelogVersion(entry.version) !== current) return false;
+    if (!tokens.length) return true;
+    const groups = normalizeGroups(entry);
+    const haystack = [
+      entry.version,
+      entry.date,
+      entry.badge || "",
+      fallbackBody(entry),
+      ...groups.flatMap((group) => [group.label, ...group.items]),
+    ]
+      .join("\n")
+      .toLowerCase();
+    return tokens.every((token) => haystack.includes(token));
+  });
 }

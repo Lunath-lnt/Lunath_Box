@@ -72,7 +72,13 @@ export function MosaicShell({ children }: { children: ReactNode }) {
                 _hover={{ transform: "translateY(-1px)" }}
               >
                 <Box display="flex">
-                  <NavGlyph item={item} size={16} />
+                  <NavGlyph
+                    item={item}
+                    size={16}
+                    active={isActive}
+                    accent={s.accent}
+                    onAccent={s.dark ? "#0b0b0b" : "#FFFFFF"}
+                  />
                 </Box>
                 <Text fontSize="0.8125rem" fontWeight={isActive ? 650 : 500}>
                   {item.shortLabel}
@@ -110,7 +116,12 @@ export function MosaicShell({ children }: { children: ReactNode }) {
                   _hover={{ bg: s.dark ? "rgba(30,33,38,0.88)" : "rgba(255,255,255,0.94)" }}
                 >
                   <Flex as="span" boxSize="2rem" align="center" justify="center" color={s.muted}>
-                    <NavGlyph item={item!} size={19} />
+                    <NavGlyph
+                      item={item!}
+                      size={19}
+                      active={false}
+                      accent={s.accent}
+                    />
                   </Flex>
                   <Box>
                     <Text fontSize="0.875rem" fontWeight="650" color={s.text} lineHeight="1.3">

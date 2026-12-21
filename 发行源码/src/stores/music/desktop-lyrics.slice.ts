@@ -4,7 +4,11 @@ import { emit } from "@tauri-apps/api/event";
 import { buildKaraokeLines } from "@/lib/karaoke-lyrics";
 import { getStore } from "./internals";
 import { MusicState, MusicStoreSet, MusicStoreGet } from "./state";
-import { startTimeSync, stopTimeSync } from "./player.slice";
+import {
+  emitDesktopLyricsPlayback,
+  startTimeSync,
+  stopTimeSync,
+} from "./player.slice";
 
 
 export const createDesktopLyricsSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
@@ -36,22 +40,14 @@ export const createDesktopLyricsSlice = (set: MusicStoreSet, get: MusicStoreGet)
           // 发送当前歌曲数据（此时新窗口可能还没挂载，listener 尚未注册）
           get().emitDesktopLyricsData();
           get().emitDesktopLyricsSettings();
-          emit("desktop-lyrics:state", {
-            isPlaying: get().isPlaying,
-            playMode: get().playMode,
-            volume: get().volume,
-          });
+          emitDesktopLyricsPlayback();
           // 延迟重推：给桌面歌词窗口足够时间完成 React 挂载和 listener 注册
           [1500, 3000].forEach((ms) => {
             setTimeout(() => {
               if (get().desktopLyricsVisible) {
                 get().emitDesktopLyricsData();
                 get().emitDesktopLyricsSettings();
-                emit("desktop-lyrics:state", {
-                  isPlaying: get().isPlaying,
-                  playMode: get().playMode,
-                  volume: get().volume,
-                });
+                emitDesktopLyricsPlayback();
               }
             }, ms);
           });

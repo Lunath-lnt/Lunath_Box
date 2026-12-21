@@ -244,8 +244,8 @@ function GeneralSettings() {
   };
   const { autoUpdateEnabled, setAutoUpdateEnabled } = useUpdate();
   const adaptiveTitle = useAdaptiveTextColor();
-  const labelColor = adaptiveTitle.text;
-  const subLabelColor = adaptiveTitle.text;
+  const labelColor = useColorModeValue("gray.800", "white");
+  const subLabelColor = useColorModeValue("gray.600", "gray.300");
   const themeActiveColor = getActiveColor();
   const accentText = useAccentText();
   const segmentBg = useColorModeValue("gray.100", "#26282f");

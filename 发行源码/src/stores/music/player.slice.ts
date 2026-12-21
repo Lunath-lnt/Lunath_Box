@@ -4,6 +4,13 @@ import { emit, listen } from "@tauri-apps/api/event";
 import type { LoginInfo, MusicProvider, PlayMode, PlaybackQuality, Playlist, Song, SongUrlResult } from "@/types/music";
 import { store } from "@/lib/store";
 import { ensureAudioContextActive } from "@/lib/audio-spectrum";
+import { buildDesktopLyricsPlaybackEvents } from "@/lib/desktop-lyrics-playback";
+import {
+  isCurrentQualitySwitch,
+  planQualityResume,
+  songRequestKey,
+} from "@/lib/music-quality-switch";
+import { reorderPlayQueue } from "@/lib/music-queue";
 import { useMusicStore } from "../music-store";
 import { notifyQishuiDepsMissing, qualityLabel, getStore, flushPersistHistory, appendPersistedHistory, getProxyAudioUrl, shouldHandleSmtc, pushSmtc } from "./internals";
 import { MusicState, MusicStoreSet, MusicStoreGet } from "./state";
@@ -26,16 +33,20 @@ export function onSmtcTimeUpdate() {
 export function onSmtcPlay() {
   useMusicStore.setState({ isPlaying: true });
   pushSmtc(true);
+  emitDesktopLyricsPlayback();
 }
 export function onSmtcPause() {
   useMusicStore.setState({ isPlaying: false });
   pushSmtc(true);
+  emitDesktopLyricsPlayback();
 }
 export function onSmtcLoadedMetadata() {
   pushSmtc(true);
 }
 export function onSmtcEnded() {
+  useMusicStore.setState({ isPlaying: false });
   pushSmtc(true);
+  emitDesktopLyricsPlayback();
 }
 export function bindSmtcHandlers(audio: HTMLAudioElement) {
   audio.addEventListener("timeupdate", onSmtcTimeUpdate);
@@ -113,6 +124,20 @@ export function stopTimeSync() {
   }
 }
 
+/** 主窗口权威播放快照：时间和状态成对发送，副窗口暂停/恢复时不依赖旧插值漂移。 */
+export function emitDesktopLyricsPlayback(currentTime?: number) {
+  const state = useMusicStore.getState();
+  if (!state.desktopLyricsVisible) return;
+  const events = buildDesktopLyricsPlaybackEvents({
+    currentTime: currentTime ?? state.audioRef?.currentTime ?? state.currentTime,
+    isPlaying: state.isPlaying,
+    playMode: state.playMode,
+    volume: state.volume,
+  });
+  emit("desktop-lyrics:time", events.time);
+  emit("desktop-lyrics:state", events.state);
+}
+
 /** 清理所有 Tauri 事件监听器，防止内存泄漏 */
 export function cleanupMusicListeners() {
   unlistenFns.forEach((fn) => fn());
@@ -135,6 +160,8 @@ export function bindUnloadCleanup() {
 export const MAX_PLAY_QUEUE = 2000;
 
 export let playSongSeq = 0;
+// 音质切换请求序号：切歌、关闭播放或发起更新的音质切换后，旧请求不得覆盖新音源
+export let qualitySwitchSeq = 0;
 // ── 播放/暂停音量缓入缓出 ──
 // 进度按已流逝时间计算：定时器被后台节流时只会跳变到终点，不会卡在半途
 export const VOLUME_FADE_MS = 350;
@@ -255,6 +282,7 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
       const dlFontFamily = await store.get<string>("desktopLyricsFontFamily");
       const dlShowTranslation = await store.get<boolean>("desktopLyricsShowTranslation");
       const dlHideUnlockBtn = await store.get<boolean>("desktopLyricsHideUnlockBtn");
+      const queueAutoFollow = await store.get<boolean>("queueAutoFollow");
       if (vol != null) set({ volume: vol, prevVolume: vol > 0 ? vol : 0.7 });
       if (mode) set({ playMode: mode });
       if (quality) set({ playbackQuality: quality });
@@ -279,6 +307,7 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
       if (dlLineCount) set({ desktopLyricsLineCount: dlLineCount });
       if (dlShowTranslation != null) set({ desktopLyricsShowTranslation: dlShowTranslation });
       if (dlHideUnlockBtn != null) set({ desktopLyricsHideUnlockBtn: dlHideUnlockBtn });
+      if (typeof queueAutoFollow === "boolean") set({ queueAutoFollow });
       if (dlLocked != null) {
         // 锁定状态仅在当前会话有效，启动时始终重置为 false
         // 防止跨会话残留导致桌面歌词未开但解锁按钮仍在的问题
@@ -401,11 +430,9 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
             break;
           case "stop":
             cancelVolumeFade();
+            set({ isPlaying: false });
             get().audioRef?.pause();
-            // 直接暂停不经过缓出，需立即推送桌面歌词暂停态，否则副窗口会持续插值漂移
-            if (get().desktopLyricsVisible) {
-              emit("desktop-lyrics:state", { isPlaying: false, playMode: get().playMode, volume: get().volume });
-            }
+            emitDesktopLyricsPlayback();
             break;
           case "seek":
             if (typeof positionMs === "number") {
@@ -426,11 +453,7 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
         setTimeout(() => {
           get().emitDesktopLyricsData();
           get().emitDesktopLyricsSettings();
-          emit("desktop-lyrics:state", {
-            isPlaying: get().isPlaying,
-            playMode: get().playMode,
-            volume: get().volume,
-          });
+          emitDesktopLyricsPlayback();
         }, 50);
       })
     );
@@ -445,7 +468,6 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
     // 监听网易云登录成功事件
     unlistenFns.push(
       await listen<LoginInfo>("netease-login-success", async (event) => {
-        console.log("[Music] Netease login success", event.payload);
         const info = event.payload;
         if (info && info.logged_in) {
           // 如果当前播放源未登录, 自动切换到网易云
@@ -470,7 +492,6 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
     // 监听酷狗登录成功事件
     unlistenFns.push(
       await listen<LoginInfo>("kugou-login-success", async (event) => {
-        console.log("[Music] Kugou login success", event.payload);
         const info = event.payload;
         if (info && info.logged_in) {
           // 如果当前播放源未登录, 自动切换到酷狗
@@ -496,19 +517,18 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
     // 监听登录失败事件
     unlistenFns.push(
       await listen<string>("netease-login-failed", (event) => {
-        console.error("[Music] Netease login failed:", event.payload);
+        console.error("[Music] Netease login failed");
       })
     );
     unlistenFns.push(
       await listen<string>("kugou-login-failed", (event) => {
-        console.error("[Music] Kugou login failed:", event.payload);
+        console.error("[Music] Kugou login failed");
       })
     );
 
     // 监听 QQ 音乐登录成功事件
     unlistenFns.push(
       await listen<LoginInfo>("qqmusic-login-success", async (event) => {
-        console.log("[Music] QQ music login success", event.payload);
         const info = event.payload;
         if (info && info.logged_in) {
           const currentInfo = get().loginInfos[get().playbackSource];
@@ -529,14 +549,13 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
     );
     unlistenFns.push(
       await listen<string>("qqmusic-login-failed", (event) => {
-        console.error("[Music] QQ music login failed:", event.payload);
+        console.error("[Music] QQ music login failed");
       })
     );
 
     // 监听咪咕登录成功事件
     unlistenFns.push(
       await listen<LoginInfo>("migu-login-success", async (event) => {
-        console.log("[Music] Migu login success", event.payload);
         const info = event.payload;
         if (info && info.logged_in) {
           const currentInfo = get().loginInfos[get().playbackSource];
@@ -556,14 +575,13 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
     );
     unlistenFns.push(
       await listen<string>("migu-login-failed", (event) => {
-        console.error("[Music] Migu login failed:", event.payload);
+        console.error("[Music] Migu login failed");
       })
     );
 
     // 监听汽水音乐登录成功事件
     unlistenFns.push(
       await listen<LoginInfo>("qishui-login-success", async (event) => {
-        console.log("[Music] Qishui login success", event.payload);
         const info = event.payload;
         if (info && info.logged_in) {
           const currentInfo = get().loginInfos[get().playbackSource];
@@ -586,7 +604,7 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
     );
     unlistenFns.push(
       await listen<string>("qishui-login-failed", (event) => {
-        console.error("[Music] Qishui login failed:", event.payload);
+        console.error("[Music] Qishui login failed");
       })
     );
 
@@ -640,6 +658,7 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
     // 立即停止当前播放，防止旧歌在新 URL 获取期间播完并触发 ended → nextTrack 竞态
     // 同时递增序列号，使任何正在飞行中的 playSong 调用被忽略
     const mySeq = ++playSongSeq;
+    qualitySwitchSeq++;
     // 取消进行中的音量渐变，防止旧定时器在切歌后拉低新歌音量甚至误暂停
     cancelVolumeFade();
     audio.pause();
@@ -662,6 +681,7 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
       unplayableSkipCount = 0;
     }
     set({ currentSong: song, currentTime: 0, duration: 0, isPlaying: false });
+    emitDesktopLyricsPlayback(0);
     get().loadLyricsForSong(song);
     // 心动模式：仅对"我喜欢"歌单生效。
     // 用户手动播放（传入 queue）且队列非"我喜欢"歌单时自动降级为随机播放；
@@ -671,9 +691,7 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
         // 非"我喜欢"歌单：降级为随机播放（保留已播放记录，重新回到心动时不重复）
         set({ playMode: "shuffle", heartbeatQueue: [] });
         getStore().then((s) => s.set("playMode", "shuffle").then(() => s.save()));
-        if (get().desktopLyricsVisible) {
-          emit("desktop-lyrics:state", { isPlaying: get().isPlaying, playMode: "shuffle", volume: get().volume });
-        }
+        emitDesktopLyricsPlayback();
       } else if (song.provider === "netease") {
         // 记录已播放，用于去重（带上限，防止长期挂机集合无限增长）
         set((st) => {
@@ -707,6 +725,7 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
           set({ isPlaying: true, currentQuality: "本地", currentBitrate: 0 });
           pushSmtc(true);
           recordPlayHistory(song, !!opts?.fromHistory);
+          emitDesktopLyricsPlayback(audio.currentTime);
         } catch (err) {
           if (mySeq !== playSongSeq) return;
           console.error("Play local song failed:", err);
@@ -807,9 +826,7 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
       // 推送桌面歌词状态
       // 歌词数据已由 loadLyricsForSong 并行加载完成后自动 emit，此处不再重复 emitDesktopLyricsData
       // 避免 loadLyricsForSong 未完成时推送旧歌词
-      if (get().desktopLyricsVisible) {
-        emit("desktop-lyrics:state", { isPlaying: true, playMode: get().playMode, volume: get().volume });
-      }
+      emitDesktopLyricsPlayback(audio.currentTime);
       // 歌词已在 playSong 开始时并行加载，此处不再重复调用
     } catch (e) {
       if (mySeq !== playSongSeq) return;
@@ -862,17 +879,9 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
 
   reorderQueue: (from, to) => {
     const state = get();
-    const len = state.playQueue.length;
-    if (from === to || from < 0 || from >= len || to < 0 || to >= len) return;
-    const queue = [...state.playQueue];
-    const [moved] = queue.splice(from, 1);
-    queue.splice(to, 0, moved);
-    // currentIndex 跟随当前歌曲的位置变化
-    let cur = state.currentIndex;
-    if (from === cur) cur = to;
-    else if (from < cur && to >= cur) cur -= 1;
-    else if (from > cur && to <= cur) cur += 1;
-    set({ playQueue: queue, currentIndex: cur });
+    const reordered = reorderPlayQueue(state.playQueue, state.currentIndex, from, to);
+    if (!reordered) return;
+    set({ playQueue: reordered.queue, currentIndex: reordered.currentIndex });
   },
 
   clearQueue: () => {
@@ -902,9 +911,7 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
         // 恢复音量，避免未走渐入的播放路径（如单曲循环重播）静音
         audioRef.volume = useMusicStore.getState().volume;
         // 真正暂停后才推送桌面歌词暂停态（缓出期间歌词继续跟随音乐）
-        if (get().desktopLyricsVisible) {
-          emit("desktop-lyrics:state", { isPlaying: false, playMode: get().playMode, volume: get().volume });
-        }
+        emitDesktopLyricsPlayback(audioRef.currentTime);
       });
       set({ isPlaying: false });
       pushSmtc(true);
@@ -921,9 +928,7 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
         startVolumeFade(audioRef, get().volume);
         set({ isPlaying: true });
         pushSmtc(true);
-        if (get().desktopLyricsVisible) {
-          emit("desktop-lyrics:state", { isPlaying: true, playMode: get().playMode, volume: get().volume });
-        }
+        emitDesktopLyricsPlayback(audioRef.currentTime);
       } catch {
         // 播放失败，URL 可能已过期，尝试重新获取
         cancelVolumeFade();
@@ -941,16 +946,13 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
               try {
                 await audioRef.play();
                 set({ isPlaying: true });
-                if (get().desktopLyricsVisible) {
-                  emit("desktop-lyrics:state", { isPlaying: true, playMode: get().playMode, volume: get().volume });
-                }
+                pushSmtc(true);
+                emitDesktopLyricsPlayback(audioRef.currentTime);
                 return;
               } catch {}
             }
             set({ isPlaying: false });
-            if (get().desktopLyricsVisible) {
-              emit("desktop-lyrics:state", { isPlaying: false, playMode: get().playMode, volume: get().volume });
-            }
+            emitDesktopLyricsPlayback(audioRef.currentTime);
             return;
           }
           try {
@@ -991,20 +993,21 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
               audioRef.currentTime = savedTime;
               await audioRef.play();
               set({ isPlaying: true });
+              pushSmtc(true);
+              emitDesktopLyricsPlayback(audioRef.currentTime);
               return;
             }
           } catch {}
         }
         set({ isPlaying: false });
-        if (get().desktopLyricsVisible) {
-          emit("desktop-lyrics:state", { isPlaying: false, playMode: get().playMode, volume: get().volume });
-        }
+        emitDesktopLyricsPlayback(audioRef.currentTime);
       }
     }
   },
 
   closePlayback: () => {
     const state = get();
+    qualitySwitchSeq++;
     // 取消进行中的音量渐变，防止残留定时器在清空后拉低音量
     cancelVolumeFade();
     if (state.audioRef) {
@@ -1034,7 +1037,7 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
     // 桌面歌词同步清空（若可见）
     if (state.desktopLyricsVisible) {
       get().emitDesktopLyricsData();
-      emit("desktop-lyrics:state", { isPlaying: false, playMode: get().playMode, volume: get().volume });
+      emitDesktopLyricsPlayback(0);
     }
   },
 
@@ -1129,6 +1132,7 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
       audioRef.currentTime = time;
       set({ currentTime: time });
       pushSmtc(true);
+      emitDesktopLyricsPlayback(time);
       // 在线音频 seek 后需要重新缓冲，浏览器可能自动暂停
       // 如果之前是在播放状态，确保 seek 后继续播放
       if (isPlaying) {
@@ -1167,8 +1171,14 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
     getStore().then((s) => s.set("volume", v).then(() => s.save()));
     // 桌面歌词可见时回推音量，保持调节条状态同步
     if (get().desktopLyricsVisible) {
-      emit("desktop-lyrics:state", { isPlaying: get().isPlaying, playMode: get().playMode, volume: v });
+      emitDesktopLyricsPlayback(audioRef?.currentTime);
     }
+  },
+
+  toggleMute: () => {
+    const state = get();
+    const restore = state.prevVolume > 0 ? state.prevVolume : 0.7;
+    state.setVolume(state.volume > 0 ? 0 : restore);
   },
 
   // 心动模式：根据基准歌曲拉取相似歌曲并追加到心动队列（自动去重已播放/已排队歌曲）
@@ -1210,9 +1220,7 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
       if (!usable) {
         set({ playMode: "shuffle", heartbeatQueue: [] });
         getStore().then((s) => s.set("playMode", "shuffle").then(() => s.save()));
-        if (get().desktopLyricsVisible) {
-          emit("desktop-lyrics:state", { isPlaying: get().isPlaying, playMode: "shuffle", volume: get().volume });
-        }
+        emitDesktopLyricsPlayback();
         return;
       }
     }
@@ -1223,9 +1231,7 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
     if (next === "heartbeat") {
       get().loadHeartbeatSongs(get().currentSong);
     }
-    if (get().desktopLyricsVisible) {
-      emit("desktop-lyrics:state", { isPlaying: get().isPlaying, playMode: next, volume: get().volume });
-    }
+    emitDesktopLyricsPlayback();
   },
 
   setCurrentTime: (t) => set({ currentTime: t }),
@@ -1275,9 +1281,13 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
     set({ playbackQuality: quality });
     getStore().then((s) => s.set("quality", quality).then(() => s.save()));
 
-    if (state.currentSong && state.audioRef && state.audioRef.src) {
-      try {
-        const song = state.currentSong;
+    const song = state.currentSong;
+    const audio = state.audioRef;
+    if (!song || !audio || !audio.src) return;
+
+    const requestSeq = ++qualitySwitchSeq;
+    const requestedSongKey = songRequestKey(song);
+    try {
         const result = song.provider === "kugou"
           ? await invoke<SongUrlResult>("kugou_song_url", {
               hash: song.hash || song.id,
@@ -1310,18 +1320,72 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
               quality,
             });
         if (result.playable && result.url) {
-          const resumeAt = state.audioRef.currentTime;
-          const wasPlaying = state.isPlaying;
           const audioUrl = await getProxyAudioUrl(result.url, state.proxyPort);
-          state.audioRef.src = audioUrl;
-          state.audioRef.currentTime = resumeAt;
-          if (wasPlaying) state.audioRef.play().catch(() => {});
-          set({ currentQuality: qualityLabel(result.quality), currentBitrate: result.br });
+          const latest = get();
+          if (
+            !isCurrentQualitySwitch(
+              requestSeq,
+              qualitySwitchSeq,
+              requestedSongKey,
+              songRequestKey(latest.currentSong),
+              latest.audioRef === audio,
+            )
+          ) {
+            return;
+          }
+
+          // 网络请求返回后再读取真实播放态：等待期间用户主动暂停时不得被旧快照强行续播。
+          const resumePlan = planQualityResume({
+            storeIsPlaying: latest.isPlaying,
+            audioPaused: audio.paused,
+            audioEnded: audio.ended,
+            currentTime: audio.currentTime,
+            duration: audio.duration,
+          });
+
+          const applyNewSource = () => {
+            const current = get();
+            if (
+              !isCurrentQualitySwitch(
+                requestSeq,
+                qualitySwitchSeq,
+                requestedSongKey,
+                songRequestKey(current.currentSong),
+                current.audioRef === audio,
+              )
+            ) {
+              return;
+            }
+            try {
+              const duration = audio.duration;
+              audio.currentTime =
+                Number.isFinite(duration) && duration > 0
+                  ? Math.min(resumePlan.resumeAt, duration)
+                  : resumePlan.resumeAt;
+            } catch {
+              // 个别音频源不允许立即 seek；保留新音源从 0 开始，避免阻断播放。
+            }
+            if (resumePlan.shouldResume) {
+              audio.play().catch(() => {});
+            }
+            set({
+              currentQuality: qualityLabel(result.quality),
+              currentBitrate: result.br,
+            });
+          };
+
+          audio.src = audioUrl;
+          if (audio.readyState >= 1) {
+            applyNewSource();
+          } else {
+            audio.addEventListener("loadedmetadata", applyNewSource, { once: true });
+          }
         }
       } catch (e) {
-        console.error("Failed to switch quality:", e);
-        notifyQishuiDepsMissing(e);
+        if (requestSeq === qualitySwitchSeq) {
+          console.error("Failed to switch quality:", e);
+          notifyQishuiDepsMissing(e);
+        }
       }
-    }
   },
 } satisfies Partial<MusicState>);

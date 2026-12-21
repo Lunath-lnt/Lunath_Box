@@ -9,7 +9,7 @@ import { MRBackground } from "./MRBackground";
 import { ManagedBackground } from "./managed-background";
 import { FloatingScrollbar } from "./floating-scrollbar";
 import { useBackground } from "@/contexts/background-context";
-import { useAppStartup } from "@/contexts/app-startup-context";
+import { useAppStartupCore } from "@/contexts/app-startup-context";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import { useUiStyle } from "@/contexts/ui-style-context";
 import { DockShell } from "./shells/dock-shell";
@@ -19,6 +19,7 @@ import { PaperShell } from "./shells/paper-shell";
 import { GlassShell } from "./shells/glass-shell";
 import { PrismShell } from "./shells/prism-shell";
 import { NovaShell } from "./shells/nova-shell";
+import { AuroraShell } from "./shells/aurora-shell";
 import { usePageReplay } from "./shells/shared";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
@@ -26,6 +27,7 @@ import { store } from "@/lib/store";
 import { deriveSplashColors } from "@/lib/color-utils";
 import { useEscBack } from "@/hooks/use-esc-back";
 import { useVisibleInterval } from "@/hooks/use-visible-interval";
+import { isPresetBackgroundVisible } from "@/lib/background-rotation";
 
 export function useNavPosition() {
   const [navPosition, setNavPosition] = useState<"left" | "top">("left");
@@ -80,6 +82,7 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
     backgroundBlur,
     jellyBounceEnabled,
     carouselEnabled,
+    carouselIntervalSec,
     mrColorMode,
     mrCustomColor,
   } = useBackground();
@@ -92,7 +95,7 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
   // 可见性复核函数（下面那个 effect 里定义），交给 useVisibleInterval 在可见时每 2s 调一次
   const visibilitySyncRef = useRef<(() => void) | null>(null);
   const [videoReady, setVideoReady] = useState(false);
-  const { siteConfig } = useAppStartup();
+  const { siteConfig } = useAppStartupCore();
   // 管理端下发的壁纸：home_background_url 是"默认壁纸"，background_images 是轮播列表。
   // 顺序很关键：默认壁纸必须排在最前。之前是 [...轮播, 默认]，于是首屏铺出来的是轮播列表
   // 的第一张（管理端放的是 AI 生成的大草原），用户看到"默认壁纸被换掉了"。
@@ -144,7 +147,6 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
   const activePreset = presetBackgrounds[activePresetIndex];
   const showImageBg = backgroundMode === "image" && activeImage;
   const showDynamicBg = backgroundMode === "dynamic" && dynamicBgVideo;
-  const showPresetBg = backgroundMode === "preset" && activePreset;
   const showMrBg = backgroundMode === "mr";
   // 托管背景出现条件：用户没主动挑过背景时全站兜底（首启自动写入的默认渐变不算主动挑）；
   // 用户自己选的图片/视频背景优先。全站统一，不再给首页开特例——
@@ -154,6 +156,10 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
     backgroundMode === "dynamic" ||
     ((backgroundMode === "mr" || backgroundMode === "preset") && backgroundModeUserChosen);
   const showManagedBg = managedUrls.length > 0 && !userChoseOwnBg;
+  // 托管壁纸可见时不再挂预设层：两套背景同时轮播既互相遮挡，也会持续触发全局重渲染。
+  const showPresetBg =
+    Boolean(activePreset) &&
+    isPresetBackgroundVisible(backgroundMode, backgroundModeUserChosen, managedUrls.length);
   // 始终保存最新的"是否显示动态背景"，供窗口可见性监听使用（避免 effect 反复重订阅）
   const showDynamicBgRef = useRef(showDynamicBg);
   useEffect(() => {
@@ -444,6 +450,7 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
           urls={managedUrls}
           blur={backgroundBlur}
           rotate={carouselEnabled}
+          intervalSec={carouselIntervalSec}
           onReady={revealUi}
         />
       )}
@@ -501,6 +508,8 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
           </>
         ) : style === "nova" ? (
           <NovaShell>{children}</NovaShell>
+        ) : style === "aurora" ? (
+          <AuroraShell>{children}</AuroraShell>
         ) : style === "dock" ? (
           <DockShell>{children}</DockShell>
         ) : style === "console" ? (

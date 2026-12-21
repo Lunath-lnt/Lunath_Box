@@ -148,6 +148,9 @@ export function useDesktopLyricsSync() {
           isPlayingRef.current = e.payload.isPlaying;
           if (e.payload.isPlaying) {
             lastSyncRef.current = performance.now();
+          } else {
+            // 任何暂停路径都以主窗口已确认的音频位置收口，禁止副窗口继续外推。
+            setEstimatedTime(audioTimeRef.current);
           }
         })
       );

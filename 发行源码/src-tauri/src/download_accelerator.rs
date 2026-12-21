@@ -458,6 +458,71 @@ pub async fn accel_start_impl(
 
 /// 异步准备段：探测（最长 ~20s）→ 磁盘预检 → 真实文件名重注册 → 交给 spawn_runner。
 /// 占位任务在探测期间被取消/移除时直接退出，不再复活。
+fn system_proxy_config() -> ProxyConfig {
+    ProxyConfig {
+        mode: nx_dl_engine::proxy_config::ProxyMode::System,
+        ..Default::default()
+    }
+}
+
+fn build_system_proxy_client() -> Result<nx_dl_engine::reqwest::Client, String> {
+    build_client(&system_proxy_config(), "").map_err(|e| e.to_string())
+}
+
+fn is_proxy_connection_message(message: &str) -> bool {
+    let lower = message.to_ascii_lowercase();
+    lower.contains("os error 10061")
+        || lower.contains("connection refused")
+        || lower.contains("actively refused")
+        || lower.contains("proxy connect")
+        || lower.contains("proxy connection")
+}
+
+fn is_proxy_connection_error(error: &DownloadError) -> bool {
+    is_proxy_connection_message(&error.to_string())
+}
+
+fn friendly_task_error(error: &DownloadError) -> String {
+    friendly_connection_message(&error.to_string())
+}
+
+fn friendly_connection_message(raw: &str) -> String {
+    if is_proxy_connection_message(&raw) {
+        "代理连接失败。请确认系统代理正在运行，或关闭系统代理后重试。".to_string()
+    } else {
+        raw.to_string()
+    }
+}
+
+async fn probe_with_proxy_refresh(
+    url: &str,
+    spec: &RequestSpec,
+) -> Result<(nx_dl_engine::reqwest::Client, nx_dl_engine::downloader::FileInfo), String> {
+    let mut client = build_system_proxy_client()?;
+    match resolve_file_info(&client, url, spec).await {
+        Ok(info) => Ok((client, info)),
+        Err(first_error) if is_proxy_connection_error(&first_error) => {
+            // 系统代理可能在占位任务创建后被开启、关闭或改端口。旧 client 会一直
+            // 记住最初端点，表现为代理关闭后仍持续 os error 10061；重读注册表后再试一次。
+            log::info!(
+                "[accel] probe hit proxy/connect error, refreshing system proxy client: {first_error}"
+            );
+            client = build_system_proxy_client()?;
+            resolve_file_info(&client, url, spec)
+                .await
+                .map(|info| (client, info))
+                .map_err(|retry_error| {
+                    log::warn!("[accel] probe retry failed: {retry_error}");
+                    friendly_task_error(&retry_error)
+                })
+        }
+        Err(error) => {
+            log::warn!("[accel] probe failed: {error}");
+            Err(friendly_task_error(&error))
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn prepare_and_launch(
     app: AppHandle,
@@ -472,25 +537,20 @@ async fn prepare_and_launch(
         return Err("任务已取消".into());
     }
 
-    let proxy = ProxyConfig {
-        mode: nx_dl_engine::proxy_config::ProxyMode::System,
-        ..Default::default()
-    };
-    let client = build_client(&proxy, "").map_err(|e| e.to_string())?;
     let spec = RequestSpec::empty_get();
-    let info = match resolve_file_info(&client, &url, &spec).await {
-        Ok(i) => i,
-        Err(e) => {
+    let (client, info) = match probe_with_proxy_refresh(&url, &spec).await {
+        Ok(result) => result,
+        Err(error_message) => {
             // 探测失败：占位任务转错误态并写历史（界面显示失败原因，可重试）
             let removed = tasks().lock().unwrap().remove(&placeholder.id);
             if let Some(entry) = removed {
                 entry.token().cancel();
                 entry.status.store(4, Ordering::Relaxed);
-                *entry.error_message.lock().unwrap() = format!("探测失败：{e}");
+                *entry.error_message.lock().unwrap() = format!("探测失败：{error_message}");
                 record_history(&entry, HISTORY_STATUS_FAILED, 0);
                 crate::dl_popup::emit_task_removed(&app, &entry.id);
             }
-            return Err(format!("探测失败：{e}"));
+            return Err(format!("探测失败：{error_message}"));
         }
     };
 
@@ -705,11 +765,8 @@ pub async fn accel_resume(app: AppHandle, id: String) -> Result<(), String> {
         }
     };
 
-    let proxy = ProxyConfig {
-        mode: nx_dl_engine::proxy_config::ProxyMode::System,
-        ..Default::default()
-    };
-    let client = build_client(&proxy, "").map_err(|e| e.to_string())?;
+    // 每次恢复都现场重读系统代理，代理关闭/改端口后不会沿用旧端点。
+    let client = build_system_proxy_client()?;
     let spec = RequestSpec::empty_get();
 
     let total = entry.total_bytes.load(Ordering::Relaxed);
@@ -909,7 +966,7 @@ fn spawn_runner(
 async fn run_task(
     app: AppHandle,
     entry: Arc<TaskEntry>,
-    client: nx_dl_engine::reqwest::Client,
+    mut client: nx_dl_engine::reqwest::Client,
     info: nx_dl_engine::downloader::FileInfo,
     spec: RequestSpec,
     db: Db,
@@ -956,6 +1013,12 @@ async fn run_task(
             result.as_ref().err()
         );
         tokio::time::sleep(delay).await;
+        // 每次瞬态重试前重新读取系统代理。代理关闭、换端口或从直连切到代理后，
+        // 旧 client 内固定的代理连接池不会自行更新，正是 10061 持续复发的来源。
+        match build_system_proxy_client() {
+            Ok(fresh) => client = fresh,
+            Err(e) => log::warn!("[accel] refresh proxy client failed, keep previous client: {e}"),
+        }
         result = if use_segments {
             download_multi(
                 &app,
@@ -1061,12 +1124,12 @@ async fn run_task(
                         return;
                     }
                     Err(e2) => {
-                        finish_error(&app, &entry, format!("{e2}")).await;
+                        finish_error(&app, &entry, friendly_task_error(&e2)).await;
                         return;
                     }
                 }
             }
-            finish_error(&app, &entry, format!("{err}")).await;
+            finish_error(&app, &entry, friendly_task_error(&err)).await;
         }
     }
 }
@@ -1502,5 +1565,31 @@ mod tests {
         // 生产代码用的是 unwrap_or_default，坏文件不会带崩下载流程
         let rows: Vec<DownloadHistoryItem> = parsed.unwrap_or_default();
         assert!(rows.is_empty());
+    }
+
+    #[test]
+    fn 代理连接关闭后的_10061_被识别为可恢复代理错误() {
+        assert!(is_proxy_connection_message(
+            "request failed: error sending request: os error 10061"
+        ));
+        assert!(is_proxy_connection_message(
+            "No connection could be made because the target machine actively refused it"
+        ));
+        assert!(is_proxy_connection_message("proxy connect failed"));
+        assert!(!is_proxy_connection_message(
+            "Download failed (HTTP 403): forbidden"
+        ));
+        assert!(!is_proxy_connection_message("checksum mismatch"));
+    }
+
+    #[test]
+    fn 代理错误向用户给出可操作的恢复提示() {
+        let proxy_msg = friendly_connection_message("os error 10061");
+        assert!(proxy_msg.contains("系统代理正在运行"));
+        assert!(proxy_msg.contains("关闭系统代理"));
+        assert_eq!(
+            friendly_connection_message("Download failed (HTTP 503)"),
+            "Download failed (HTTP 503)"
+        );
     }
 }

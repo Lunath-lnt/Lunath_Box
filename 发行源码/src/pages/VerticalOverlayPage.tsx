@@ -28,19 +28,22 @@ import {
   Battery,
   Monitor,
   Clock,
+  CircuitBoard,
   Download,
   Upload,
   type LucideIcon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import {
+  createDefaultOverlayDisplayItems,
+  normalizeOverlayDisplayItems,
+  normalizeOverlayOpacity,
+  type OverlayDisplayItem,
+} from "@/lib/overlay-items";
 
 // ===== 类型定义 =====
 
-interface DisplayItemConfig {
-  id: string;
-  label: string;
-  enabled: boolean;
-}
+type DisplayItemConfig = OverlayDisplayItem;
 
 interface CustomOverlayItem {
   id: string;
@@ -83,6 +86,7 @@ interface HardwareData {
   gpu_memory_clock: number | null;
   memory_usage: number | null;
   ssd_temp: number | null;
+  motherboard_temp: number | null;
   delta_password: string | null;
   game_ping: number | null;
   gpu_vram_used: number | null;
@@ -105,6 +109,7 @@ const ITEM_ICONS: Record<string, LucideIcon> = {
   cpu_voltage: Zap,
   cpu_power: Activity,
   cpu_fan_speed: Fan,
+  motherboard_temp: CircuitBoard,
   gpu_temp: Thermometer,
   gpu_usage: Monitor,
   gpu_fan_speed: Fan,
@@ -123,32 +128,7 @@ const ITEM_ICONS: Record<string, LucideIcon> = {
 
 // ===== 默认值 =====
 
-const DEFAULT_DISPLAY_ITEMS: DisplayItemConfig[] = [
-  { id: "time", label: "时间", enabled: false },
-  { id: "fps", label: "FPS", enabled: false },
-  { id: "fps_1low", label: "1% Low", enabled: false },
-  { id: "fps_01low", label: "0.1% Low", enabled: false },
-  { id: "cpu_temp", label: "CPU温度", enabled: false },
-  { id: "cpu_usage", label: "CPU占用", enabled: true },
-  { id: "cpu_fan_speed", label: "CPU风扇转速", enabled: false },
-  { id: "cpu_clock", label: "CPU频率", enabled: false },
-  { id: "cpu_voltage", label: "CPU电压", enabled: false },
-  { id: "cpu_power", label: "CPU功耗", enabled: false },
-  { id: "gpu_temp", label: "GPU温度", enabled: true },
-  { id: "gpu_usage", label: "GPU占用", enabled: true },
-  { id: "gpu_fan_speed", label: "GPU风扇转速", enabled: false },
-  { id: "gpu_power", label: "GPU功耗", enabled: false },
-  { id: "gpu_clock", label: "GPU频率", enabled: false },
-  { id: "gpu_voltage", label: "GPU电压", enabled: false },
-  { id: "gpu_vram", label: "GPU显存占用", enabled: false },
-  { id: "gpu_memory_clock", label: "GPU显存频率", enabled: false },
-  { id: "memory_usage", label: "内存占用", enabled: true },
-  { id: "ssd_temp", label: "硬盘温度", enabled: false },
-  { id: "game_ping", label: "游戏延迟", enabled: false },
-  { id: "delta_password", label: "三角洲密码", enabled: false },
-  { id: "net_down", label: "下载速率", enabled: false },
-  { id: "net_up", label: "上传速率", enabled: false },
-];
+const DEFAULT_DISPLAY_ITEMS: DisplayItemConfig[] = createDefaultOverlayDisplayItems();
 
 const DEFAULT_SETTINGS: OverlaySettings = {
   display_items: DEFAULT_DISPLAY_ITEMS,
@@ -167,20 +147,25 @@ function normalizeOverlaySettings(value: unknown): OverlaySettings {
   return {
     ...DEFAULT_SETTINGS,
     ...raw,
-    display_items: Array.isArray(raw.display_items)
-      ? raw.display_items
-      : DEFAULT_SETTINGS.display_items,
+    display_items: normalizeOverlayDisplayItems(raw.display_items).items,
     custom_items: Array.isArray(raw.custom_items)
       ? raw.custom_items
       : DEFAULT_SETTINGS.custom_items,
-    opacity:
-      typeof raw.opacity === "number" && Number.isFinite(raw.opacity)
-        ? raw.opacity
-        : DEFAULT_SETTINGS.opacity,
+    opacity: normalizeOverlayOpacity(raw.opacity, DEFAULT_SETTINGS.opacity),
     item_width:
       typeof raw.item_width === "number" && Number.isFinite(raw.item_width)
-        ? raw.item_width
+        ? Math.min(640, Math.max(80, Math.round(raw.item_width)))
         : DEFAULT_SETTINGS.item_width,
+    font_size:
+      typeof raw.font_size === "number" && Number.isFinite(raw.font_size)
+        ? Math.min(36, Math.max(8, Math.round(raw.font_size)))
+        : DEFAULT_SETTINGS.font_size,
+    font: typeof raw.font === "string" && raw.font.trim() ? raw.font : DEFAULT_SETTINGS.font,
+    font_color:
+      typeof raw.font_color === "string" && raw.font_color.trim()
+        ? raw.font_color
+        : DEFAULT_SETTINGS.font_color,
+    style: typeof raw.style === "string" && raw.style.trim() ? raw.style : DEFAULT_SETTINGS.style,
   };
 }
 
@@ -190,6 +175,11 @@ function normalizeOverlaySettings(value: unknown): OverlaySettings {
 function getItemValue(item: DisplayItemConfig, data: HardwareData | null): string {
   // 时间项：优先网络时间
   if (item.id === "time") return formatNow(data);
+  if (item.id === "motherboard_temp") {
+    return data?.motherboard_temp != null
+      ? `${data.motherboard_temp.toFixed(0)}°C`
+      : "--";
+  }
   if (!data) return "--";
   switch (item.id) {
     case "fps":
@@ -491,7 +481,11 @@ export default function VerticalOverlayPage() {
         <>
       {/* 内置项列表 */}
       {enabledItems.map((item) => {
-        const rawValue = getItemValue(item, hardwareData);
+        const resolvedValue = getItemValue(item, hardwareData);
+        const rawValue =
+          item.id === "motherboard_temp" && hardwareData?.motherboard_temp == null
+            ? t("overlay.notDetected")
+            : resolvedValue;
         const IconComp = ITEM_ICONS[item.id] ?? Gauge;
         const valueColor = getValueColor(rawValue, settings.font_color);
 

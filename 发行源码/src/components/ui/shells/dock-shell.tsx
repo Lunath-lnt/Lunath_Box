@@ -53,7 +53,13 @@ export function DockShell({ children }: { children: ReactNode }) {
                 transition="transform .16s ease-out, background .16s ease-out, color .16s ease-out"
                 _hover={{ transform: "translateY(-6px) scale(1.1)" }}
               >
-                <NavGlyph item={item} size={21} />
+                <NavGlyph
+                  item={item}
+                  size={21}
+                  active={isActive}
+                  accent={s.accent}
+                  onAccent={s.dark ? "#0b0b0b" : "#FFFFFF"}
+                />
               </Flex>
             </Link>
           );

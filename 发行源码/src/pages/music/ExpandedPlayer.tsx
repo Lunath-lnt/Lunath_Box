@@ -2,7 +2,7 @@
 import { Suspense, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { open } from "@tauri-apps/plugin-dialog";
-import { useAppStartup } from "@/contexts/app-startup-context";
+import { useAppStartupHotkeys } from "@/contexts/app-startup-context";
 import { Box, Button, Fade, HStack, IconButton, Image as ChakraImage, Popover, PopoverBody, PopoverContent, PopoverTrigger, Portal, Switch, Text, Tooltip, VStack, useColorModeValue } from "@chakra-ui/react";
 import { Aperture, AudioWaveform, ChevronDown, Disc3, Droplets, Film, Heart, HeartPulse, Image as ImageIcon, ListMusic, Maximize2, MessageCircle, Minimize2, MonitorSpeaker, Music as MusicIcon, Palette, Repeat, Repeat1, Shuffle, Timer, Volume2, VolumeX, Waves } from "lucide-react";
 import { coverProxyUrl, useMusicStore } from "@/stores/music-store";
@@ -324,7 +324,7 @@ export const ExpandedPlayer = memo(function ExpandedPlayer({ onClose }: Expanded
   }, [handleCloseWithAnimation]);
 
   // 音乐控制热键（用于按钮 tooltip 展示）
-  const { musicPrevHotkey, musicNextHotkey, musicPlayPauseHotkey } = useAppStartup();
+  const { musicPrevHotkey, musicNextHotkey, musicPlayPauseHotkey } = useAppStartupHotkeys();
 
   const { getActiveColor, getHoverColor, getContrastTextColor } = useThemeColor();
   const activeColor = getActiveColor();
@@ -1231,7 +1231,7 @@ export const ExpandedPlayer = memo(function ExpandedPlayer({ onClose }: Expanded
               variant="ghost"
               onClick={() => {
                 const s = useMusicStore.getState();
-                s.setVolume(volume === 0 ? s.prevVolume : 0);
+                s.toggleMute();
               }}
               sx={{ color: effectiveTextColor, _hover: { bg: effectiveHoverBg } }}
             />

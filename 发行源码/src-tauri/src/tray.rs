@@ -60,22 +60,22 @@ fn get_monitor_work_area(_px: i32, _py: i32) -> Option<(i32, i32, i32, i32)> {
 fn ensure_main_onscreen<R: Runtime>(app: &AppHandle<R>) -> Option<()> {
     let win = app.get_webview_window("main")?;
     let pos = win.outer_position().ok()?;
-    let on_screen = app.available_monitors().ok()?.iter().any(|m| {
-        let r = m.position();
-        let s = m.size();
-        let x = pos.x;
-        let y = pos.y;
-        x + 10 >= r.x
-            && x - 10 <= r.x + s.width as i32
-            && y + 10 >= r.y
-            && y - 10 <= r.y + s.height as i32
-    });
+    let current_size = win
+        .outer_size()
+        .map(|size| (size.width, size.height))
+        .unwrap_or((1450, 980));
+    let on_screen = crate::main_window::is_window_usable_on_any_monitor(
+        app,
+        (pos.x, pos.y),
+        current_size,
+    );
     if !on_screen {
         // 优先恢复到上次保存的位置（若仍在屏幕内），否则明确居中到主显示器：
         // 离屏预热位置(-30000,-30000)会导致 MonitorFromWindow(MONITOR_DEFAULTTONEAREST)
         // 返回副显示器，若改用 win.center() 会让窗口错误地出现在副显示器上。
         if let Some(saved) = crate::main_window::read_saved_position(app) {
-            if crate::main_window::is_on_any_monitor(app, saved) {
+            let saved_size = crate::main_window::read_saved_size(app).unwrap_or(current_size);
+            if crate::main_window::is_window_usable_on_any_monitor(app, saved, saved_size) {
                 let _ = win.set_position(tauri::Position::Physical(tauri::PhysicalPosition {
                     x: saved.0,
                     y: saved.1,

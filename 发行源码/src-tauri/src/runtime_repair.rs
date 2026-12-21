@@ -10,6 +10,7 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{Emitter, Window};
 
 #[cfg(target_os = "windows")]
@@ -30,8 +31,17 @@ const VC_2010_X86_URL: &str = "https://download.microsoft.com/download/1/6/5/165
 const VC_2008_X64_URL: &str = "https://download.microsoft.com/download/5/D/8/5D8C65CB-C849-4025-8E95-C3966CAFD8AE/vcredist_x64.exe";
 const VC_2008_X86_URL: &str = "https://download.microsoft.com/download/5/D/8/5D8C65CB-C849-4025-8E95-C3966CAFD8AE/vcredist_x86.exe";
 const DOTNET_481_URL: &str = "https://go.microsoft.com/fwlink/?linkid=2203305";
+const DOTNET_8_RUNTIME_URL: &str = "https://aka.ms/dotnet/8.0/dotnet-runtime-win-x64.exe";
+const DOTNET_8_DESKTOP_URL: &str =
+    "https://aka.ms/dotnet/8.0/windowsdesktop-runtime-win-x64.exe";
+const DOTNET_8_ASPNET_URL: &str = "https://aka.ms/dotnet/8.0/aspnetcore-runtime-win-x64.exe";
+const DOTNET_10_RUNTIME_URL: &str = "https://aka.ms/dotnet/10.0/dotnet-runtime-win-x64.exe";
+const DOTNET_10_DESKTOP_URL: &str =
+    "https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe";
+const DOTNET_10_ASPNET_URL: &str = "https://aka.ms/dotnet/10.0/aspnetcore-runtime-win-x64.exe";
 const DIRECTX_URL: &str = "https://download.microsoft.com/download/1/7/1/1718ccc4-6315-4d8e-9543-8e28a4e18c4c/dxwebsetup.exe";
 const CREATE_NO_WINDOW: u32 = 0x08000000;
+static INSTALL_BUSY: AtomicBool = AtomicBool::new(false);
 
 #[derive(Clone, serde::Serialize)]
 struct RuntimeRepairProgress {
@@ -47,12 +57,99 @@ struct RuntimePackage {
     args: &'static [&'static str],
 }
 
+struct DotnetComponentSpec {
+    id: &'static str,
+    channel: &'static str,
+    component: &'static str,
+    framework: &'static str,
+    url: &'static str,
+    file_name: &'static str,
+}
+
+const DOTNET_COMPONENT_SPECS: [DotnetComponentSpec; 6] = [
+    DotnetComponentSpec {
+        id: "dotnet:8.0:runtime",
+        channel: "8.0",
+        component: "runtime",
+        framework: "Microsoft.NETCore.App",
+        url: DOTNET_8_RUNTIME_URL,
+        file_name: "dotnet-runtime-8-win-x64.exe",
+    },
+    DotnetComponentSpec {
+        id: "dotnet:8.0:desktop",
+        channel: "8.0",
+        component: "desktop",
+        framework: "Microsoft.WindowsDesktop.App",
+        url: DOTNET_8_DESKTOP_URL,
+        file_name: "windowsdesktop-runtime-8-win-x64.exe",
+    },
+    DotnetComponentSpec {
+        id: "dotnet:8.0:aspnetcore",
+        channel: "8.0",
+        component: "aspnetcore",
+        framework: "Microsoft.AspNetCore.App",
+        url: DOTNET_8_ASPNET_URL,
+        file_name: "aspnetcore-runtime-8-win-x64.exe",
+    },
+    DotnetComponentSpec {
+        id: "dotnet:10.0:runtime",
+        channel: "10.0",
+        component: "runtime",
+        framework: "Microsoft.NETCore.App",
+        url: DOTNET_10_RUNTIME_URL,
+        file_name: "dotnet-runtime-10-win-x64.exe",
+    },
+    DotnetComponentSpec {
+        id: "dotnet:10.0:desktop",
+        channel: "10.0",
+        component: "desktop",
+        framework: "Microsoft.WindowsDesktop.App",
+        url: DOTNET_10_DESKTOP_URL,
+        file_name: "windowsdesktop-runtime-10-win-x64.exe",
+    },
+    DotnetComponentSpec {
+        id: "dotnet:10.0:aspnetcore",
+        channel: "10.0",
+        component: "aspnetcore",
+        framework: "Microsoft.AspNetCore.App",
+        url: DOTNET_10_ASPNET_URL,
+        file_name: "aspnetcore-runtime-10-win-x64.exe",
+    },
+];
+
 #[derive(Clone, serde::Serialize)]
 pub struct RuntimeStatus {
     pub id: String,
     pub installed: bool,
     pub summary: String,
     pub missing_components: Vec<String>,
+}
+
+#[derive(Clone, serde::Serialize)]
+pub struct DotnetComponentStatus {
+    pub id: String,
+    pub channel: String,
+    pub component: String,
+    pub installed: bool,
+    pub installed_version: Option<String>,
+}
+
+struct InstallBusyGuard;
+
+impl InstallBusyGuard {
+    fn acquire() -> Result<Self, String> {
+        if INSTALL_BUSY.swap(true, Ordering::SeqCst) {
+            Err("已有运行库安装任务正在执行，请等待完成".to_string())
+        } else {
+            Ok(Self)
+        }
+    }
+}
+
+impl Drop for InstallBusyGuard {
+    fn drop(&mut self) {
+        INSTALL_BUSY.store(false, Ordering::SeqCst);
+    }
 }
 
 #[cfg(target_os = "windows")]
@@ -437,6 +534,167 @@ pub fn get_runtime_statuses() -> Result<Vec<RuntimeStatus>, String> {
     }
 }
 
+fn compare_versions(a: &str, b: &str) -> std::cmp::Ordering {
+    let parts = |value: &str| -> Vec<u64> {
+        value
+            .split('.')
+            .map(|part| part.parse::<u64>().unwrap_or(0))
+            .collect()
+    };
+    let left = parts(a);
+    let right = parts(b);
+    let count = left.len().max(right.len());
+    for index in 0..count {
+        let l = left.get(index).copied().unwrap_or(0);
+        let r = right.get(index).copied().unwrap_or(0);
+        match l.cmp(&r) {
+            std::cmp::Ordering::Equal => {}
+            other => return other,
+        }
+    }
+    std::cmp::Ordering::Equal
+}
+
+fn detect_dotnet_shared_version_in(
+    shared_root: &Path,
+    framework: &str,
+    channel: &str,
+) -> Option<String> {
+    let root = shared_root.join(framework);
+    let prefix = format!("{}.", channel);
+    fs::read_dir(root)
+        .ok()?
+        .flatten()
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|version| version.starts_with(&prefix))
+        .max_by(|left, right| compare_versions(left, right))
+}
+
+fn collect_dotnet_environment_from_root(shared_root: &Path) -> Vec<DotnetComponentStatus> {
+    DOTNET_COMPONENT_SPECS
+        .iter()
+        .map(|spec| {
+            let installed_version =
+                detect_dotnet_shared_version_in(shared_root, spec.framework, spec.channel);
+            DotnetComponentStatus {
+                id: spec.id.to_string(),
+                channel: spec.channel.to_string(),
+                component: spec.component.to_string(),
+                installed: installed_version.is_some(),
+                installed_version,
+            }
+        })
+        .collect()
+}
+
+/// 检测常见现代 .NET 共享框架。只读取 Program Files 下的 dotnet/shared 目录，
+/// 不启动进程、不写注册表、不联网。
+#[tauri::command]
+pub fn get_dotnet_environment() -> Result<Vec<DotnetComponentStatus>, String> {
+    #[cfg(target_os = "windows")]
+    {
+        let shared_root = std::env::var_os("ProgramFiles")
+            .map(PathBuf::from)
+            .unwrap_or_default()
+            .join("dotnet")
+            .join("shared");
+        Ok(collect_dotnet_environment_from_root(&shared_root))
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Ok(Vec::new())
+    }
+}
+
+fn dotnet_component_package(component_id: &str) -> Result<RuntimePackage, String> {
+    let spec = DOTNET_COMPONENT_SPECS
+        .iter()
+        .find(|spec| spec.id == component_id)
+        .ok_or_else(|| "不支持的 .NET 运行库组件".to_string())?;
+    Ok(RuntimePackage {
+        file_name: spec.file_name,
+        url: spec.url,
+        args: &["/install", "/quiet", "/norestart"],
+    })
+}
+
+#[tauri::command]
+pub async fn install_dotnet_component(
+    component_id: String,
+    window: Window,
+) -> Result<String, String> {
+    let _guard = InstallBusyGuard::acquire()?;
+    let status = get_dotnet_environment()?
+        .into_iter()
+        .find(|item| item.id == component_id)
+        .ok_or_else(|| "未找到对应的 .NET 运行库组件".to_string())?;
+    if status.installed {
+        return Err(format!(
+            "该组件已安装{}",
+            status
+                .installed_version
+                .as_deref()
+                .map(|version| format!(" ({})", version))
+                .unwrap_or_default()
+        ));
+    }
+    #[cfg(target_os = "windows")]
+    if !is_elevated() {
+        return Err(
+            "安装 .NET 运行库需要管理员权限。当前 LunathBox 未以管理员身份运行，请右键「以管理员身份运行」后重试"
+                .to_string(),
+        );
+    }
+
+    let package = dotnet_component_package(&component_id)?;
+    let cache_dir = runtime_cache_dir()?;
+    let destination = cache_dir.join(package.file_name);
+    let client = Client::builder()
+        .user_agent("LunathBox Dotnet Environment")
+        .build()
+        .map_err(|error| format!("无法创建下载客户端: {}", error))?;
+
+    emit_progress(
+        &window,
+        &component_id,
+        "downloading",
+        0,
+        package.file_name,
+    );
+    download_package(
+        &client,
+        &package,
+        &destination,
+        &window,
+        &component_id,
+        0,
+        84,
+    )
+    .await?;
+    emit_progress(
+        &window,
+        &component_id,
+        "verifying",
+        86,
+        package.file_name,
+    );
+    verify_microsoft_signature(&destination)?;
+    emit_progress(
+        &window,
+        &component_id,
+        "installing",
+        90,
+        package.file_name,
+    );
+    let restart_required = run_installer(&destination, package.args)?;
+    emit_progress(&window, &component_id, "complete", 100, "完成");
+    Ok(if restart_required {
+        "安装完成，系统需要重启后才能完全生效".to_string()
+    } else {
+        "安装完成".to_string()
+    })
+}
+
 fn runtime_packages(
     runtime_id: &str,
     missing_components: &[String],
@@ -730,6 +988,7 @@ fn run_installer(_path: &Path, _args: &[&str]) -> Result<bool, String> {
 
 #[tauri::command]
 pub async fn repair_runtime(runtime_id: String, window: Window) -> Result<String, String> {
+    let _guard = InstallBusyGuard::acquire()?;
     let status = get_runtime_statuses()?
         .into_iter()
         .find(|status| status.id == runtime_id)
@@ -795,4 +1054,86 @@ pub async fn repair_runtime(runtime_id: String, window: Window) -> Result<String
     } else {
         "修复完成".to_string()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    struct TempRoot(PathBuf);
+
+    impl Drop for TempRoot {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn temp_root(label: &str) -> TempRoot {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!(
+            "lunathbox-{}-{}-{}",
+            label,
+            std::process::id(),
+            nonce
+        ));
+        fs::create_dir_all(&root).expect("create temp root");
+        TempRoot(root)
+    }
+
+    #[test]
+    fn compare_versions_uses_numeric_segments() {
+        assert_eq!(compare_versions("8.0.34", "8.0.9"), std::cmp::Ordering::Greater);
+        assert_eq!(compare_versions("10.0.16", "8.0.34"), std::cmp::Ordering::Greater);
+        assert_eq!(compare_versions("10.0.16", "10.0.16"), std::cmp::Ordering::Equal);
+    }
+
+    #[test]
+    fn collects_managed_dotnet_components_from_injected_root() {
+        let temp = temp_root("dotnet-env");
+        let shared = temp.0.join("shared");
+        for (framework, version) in [
+            ("Microsoft.NETCore.App", "8.0.9"),
+            ("Microsoft.NETCore.App", "8.0.34"),
+            ("Microsoft.WindowsDesktop.App", "10.0.16"),
+            ("Microsoft.AspNetCore.App", "8.0.34"),
+        ] {
+            fs::create_dir_all(shared.join(framework).join(version)).expect("create version dir");
+        }
+
+        let statuses = collect_dotnet_environment_from_root(&shared);
+        assert_eq!(statuses.len(), DOTNET_COMPONENT_SPECS.len());
+
+        let status = |id: &str| {
+            statuses
+                .iter()
+                .find(|item| item.id == id)
+                .expect("component status")
+        };
+        assert!(status("dotnet:8.0:runtime").installed);
+        assert_eq!(
+            status("dotnet:8.0:runtime").installed_version.as_deref(),
+            Some("8.0.34")
+        );
+        assert!(!status("dotnet:8.0:desktop").installed);
+        assert!(!status("dotnet:10.0:runtime").installed);
+        assert_eq!(
+            status("dotnet:10.0:desktop").installed_version.as_deref(),
+            Some("10.0.16")
+        );
+        assert!(status("dotnet:8.0:aspnetcore").installed);
+        assert!(!status("dotnet:10.0:aspnetcore").installed);
+    }
+
+    #[test]
+    fn component_package_whitelist_uses_official_urls() {
+        let package = dotnet_component_package("dotnet:10.0:desktop").expect("known component");
+        assert_eq!(package.url, DOTNET_10_DESKTOP_URL);
+        assert_eq!(package.file_name, "windowsdesktop-runtime-10-win-x64.exe");
+        assert_eq!(package.args, &["/install", "/quiet", "/norestart"]);
+        assert!(dotnet_component_package("https://example.invalid/runtime.exe").is_err());
+    }
 }

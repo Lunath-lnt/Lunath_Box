@@ -40,6 +40,13 @@ pub struct ScreenModeInfo {
     pub width: i32,
     pub height: i32,
     pub refresh_rate: u32,
+    pub bits_per_pixel: u32,
+    pub color_depth: Option<u32>,
+    pub color_encoding: Option<String>,
+    pub output_technology: Option<String>,
+    pub hdr_supported: Option<bool>,
+    pub hdr_enabled: Option<bool>,
+    pub wide_color_enabled: Option<bool>,
 }
 
 /// 枚举所有活动显示器的当前刷新率（EnumDisplaySettingsW 权威值）与物理边界。
@@ -62,6 +69,7 @@ pub async fn get_screen_modes() -> Result<Vec<ScreenModeInfo>, String> {
 
 #[cfg(target_os = "windows")]
 fn enumerate_screen_modes_inner() -> Vec<ScreenModeInfo> {
+    use std::collections::HashMap;
     use windows_sys::Win32::Graphics::Gdi::{
         EnumDisplayMonitors, EnumDisplaySettingsW, GetMonitorInfoW, DEVMODEW,
         ENUM_CURRENT_SETTINGS, HDC, HMONITOR, MONITORINFOEXW,
@@ -69,6 +77,7 @@ fn enumerate_screen_modes_inner() -> Vec<ScreenModeInfo> {
 
     struct Data {
         items: Vec<ScreenModeInfo>,
+        advanced: HashMap<String, AdvancedDisplayInfo>,
     }
 
     unsafe extern "system" fn proc(
@@ -95,6 +104,7 @@ fn enumerate_screen_modes_inner() -> Vec<ScreenModeInfo> {
             let is_primary = (info.monitorInfo.dwFlags & 1) != 0;
 
             let mut refresh_rate = 0u32;
+            let mut bits_per_pixel = 0u32;
             let wide: Vec<u16> = device_name
                 .encode_utf16()
                 .chain(std::iter::once(0))
@@ -103,9 +113,11 @@ fn enumerate_screen_modes_inner() -> Vec<ScreenModeInfo> {
             dm.dmSize = std::mem::size_of::<DEVMODEW>() as u16;
             if EnumDisplaySettingsW(wide.as_ptr(), ENUM_CURRENT_SETTINGS, &mut dm) != 0 {
                 refresh_rate = dm.dmDisplayFrequency as u32;
+                bits_per_pixel = dm.dmBitsPerPel;
             }
 
             let model = get_monitor_model_name(&device_name);
+            let advanced = data.advanced.get(&device_name).cloned().unwrap_or_default();
             data.items.push(ScreenModeInfo {
                 device_name,
                 model,
@@ -115,12 +127,22 @@ fn enumerate_screen_modes_inner() -> Vec<ScreenModeInfo> {
                 width,
                 height,
                 refresh_rate,
+                bits_per_pixel,
+                color_depth: advanced.color_depth,
+                color_encoding: advanced.color_encoding,
+                output_technology: advanced.output_technology,
+                hdr_supported: advanced.hdr_supported,
+                hdr_enabled: advanced.hdr_enabled,
+                wide_color_enabled: advanced.wide_color_enabled,
             });
         }
         1
     }
 
-    let mut data = Data { items: Vec::new() };
+    let mut data = Data {
+        items: Vec::new(),
+        advanced: query_advanced_display_info(),
+    };
     unsafe {
         EnumDisplayMonitors(
             std::ptr::null_mut(),
@@ -130,6 +152,160 @@ fn enumerate_screen_modes_inner() -> Vec<ScreenModeInfo> {
         );
     }
     data.items
+}
+
+#[cfg(target_os = "windows")]
+#[derive(Clone, Default)]
+struct AdvancedDisplayInfo {
+    color_depth: Option<u32>,
+    color_encoding: Option<String>,
+    output_technology: Option<String>,
+    hdr_supported: Option<bool>,
+    hdr_enabled: Option<bool>,
+    wide_color_enabled: Option<bool>,
+}
+
+#[cfg(target_os = "windows")]
+fn query_advanced_display_info() -> std::collections::HashMap<String, AdvancedDisplayInfo> {
+    use std::collections::HashMap;
+    use windows_sys::Win32::Devices::Display::{
+        DisplayConfigGetDeviceInfo, GetDisplayConfigBufferSizes, QueryDisplayConfig,
+        DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO,
+        DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO,
+        DISPLAYCONFIG_MODE_INFO, DISPLAYCONFIG_PATH_INFO, DISPLAYCONFIG_SOURCE_DEVICE_NAME,
+        QDC_ONLY_ACTIVE_PATHS,
+    };
+    use windows_sys::Win32::Graphics::Gdi::{
+        DISPLAYCONFIG_COLOR_ENCODING_INTENSITY, DISPLAYCONFIG_COLOR_ENCODING_RGB,
+        DISPLAYCONFIG_COLOR_ENCODING_YCBCR420, DISPLAYCONFIG_COLOR_ENCODING_YCBCR422,
+        DISPLAYCONFIG_COLOR_ENCODING_YCBCR444,
+    };
+
+    let mut result = HashMap::new();
+    let mut path_count = 0u32;
+    let mut mode_count = 0u32;
+    let status = unsafe {
+        GetDisplayConfigBufferSizes(
+            QDC_ONLY_ACTIVE_PATHS,
+            &mut path_count,
+            &mut mode_count,
+        )
+    };
+    if status != 0 || path_count == 0 {
+        return result;
+    }
+
+    let mut paths: Vec<DISPLAYCONFIG_PATH_INFO> =
+        vec![unsafe { std::mem::zeroed() }; path_count as usize];
+    let mut modes: Vec<DISPLAYCONFIG_MODE_INFO> =
+        vec![unsafe { std::mem::zeroed() }; mode_count as usize];
+    let status = unsafe {
+        QueryDisplayConfig(
+            QDC_ONLY_ACTIVE_PATHS,
+            &mut path_count,
+            paths.as_mut_ptr(),
+            &mut mode_count,
+            modes.as_mut_ptr(),
+            std::ptr::null_mut(),
+        )
+    };
+    if status != 0 {
+        return result;
+    }
+
+    for path in paths.into_iter().take(path_count as usize) {
+        let mut source_name: DISPLAYCONFIG_SOURCE_DEVICE_NAME = unsafe { std::mem::zeroed() };
+        source_name.header.r#type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+        source_name.header.size = std::mem::size_of::<DISPLAYCONFIG_SOURCE_DEVICE_NAME>() as u32;
+        source_name.header.adapterId = path.sourceInfo.adapterId;
+        source_name.header.id = path.sourceInfo.id;
+        if unsafe { DisplayConfigGetDeviceInfo(&mut source_name.header) } != 0 {
+            continue;
+        }
+        let device_len = source_name
+            .viewGdiDeviceName
+            .iter()
+            .position(|&c| c == 0)
+            .unwrap_or(source_name.viewGdiDeviceName.len());
+        let device_name = String::from_utf16_lossy(&source_name.viewGdiDeviceName[..device_len]);
+        if device_name.is_empty() {
+            continue;
+        }
+
+        let mut info = AdvancedDisplayInfo {
+            output_technology: Some(output_technology_name(path.targetInfo.outputTechnology)),
+            ..Default::default()
+        };
+        let mut advanced: DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO = unsafe { std::mem::zeroed() };
+        advanced.header.r#type = DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO;
+        advanced.header.size = std::mem::size_of::<DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO>() as u32;
+        advanced.header.adapterId = path.targetInfo.adapterId;
+        advanced.header.id = path.targetInfo.id;
+        if unsafe { DisplayConfigGetDeviceInfo(&mut advanced.header) } == 0 {
+            let flags = unsafe { advanced.Anonymous.value };
+            info.hdr_supported = Some((flags & 0x1) != 0);
+            info.hdr_enabled = Some((flags & 0x2) != 0);
+            info.wide_color_enabled = Some((flags & 0x4) != 0);
+            info.color_depth = (advanced.bitsPerColorChannel > 0)
+                .then_some(advanced.bitsPerColorChannel);
+            info.color_encoding = Some(
+                match advanced.colorEncoding {
+                    DISPLAYCONFIG_COLOR_ENCODING_RGB => "RGB",
+                    DISPLAYCONFIG_COLOR_ENCODING_YCBCR444 => "YCbCr 4:4:4",
+                    DISPLAYCONFIG_COLOR_ENCODING_YCBCR422 => "YCbCr 4:2:2",
+                    DISPLAYCONFIG_COLOR_ENCODING_YCBCR420 => "YCbCr 4:2:0",
+                    DISPLAYCONFIG_COLOR_ENCODING_INTENSITY => "Intensity",
+                    _ => "Unknown",
+                }
+                .to_string(),
+            );
+        }
+        result.insert(device_name, info);
+    }
+    result
+}
+
+#[cfg(target_os = "windows")]
+fn output_technology_name(value: i32) -> String {
+    use windows_sys::Win32::Devices::Display::{
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_COMPONENT_VIDEO,
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_COMPOSITE_VIDEO,
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EMBEDDED,
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EXTERNAL,
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_USB_TUNNEL,
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DVI, DISPLAYCONFIG_OUTPUT_TECHNOLOGY_HD15,
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_HDMI, DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INDIRECT_VIRTUAL,
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INDIRECT_WIRED, DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL,
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_LVDS, DISPLAYCONFIG_OUTPUT_TECHNOLOGY_MIRACAST,
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_OTHER, DISPLAYCONFIG_OUTPUT_TECHNOLOGY_SDI,
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_SDTVDONGLE, DISPLAYCONFIG_OUTPUT_TECHNOLOGY_SVIDEO,
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_UDI_EMBEDDED,
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_UDI_EXTERNAL,
+    };
+
+    match value {
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_HDMI => "HDMI",
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EXTERNAL => "DisplayPort",
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EMBEDDED => "eDP",
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_USB_TUNNEL => "DisplayPort (USB)",
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DVI => "DVI",
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_HD15 => "VGA",
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL => "Internal",
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_LVDS => "LVDS",
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_MIRACAST => "Miracast",
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_SVIDEO => "S-Video",
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_COMPOSITE_VIDEO => "Composite",
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_COMPONENT_VIDEO => "Component",
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_SDI => "SDI",
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_UDI_EXTERNAL => "UDI External",
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_UDI_EMBEDDED => "UDI Embedded",
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_SDTVDONGLE => "SDTV Dongle",
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INDIRECT_WIRED => "Indirect Wired",
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INDIRECT_VIRTUAL => "Indirect Virtual",
+        DISPLAYCONFIG_OUTPUT_TECHNOLOGY_OTHER => "Other",
+        _ => "Unknown",
+    }
+    .to_string()
 }
 
 #[tauri::command]

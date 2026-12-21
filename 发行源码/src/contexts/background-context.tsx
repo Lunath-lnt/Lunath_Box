@@ -4,6 +4,13 @@ import { createContext, useContext, useState, ReactNode, useEffect, useRef, useC
 import { useColorMode } from "@chakra-ui/react";
 import { store } from "@/lib/store";
 import { asset } from "@/lib/asset-path";
+import {
+  backgroundRotationIntervalMs,
+  shouldRunPresetCarousel,
+  startBackgroundRotation,
+} from "@/lib/background-rotation";
+import { resolveEffectiveSurfaceGlass } from "@/lib/aurora-surface";
+import { useAppStartupCore } from "@/contexts/app-startup-context";
 
 type BackgroundMode = "none" | "preset" | "image" | "dynamic" | "mr";
 
@@ -38,6 +45,12 @@ interface BackgroundContextType {
   liquidGlassBlur: number;
   liquidGlassMode: LiquidGlassMode;
   islandLiquidGlassEnabled: boolean;
+  /** 设置页展示与编辑使用的原始用户值；Aurora 下实际界面仍强制使用固定玻璃质感。 */
+  configuredLiquidGlassEnabled: boolean;
+  configuredLiquidGlassBlur: number;
+  configuredLiquidGlassMode: LiquidGlassMode;
+  configuredIslandLiquidGlassEnabled: boolean;
+  configuredTransparentTexture: boolean;
   backgroundBlur: number;
   activePresetIndex: number;
   presetBackgrounds: PresetBackground[];
@@ -81,6 +94,11 @@ const BackgroundContext = createContext<BackgroundContextType>({
   liquidGlassBlur: 1,
   liquidGlassMode: "normal",
   islandLiquidGlassEnabled: false,
+  configuredLiquidGlassEnabled: false,
+  configuredLiquidGlassBlur: 1,
+  configuredLiquidGlassMode: "normal",
+  configuredIslandLiquidGlassEnabled: false,
+  configuredTransparentTexture: true,
   backgroundBlur: 0,
   activePresetIndex: 0,
   presetBackgrounds: PRESET_BACKGROUNDS,
@@ -127,6 +145,7 @@ function readUiStyle(): string {
 }
 
 export function BackgroundProvider({ children }: { children: ReactNode }) {
+  const { siteConfig } = useAppStartupCore();
   const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>("none");
   const [backgroundModeUserChosen, setModeUserChosen] = useState(false);
   const [customBgImages, setCustomBgImages] = useState<string[]>([]);
@@ -169,10 +188,18 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const allowGlass = uiStyle !== "paper" && uiStyle !== "nova";
-  const effectiveLiquidGlassEnabled = allowGlass && liquidGlassEnabled;
-  const effectiveIslandGlassEnabled = allowGlass && islandLiquidGlassEnabled;
-  const effectiveTransparentTexture = allowGlass && transparentTexture;
+  const effectiveSurface = resolveEffectiveSurfaceGlass(uiStyle, {
+    liquidGlassEnabled,
+    liquidGlassBlur,
+    liquidGlassMode,
+    islandLiquidGlassEnabled,
+    transparentTexture,
+  });
+  const effectiveLiquidGlassEnabled = effectiveSurface.liquidGlassEnabled;
+  const effectiveLiquidGlassBlur = effectiveSurface.liquidGlassBlur;
+  const effectiveLiquidGlassMode = effectiveSurface.liquidGlassMode;
+  const effectiveIslandGlassEnabled = effectiveSurface.islandLiquidGlassEnabled;
+  const effectiveTransparentTexture = effectiveSurface.transparentTexture;
 
   // 同步 Tooltip 样式到 CSS 变量：跟随液态玻璃开关与深浅主题，由 theme.ts 的 Tooltip baseStyle 消费。
   // 液态玻璃开启 → 半透明 + 模糊；关闭 → 实心胶囊（不再是液态玻璃效果）。
@@ -536,32 +563,30 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
     persist("transparent-texture-enabled", enabled);
   }, [persist]);
 
-  // 预设壁纸轮播定时器
-  // 轮播是临时展示，用内部 setActivePresetIndex（不持久化），
-  // 避免每 10 秒写一次磁盘；用户手动切换预设时才走 setActivePresetIndexPersist 持久化。
-  const carouselTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
+  // 预设壁纸轮播：托管壁纸可见时完全停表，避免被盖住的图层持续重建并带动全局重渲染。
+  // 轮播只改内部索引、不写盘；用户手动切换预设时才走持久化 setter。
+  const managedUrlCount =
+    (Array.isArray(siteConfig.background_images) ? siteConfig.background_images.length : 0) +
+    (siteConfig.home_background_url ? 1 : 0);
   useEffect(() => {
-    if (backgroundMode === "preset" && carouselEnabled) {
-      carouselTimerRef.current = setInterval(() => {
-        // 窗口最小化/隐藏到托盘时暂停轮播，降低后台 CPU 占用
-        if (document.hidden) return;
-        setActivePresetIndex((prev) => (prev + 1) % PRESET_BACKGROUNDS.length);
-      }, Math.max(1, carouselIntervalSec) * 1000);
-    } else {
-      if (carouselTimerRef.current) {
-        clearInterval(carouselTimerRef.current);
-        carouselTimerRef.current = null;
-      }
-    }
-
-    return () => {
-      if (carouselTimerRef.current) {
-        clearInterval(carouselTimerRef.current);
-        carouselTimerRef.current = null;
-      }
-    };
-  }, [backgroundMode, carouselEnabled, carouselIntervalSec]);
+    return startBackgroundRotation({
+      enabled: shouldRunPresetCarousel(
+        backgroundMode,
+        carouselEnabled,
+        backgroundModeUserChosen,
+        managedUrlCount,
+      ),
+      intervalMs: backgroundRotationIntervalMs(carouselIntervalSec),
+      isHidden: () => document.hidden,
+      onTick: () => setActivePresetIndex((prev) => (prev + 1) % PRESET_BACKGROUNDS.length),
+    });
+  }, [
+    backgroundMode,
+    carouselEnabled,
+    backgroundModeUserChosen,
+    managedUrlCount,
+    carouselIntervalSec,
+  ]);
 
   const addCustomBgImage = useCallback((image: string): boolean => {
     if (customBgImages.length >= MAX_BG_IMAGES) {
@@ -596,9 +621,14 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
     activeBgIndex,
     dynamicBgVideo,
     liquidGlassEnabled: effectiveLiquidGlassEnabled,
-    liquidGlassBlur,
-    liquidGlassMode,
+    liquidGlassBlur: effectiveLiquidGlassBlur,
+    liquidGlassMode: effectiveLiquidGlassMode,
     islandLiquidGlassEnabled: effectiveIslandGlassEnabled,
+    configuredLiquidGlassEnabled: liquidGlassEnabled,
+    configuredLiquidGlassBlur: liquidGlassBlur,
+    configuredLiquidGlassMode: liquidGlassMode,
+    configuredIslandLiquidGlassEnabled: islandLiquidGlassEnabled,
+    configuredTransparentTexture: transparentTexture,
     backgroundBlur,
     activePresetIndex,
     presetBackgrounds: PRESET_BACKGROUNDS,
@@ -607,7 +637,7 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
     jellyBounceEnabled,
     mrColorMode,
     mrCustomColor,
-    transparentTexture,
+    transparentTexture: effectiveTransparentTexture,
     setBackgroundMode: setBackgroundModePersist,
     setCustomBgImages: setCustomBgImagesPersist,
     addCustomBgImage,
@@ -627,7 +657,7 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
     setMrCustomColor: setMrCustomColorPersist,
     setTransparentTexture: setTransparentTexturePersist,
     flushNow,
-  }), [backgroundMode, customBgImages, activeBgIndex, dynamicBgVideo, effectiveLiquidGlassEnabled, liquidGlassBlur, liquidGlassMode, effectiveIslandGlassEnabled, backgroundBlur, activePresetIndex, carouselEnabled, carouselIntervalSec, jellyBounceEnabled, mrColorMode, mrCustomColor, transparentTexture, setBackgroundModePersist, setCustomBgImagesPersist, addCustomBgImage, removeCustomBgImage, setActiveBgIndexPersist, setDynamicBgVideoPersist, setLiquidGlassEnabledPersist, setLiquidGlassBlurPersist, setLiquidGlassModePersist, setIslandLiquidGlassEnabledPersist, setBackgroundBlurPersist, setActivePresetIndexPersist, setCarouselEnabledPersist, setCarouselIntervalSecPersist, setJellyBounceEnabledPersist, setMrColorModePersist, setMrCustomColorPersist, setTransparentTexturePersist, flushNow]);
+  }), [backgroundMode, customBgImages, activeBgIndex, dynamicBgVideo, effectiveLiquidGlassEnabled, effectiveLiquidGlassBlur, effectiveLiquidGlassMode, effectiveIslandGlassEnabled, liquidGlassEnabled, liquidGlassBlur, liquidGlassMode, islandLiquidGlassEnabled, effectiveTransparentTexture, transparentTexture, backgroundBlur, activePresetIndex, carouselEnabled, carouselIntervalSec, jellyBounceEnabled, mrColorMode, mrCustomColor, setBackgroundModePersist, setCustomBgImagesPersist, addCustomBgImage, removeCustomBgImage, setActiveBgIndexPersist, setDynamicBgVideoPersist, setLiquidGlassEnabledPersist, setLiquidGlassBlurPersist, setLiquidGlassModePersist, setIslandLiquidGlassEnabledPersist, setBackgroundBlurPersist, setActivePresetIndexPersist, setCarouselEnabledPersist, setCarouselIntervalSecPersist, setJellyBounceEnabledPersist, setMrColorModePersist, setMrCustomColorPersist, setTransparentTexturePersist, flushNow]);
 
   return (
     <BackgroundContext.Provider value={value}>

@@ -13,6 +13,7 @@ export const createSettingsSlice = (set: MusicStoreSet, get: MusicStoreGet) => (
   dynamicEnabled: false,
   coverFilmEffect: false,
   mediaKeysEnabled: true,
+  queueAutoFollow: true,
   proxyPort: 0,
   setLyricsFontSize: async (size) => {
     set({ lyricsFontSize: size });
@@ -52,6 +53,10 @@ export const createSettingsSlice = (set: MusicStoreSet, get: MusicStoreGet) => (
   // 键盘媒体键控制（仅更新内存态；持久化由设置页「高级」开关负责）
   setMediaKeysEnabled: (enabled) => {
     set({ mediaKeysEnabled: enabled });
+  },
+  setQueueAutoFollow: (enabled) => {
+    set({ queueAutoFollow: enabled });
+    getStore().then((s) => s.set("queueAutoFollow", enabled).then(() => s.save()));
   },
 
   // 立即重推一次当前播放状态到系统媒体会话（无歌时清除会话）

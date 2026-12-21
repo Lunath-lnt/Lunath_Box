@@ -6,7 +6,7 @@
 - 同步到 11 处：`node scripts/sync-version.mjs`
 - 发布前检查：`node scripts/sync-version.mjs --check`
 
-本版版本号保持 `13.3.0`。
+本版版本号为 `14.0.0`。
 
 ## 2. 本地构建
 
@@ -38,8 +38,8 @@ node node_modules/@tauri-apps/cli/tauri.js build --no-bundle --ci -- --config pr
 
 ## 3. 产物验收
 
-1. 安装器 PE 资源、图标、`requireAdministrator` 清单与 FileVersion 均为 `13.3.0`。
-2. 内嵌 payload 条目完整，主程序与卸载器版本均为 `13.3.0`，载荷哈希与工作区一致。
+1. 安装器 PE 资源、图标、`requireAdministrator` 清单与 FileVersion 均为 `14.0.0`。
+2. 内嵌 payload 条目完整，主程序与卸载器版本均为 `14.0.0`，载荷哈希与工作区一致。
 3. 计算安装包 SHA256，并生成同名 `.sha256` 小写十六进制文件。
 4. 在隔离环境执行覆盖安装、启动客户端并验证主要页面与退出流程。
 5. 官网下载页、更新日志页与云端配置都指向同一版本和同一安装包。

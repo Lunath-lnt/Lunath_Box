@@ -860,9 +860,8 @@ impl Seek for SectionReader {
     }
 }
 
-fn open_appended_payload() -> Result<SectionReader, String> {
-    let exe_path = std::env::current_exe().map_err(|e| format!("无法定位安装器路径: {}", e))?;
-    let mut file = fs::File::open(&exe_path).map_err(|e| format!("无法打开安装器: {}", e))?;
+fn open_appended_payload_from_path(exe_path: &Path) -> Result<SectionReader, String> {
+    let mut file = fs::File::open(exe_path).map_err(|e| format!("无法打开安装器: {}", e))?;
     let file_len = file
         .metadata()
         .map_err(|e| format!("无法读取安装器大小: {}", e))?
@@ -888,8 +887,16 @@ fn open_appended_payload() -> Result<SectionReader, String> {
     Ok(SectionReader::new(file, payload_start, payload_len))
 }
 
-fn extract_payload(app: Option<&tauri::AppHandle>, target_dir: &Path) -> Result<(), String> {
-    let reader = open_appended_payload()?;
+fn open_appended_payload() -> Result<SectionReader, String> {
+    let exe_path = std::env::current_exe().map_err(|e| format!("无法定位安装器路径: {}", e))?;
+    open_appended_payload_from_path(&exe_path)
+}
+
+fn extract_payload_from_reader<R: Read + Seek>(
+    reader: R,
+    app: Option<&tauri::AppHandle>,
+    target_dir: &Path,
+) -> Result<(), String> {
     let mut archive = zip::ZipArchive::new(reader).map_err(|e| format!("无法读取安装包: {}", e))?;
 
     let total = archive.len();
@@ -938,6 +945,11 @@ fn extract_payload(app: Option<&tauri::AppHandle>, target_dir: &Path) -> Result<
     }
 
     Ok(())
+}
+
+fn extract_payload(app: Option<&tauri::AppHandle>, target_dir: &Path) -> Result<(), String> {
+    let reader = open_appended_payload()?;
+    extract_payload_from_reader(reader, app, target_dir)
 }
 
 // === Shortcut creation via native Windows IShellLink API ===
@@ -1447,6 +1459,61 @@ mod tests {
     }
 
     #[test]
+    fn appended_payload_rejects_bad_magic_and_out_of_range_length() {
+        let dir = TempDir::new("payload-footer");
+
+        let bad_magic = dir.path().join("bad-magic.exe");
+        let mut bytes = b"MZ".to_vec();
+        bytes.extend_from_slice(&[0u8; 8]);
+        bytes.extend_from_slice(b"BADMAGIC");
+        fs::write(&bad_magic, bytes).unwrap();
+        let err = open_appended_payload_from_path(&bad_magic)
+            .err()
+            .expect("错误尾标必须拒绝");
+        assert!(err.contains("尾标无效"), "{err}");
+
+        let oversized = dir.path().join("oversized.exe");
+        let mut bytes = b"MZ".to_vec();
+        bytes.extend_from_slice(&(u64::MAX - 8).to_le_bytes());
+        bytes.extend_from_slice(b"LBOXPAY1");
+        fs::write(&oversized, bytes).unwrap();
+        let err = open_appended_payload_from_path(&oversized)
+            .err()
+            .expect("越界载荷长度必须拒绝");
+        assert!(err.contains("载荷长度无效"), "{err}");
+    }
+
+    #[test]
+    fn real_installer_fixture_extracts_all_required_payload_entries() {
+        let Ok(fixture) = std::env::var("LUNATHBOX_INSTALLER_FIXTURE") else {
+            return;
+        };
+        let target = TempDir::new("real-payload");
+        let reader = open_appended_payload_from_path(Path::new(&fixture))
+            .expect("真实安装器应包含有效载荷尾标");
+        extract_payload_from_reader(reader, None, target.path()).expect("真实载荷应能流式解包");
+
+        for required in [
+            "lunathbox.exe",
+            "uninstlunathbox.exe",
+            "monitor/LunathBoxMonitor.exe",
+            "LICENSE.md",
+            "OPEN_SOURCE_NOTICES.md",
+            "浏览器扩展安装教程/图文教程.html",
+            "浏览器扩展安装教程/扩展/Lunath_Download_Expand/manifest.json",
+        ] {
+            assert!(
+                target.path().join(required).is_file(),
+                "解包结果缺少 {required}"
+            );
+        }
+        assert!(
+            target.path().join("lunathbox.exe").metadata().unwrap().len() > 10_000_000,
+            "主程序解包后大小异常"
+        );
+    }
+
+    #[test]
     fn installer_self_delete_is_scheduled_only_when_requested() {
         let mut scheduled = 0;
         schedule_installer_self_delete_if_requested(false, || scheduled += 1);
@@ -1454,6 +1521,36 @@ mod tests {
 
         schedule_installer_self_delete_if_requested(true, || scheduled += 1);
         assert_eq!(scheduled, 1);
+    }
+
+    #[test]
+    fn rollback_preserves_old_files_on_upgrade_and_removes_fresh_install() {
+        let root = TempDir::new("rollback");
+
+        let upgrade = root.path().join("upgrade");
+        fs::create_dir_all(upgrade.join("old-dir")).unwrap();
+        fs::write(upgrade.join("old.txt"), b"old").unwrap();
+        fs::write(upgrade.join("old-dir").join("keep.txt"), b"keep").unwrap();
+        let snapshot = snapshot_entries(&upgrade);
+
+        fs::write(upgrade.join("new.txt"), b"new").unwrap();
+        fs::create_dir_all(upgrade.join("new-dir").join("nested")).unwrap();
+        fs::write(upgrade.join("new-dir").join("nested").join("partial.bin"), b"x").unwrap();
+        rollback_partial_install(&upgrade, &snapshot, false);
+
+        assert_eq!(fs::read(upgrade.join("old.txt")).unwrap(), b"old");
+        assert_eq!(
+            fs::read(upgrade.join("old-dir").join("keep.txt")).unwrap(),
+            b"keep"
+        );
+        assert!(!upgrade.join("new.txt").exists());
+        assert!(!upgrade.join("new-dir").exists());
+
+        let fresh = root.path().join("fresh");
+        fs::create_dir_all(fresh.join("nested")).unwrap();
+        fs::write(fresh.join("nested").join("partial.bin"), b"x").unwrap();
+        rollback_partial_install(&fresh, &HashSet::new(), true);
+        assert!(!fresh.exists(), "全新安装失败后应删除整个目标目录");
     }
 
     #[test]

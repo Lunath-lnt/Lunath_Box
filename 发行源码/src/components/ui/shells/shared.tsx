@@ -6,13 +6,31 @@ import type { NavItem } from "@/config/nav-items";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import { useUiStyle } from "@/contexts/ui-style-context";
 import { accentTextColor } from "@/lib/accent-text";
+import { resolveNavGlyphColor } from "@/lib/nav-glyph-color";
 
 /** 导航图标：lucide 组件与自定义 webp 图标两种来源统一出口 */
-export function NavGlyph({ item, size = 20 }: { item: NavItem; size?: number }) {
+export function NavGlyph({
+  item,
+  size = 20,
+  active = false,
+  accent,
+  onAccent,
+}: {
+  item: NavItem;
+  size?: number;
+  active?: boolean;
+  accent?: string;
+  onAccent?: string;
+}) {
   const { colorMode } = useColorMode();
   if (item.icon) {
     const Icon = item.icon;
-    return <Icon size={size} strokeWidth={1.75} />;
+    const color = resolveNavGlyphColor(true, active, accent, onAccent);
+    return (
+      <span style={{ color, display: "inline-flex", flexShrink: 0 }}>
+        <Icon size={size} strokeWidth={1.75} />
+      </span>
+    );
   }
   const src = colorMode === "dark" && item.customIconDark ? item.customIconDark : item.customIcon;
   if (!src) return null;
@@ -144,7 +162,7 @@ export function useCardFrost(baseBg: string) {
  * 风格底纹：夹在背景层(zIndex 0，先渲染)与内容(zIndex 1)之间，
  * 让各套风格即使共用同一张背景图也有各自的质感。
  */
-export function StyleWash({ kind }: { kind: "dock" | "console" | "mosaic" | "paper" | "glass" }) {
+export function StyleWash({ kind }: { kind: "dock" | "console" | "mosaic" | "paper" | "glass" | "aurora" }) {
   const s = useSurface();
   const wash: Record<typeof kind, string> = {
     dock: s.dark
@@ -163,6 +181,9 @@ export function StyleWash({ kind }: { kind: "dock" | "console" | "mosaic" | "pap
     glass: s.dark
       ? "linear-gradient(180deg, rgba(8,10,16,0.34) 0%, rgba(8,10,16,0.1) 40%, rgba(8,10,16,0.42) 100%)"
       : "linear-gradient(180deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.05) 45%, rgba(255,255,255,0.34) 100%)",
+    aurora: s.dark
+      ? `linear-gradient(128deg, rgba(4,12,18,0.62) 0%, rgba(9,13,22,0.32) 42%, rgba(24,12,18,0.5) 100%), linear-gradient(52deg, transparent 30%, ${s.accentFill}12 64%, transparent 84%)`
+      : `linear-gradient(128deg, rgba(247,251,255,0.62) 0%, rgba(255,255,255,0.24) 45%, rgba(255,247,250,0.46) 100%), linear-gradient(52deg, transparent 28%, ${s.accentFill}16 64%, transparent 86%)`,
   };
   return <Box position="fixed" inset="0" zIndex={0} pointerEvents="none" bg={wash[kind]} />;
 }

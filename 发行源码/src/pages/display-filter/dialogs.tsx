@@ -74,7 +74,7 @@ export function DisplayFilterDialogs({
   return (
     <>
       {/* 已支持的游戏名单 */}
-      <Modal isOpen={isGameFilterListOpen} onClose={() => setIsGameFilterListOpen(false)} scrollBehavior="inside">
+      <Modal isOpen={isGameFilterListOpen} onClose={() => setIsGameFilterListOpen(false)} isCentered scrollBehavior="inside">
         <ModalOverlay />
         <ModalContent bg={cardBg}>
           <ModalHeader color={textColor}>{t("displayFilter.gameFilterSupportedTitle")}</ModalHeader>
@@ -99,7 +99,7 @@ export function DisplayFilterDialogs({
       </Modal>
 
       {/* Save Preset Dialog */}
-      <Modal isOpen={showSavePresetDialog} onClose={() => setShowSavePresetDialog(false)}>
+      <Modal isOpen={showSavePresetDialog} onClose={() => setShowSavePresetDialog(false)} isCentered>
         <ModalOverlay />
         <ModalContent bg={cardBg}>
           <ModalHeader color={textColor}>{t("displayFilter.saveAsPreset")}</ModalHeader>

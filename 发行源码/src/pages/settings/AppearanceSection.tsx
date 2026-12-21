@@ -1,5 +1,5 @@
 // 自 SettingsPage.tsx 拆出：外观设置分组（含主题色设置子组件）
-import { Box, Flex, HStack, Text, Badge, VStack, Divider, useColorModeValue, Button, Slider, SliderTrack, SliderFilledTrack, SliderThumb, Tooltip, SimpleGrid } from "@chakra-ui/react";
+import { Box, Flex, HStack, Text, Badge, VStack, Divider, useColorModeValue, Button, Slider, SliderTrack, SliderFilledTrack, SliderThumb, Tooltip, SimpleGrid, Input } from "@chakra-ui/react";
 import { asset } from "@/lib/asset-path";
 import { useDynamicIsland } from "@/components/ui/dynamic-island";
 import { LuCheck, LuUpload, LuX, LuPalette } from "react-icons/lu";
@@ -23,6 +23,14 @@ import { CustomSelect } from "@/components/special/custom-select";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { store } from "@/lib/store";
 import { useAdaptiveTextColor } from "@/hooks/use-adaptive-text-color";
+import {
+  AURORA_REFRESH_STORAGE_KEY,
+  formatAuroraRefreshSeconds,
+  readAuroraRefreshMs,
+  sanitizeAuroraRefreshMs,
+  secondsToAuroraRefreshMs,
+  writeAuroraRefreshMs,
+} from "@/lib/aurora-refresh";
 
 function ThemeColorSettings() {
   const { t } = useTranslation();
@@ -32,9 +40,8 @@ function ThemeColorSettings() {
     resetToDefault,
   } = useThemeColor();
   
-  const adaptiveText = useAdaptiveTextColor();
-  const labelColor = adaptiveText.text;
-  const subLabelColor = adaptiveText.text;
+  const labelColor = useColorModeValue("gray.800", "white");
+  const subLabelColor = useColorModeValue("gray.600", "gray.300");
   const cardBorder = useColorModeValue("gray.200", "#333333");
   const presetBorderColor = useColorModeValue("gray.200", "#444444");
   const presetActiveBorderColor = useColorModeValue("gray.400", "#666666");
@@ -129,13 +136,13 @@ function AppearanceSettings() {
     removeCustomBgImage,
     setActiveBgIndex,
     setDynamicBgVideo,
-    liquidGlassEnabled,
+    configuredLiquidGlassEnabled: liquidGlassEnabled,
     setLiquidGlassEnabled,
-    liquidGlassBlur,
+    configuredLiquidGlassBlur: liquidGlassBlur,
     setLiquidGlassBlur,
-    liquidGlassMode,
+    configuredLiquidGlassMode: liquidGlassMode,
     setLiquidGlassMode,
-    islandLiquidGlassEnabled,
+    configuredIslandLiquidGlassEnabled: islandLiquidGlassEnabled,
     setIslandLiquidGlassEnabled,
     backgroundBlur,
     setBackgroundBlur,
@@ -152,7 +159,7 @@ function AppearanceSettings() {
     mrCustomColor,
     setMrColorMode,
     setMrCustomColor,
-    transparentTexture,
+    configuredTransparentTexture: transparentTexture,
     setTransparentTexture,
   } = useBackground();
   const videoPreviewSrc = useMemo(() => dynamicBgVideo ? convertFileSrc(dynamicBgVideo) : null, [dynamicBgVideo]);
@@ -168,6 +175,8 @@ function AppearanceSettings() {
   const [fontSizeLevel, setFontSizeLevel] = useState<FontSizeLevel>(readFontSizeLevel);
   const [fontWeightLevel, setFontWeightLevel] = useState<FontWeightLevel>(readFontWeightLevel);
   const [gridColumnsSetting, setGridColumnsSetting] = useState<GridColumns>(readGridColumns);
+  const [auroraRefreshMs, setAuroraRefreshMs] = useState(readAuroraRefreshMs);
+  const [auroraRefreshDraft, setAuroraRefreshDraft] = useState(() => formatAuroraRefreshSeconds(readAuroraRefreshMs()));
   // 性能自适应：开关默认开；autoMotionLevel 是"自动降档后实际生效的档位"，关掉/有手工锁时为 null
   const [motionAuto, setMotionAuto] = useState<boolean>(isMotionAutoEnabled);
   const [autoMotionLevel, setAutoMotionLevel] = useState<MotionLevel | null>(getCurrentAutoMotionLevel);
@@ -192,6 +201,17 @@ function AppearanceSettings() {
       applyFontSizeLevel(fs);
       applyFontWeightLevel(fw);
       applyGridColumns(gc);
+    })();
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      const saved = await store.get<number | string>(AURORA_REFRESH_STORAGE_KEY);
+      if (saved === null || saved === undefined) return;
+      const safe = sanitizeAuroraRefreshMs(saved);
+      writeAuroraRefreshMs(safe);
+      setAuroraRefreshMs(safe);
+      setAuroraRefreshDraft(formatAuroraRefreshSeconds(safe));
     })();
   }, []);
   const changeMotionLevel = (next: string) => {
@@ -292,6 +312,13 @@ function AppearanceSettings() {
     localStorage.setItem(GRID_COLUMNS_KEY, v);
     store.set(GRID_COLUMNS_KEY, v).then(() => store.save());
   };
+  const applyAuroraRefresh = (rawSeconds: number | string) => {
+    const safe = secondsToAuroraRefreshMs(rawSeconds);
+    setAuroraRefreshMs(safe);
+    setAuroraRefreshDraft(formatAuroraRefreshSeconds(safe));
+    writeAuroraRefreshMs(safe);
+    store.set(AURORA_REFRESH_STORAGE_KEY, safe).then(() => store.save());
+  };
   const motionOptions = useMemo(
     () => [
       { value: "off", label: t("settings.appearanceSettings.motionOff") },
@@ -340,8 +367,8 @@ function AppearanceSettings() {
   );
   const adaptiveTitle = useAdaptiveTextColor();
   const cardBorder = useColorModeValue("gray.200", "#333333");
-  const labelColor = adaptiveTitle.text;
-  const subLabelColor = adaptiveTitle.text;
+  const labelColor = useColorModeValue("gray.800", "white");
+  const subLabelColor = useColorModeValue("gray.600", "gray.300");
   const emptySlotBg = useColorModeValue("gray.100", "#1a1a1a");
   const emptySlotBorder = useColorModeValue("gray.200", "#333333");
   const activeSlotBorder = useColorModeValue("blue.400", "blue.300");
@@ -524,6 +551,83 @@ function AppearanceSettings() {
           {t("settings.appearanceSettings.uiStyleHint")}
         </Text>
       </Box>
+
+      {uiStyle === "aurora" && (
+        <Box mb={6}>
+          <Text
+            fontSize="xs"
+            fontWeight="semibold"
+            color={adaptiveTitle.text}
+            textShadow={adaptiveTitle.shadow}
+            mb={3}
+            textTransform="uppercase"
+            letterSpacing="0.05em"
+          >
+            {t("settings.appearanceSettings.auroraCockpit")}
+          </Text>
+          <LiquidGlassCard px={4} py={3.5} boxShadow="sm">
+            <VStack align="stretch" spacing={4}>
+              <Box>
+                <Text fontSize="sm" color={labelColor} fontWeight="medium">
+                  {t("settings.appearanceSettings.auroraRefreshLabel", "首页刷新频率")}
+                </Text>
+                <Text fontSize="xs" color={subLabelColor} mt={0.5} lineHeight="1.7">
+                  {t(
+                    "settings.appearanceSettings.auroraRefreshDesc",
+                    "最低 0.5 秒，最高无上限；离开首页或窗口隐藏时自动暂停，重新进入后立即刷新。",
+                  )}
+                </Text>
+              </Box>
+              <HStack spacing={2} wrap="wrap" align="center">
+                {[0.5, 1, 2, 3, 5, 10, 30].map((seconds) => {
+                  const selected = auroraRefreshMs === seconds * 1000;
+                  return (
+                    <Button
+                      key={seconds}
+                      size="xs"
+                      variant={selected ? "solid" : "outline"}
+                      bg={selected ? getActiveColor() : undefined}
+                      color={selected ? "#ffffff" : labelColor}
+                      borderColor={selected ? getActiveColor() : borderColorValue}
+                      onClick={() => applyAuroraRefresh(seconds)}
+                    >
+                      {seconds}s
+                    </Button>
+                  );
+                })}
+                <HStack spacing={1.5} ml={{ base: 0, md: "auto" }}>
+                  <Input
+                    size="sm"
+                    type="number"
+                    min={0.5}
+                    step="any"
+                    width="min(8rem, 100%)"
+                    value={auroraRefreshDraft}
+                    onChange={(event) => setAuroraRefreshDraft(event.target.value)}
+                    onBlur={() => {
+                      const parsed = Number(auroraRefreshDraft);
+                      applyAuroraRefresh(Number.isFinite(parsed) ? parsed : auroraRefreshMs / 1000);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        const parsed = Number(auroraRefreshDraft);
+                        applyAuroraRefresh(Number.isFinite(parsed) ? parsed : auroraRefreshMs / 1000);
+                      }
+                    }}
+                    aria-label={t("settings.appearanceSettings.auroraRefreshCustom", "自定义刷新秒数")}
+                    bg={bgValue}
+                    borderColor={borderColorValue}
+                  />
+                  <Text fontSize="xs" color={subLabelColor}>{t("common.seconds", "秒")}</Text>
+                </HStack>
+              </HStack>
+              <Text fontSize="xs" color={subLabelColor}>
+                {t("settings.appearanceSettings.auroraGlassFixed", "极光指挥舱固定采用全局玻璃质感，不受液态玻璃、模糊值和透明质感开关影响；动效仍遵循全站设置。")}
+              </Text>
+            </VStack>
+          </LiquidGlassCard>
+        </Box>
+      )}
 
       <Box mb={6}>
         <Text

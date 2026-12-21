@@ -24,7 +24,7 @@ import {
 } from "@chakra-ui/react";
 import { useAdaptiveTextColor } from "@/hooks/use-adaptive-text-color";
 import { useDynamicIsland } from "@/components/ui/dynamic-island";
-import { useAppStartup } from "@/contexts/app-startup-context";
+import { useAppStartupCore } from "@/contexts/app-startup-context";
 import { useBackground } from "@/contexts/background-context";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
 import { useCardFrost } from "@/components/ui/shells/shared";
@@ -54,6 +54,7 @@ import { PawnioInstallModal } from "@/components/PawnioInstallModal";
 import { BrandLogo } from "@/components/hardware-brand-logo";
 import { RemoteMonitorDialog } from "@/components/remote-monitor-dialog";
 import { useSamplingDemand } from "@/hooks/use-sampling-demand";
+import HardwareProcessPerformance from "@/components/hardware-process-performance";
 
 interface DisplayInfo {
   name: string;
@@ -404,7 +405,7 @@ function DetailCard({
 export default function HardwarePage() {
   useSamplingDemand("hardware");
   const toast = useDynamicIsland("cpu");
-  const { hardwareInfo } = useAppStartup();
+  const { hardwareInfo } = useAppStartupCore();
   const { t } = useTranslation();
   const { liquidGlassEnabled } = useBackground();
   const adaptiveTitle = useAdaptiveTextColor();
@@ -1302,6 +1303,8 @@ export default function HardwarePage() {
             />
           ))}
         </Grid>
+
+        <HardwareProcessPerformance />
 
       </VStack>
 

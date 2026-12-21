@@ -27,7 +27,7 @@ import { useThemeColor } from "@/contexts/theme-color-context";
 import { useNavigate } from "react-router-dom";
 import { MouseHotkeyRecorder } from "@/components/mouse-hotkey-recorder";
 import { useAdaptiveTextColor } from "@/hooks/use-adaptive-text-color";
-import { useAppStartup } from "@/contexts/app-startup-context";
+import { useAppStartupHotkeys } from "@/contexts/app-startup-context";
 import { ThemeSwitch } from "@/components/special/theme-switch";
 
 interface AutoClickerStatus {
@@ -133,7 +133,7 @@ export default function AutoClickerPage() {
   const toast = useDynamicIsland("mouse");
   const navigate = useNavigate();
   const { getActiveColor, getHoverColor, getBorderColor } = useThemeColor();
-  const { autoclickerHotkeyEnabled, saveAutoclickerHotkeyEnabled } = useAppStartup();
+  const { autoclickerHotkeyEnabled, saveAutoclickerHotkeyEnabled } = useAppStartupHotkeys();
 
   const [running, setRunning] = useState(false);
   // 6：目标支持键盘——"left" | "right" | "key:<VK>"

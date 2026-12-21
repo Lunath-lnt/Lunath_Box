@@ -15,8 +15,8 @@ function NetworkSettings() {
   const okFg = useColorModeValue("green.700", "green.300");
   const warnFg = useColorModeValue("yellow.700", "yellow.300");
   const errFg = useColorModeValue("red.700", "red.300");
-  const labelColor = adaptiveTitle.text;
-  const subLabelColor = adaptiveTitle.text;
+  const labelColor = useColorModeValue("gray.800", "white");
+  const subLabelColor = useColorModeValue("gray.600", "gray.300");
   const inputBg = useColorModeValue("white", "#1a1a1a");
   const inputBorder = useColorModeValue("gray.200", "#333333");
 

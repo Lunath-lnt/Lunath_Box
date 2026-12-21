@@ -120,7 +120,13 @@ export function GlassShell({ children }: { children: ReactNode }) {
                   opacity={isActive ? 1 : 0.85}
                   sx={{ "& img": { width: "1.25rem", height: "1.25rem", objectFit: "contain" } }}
                 >
-                  <NavGlyph item={item} size={20} />
+                  <NavGlyph
+                    item={item}
+                    size={20}
+                    active={isActive}
+                    accent={s.accent}
+                    onAccent={activeText}
+                  />
                 </Box>
                 <Text
                   fontSize="0.6875rem"

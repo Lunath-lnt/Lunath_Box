@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Routes, Route, useLocation, Navigate } from "react-router-dom";
-import { Box } from "@chakra-ui/react";
+import { Box, Center, Spinner, Text, VStack } from "@chakra-ui/react";
 import { MainLayout } from "./components/ui/main-layout";
 import { PageErrorBoundary } from "./components/ui/page-error-boundary";
 const HomePage = lazy(() => import("./pages/HomePage"));
@@ -95,7 +95,7 @@ import { SplashScreen } from "./components/SplashScreen";
 import { StartupAdModal } from "./components/ads/startup-ad-popup";
 import { useAds } from "./hooks/use-ads";
 import { useVisibleInterval } from "./hooks/use-visible-interval";
-import { useAppStartup } from "./contexts/app-startup-context";
+import { useAppStartupCore } from "./contexts/app-startup-context";
 const MusicPage = lazy(() => import("./pages/MusicPage"));
 // v13：独立音乐窗口（完整听歌生态，关闭只 hide 复用）
 const MusicWindowPage = lazy(() => import("./pages/MusicWindowPage"));
@@ -120,6 +120,17 @@ function StartupAdHost({
 }) {
   const { splash } = useAds();
   return <StartupAdModal ads={splash} onVisibleChange={onVisibleChange} hidden={hidden} />;
+}
+
+function RouteLoadingFallback() {
+  return (
+    <Center minH="42vh" py={16}>
+      <VStack spacing={3} color="gray.500">
+        <Spinner size="md" thickness="2px" />
+        <Text fontSize="sm">{i18n.t("syscheck.loading")}</Text>
+      </VStack>
+    </Center>
+  );
 }
 
 /** 心跳附带编辑态：Rust 看门狗据此延长崩溃恢复观察窗口，避免打断用户输入。 */
@@ -148,7 +159,7 @@ function isEditingDocument(): boolean {
 }
 
 function App() {
-  const { isStartupComplete } = useAppStartup();
+  const { isStartupComplete } = useAppStartupCore();
   const location = useLocation();
 
   // S-01 三弹窗互斥门闩：优先级 公告 > 更新 > 广告。各组件把"想显示"上报到这里，
@@ -372,7 +383,7 @@ function App() {
           )}
           {location.pathname !== "/" && location.pathname !== "/tools" && (
               <PageErrorBoundary resetKey={location.pathname}>
-              <Suspense fallback={null}>
+              <Suspense fallback={<RouteLoadingFallback />}>
               <Routes location={location}>
                   <Route
                     path="/hardware"

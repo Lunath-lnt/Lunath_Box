@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://gitcode.com/Lunath/Lunath_Box"><img src="https://gitcode.com/Lunath/Lunath_Box/star/badge.svg" alt="GitCode Stars"></a>
-  <img src="https://img.shields.io/badge/version-13.3.0-2dd4bf?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/version-14.0.0-2dd4bf?style=flat-square" alt="Version">
   <img src="https://img.shields.io/badge/Tauri-2-ffc131?style=flat-square&logo=tauri" alt="Tauri">
   <img src="https://img.shields.io/badge/React-19-61dafb?style=flat-square&logo=react" alt="React">
   <img src="https://img.shields.io/badge/Rust-stable-dea584?style=flat-square&logo=rust" alt="Rust">
@@ -24,23 +24,23 @@ Lunath Box 是一个 Windows 桌面游戏工具箱，把硬件监控、系统优
 
 项目基于木流老师（MuLiuSaMa）的 [NexBox](https://github.com/MuLiuSaMa/NexBox) 二次开发，主体遵循 GPL-3.0，保留原作者署名与许可。
 
-- 当前版本：**v13.3.0**（2026-12-16）
+- 当前版本：**v14.0.0**（2026-12-21）
 - 平台：Windows 10 / 11 x86_64
 - 运行时：WebView2
 - 发行形态：EXE 安装包 + 浏览器扩展套件
 
-## 下载 v13.3.0
+## 下载 v14.0.0
 
 - 官网下载页：https://box.lunath.cn/download.html
-- GitCode 发行版：https://gitcode.com/Lunath/Lunath_Box/releases/tag/v13.3.0
-- 官方直链：https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.3.0/Lunath_Box_13.3.0.exe
-- 安装包：`Lunath_Box_13.3.0.exe`，152,692,537 字节（145.6 MB）
-- SHA256：`39d8709de8e2a83bb4dafe4ffb45085a5a6fa8466c3e94096e457791b2f95574`
+- GitCode 发行版：https://gitcode.com/Lunath/Lunath_Box/releases/tag/v14.0.0
+- 官方直链：https://gitcode.com/Lunath/Lunath_Box/releases/download/v14.0.0/Lunath_Box_14.0.0.exe
+- 安装包：`Lunath_Box_14.0.0.exe`，`152,791,910` 字节（`145.7` MB）
+- SHA256：`2d22eac59ccbb12fc894a11a6bec26da1886c7b84872e6eca4fb166dee3fee3f`
 
 校验命令：
 
 ```powershell
-Get-FileHash .\Lunath_Box_13.3.0.exe -Algorithm SHA256
+Get-FileHash .\Lunath_Box_14.0.0.exe -Algorithm SHA256
 ```
 
 ## 核心亮点
@@ -56,17 +56,17 @@ Get-FileHash .\Lunath_Box_13.3.0.exe -Algorithm SHA256
 | 实用工具 | 剪贴板历史、右键菜单管理、批量重命名、OCR、护眼、时间同步、蓝屏记录、安全中心、外设优化与云盘直链 |
 | 界面体验 | 多套界面风格、深浅主题、圆角与阴影档位、统一动效令牌、键盘焦点与减少动态效果模式 |
 
-## v13.3.0 更新摘要
+## v14.0.0 更新摘要
 
-- 修复页面偶发自动刷新或像重启一样回到首页的问题，只有主渲染进程异常退出且恢复条件满足时才允许单次重载。
-- 修复 PawnIO 驱动安装失效，使用官方静默参数并轮询注册表确认结果。
-- 修复安装器未勾选「安装后删除安装包」仍删除本体，以及普通双击被误判为自动安装的问题。
-- 存储清理扩展安全缓存分类，统一白名单并拒绝联接点、重解析点、路径逃逸和浏览器核心数据。
-- 右键菜单管理覆盖传统 verb、Shell 扩展、Windows 11 PackagedCom 与程序级项，无法安全修改的项目明确标为只读。
-- 问题反馈改为客户端内置弹窗；热键总开关关闭后子项灰显；浏览器扩展设置失效项与官网演示站加载问题修复。
-- 统一客户端动效与交互反馈，优化公告按钮对齐、窄窗口布局、多语言长文案和深浅主题可读性。
+- 全新 Aurora 极光指挥舱：半透明液态玻璃侧轨、实时硬件指标、30 分钟健康时间线、智能建议与原首页常用内容完整融合。
+- Aurora 导航支持长按或直接拖动：玻璃放大胶囊跟随指针并实时放大目标项，松手即可切换页面；首页刷新最低支持 0.5 秒，最高无限制。
+- 云盘直链新增 30 天回收站、清理倒计时与立即永久删除；直链库支持检索、筛选、排序、多选和带失败明细的批量管理。
+- 云盘粘贴自动从混合文本中提取正确的直链与提取码；直链管理页支持单条详情、自主封禁原因、改因、解封与永久删除。
+- 灵动岛新增操作回执中心，报错与处理结果不再消失；全站下拉、弹窗、窄窗口布局、深色对比度与多语言覆盖全面提升。
+- 下载更新支持分段并行、代理恢复、取消隔离与完整性校验；背景轮播、启动流程与高频刷新深度优化，减少闪屏和卡顿。
+- 浏览器扩展校验、外部链接协议、普通下载隔离与管理令牌仅当前标签页有效等安全细节同步加固。
 
-完整说明见 [v13.3.0 更新日志](文档/Lunath_Box_v13.3.0_更新日志.txt) 与 [Release Notes](文档/release-notes/v13.3.0.md)。
+完整说明见 [v14.0.0 更新日志](文档/Lunath_Box_v14.0.0_更新日志.txt)、[CHANGELOG.md](文档/CHANGELOG.md) 与 [Release Notes](文档/release-notes/v14.0.0.md)。
 
 ## 界面预览
 
@@ -118,7 +118,7 @@ cd 发行源码
 powershell -NoProfile -ExecutionPolicy Bypass -File installer/build-release.ps1 -Stage all
 ```
 
-产物为 `Lunath_Box_13.3.0.exe` 与同名 `.sha256`。主 crate 默认使用 `codegen-units = 1` 控制 release 阶段内存峰值。
+产物为 `Lunath_Box_14.0.0.exe` 与同名 `.sha256`。主 crate 默认使用 `codegen-units = 1` 控制 release 阶段内存峰值。
 
 ## 公开包与安全检查
 

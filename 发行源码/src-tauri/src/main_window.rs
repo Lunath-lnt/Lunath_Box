@@ -27,6 +27,11 @@ pub fn read_saved_position<R: Runtime>(app: &AppHandle<R>) -> Option<(i32, i32)>
     saved_position_from(&crate::settings_snapshot::load(app))
 }
 
+/// 从持久化设置读取曾经保存的主窗口尺寸，供托盘归位时按完整窗口矩形判断可见性。
+pub fn read_saved_size<R: Runtime>(app: &AppHandle<R>) -> Option<(u32, u32)> {
+    saved_size_from(&crate::settings_snapshot::load(app))
+}
+
 /// 将主窗口位置与客户区尺寸写入 settings.json 的 `main-window` 键（保留其他 key）
 pub fn persist_position<R: Runtime>(app: &AppHandle<R>, x: i32, y: i32, width: u32, height: u32) {
     let Ok(dir) = app.path().app_data_dir() else {
@@ -52,21 +57,58 @@ pub fn persist_position<R: Runtime>(app: &AppHandle<R>, x: i32, y: i32, width: u
     }
 }
 
-/// 判断指定物理坐标是否落在任一显示器窗口区域内（含 10px 容差，复用 tray 归位判据）
-pub fn is_on_any_monitor<R: Runtime>(app: &AppHandle<R>, pos: (i32, i32)) -> bool {
-    let Some(monitors) = app.available_monitors().ok() else {
+const MIN_VISIBLE_WINDOW_WIDTH: i64 = 200;
+const MIN_VISIBLE_WINDOW_HEIGHT: i64 = 120;
+
+/// 主窗口至少需要 200x120 物理像素完整落在某块屏幕内，用户才抓得到标题栏并拖回。
+/// 只看左上角 10px 容差会把仅剩一条边的主窗口误判为“在屏幕内”。
+fn window_has_usable_area(
+    pos: (i32, i32),
+    size: (u32, u32),
+    monitors: &[(i32, i32, u32, u32)],
+) -> bool {
+    let window_w = i64::from(size.0.max(1));
+    let window_h = i64::from(size.1.max(1));
+    let left = i64::from(pos.0);
+    let top = i64::from(pos.1);
+    let right = left.saturating_add(window_w);
+    let bottom = top.saturating_add(window_h);
+    let need_w = MIN_VISIBLE_WINDOW_WIDTH.min(window_w);
+    let need_h = MIN_VISIBLE_WINDOW_HEIGHT.min(window_h);
+
+    monitors.iter().any(|(mx, my, mw, mh)| {
+        let monitor_left = i64::from(*mx);
+        let monitor_top = i64::from(*my);
+        let monitor_right = monitor_left.saturating_add(i64::from(*mw));
+        let monitor_bottom = monitor_top.saturating_add(i64::from(*mh));
+        let visible_w = right.min(monitor_right) - left.max(monitor_left);
+        let visible_h = bottom.min(monitor_bottom) - top.max(monitor_top);
+        visible_w >= need_w && visible_h >= need_h
+    })
+}
+
+pub fn is_window_usable_on_any_monitor<R: Runtime>(
+    app: &AppHandle<R>,
+    pos: (i32, i32),
+    size: (u32, u32),
+) -> bool {
+    let Ok(monitors) = app.available_monitors() else {
         return false;
     };
-    monitors.iter().any(|m| {
-        let r = m.position();
-        let s = m.size();
-        let x = pos.0;
-        let y = pos.1;
-        x + 10 >= r.x
-            && x - 10 <= r.x + s.width as i32
-            && y + 10 >= r.y
-            && y - 10 <= r.y + s.height as i32
-    })
+    let rects: Vec<(i32, i32, u32, u32)> = monitors
+        .iter()
+        .map(|monitor| {
+            let position = monitor.position();
+            let monitor_size = monitor.size();
+            (
+                position.x,
+                position.y,
+                monitor_size.width,
+                monitor_size.height,
+            )
+        })
+        .collect();
+    window_has_usable_area(pos, size, &rects)
 }
 
 /// 恢复主窗口位置：有保存记录且仍在屏幕内 → 恢复到保存位置；
@@ -85,7 +127,8 @@ pub fn restore_position_from_settings<R: Runtime>(
         return;
     };
     if let Some(pos) = saved_position_from(settings) {
-        if is_on_any_monitor(app, pos) {
+        let size = saved_size_from(settings).unwrap_or((1450, 980));
+        if is_window_usable_on_any_monitor(app, pos, size) {
             let _ = window.set_position(tauri::Position::Physical(tauri::PhysicalPosition {
                 x: pos.0,
                 y: pos.1,
@@ -295,7 +338,9 @@ const MAIN_LABEL_FOR_FRONTEND: &str = "main";
 
 #[cfg(test)]
 mod tests {
-    use super::{is_loopback_dev_url, saved_position_from, saved_size_from};
+    use super::{
+        is_loopback_dev_url, saved_position_from, saved_size_from, window_has_usable_area,
+    };
 
     #[test]
     fn parses_saved_window_position_and_size_from_snapshot() {
@@ -339,5 +384,30 @@ mod tests {
                 "{value}"
             );
         }
+    }
+
+    #[test]
+    fn window_restore_requires_usable_visible_rectangle() {
+        let monitors = [(0, 0, 1920, 1080), (-1920, 0, 1920, 1080)];
+        assert!(window_has_usable_area((100, 80), (1450, 980), &monitors));
+        assert!(window_has_usable_area((-1800, 80), (1450, 980), &monitors));
+        assert!(
+            !window_has_usable_area((1900, 80), (1450, 980), &monitors),
+            "只剩 20px 竖条的窗口必须重新归位"
+        );
+        assert!(
+            !window_has_usable_area((100, 1070), (1450, 980), &monitors),
+            "只剩 10px 横条的窗口必须重新归位"
+        );
+        assert!(
+            !window_has_usable_area((2600, 80), (1450, 980), &monitors[..1]),
+            "副屏断开后完全位于旧副屏的窗口必须重新归位"
+        );
+    }
+
+    #[test]
+    fn window_smaller_than_visibility_floor_can_still_restore_when_fully_visible() {
+        assert!(window_has_usable_area((10, 10), (100, 80), &[(0, 0, 800, 600)]));
+        assert!(!window_has_usable_area((790, 10), (100, 80), &[(0, 0, 800, 600)]));
     }
 }

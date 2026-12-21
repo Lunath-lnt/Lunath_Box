@@ -5,7 +5,7 @@
 import {
   Badge, Box, Button, HStack, Heading, Input, Spinner, Switch, Tab, TabList,
   TabPanel, TabPanels, Table, Tabs, Tbody, Td, Text, Th, Thead, Tr, VStack,
-  useColorModeValue, useToast,
+  Center, useColorModeValue, useToast,
 } from "@chakra-ui/react";
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -109,16 +109,23 @@ export default function BoostCenterPage() {
   const [compare, setCompare] = useState<BeforeAfter | null>(null);
   const [advice, setAdvice] = useState<UpdateAdvice | null>(null);
   const [adviceLoading, setAdviceLoading] = useState(false);
+  const [pageLoading, setPageLoading] = useState(true);
+  const [pageError, setPageError] = useState(false);
   const [form, setForm] = useState({ name: "", game: "", stage: "before" as (typeof STAGES)[number] });
 
-  const loadBoost = useCallback(async () => {
+  const loadBoost = useCallback(async (showToast = false): Promise<boolean> => {
     try {
       const [c, s] = await Promise.all([invoke<BoostConfig>("boost_get_config"), invoke<BoostStatus>("boost_status")]);
       setConfig(c); setStatus(s);
-    } catch (e) { toast({ title: String(e), status: "error", duration: 4000 }); }
-  }, [toast]);
+      return true;
+    } catch (e) {
+      console.error("Failed to load boost center state:", e);
+      if (showToast) toast({ title: t("pageError.title"), status: "error", duration: 4000 });
+      return false;
+    }
+  }, [toast, t]);
 
-  const loadPerf = useCallback(async () => {
+  const loadPerf = useCallback(async (showToast = false): Promise<boolean> => {
     try {
       const [list, cap, groups] = await Promise.all([
         invoke<PerfSession[]>("perf_list", { limit: 60 }),
@@ -126,10 +133,23 @@ export default function BoostCenterPage() {
         invoke<DriverGroup[]>("perf_driver_compare"),
       ]);
       setSessions(list); setCapture(cap); setDrivers(groups);
-    } catch (e) { toast({ title: String(e), status: "error", duration: 4000 }); }
-  }, [toast]);
+      return true;
+    } catch (e) {
+      console.error("Failed to load performance center data:", e);
+      if (showToast) toast({ title: t("pageError.title"), status: "error", duration: 4000 });
+      return false;
+    }
+  }, [toast, t]);
 
-  useEffect(() => { void loadBoost(); void loadPerf(); }, [loadBoost, loadPerf]);
+  const loadInitial = useCallback(async () => {
+    setPageLoading(true);
+    setPageError(false);
+    const [boostOk, perfOk] = await Promise.all([loadBoost(false), loadPerf(false)]);
+    setPageError(!(boostOk && perfOk));
+    setPageLoading(false);
+  }, [loadBoost, loadPerf]);
+
+  useEffect(() => { void loadInitial(); }, [loadInitial]);
 
   useEffect(() => {
     if (!capture) return;
@@ -237,6 +257,30 @@ export default function BoostCenterPage() {
           <Spinner size="sm" display={busy ? "block" : "none"} />
         </HStack>
 
+        {pageLoading ? (
+          <Center py={20}>
+            <VStack spacing={3}>
+              <Spinner size="lg" color="teal.400" />
+              <Text fontSize="sm" color={subText}>{t("syscheck.loading")}</Text>
+            </VStack>
+          </Center>
+        ) : pageError ? (
+          <Center py={16}>
+            <LiquidGlassCard p={6} bg={cardBg} borderColor={borderColor}>
+              <VStack spacing={3}>
+                <Text fontSize="sm" color={subText}>{t("pageError.title")}</Text>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  leftIcon={<RefreshCw size={14} />}
+                  onClick={() => void loadInitial()}
+                >
+                  {t("home.randomImage.retry")}
+                </Button>
+              </VStack>
+            </LiquidGlassCard>
+          </Center>
+        ) : (
         <Tabs variant="soft-rounded" colorScheme="teal">
           <TabList flexWrap="wrap" gap={2}>
             <Tab><HStack spacing={2}><Zap size={16} /><Text>{t("boostCenter.tabBoost")}</Text></HStack></Tab>
@@ -306,7 +350,7 @@ export default function BoostCenterPage() {
                     <HStack spacing={2}>
                       <Button size="sm" colorScheme="teal" onClick={startCapture} isLoading={busy} isDisabled={!!capture}>{t("boostCenter.startCapture")}</Button>
                       <Button size="sm" colorScheme="orange" onClick={stopCapture} isLoading={busy} isDisabled={!capture}>{t("boostCenter.stopCapture")}</Button>
-                      <Button size="sm" variant="ghost" leftIcon={<RefreshCw size={14} />} onClick={loadPerf}>{t("common.refresh")}</Button>
+                      <Button size="sm" variant="ghost" leftIcon={<RefreshCw size={14} />} onClick={() => void loadPerf(true)}>{t("common.refresh")}</Button>
                       {capture && <Badge colorScheme="red">{t("boostCenter.recording")} {capture.sampleCount}</Badge>}
                     </HStack>
                     <HStack spacing={2}>
@@ -410,6 +454,7 @@ export default function BoostCenterPage() {
             </TabPanel>
           </TabPanels>
         </Tabs>
+        )}
       </VStack>
     </Box>
   );

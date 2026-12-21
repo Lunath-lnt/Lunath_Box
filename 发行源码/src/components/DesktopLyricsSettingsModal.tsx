@@ -34,7 +34,7 @@ import {
 import { CustomColorPicker } from "@/components/special/custom-color-picker";
 import { CustomSelect } from "@/components/special/custom-select";
 import { useMusicStore } from "@/stores/music-store";
-import { useAppStartup } from "@/contexts/app-startup-context";
+import { useAppStartupHotkeys } from "@/contexts/app-startup-context";
 import { useFont } from "@/contexts/font-context";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import { hexToRgba } from "@/lib/color-utils";
@@ -94,7 +94,7 @@ function DesktopLyricsSettingsModalInner({
   const desktopLyricsLineCount = useMusicStore((s) => s.desktopLyricsLineCount);
   const desktopLyricsShowTranslation = useMusicStore((s) => s.desktopLyricsShowTranslation);
   const desktopLyricsHideUnlockBtn = useMusicStore((s) => s.desktopLyricsHideUnlockBtn);
-  const { lyricsBtnHotkey, saveLyricsBtnHotkey } = useAppStartup();
+  const { lyricsBtnHotkey, saveLyricsBtnHotkey } = useAppStartupHotkeys();
   const { fontOptions, importCustomFont, importing } = useFont();
   const toast = useToast();
   // 系统中文字体列表（打开弹窗时拉取）

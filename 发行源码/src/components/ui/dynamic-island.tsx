@@ -8,6 +8,7 @@ import { useNavigate } from "react-router-dom";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import { useBackground } from "@/contexts/background-context";
 import { UI_Z } from "@/lib/ui-layers";
+import { recordNotification } from "@/lib/notification-history";
 import { useLiquidGlassRefraction, ISLAND_FILTER_ID } from "@/components/special/liquid-glass-svg-filter";
 import {
   Zap,
@@ -266,8 +267,20 @@ function buildItem(options: IslandOptions): IslandItem {
   };
 }
 
+function rememberNotification(item: IslandItem) {
+  recordNotification({
+    id: item.id,
+    title: item.title,
+    description: item.description,
+    status: item.status,
+    progress: item.progress,
+    persistent: item.persistent,
+  });
+}
+
 function show(options: IslandOptions) {
   const next = buildItem(options);
+  rememberNotification(next);
   if (current) revision++; // 已有提示，触发「缩小→换内容→扩散」
   if (current?.timer) clearTimeout(current.timer);
   current = next;
@@ -284,6 +297,7 @@ function update(id: string, options: IslandOptions) {
 /** 显示持久基线（无自动关闭）。若当前正显示普通提示则不覆盖，等待其关闭后由 close() 恢复 */
 function showPersistent(options: IslandOptions) {
   const next = buildItem({ ...options, duration: null });
+  rememberNotification(next);
   pending = next;
   if (!current) {
     revision++;
@@ -306,6 +320,7 @@ function showPersistent(options: IslandOptions) {
 function updatePersistent(id: string, options: IslandOptions, animate = true) {
   if (!pending || pending.id !== id) return;
   const next = { ...pending, ...options, id };
+  rememberNotification(next);
   pending = next;
   if (current?.id === id) {
     if (animate) revision++;

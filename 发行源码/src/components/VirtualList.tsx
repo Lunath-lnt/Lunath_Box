@@ -21,6 +21,7 @@ import { useRef, useState, useLayoutEffect, useEffect, useCallback, memo, type R
 import { useTranslation } from "react-i18next";
 import i18n from "@/lib/i18n";
 import { Box, VStack, Spinner, Text } from "@chakra-ui/react";
+import { useDragScroll } from "@/hooks/use-drag-scroll";
 
 interface VirtualListProps<T> {
   items: T[];
@@ -33,6 +34,8 @@ interface VirtualListProps<T> {
   overscan?: number;
   /** 挂载时自动滚动到该项（居中显示），用于定位当前播放曲目 */
   scrollToIndex?: number;
+  /** 改变该值时重新定位到 scrollToIndex；与 scrollToIndex 组合可支持“定位当前播放”按钮 */
+  locateRequest?: string | number;
   /** 自定义 React key，默认使用绝对索引 */
   getKey?: (item: T, index: number) => string | number;
   /** 自定义滚动条样式 */
@@ -60,6 +63,7 @@ function VirtualListInner<T>({
   renderItem,
   overscan = 6,
   scrollToIndex,
+  locateRequest,
   getKey,
   scrollbarSx,
   resetKey,
@@ -71,11 +75,12 @@ function VirtualListInner<T>({
   endReachedThreshold = 400,
 }: VirtualListProps<T>) {
   const { t } = useTranslation();
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useDragScroll<HTMLDivElement>();
   const [scrollTop, setScrollTop] = useState(0);
   const [measuredHeight, setMeasuredHeight] = useState(height ?? 0);
   const lastLoadLenRef = useRef(0);
   const prevResetKeyRef = useRef(resetKey);
+  const lastLocateSignatureRef = useRef("");
   const rafIdRef = useRef<number | null>(null);
 
   const total = items.length;
@@ -106,17 +111,19 @@ function VirtualListInner<T>({
     setScrollTop(0);
   }, [resetKey]);
 
-  // 挂载时定位到指定项（居中），用于播放队列跳到当前曲目
+  // 首次挂载或 locateRequest 变化时定位到指定项（居中）
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el || scrollToIndex == null || scrollToIndex < 0 || viewportHeight === 0) return;
+    const signature =
+      locateRequest !== undefined ? String(locateRequest) : `mount:${scrollToIndex}`;
+    if (lastLocateSignatureRef.current === signature) return;
+    lastLocateSignatureRef.current = signature;
     const centered = scrollToIndex * itemHeight - viewportHeight / 2 + itemHeight / 2;
     const target = Math.max(0, Math.min(centered, Math.max(0, totalHeight - viewportHeight)));
     el.scrollTop = target;
     setScrollTop(target);
-    // 仅挂载时定位一次，避免打断用户手动滚动
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [itemHeight, locateRequest, scrollToIndex, totalHeight, viewportHeight]);
 
   // 滚动处理：rAF 节流 + 仅在可见区间跨越项边界时才重渲染
   // 播放时主线程更繁忙，减少无效重渲染是滚动保持流畅的关键

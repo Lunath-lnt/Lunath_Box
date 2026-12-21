@@ -1,6 +1,7 @@
 import { Box, Text, Flex, HStack, VStack } from "@chakra-ui/react";
 import { useAdaptiveTextColor } from "@/hooks/use-adaptive-text-color";
 import { useTranslation } from "react-i18next";
+import { useLocation } from "react-router-dom";
 import GameLauncher from "@/components/GameLauncher";
 import { TodayPopularity, useTodayPopularityEnabled } from "@/components/TodayPopularity";
 import { AnnouncementCard, useAnnouncementEnabled } from "@/components/AnnouncementCard";
@@ -16,6 +17,8 @@ import { useAds } from "@/hooks/use-ads";
 import { store } from "@/lib/store";
 import { getGreeting, rollEasterEgg, EASTER_EGG_TEXT } from "@/lib/greetings";
 import { invoke } from "@tauri-apps/api/core";
+import { useUiStyle } from "@/contexts/ui-style-context";
+import { AuroraHome } from "@/components/home/aurora-home";
 
 /**
  * 将问候语末尾的颜文字/表情块拆出来，用于整体换行（nowrap），
@@ -34,6 +37,8 @@ function splitEmojiBlock(text: string): { main: string; emoji: string } {
 
 export default function HomePage() {
   const { t, i18n } = useTranslation();
+  const location = useLocation();
+  const { style: uiStyle } = useUiStyle();
   const adaptiveTextColor = useAdaptiveTextColor();
   const [greetingText, setGreetingText] = useState("");
   const usernameRef = useRef("");
@@ -222,6 +227,90 @@ export default function HomePage() {
 
   const greeting = greetingText || t("home.title");
   const { main: greetingMain, emoji: greetingEmoji } = splitEmojiBlock(greeting);
+  const homeActive = location.pathname === "/";
+
+  if (uiStyle === "aurora") {
+    // 主路由会常驻挂载首页以减少回切加载；Aurora 在不可见时直接释放整个子树，
+    // 避免 0.5 秒高频刷新和监控采样在其它页面后台空转。
+    if (!homeActive) return <Box pt={1} />;
+    const hasTopCards =
+      (todayPopularityReady && todayPopularityEnabled) ||
+      (announcementReady && announcementEnabled) ||
+      (randomQuoteReady && randomQuoteEnabled) ||
+      (feedbackReady && feedbackEnabled) ||
+      (docsCardReady && docsCardEnabled) ||
+      (qqGroupCardReady && qqGroupCardEnabled) ||
+      homeAds.length > 0;
+    const hasBottomCards =
+      homeCardsReady &&
+      (randomImageEnabled ||
+        moodCardEnabled ||
+        gameWinKeyCardEnabled ||
+        homeHardwareModelEnabled ||
+        gameLauncherEnabled);
+    const extraContent = homeActive && (hasTopCards || hasBottomCards) ? (
+      <Box as="section" className="lunath-aurora-extra" mt={2}>
+        <Flex align="flex-end" justify="space-between" gap={3} wrap="wrap" mb={3}>
+          <Text fontSize="md" fontWeight="700" color={adaptiveTextColor.text} textShadow={adaptiveTextColor.shadow}>
+            {t("auroraHome.moreContent", "快捷内容")}
+          </Text>
+          <Text fontSize="xs" color={adaptiveTextColor.text} opacity={0.7} textShadow={adaptiveTextColor.shadow}>
+            {t("auroraHome.moreContentHint", "公告、互动与本地工具卡片完整保留，可继续使用原有开关控制。")}
+          </Text>
+        </Flex>
+        {hasTopCards && (
+          <Flex gap={3} wrap="wrap" align="stretch" mb={hasBottomCards ? 4 : 0}>
+            {todayPopularityReady && todayPopularityEnabled && <TodayPopularity />}
+            {announcementReady && announcementEnabled && <AnnouncementCard />}
+            {randomQuoteReady && randomQuoteEnabled && <RandomQuote />}
+            {feedbackReady && feedbackEnabled && <FeedbackCard />}
+            {docsCardReady && docsCardEnabled && <DocsCard />}
+            {qqGroupCardReady && qqGroupCardEnabled && <QqGroupCard />}
+            {homeAds.length > 0 && <HomeAdCards ads={homeAds} />}
+          </Flex>
+        )}
+        {hasBottomCards && (
+          <Box
+            display="grid"
+            gridTemplateColumns={{ base: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))", xl: "repeat(12, minmax(0, 1fr))" }}
+            gap={3}
+            alignItems="stretch"
+          >
+            {randomImageReady && randomImageEnabled && (
+              <Box gridColumn={{ base: "span 1", md: "span 1", xl: "span 2" }} minW={0}>
+                <RandomImageCard />
+              </Box>
+            )}
+            {moodCardEnabled && (
+              <Box gridColumn={{ base: "span 1", md: "span 1", xl: "span 2" }} minW={0}>
+                <MoodCard />
+              </Box>
+            )}
+            {gameWinKeyCardEnabled && (
+              <Box gridColumn={{ base: "span 1", md: "span 1", xl: "span 4" }} minW={0}>
+                <GameWinKeyCard />
+              </Box>
+            )}
+            {gameLauncherEnabled && (
+              <Box gridColumn={{ base: "span 1", md: "span 1", xl: "span 4" }} minW={0}>
+                <GameLauncher />
+              </Box>
+            )}
+            {homeHardwareModelEnabled && (
+              <Box gridColumn={{ base: "span 1", md: "span 2", xl: "span 12" }} minW={0}>
+                <HardwareModelCard />
+              </Box>
+            )}
+          </Box>
+        )}
+      </Box>
+    ) : null;
+    return (
+      <Box pt={1}>
+        <AuroraHome greeting={greeting} active={homeActive} extraContent={extraContent} />
+      </Box>
+    );
+  }
 
   return (
     <Box pt={8} pr={4} pb={4} pl={4} h="calc(100vh - 120px)" position="relative" overflowX="hidden">

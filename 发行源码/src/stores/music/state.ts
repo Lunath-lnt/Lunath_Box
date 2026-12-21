@@ -24,6 +24,8 @@ export interface MusicState {
   playHistoryList: PlayHistoryEntry[];
   // 播放队列右侧抽屉是否展开（会话级）
   queuePanelOpen: boolean;
+  /** 播放队列切歌时是否自动滚动到当前曲目 */
+  queueAutoFollow: boolean;
 
   // 本地导入歌曲
   localSongs: Song[];
@@ -191,6 +193,7 @@ export interface MusicState {
   /** 清空播放队列（保留当前播放歌曲，不打断播放） */
   clearQueue: () => void;
   setQueuePanelOpen: (open: boolean) => void;
+  setQueueAutoFollow: (enabled: boolean) => void;
   togglePlay: () => void;
   /** 关闭播放：停止音频并清空当前歌曲/队列，底部播放条随之收起 */
   closePlayback: () => void;
@@ -198,6 +201,8 @@ export interface MusicState {
   prevTrack: () => void;
   seekTo: (time: number) => void;
   setVolume: (v: number) => void;
+  /** 在静音和上次非零音量之间切换 */
+  toggleMute: () => void;
   togglePlayMode: () => void;
   /** 外部客户端控制命令（SMTC）：play-pause | prev | next | seek */
   externalControl: (action: "play-pause" | "prev" | "next" | "seek", valueMs?: number) => void;

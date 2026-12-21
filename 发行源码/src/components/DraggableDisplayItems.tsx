@@ -3,8 +3,9 @@ import { useDynamicIsland } from "@/components/ui/dynamic-island";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import { useTranslation } from "react-i18next";
 import { hexToRgba } from "@/lib/color-utils";
-import { GripVertical, Cpu, Thermometer, Activity, HardDrive, Key, Gauge, Fan, Zap, Clock, Download, Settings } from "lucide-react";
+import { GripVertical, Cpu, Thermometer, Activity, HardDrive, Key, Gauge, Fan, Zap, Clock, Download, Settings, CircuitBoard } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
+import { useState } from "react";
 import {
   DndContext,
   closestCenter,
@@ -23,12 +24,13 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { PawnioInstallModal } from "./PawnioInstallModal";
+import {
+  OVERLAY_ITEM_CATEGORIES,
+  type OverlayDisplayItem,
+  type OverlayItemCategory,
+} from "@/lib/overlay-items";
 
-export interface DisplayItem {
-  id: string;
-  label: string;
-  enabled: boolean;
-}
+export type DisplayItem = OverlayDisplayItem;
 
 interface DraggableDisplayItemsProps {
   items: DisplayItem[];
@@ -46,6 +48,7 @@ const ITEM_ICONS: Record<string, React.FC<{ size?: number }>> = {
   cpu_voltage: Zap,
   cpu_power: Zap,
   cpu_fan_speed: Fan,
+  motherboard_temp: CircuitBoard,
   gpu_temp: Thermometer,
   gpu_usage: Activity,
   gpu_fan_speed: Fan,
@@ -54,6 +57,8 @@ const ITEM_ICONS: Record<string, React.FC<{ size?: number }>> = {
   gpu_memory_clock: Clock,
   gpu_voltage: Zap,
   gpu_vram: HardDrive,
+  gpu_vram_used: HardDrive,
+  gpu_vram_total: HardDrive,
   memory_usage: HardDrive,
   ssd_temp: HardDrive,
   delta_password: Key,
@@ -61,6 +66,7 @@ const ITEM_ICONS: Record<string, React.FC<{ size?: number }>> = {
   fps: Activity,
   fps_1low: Activity,
   fps_01low: Activity,
+  net_time: Clock,
 };
 
 function SortableItem({
@@ -193,6 +199,7 @@ export function DraggableDisplayItems({
   disabledItems = [],
   onDeltaPasswordSettings,
 }: DraggableDisplayItemsProps) {
+  const { t } = useTranslation();
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: {
@@ -205,49 +212,93 @@ export function DraggableDisplayItems({
   );
 
   const { isOpen: isPawnioModalOpen, onOpen: onPawnioModalOpen, onClose: onPawnioModalClose } = useDisclosure();
+  const { getActiveColor } = useThemeColor();
+  const [activeCategory, setActiveCategory] = useState<"all" | OverlayItemCategory>("all");
   const enabledCount = items.filter((item) => item.enabled).length;
+  const visibleItems =
+    activeCategory === "all"
+      ? items
+      : items.filter((item) => item.category === activeCategory);
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
 
     if (over && active.id !== over.id) {
-      const oldIndex = items.findIndex((item) => item.id === active.id);
-      const newIndex = items.findIndex((item) => item.id === over.id);
+      const oldVisibleIndex = visibleItems.findIndex((item) => item.id === active.id);
+      const newVisibleIndex = visibleItems.findIndex((item) => item.id === over.id);
+      if (oldVisibleIndex < 0 || newVisibleIndex < 0) return;
 
-      onReorder(arrayMove(items, oldIndex, newIndex));
+      if (activeCategory === "all") {
+        onReorder(arrayMove(items, oldVisibleIndex, newVisibleIndex));
+        return;
+      }
+
+      const reorderedVisible = arrayMove(visibleItems, oldVisibleIndex, newVisibleIndex);
+      let cursor = 0;
+      onReorder(
+        items.map((item) =>
+          item.category === activeCategory ? reorderedVisible[cursor++] : item,
+        ),
+      );
     }
   };
 
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      onDragEnd={handleDragEnd}
-    >
-      <SortableContext
-        items={items.map((item) => item.id)}
-        strategy={verticalListSortingStrategy}
-      >
-        <Box>
-          {items.map((item) => (
-            <SortableItem
-              key={item.id}
-              item={item}
-              onToggle={onToggle}
-              enabledCount={enabledCount}
-              disabled={disabledItems.includes(item.id)}
-              onSettingsClick={item.id === "delta_password" ? onDeltaPasswordSettings : undefined}
-              onInstallClick={item.id === "cpu_temp" ? onPawnioModalOpen : undefined}
-            />
-          ))}
-        </Box>
-      </SortableContext>
+    <>
+      <HStack spacing={1.5} wrap="wrap" mb={2}>
+        <Button
+          size="xs"
+          variant="ghost"
+          bg={activeCategory === "all" ? hexToRgba(getActiveColor(), 0.16) : "transparent"}
+          color={activeCategory === "all" ? getActiveColor() : undefined}
+          onClick={() => setActiveCategory("all")}
+        >
+          {t("overlayPanel.allDisplayItems")}
+        </Button>
+        {OVERLAY_ITEM_CATEGORIES.map((category) => (
+          <Button
+            key={category}
+            size="xs"
+            variant="ghost"
+            bg={activeCategory === category ? hexToRgba(getActiveColor(), 0.16) : "transparent"}
+            color={activeCategory === category ? getActiveColor() : undefined}
+            onClick={() => setActiveCategory(category)}
+          >
+            {t(`overlayPanel.categories.${category}`)}
+          </Button>
+        ))}
+      </HStack>
 
-      {/* PawnIO 安装对话框 */}
-      <PawnioInstallModal
-        isOpen={isPawnioModalOpen}
-        onClose={onPawnioModalClose}
-      />
-    </DndContext>
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragEnd={handleDragEnd}
+      >
+        <SortableContext
+          items={visibleItems.map((item) => item.id)}
+          strategy={verticalListSortingStrategy}
+        >
+          <Box>
+            {visibleItems.map((item) => (
+              <SortableItem
+                key={item.id}
+                item={item}
+                onToggle={onToggle}
+                enabledCount={enabledCount}
+                disabled={disabledItems.includes(item.id)}
+                onSettingsClick={item.id === "delta_password" ? onDeltaPasswordSettings : undefined}
+                onInstallClick={item.id === "cpu_temp" ? onPawnioModalOpen : undefined}
+              />
+            ))}
+          </Box>
+        </SortableContext>
+
+        {/* PawnIO 安装对话框 */}
+        <PawnioInstallModal
+          isOpen={isPawnioModalOpen}
+          onClose={onPawnioModalClose}
+        />
+      </DndContext>
+    </>
   );
 }

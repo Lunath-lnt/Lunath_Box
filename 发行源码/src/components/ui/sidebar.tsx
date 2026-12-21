@@ -9,6 +9,7 @@ import { getBorderGlowStyle } from "@/hooks/use-glow-effect";
 import { useLiquidGlassRefraction } from "@/components/special/liquid-glass-svg-filter";
 import { store } from "@/lib/store";
 import { IS_STORE_BUILD } from "@/lib/build-flags";
+import { accentTextColor } from "@/lib/accent-text";
 import epicGamesIcon from "@/assets/epic-games.webp";
 import steamIconLight from "@/assets/tools/Steam-light.webp";
 import steamIconDark from "@/assets/tools/Steam-dark.webp";
@@ -222,6 +223,7 @@ export function Sidebar() {
   const { t } = useTranslation();
   const { liquidGlassEnabled, liquidGlassBlur, liquidGlassMode, jellyBounceEnabled } = useBackground();
   const { getActiveColor, getHoverColor, getContrastTextColor } = useThemeColor();
+  const { colorMode } = useColorMode();
   const { svgSupported } = useLiquidGlassRefraction(liquidGlassEnabled && liquidGlassMode === "real");
   const [showLabel, setShowLabel] = useState(false);
   const [navPosition, setNavPosition] = useState<"left" | "top">("left");
@@ -404,9 +406,8 @@ export function Sidebar() {
   const glassBorderColor = useColorModeValue("rgba(255,255,255,0.2)", "rgba(255,255,255,0.1)");
   const glowColor = useColorModeValue("rgba(255,255,255,0.8)", "rgba(255,255,255,0.5)");
   
-  const iconColor = useColorModeValue("rgba(0,0,0,0.75)", "rgba(255,255,255,0.8)");
-
   const activeBg = getActiveColor();
+  const iconColor = accentTextColor(activeBg, colorMode);
   const hoverBg = getHoverColor(true);
   const activeIconColor = getContrastTextColor();
 

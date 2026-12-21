@@ -17,7 +17,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useDynamicIsland } from "@/components/ui/dynamic-island";
 import { useTranslation } from "react-i18next";
 import { store } from "@/lib/store";
-import { useAppStartup } from "@/contexts/app-startup-context";
+import { useAppStartupCore } from "@/contexts/app-startup-context";
 import { fetchLatestRelease, compareVersions, type ReleaseInfo } from "@/lib/update-checker";
 import { fetchBox } from "@/lib/site";
 import { IS_STORE_BUILD } from "@/lib/build-flags";
@@ -153,6 +153,8 @@ interface UpdateContextValue {
   toggleModal: () => void;
   handleCheckUpdate: () => Promise<void>;
   manualDownload: () => Promise<void>;
+  /** 中止当前下载并等待后端任务收尾，允许用户随后重试 */
+  cancelDownload: () => Promise<void>;
   /** 失败后重试：清掉失败态，用上次的发行版重新下载 */
   retryDownload: () => Promise<void>;
   handleInstall: () => Promise<void>;
@@ -170,7 +172,7 @@ export function useUpdate() {
 }
 
 export function UpdateProvider({ children }: { children: ReactNode }) {
-  const { isStartupComplete } = useAppStartup();
+  const { isStartupComplete } = useAppStartupCore();
   const navigate = useNavigate();
   const toast = useDynamicIsland("download");
   const { t } = useTranslation();
@@ -771,6 +773,37 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     await startDownload(release, false, true);
   }, [latestRelease, startDownload, t]);
 
+  const cancelDownload = useCallback(async () => {
+    downloadCancelledRef.current = true;
+    try {
+      await invoke("cancel_download");
+    } catch (error) {
+      console.error("Failed to cancel download:", error);
+      toast({
+        title: t("settings.aboutSettings.updateModal.cancelDownloadFailed") || "取消下载失败",
+        description: String(error),
+        status: "error",
+        duration: 3000,
+        isClosable: true,
+      });
+      return;
+    }
+    downloadStartedRef.current = false;
+    isDownloadCompleteRef.current = false;
+    downloadedUpdateMetaRef.current = null;
+    toast.closePersistent(UPDATE_ISLAND_ID);
+    setDownloadError("");
+    setIsDownloading(false);
+    setIsDownloadComplete(false);
+    setDownloadedFilePath("");
+    setDownloadProgress(0);
+    setDisplayProgress(0);
+    setDownloadBytes(0);
+    setDownloadTotal(0);
+    targetProgressRef.current = 0;
+    displayProgressRef.current = 0;
+  }, [t, toast]);
+
   const handleSkip = useCallback(async () => {
     // 关闭灵动岛更新下载岛
     toast.closePersistent(UPDATE_ISLAND_ID);
@@ -817,6 +850,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
       toggleModal,
       handleCheckUpdate,
       manualDownload,
+      cancelDownload,
       retryDownload,
       handleInstall,
       handleSkip,
@@ -840,6 +874,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
       toggleModal,
       handleCheckUpdate,
       manualDownload,
+      cancelDownload,
       retryDownload,
       handleInstall,
       handleSkip,

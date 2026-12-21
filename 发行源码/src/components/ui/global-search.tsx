@@ -17,7 +17,7 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useBackground } from "@/contexts/background-context";
 import { useThemeColor } from "@/contexts/theme-color-context";
-import { useAppStartup } from "@/contexts/app-startup-context";
+import { useAppStartupCore } from "@/contexts/app-startup-context";
 import { UI_Z } from "@/lib/ui-layers";
 import {
   searchIndex,
@@ -57,7 +57,7 @@ export function GlobalSearch() {
   const toast = useDynamicIsland("search");
   const { liquidGlassEnabled, liquidGlassBlur } = useBackground();
   const { getActiveColor, getHoverColor, getContrastTextColor } = useThemeColor();
-  const { tools } = useAppStartup();
+  const { tools } = useAppStartupCore();
 
   const [isOpen, setIsOpen] = useState(false);
   // keydown 监听 deps 为空，用 ref 读取最新的开关状态

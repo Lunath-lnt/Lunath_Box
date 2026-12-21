@@ -623,6 +623,31 @@ fn restore_level(pid: u32, snapshot: &ProcessSnapshot) {
     }
 }
 
+fn transition_needs_restore(current: SuppressionLevel, next: SuppressionLevel) -> bool {
+    current == SuppressionLevel::Isolated && next == SuppressionLevel::Eco
+}
+
+/// 档位切换时先清理旧档位留下的字段；新档位失败则立刻还原原始快照。
+fn transition_entry<FApply, FRestore>(
+    current: SuppressionLevel,
+    next: SuppressionLevel,
+    apply: FApply,
+    mut restore: FRestore,
+) -> bool
+where
+    FApply: FnOnce() -> bool,
+    FRestore: FnMut(),
+{
+    if transition_needs_restore(current, next) {
+        restore();
+    }
+    let ok = apply();
+    if !ok {
+        restore();
+    }
+    ok
+}
+
 fn acquire(pid: u32, level: SuppressionLevel, background_mask: u64) -> bool {
     let mut core = CORE.lock().unwrap_or_else(|e| e.into_inner());
     let map = core.get_or_insert_with(HashMap::new);
@@ -630,10 +655,21 @@ fn acquire(pid: u32, level: SuppressionLevel, background_mask: u64) -> bool {
         if entry.level == level {
             return true; // 已按同等级压制
         }
-        // 等级变化：用已存快照重新压制
-        let ok = apply_level(pid, level, background_mask);
-        if let Some(e) = map.get_mut(&pid) {
-            e.level = level;
+        let current = entry.level;
+        let snapshot = entry.snapshot;
+        let ok = transition_entry(
+            current,
+            level,
+            || apply_level(pid, level, background_mask),
+            || restore_level(pid, &snapshot),
+        );
+        if ok {
+            if let Some(e) = map.get_mut(&pid) {
+                e.level = level;
+            }
+        } else {
+            // 部分写入后可能残留，撤掉登记并还原原值，让下一轮按干净状态重试。
+            map.remove(&pid);
         }
         return ok;
     }
@@ -642,8 +678,14 @@ fn acquire(pid: u32, level: SuppressionLevel, background_mask: u64) -> bool {
         return false;
     };
     let ok = apply_level(pid, level, background_mask);
-    map.insert(pid, Entry { snapshot, level });
-    ok
+    if ok {
+        map.insert(pid, Entry { snapshot, level });
+        true
+    } else {
+        // 新压制失败时不能留下半套优先级/亲和性改动。
+        restore_level(pid, &snapshot);
+        false
+    }
 }
 
 fn release_pid(pid: u32) {
@@ -950,4 +992,74 @@ pub async fn game_mode_get_status(_app: tauri::AppHandle) -> Result<GameModeStat
         suppressed_count,
         game_running,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{transition_entry, SuppressionLevel};
+    use std::cell::RefCell;
+
+    #[test]
+    fn isolated_to_eco_restores_snapshot_before_applying_lighter_level() {
+        let events = RefCell::new(Vec::new());
+        let ok = transition_entry(
+            SuppressionLevel::Isolated,
+            SuppressionLevel::Eco,
+            || {
+                events.borrow_mut().push("apply");
+                true
+            },
+            || events.borrow_mut().push("restore"),
+        );
+        assert!(ok);
+        assert_eq!(*events.borrow(), vec!["restore", "apply"]);
+    }
+
+    #[test]
+    fn eco_to_isolated_does_not_restore_before_apply() {
+        let events = RefCell::new(Vec::new());
+        let ok = transition_entry(
+            SuppressionLevel::Eco,
+            SuppressionLevel::Isolated,
+            || {
+                events.borrow_mut().push("apply");
+                true
+            },
+            || events.borrow_mut().push("restore"),
+        );
+        assert!(ok);
+        assert_eq!(*events.borrow(), vec!["apply"]);
+    }
+
+    #[test]
+    fn failed_transition_rolls_back_original_snapshot() {
+        let events = RefCell::new(Vec::new());
+        let ok = transition_entry(
+            SuppressionLevel::Eco,
+            SuppressionLevel::Isolated,
+            || {
+                events.borrow_mut().push("apply");
+                false
+            },
+            || events.borrow_mut().push("restore"),
+        );
+        assert!(!ok);
+        assert_eq!(*events.borrow(), vec!["apply", "restore"]);
+    }
+
+    #[test]
+    fn failed_downgrade_resets_before_retry_and_rolls_back_again() {
+        let events = RefCell::new(Vec::new());
+        let ok = transition_entry(
+            SuppressionLevel::Isolated,
+            SuppressionLevel::Eco,
+            || {
+                events.borrow_mut().push("apply");
+                false
+            },
+            || events.borrow_mut().push("restore"),
+        );
+        assert!(!ok);
+        assert_eq!(*events.borrow(), vec!["restore", "apply", "restore"]);
+    }
 }

@@ -3,6 +3,7 @@ use std::fs;
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use bytes::Bytes;
@@ -23,6 +24,23 @@ struct DownloadProgress {
 
 /// 取消下载标志：关闭静默更新时置位，下载循环据此中止
 static CANCEL_DOWNLOAD: AtomicBool = AtomicBool::new(false);
+/// 是否存在正在执行的下载命令；取消命令据此等待旧任务真正收尾后再允许重试。
+static DOWNLOAD_ACTIVE: AtomicBool = AtomicBool::new(false);
+
+struct DownloadActivityGuard;
+
+impl DownloadActivityGuard {
+    fn enter() -> Self {
+        DOWNLOAD_ACTIVE.store(true, Ordering::SeqCst);
+        Self
+    }
+}
+
+impl Drop for DownloadActivityGuard {
+    fn drop(&mut self) {
+        DOWNLOAD_ACTIVE.store(false, Ordering::SeqCst);
+    }
+}
 
 /// 读取静默更新开关：读取 settings.json 中 lunathbox_auto_update，默认开启
 pub fn auto_update_enabled() -> bool {
@@ -44,12 +62,13 @@ pub fn auto_update_enabled() -> bool {
 /// 使用系统 ShellExecuteW 在系统默认浏览器中打开指定 URL
 #[tauri::command]
 pub fn open_system_browser(url: String) -> Result<(), String> {
+    let safe_url = validate_external_browser_url(&url)?;
     #[cfg(target_os = "windows")]
     {
         use windows_sys::Win32::UI::Shell::ShellExecuteW;
         use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
-        let url_wide: Vec<u16> = url.encode_utf16().chain(std::iter::once(0)).collect();
+        let url_wide: Vec<u16> = safe_url.encode_utf16().chain(std::iter::once(0)).collect();
         let verb: Vec<u16> = "open\0".encode_utf16().collect();
 
         // 使用 ShellExecuteW 调用系统默认浏览器，无需 cmd 中介
@@ -72,10 +91,27 @@ pub fn open_system_browser(url: String) -> Result<(), String> {
     #[cfg(not(target_os = "windows"))]
     {
         // 非 Windows 平台回退到 xdg-open / open
-        let _ = Command::new("xdg-open").arg(&url).spawn();
-        let _ = Command::new("open").arg(&url).spawn();
+        let _ = Command::new("xdg-open").arg(&safe_url).spawn();
+        let _ = Command::new("open").arg(&safe_url).spawn();
     }
     Ok(())
+}
+
+/// 外部浏览器入口只允许不带凭据的 http/https，拒绝 file、自定义协议和控制字符。
+pub(crate) fn validate_external_browser_url(url: &str) -> Result<String, String> {
+    let trimmed = url.trim();
+    if trimmed.is_empty() || trimmed.chars().any(|ch| ch.is_control()) {
+        return Err("External URL is empty or contains control characters".to_string());
+    }
+    let parsed = url::Url::parse(trimmed).map_err(|_| "Invalid external URL".to_string())?;
+    if !matches!(parsed.scheme(), "http" | "https")
+        || parsed.host_str().is_none()
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+    {
+        return Err("External URL must use http(s) without embedded credentials".to_string());
+    }
+    Ok(parsed.as_str().to_string())
 }
 
 /// 等待文件完全落盘且可访问后再启动安装向导。
@@ -346,6 +382,7 @@ async fn write_and_commit_download_stream<S, E, F>(
     total_size: u64,
     expected_size: Option<u64>,
     expected_sha256: Option<&str>,
+    cancel_flag: Option<&AtomicBool>,
     emit: F,
 ) -> Result<PathBuf, String>
 where
@@ -362,6 +399,7 @@ where
         total_size,
         expected_size,
         expected_sha256,
+        cancel_flag,
         emit,
     )
     .await?;
@@ -376,6 +414,7 @@ async fn write_download_stream<S, E, F>(
     total_size: u64,
     expected_size: Option<u64>,
     expected_sha256: Option<&str>,
+    cancel_flag: Option<&AtomicBool>,
     mut emit: F,
 ) -> Result<u64, String>
 where
@@ -402,7 +441,7 @@ where
         const STALL_LIMIT: std::time::Duration = std::time::Duration::from_secs(30);
 
         loop {
-            if CANCEL_DOWNLOAD.load(Ordering::SeqCst) {
+            if cancel_flag.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
                 return Err("Download cancelled".to_string());
             }
             let next = tokio::time::timeout(std::time::Duration::from_secs(5), stream.next()).await;
@@ -520,6 +559,230 @@ enum DownloadDestination {
     UpdateCache,
 }
 
+const UPDATE_MULTI_MIN_BYTES: i64 = 4 * 1024 * 1024;
+
+struct UpdateNoopEventSink;
+
+impl nx_dl_engine::events::EventSink for UpdateNoopEventSink {
+    fn emit(&self, _event: nx_dl_engine::events::EngineEvent) {}
+}
+
+fn update_acceleration_eligible(
+    expected_size: Option<u64>,
+    expected_sha256: Option<&str>,
+) -> bool {
+    expected_size.is_some_and(|size| size >= UPDATE_MULTI_MIN_BYTES as u64)
+        && normalize_expected_sha256(expected_sha256)
+            .ok()
+            .flatten()
+            .is_some()
+}
+
+fn update_segment_count(total_bytes: i64) -> i32 {
+    if total_bytes < UPDATE_MULTI_MIN_BYTES {
+        return 1;
+    }
+    std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(2)
+        .clamp(2, 4) as i32
+}
+
+fn validate_completed_update_file(
+    path: &Path,
+    file_name: &str,
+    expected_size: u64,
+    expected_sha256: &str,
+) -> Result<(), String> {
+    let actual_size = fs::metadata(path)
+        .map_err(|e| format!("无法读取更新包大小: {e}"))?
+        .len();
+    if actual_size != expected_size {
+        return Err(format!(
+            "Download size mismatch: expected {expected_size} bytes, got {actual_size}"
+        ));
+    }
+
+    let mut file = File::open(path).map_err(|e| format!("无法读取更新包文件头: {e}"))?;
+    let mut prefix = [0u8; 8];
+    let read = file
+        .read(&mut prefix)
+        .map_err(|e| format!("读取更新包文件头失败: {e}"))?;
+    validate_installer_magic(file_name, &prefix[..read])?;
+
+    let actual_sha = sha256_file(path)?;
+    if actual_sha != expected_sha256 {
+        return Err("Download SHA-256 mismatch".to_string());
+    }
+    Ok(())
+}
+
+fn update_range_fallback(error: &nx_dl_engine::downloader::DownloadError) -> bool {
+    matches!(
+        error,
+        nx_dl_engine::downloader::DownloadError::RangeNotSupported(_)
+            | nx_dl_engine::downloader::DownloadError::RangeMisaligned(_)
+            | nx_dl_engine::downloader::DownloadError::VersionChanged(_)
+    )
+}
+
+async fn download_update_multithread_with_client<E>(
+    client: nx_dl_engine::reqwest::Client,
+    url: &str,
+    file_name: &str,
+    target_dir: &Path,
+    expected_size: Option<u64>,
+    expected_sha256: Option<&str>,
+    emit: E,
+) -> Result<Option<PathBuf>, String>
+where
+    E: Fn(DownloadProgress) + Send + Sync + 'static,
+{
+    if !update_acceleration_eligible(expected_size, expected_sha256) {
+        return Ok(None);
+    }
+    let expected_size = expected_size.expect("eligibility guarantees expected size");
+    let expected_sha256 = normalize_expected_sha256(expected_sha256)?
+        .expect("eligibility guarantees normalized sha256");
+    let spec = nx_dl_engine::downloader::RequestSpec::empty_get();
+    let info = nx_dl_engine::downloader::resolve_file_info(&client, url, &spec)
+        .await
+        .map_err(|e| e.to_string())?;
+    if info.total_bytes <= 0 {
+        return Ok(None);
+    }
+    if info.total_bytes as u64 != expected_size {
+        return Err(format!(
+            "Download size mismatch: expected {expected_size} bytes, server declared {}",
+            info.total_bytes
+        ));
+    }
+    let segment_count = update_segment_count(info.total_bytes);
+    if !info.supports_range
+        || info.content_encoding_compressed
+        || info.total_bytes < UPDATE_MULTI_MIN_BYTES
+        || segment_count < 2
+    {
+        return Ok(None);
+    }
+
+    let attempt_id = uuid::Uuid::new_v4().to_string();
+    let task_id = format!("update-{attempt_id}");
+    let state_dir = target_dir.join(format!(".update-accel-{attempt_id}"));
+    fs::create_dir_all(&state_dir).map_err(|e| format!("创建更新加速状态目录失败: {e}"))?;
+    let db = match nx_dl_engine::db::Db::open(&state_dir).await {
+        Ok(db) => db,
+        Err(e) => {
+            let _ = tokio::fs::remove_dir_all(&state_dir).await;
+            return Err(format!("打开更新加速状态库失败: {e}"));
+        }
+    };
+    let part = unique_part_path(target_dir, file_name);
+    let nodes = nx_dl_engine::cdn::NodePool::single(client.clone());
+    let cancel = tokio_util::sync::CancellationToken::new();
+    let limiter = nx_dl_engine::speed_limiter::SpeedLimiter::new(0);
+    let (progress_tx, mut progress_rx) =
+        tokio::sync::mpsc::channel::<nx_dl_engine::downloader::ProgressUpdate>(256);
+
+    let emit = Arc::new(emit);
+    let emit_pump = emit.clone();
+    let total_bytes = info.total_bytes as u64;
+    let pump = tokio::spawn(async move {
+        let mut last_emit = std::time::Instant::now()
+            .checked_sub(std::time::Duration::from_secs(1))
+            .unwrap_or_else(std::time::Instant::now);
+        while let Some(update) = progress_rx.recv().await {
+            let now = std::time::Instant::now();
+            if now.duration_since(last_emit).as_millis() < 200 {
+                continue;
+            }
+            last_emit = now;
+            let downloaded = update.downloaded_bytes.max(0) as u64;
+            let total = update.total_bytes.max(0) as u64;
+            let total = if total > 0 { total } else { total_bytes };
+            let progress = downloaded
+                .saturating_mul(100)
+                .checked_div(total)
+                .unwrap_or(0)
+                .min(99);
+            emit_pump(DownloadProgress {
+                progress,
+                total,
+                downloaded,
+            });
+        }
+    });
+
+    let cancel_watch = tokio::spawn({
+        let token = cancel.clone();
+        async move {
+            while !token.is_cancelled() {
+                if CANCEL_DOWNLOAD.load(Ordering::SeqCst) {
+                    token.cancel();
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            }
+        }
+    });
+
+    let result = nx_dl_engine::segment_coordinator::run_coordinated_download(
+        &task_id,
+        url,
+        &part,
+        info.total_bytes,
+        false,
+        segment_count,
+        nodes,
+        &db,
+        &progress_tx,
+        &cancel,
+        &limiter,
+        &spec,
+        &UpdateNoopEventSink,
+        &info.etag,
+        &info.last_modified,
+        nx_dl_engine::segment_coordinator::ReportScope::whole_task(),
+        1,
+        false,
+        None,
+    )
+    .await;
+    drop(progress_tx);
+    cancel_watch.abort();
+    let _ = pump.await;
+    let _ = tokio::fs::remove_dir_all(&state_dir).await;
+
+    match result {
+        Ok(_) => {
+            if let Err(error) =
+                validate_completed_update_file(&part, file_name, expected_size, &expected_sha256)
+            {
+                let _ = tokio::fs::remove_file(&part).await;
+                return Err(error);
+            }
+            emit(DownloadProgress {
+                progress: 100,
+                total: expected_size,
+                downloaded: expected_size,
+            });
+            commit_unique_part(&part, target_dir, file_name).map(Some)
+        }
+        Err(error) if update_range_fallback(&error) => {
+            let _ = tokio::fs::remove_file(&part).await;
+            Ok(None)
+        }
+        Err(nx_dl_engine::downloader::DownloadError::Cancelled) => {
+            let _ = tokio::fs::remove_file(&part).await;
+            Err("Download cancelled".to_string())
+        }
+        Err(error) => {
+            let _ = tokio::fs::remove_file(&part).await;
+            Err(error.to_string())
+        }
+    }
+}
+
 async fn download_file_with_integrity(
     url: String,
     file_name: String,
@@ -529,6 +792,45 @@ async fn download_file_with_integrity(
     expected_sha256: Option<&str>,
 ) -> Result<String, String> {
     validate_download_request(&url, &file_name)?;
+    let _active = DownloadActivityGuard::enter();
+    let url = normalize_gitcode_url(&url);
+    let target_dir = match destination {
+        DownloadDestination::Downloads => resolve_download_dir()?,
+        DownloadDestination::UpdateCache => resolve_update_cache_dir()?,
+    };
+
+    if matches!(destination, DownloadDestination::UpdateCache)
+        && update_acceleration_eligible(expected_size, expected_sha256)
+    {
+        // 仅更新包在具备强校验与预期大小时走并发分段；无 SHA 的普通下载
+        // 继续走单流，保留原有重定向安全校验。
+        let sys_proxy = nx_dl_engine::proxy_config::ProxyConfig {
+            mode: nx_dl_engine::proxy_config::ProxyMode::System,
+            ..Default::default()
+        };
+        let accel_client = nx_dl_engine::downloader::build_client(&sys_proxy, "")
+            .map_err(|e| format!("无法创建更新加速客户端: {e}"))?;
+        let progress_window = window.clone();
+        if let Some(final_path) = download_update_multithread_with_client(
+            accel_client,
+            &url,
+            &file_name,
+            &target_dir,
+            expected_size,
+            expected_sha256,
+            move |progress| {
+                if let Err(e) = progress_window.emit("download-progress", progress) {
+                    eprintln!("Failed to emit update progress: {}", e);
+                }
+            },
+        )
+        .await?
+        {
+            return Ok(final_path.to_string_lossy().into_owned());
+        }
+        // Range 不支持/错位/版本变化时回到单流；清理进度显示由后续事件接管。
+    }
+
     // 必须带 User-Agent：更新包实际落在第三方文件站 CDN 上，
     // 无 UA 的 GET 会被它直接回 405 Method Not Allowed（实测），
     // 表现为「点下载进度条闪一下就没动静」。连接超时兜住半死连接。
@@ -540,7 +842,6 @@ async fn download_file_with_integrity(
         .connect_timeout(std::time::Duration::from_secs(15))
         .build()
         .unwrap_or_else(|_| Client::new());
-    let url = normalize_gitcode_url(&url);
     let response = client.get(&url).send().await.map_err(|e| e.to_string())?;
     // 重定向也不能降级到 HTTP 或跳转到带 URL 凭据的地址。
     validate_download_request(response.url().as_str(), &file_name)?;
@@ -564,12 +865,9 @@ async fn download_file_with_integrity(
         ));
     }
 
-    let target_dir = match destination {
-        DownloadDestination::Downloads => resolve_download_dir()?,
-        DownloadDestination::UpdateCache => resolve_update_cache_dir()?,
-    };
-
     let window_for_progress = window.clone();
+    let cancel_flag = matches!(destination, DownloadDestination::UpdateCache)
+        .then_some(&CANCEL_DOWNLOAD);
     let final_path = write_and_commit_download_stream(
         response.bytes_stream(),
         &target_dir,
@@ -577,6 +875,7 @@ async fn download_file_with_integrity(
         total_size,
         expected_size,
         expected_sha256,
+        cancel_flag,
         move |progress| {
             if let Err(e) = window_for_progress.emit("download-progress", progress) {
                 eprintln!("Failed to emit progress: {}", e);
@@ -810,11 +1109,18 @@ pub async fn install_update(
     Ok(())
 }
 
-/// 关闭静默更新时调用：置位取消标志，中止进行中的下载
+/// 关闭静默更新或点击“取消下载”时调用：置位取消标志，并等待旧任务真正收尾。
+/// 这样可以避免旧任务尚未退出时重试先清掉取消标志，导致旧任务继续写盘。
 #[tauri::command]
-pub fn cancel_download() -> Result<(), String> {
+pub async fn cancel_download() -> Result<(), String> {
     CANCEL_DOWNLOAD.store(true, Ordering::SeqCst);
-    Ok(())
+    for _ in 0..160 {
+        if !DOWNLOAD_ACTIVE.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    Err("取消请求已发送，但下载任务仍在收尾，请稍后重试".to_string())
 }
 
 /// 开始新下载前调用：清除取消标志
@@ -893,6 +1199,7 @@ mod tests {
             bytes.len() as u64,
             Some(bytes.len() as u64),
             Some(&actual_hash),
+            None,
             |event| events.push(event),
         )
         .await
@@ -910,6 +1217,7 @@ mod tests {
             bytes.len() as u64,
             Some(bytes.len() as u64),
             Some(&"0".repeat(64)),
+            None,
             |event| bad_events.push(event),
         )
         .await
@@ -935,6 +1243,7 @@ mod tests {
             0,
             None,
             None,
+            None,
             |_| {},
         )
         .await
@@ -950,6 +1259,7 @@ mod tests {
             &truncated_path,
             "Short.exe",
             100,
+            None,
             None,
             None,
             |_| {},
@@ -975,6 +1285,30 @@ mod tests {
             assert!(
                 validate_download_request(url, name).is_err(),
                 "应拒绝 {url} / {name}"
+            );
+        }
+    }
+
+    #[test]
+    fn external_browser_urls_are_limited_to_http_and_https_without_credentials() {
+        assert_eq!(
+            validate_external_browser_url(" https://example.com/docs?q=1 ").unwrap(),
+            "https://example.com/docs?q=1"
+        );
+        assert!(validate_external_browser_url("http://example.com/").is_ok());
+        for url in [
+            "file:///C:/Windows/System32/calc.exe",
+            "ms-settings:privacy",
+            "javascript:alert(1)",
+            "mailto:test@example.com",
+            "https://user:pass@example.com/",
+            "https://example.com/a\nfile:///C:/secret",
+            "//example.com/path",
+            "",
+        ] {
+            assert!(
+                validate_external_browser_url(url).is_err(),
+                "应拒绝外部链接 {url:?}"
             );
         }
     }
@@ -1084,8 +1418,8 @@ mod tests {
     }
 
     /// 取消标志：置位后下载循环中止，重置后可开始新下载
-    #[test]
-    fn cancel_and_reset_toggle_the_cancel_flag() {
+    #[tokio::test]
+    async fn cancel_and_reset_toggle_the_cancel_flag() {
         let _g = lock_state();
         let saved = CANCEL_DOWNLOAD.load(Ordering::SeqCst);
         let _restore = Restore(Some(move || {
@@ -1098,7 +1432,7 @@ mod tests {
             "重置后应可继续下载"
         );
 
-        cancel_download().expect("取消应成功");
+        cancel_download().await.expect("取消应成功");
         assert!(CANCEL_DOWNLOAD.load(Ordering::SeqCst), "取消标志应被置位");
 
         reset_download_cancel().expect("重置应成功");
@@ -1106,6 +1440,49 @@ mod tests {
             !CANCEL_DOWNLOAD.load(Ordering::SeqCst),
             "再次重置应清除标志"
         );
+    }
+
+    #[tokio::test]
+    async fn manual_download_ignores_update_cancel_flag() {
+        let _g = lock_state();
+        let saved = CANCEL_DOWNLOAD.load(Ordering::SeqCst);
+        let _restore = Restore(Some(move || {
+            CANCEL_DOWNLOAD.store(saved, Ordering::SeqCst);
+        }));
+        CANCEL_DOWNLOAD.store(true, Ordering::SeqCst);
+
+        let dir = TempDir::new("manual-cancel");
+        let manual_path = dir.path().join("manual.exe");
+        let payload = Bytes::from_static(b"MZordinary manual download");
+        write_download_stream(
+            futures_util::stream::iter(vec![Ok::<Bytes, std::io::Error>(payload.clone())]),
+            &manual_path,
+            "manual.exe",
+            payload.len() as u64,
+            None,
+            None,
+            None,
+            |_| {},
+        )
+        .await
+        .expect("普通下载不应读取更新取消标志");
+        assert_eq!(fs::read(&manual_path).unwrap(), payload);
+
+        let update_path = dir.path().join("update.exe");
+        let err = write_download_stream(
+            futures_util::stream::iter(vec![Ok::<Bytes, std::io::Error>(payload.clone())]),
+            &update_path,
+            "update.exe",
+            payload.len() as u64,
+            None,
+            None,
+            Some(&CANCEL_DOWNLOAD),
+            |_| {},
+        )
+        .await
+        .expect_err("更新下载仍应响应取消");
+        assert!(err.contains("cancelled"), "{err}");
+        assert!(!update_path.exists());
     }
 
     fn canonical_roots(downloads: &Path, updates: &Path) -> Vec<PathBuf> {
@@ -1220,6 +1597,7 @@ mod tests {
             payload.len() as u64,
             Some(payload.len() as u64),
             Some(&hash),
+            Some(&CANCEL_DOWNLOAD),
             |_| {},
         )
         .await
@@ -1246,6 +1624,7 @@ mod tests {
             &downloads,
             "manual.exe",
             manual_payload.len() as u64,
+            None,
             None,
             None,
             |_| {},
@@ -1275,6 +1654,7 @@ mod tests {
             payload.len() as u64,
             Some(payload.len() as u64),
             Some(&"0".repeat(64)),
+            None,
             |_| {},
         )
         .await
@@ -1416,5 +1796,161 @@ mod tests {
             "受管目录外文件必须拒绝"
         );
         assert!(outside.exists());
+    }
+
+    #[test]
+    fn update_acceleration_requires_size_and_sha256() {
+        let sha = "a".repeat(64);
+        assert!(update_acceleration_eligible(
+            Some(UPDATE_MULTI_MIN_BYTES as u64),
+            Some(&sha)
+        ));
+        assert!(!update_acceleration_eligible(
+            Some(UPDATE_MULTI_MIN_BYTES as u64 - 1),
+            Some(&sha)
+        ));
+        assert!(!update_acceleration_eligible(
+            Some(UPDATE_MULTI_MIN_BYTES as u64),
+            None
+        ));
+        assert!(!update_acceleration_eligible(
+            Some(UPDATE_MULTI_MIN_BYTES as u64),
+            Some("not-a-sha")
+        ));
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn update_multithread_download_verifies_and_commits_file() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        let len = UPDATE_MULTI_MIN_BYTES as usize + 137;
+        let mut payload = vec![0x5Au8; len];
+        payload[..2].copy_from_slice(b"MZ");
+        let payload = Arc::new(payload);
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server_payload = payload.clone();
+        let server = tokio::spawn(async move {
+            loop {
+                let Ok((mut socket, _)) = listener.accept().await else {
+                    break;
+                };
+                let payload = server_payload.clone();
+                tokio::spawn(async move {
+                    let mut request = vec![0u8; 16 * 1024];
+                    let Ok(read) = socket.read(&mut request).await else {
+                        return;
+                    };
+                    let text = String::from_utf8_lossy(&request[..read]);
+                    let method = text
+                        .lines()
+                        .next()
+                        .unwrap_or("")
+                        .split_whitespace()
+                        .next()
+                        .unwrap_or("");
+                    let range = text.lines().find_map(|line| {
+                        let (name, value) = line.split_once(':')?;
+                        if name.eq_ignore_ascii_case("range") {
+                            value.trim().strip_prefix("bytes=")
+                        } else {
+                            None
+                        }
+                    });
+                    let total = payload.len();
+                    let (start, end) = if let Some(spec) = range {
+                        let (start_raw, end_raw) = spec.split_once('-').unwrap_or(("0", ""));
+                        let start = if start_raw.is_empty() {
+                            0
+                        } else {
+                            start_raw.parse::<usize>().unwrap_or(0)
+                        };
+                        let end = if end_raw.is_empty() {
+                            total.saturating_sub(1)
+                        } else {
+                            end_raw
+                                .parse::<usize>()
+                                .unwrap_or(total.saturating_sub(1))
+                                .min(total.saturating_sub(1))
+                        };
+                        (start, end)
+                    } else {
+                        (0, total.saturating_sub(1))
+                    };
+                    if start > end || start >= total {
+                        let _ = socket
+                            .write_all(
+                                b"HTTP/1.1 416 Range Not Satisfiable\r\nConnection: close\r\n\r\n",
+                            )
+                            .await;
+                        return;
+                    }
+                    let body = &payload[start..=end];
+                    let status = if range.is_some() {
+                        "206 Partial Content"
+                    } else {
+                        "200 OK"
+                    };
+                    let mut headers = format!(
+                        "HTTP/1.1 {status}\r\nContent-Length: {}\r\nAccept-Ranges: bytes\r\nETag: \"update-test\"\r\nConnection: close\r\n",
+                        body.len()
+                    );
+                    if range.is_some() {
+                        headers.push_str(&format!(
+                            "Content-Range: bytes {start}-{end}/{total}\r\n"
+                        ));
+                    }
+                    headers.push_str("\r\n");
+                    let _ = socket.write_all(headers.as_bytes()).await;
+                    if method != "HEAD" {
+                        let _ = socket.write_all(body).await;
+                    }
+                });
+            }
+        });
+
+        let dir = TempDir::new("multithread_update");
+        let expected_sha = hex::encode(Sha256::digest(payload.as_slice()));
+        let client = nx_dl_engine::downloader::build_client(
+            &nx_dl_engine::proxy_config::ProxyConfig::default(),
+            "",
+        )
+        .unwrap();
+        let progress_seen = Arc::new(Mutex::new(Vec::<u64>::new()));
+        let progress_sink = progress_seen.clone();
+        let url = format!("http://{addr}/Lunath.exe");
+        let final_path = download_update_multithread_with_client(
+            client,
+            &url,
+            "Lunath.exe",
+            dir.path(),
+            Some(payload.len() as u64),
+            Some(&expected_sha),
+            move |progress| progress_sink.lock().unwrap().push(progress.progress),
+        )
+        .await
+        .expect("多段更新下载应收敛成功")
+        .expect("满足大小、Range 和 SHA 条件时应走多段");
+
+        assert_eq!(std::fs::read(&final_path).unwrap(), payload.as_slice());
+        assert_eq!(progress_seen.lock().unwrap().last().copied(), Some(100));
+        let entries: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .filter_map(Result::ok)
+            .collect();
+        assert!(
+            !entries
+                .iter()
+                .any(|entry| entry.file_name().to_string_lossy().starts_with(".update-accel-")),
+            "更新加速状态目录应已清理"
+        );
+        assert!(
+            !entries
+                .iter()
+                .any(|entry| entry.file_name().to_string_lossy().ends_with(".part")),
+            "完成提交后不应遗留 .part"
+        );
+        server.abort();
     }
 }

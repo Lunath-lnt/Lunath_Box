@@ -4,20 +4,21 @@
 
 ## 当前版本
 
-- 版本：v13.3.0
-- 发布日期：2026-12-16
-- 安装包：`Lunath_Box_13.3.0.exe`
-- 大小：152,692,537 字节（145.6 MB）
-- SHA256：`39d8709de8e2a83bb4dafe4ffb45085a5a6fa8466c3e94096e457791b2f95574`
+- 版本：v14.0.0
+- 发布日期：2026-12-21
+- 安装包：`Lunath_Box_14.0.0.exe`
+- 大小：`152,791,910` 字节（`145.7` MB）
+- SHA256：`2d22eac59ccbb12fc894a11a6bec26da1886c7b84872e6eca4fb166dee3fee3f`
 - 官方下载页：https://box.lunath.cn/download.html
-- GitCode 发行版：https://gitcode.com/Lunath/Lunath_Box/releases/tag/v13.3.0
+- GitCode 发行版：https://gitcode.com/Lunath/Lunath_Box/releases/tag/v14.0.0
 
 ## 文档目录
 
 | 文档 | 内容 |
 | --- | --- |
-| [v13.3.0 更新日志](Lunath_Box_v13.3.0_更新日志.txt) | 本版用户可见变化摘要 |
-| [Release Notes](release-notes/v13.3.0.md) | 公开发行说明与校验信息 |
+| [v14.0.0 更新日志](Lunath_Box_v14.0.0_更新日志.txt) | 本版完整用户更新日志（新增、优化、修复、安全、版本） |
+| [Release Notes](release-notes/v14.0.0.md) | 公开发行说明与校验信息 |
+| [历史更新日志](CHANGELOG.md) | 按版本归档的全部公开更新记录 |
 | [项目结构](架构/PROJECT.md) | 公开源码目录、模块和构建边界 |
 | [发布流程](工具/RELEASE.md) | 版本同步、构建、GitCode 发行与官网同步流程 |
 | [版权与开源许可](协议/LEGAL.md) | GPL-3.0、上游署名和第三方组件说明 |

@@ -37,7 +37,7 @@ import {
   Search, X, Cpu, Monitor, MemoryStick, HardDrive, CircuitBoard,
   Thermometer, Gauge, Fan, Zap, Clock, Activity, RefreshCw, ChevronDown,
 } from "lucide-react";
-import type { SensorReading, SensorsResponse } from "@/lib/sensors";
+import { normalizeSensorsResponse, type SensorReading } from "@/lib/sensors";
 import i18n from "@/lib/i18n";
 import { useTranslation } from "react-i18next";
 
@@ -453,7 +453,7 @@ export default function SensorMonitorPage() {
   const [sensors, setSensors] = useState<SensorReading[]>([]);
   const [updatedAt, setUpdatedAt] = useState<string>("");
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [search, setSearch] = useState("");
   const [sensorTypeFilter, setSensorTypeFilter] = useState("all");
   const [hardwareTypeFilter, setHardwareTypeFilter] = useState("all");
@@ -532,7 +532,7 @@ export default function SensorMonitorPage() {
       if (!isMounted.current || fetchingRef.current || !visibleRef.current) return;
       fetchingRef.current = true;
       try {
-        const response = await invoke<SensorsResponse>("get_all_sensors");
+        const response = normalizeSensorsResponse(await invoke<unknown>("get_all_sensors"));
         if (!isMounted.current) return;
         const prev = sensorsRef.current;
         const next = response.sensors;
@@ -541,10 +541,11 @@ export default function SensorMonitorPage() {
           setSensors(next);
           setUpdatedAt(response.updatedAt);
         }
-        setError(null);
+        setLoadError(false);
       } catch (e) {
         if (!isMounted.current) return;
-        setError(String(e));
+        console.error("Failed to load sensor data:", e);
+        setLoadError(true);
       } finally {
         if (isMounted.current) {
           fetchingRef.current = false;
@@ -667,8 +668,8 @@ export default function SensorMonitorPage() {
               {t("sensorMonitor.pageTitle")}
             </Heading>
             {!loading && (
-              <Badge colorScheme={error ? "red" : "green"} variant="subtle" fontSize="xs">
-                {error ? t("sensorMonitor.connError") : t("sensorMonitor.online")}
+              <Badge colorScheme={loadError ? "red" : "green"} variant="subtle" fontSize="xs">
+                {loadError ? t("sensorMonitor.connError") : t("sensorMonitor.online")}
               </Badge>
             )}
           </HStack>
@@ -742,7 +743,7 @@ export default function SensorMonitorPage() {
               <Text color="gray.500" fontSize="sm">{t("sensorMonitor.loading")}</Text>
             </VStack>
           </Center>
-        ) : error ? (
+        ) : loadError ? (
           <Center py={20}>
             <VStack spacing={3}>
               <Box color="#e74c3c" opacity={0.6}>
@@ -750,9 +751,6 @@ export default function SensorMonitorPage() {
               </Box>
               <Text color="#e74c3c" fontSize="sm" textAlign="center">
                 {t("sensorMonitor.loadFailed")}
-              </Text>
-              <Text color="gray.500" fontSize="xs" textAlign="center" maxW="min(25rem, 100%)">
-                {error}
               </Text>
               <IconButton
                 aria-label={t("home.randomImage.retry")}
@@ -762,12 +760,20 @@ export default function SensorMonitorPage() {
                 colorScheme="blue"
                 onClick={() => {
                   setLoading(true);
-                  setError(null);
-                  invoke<SensorsResponse>("get_all_sensors").then((resp) => {
-                    setSensors(resp.sensors);
-                    setUpdatedAt(resp.updatedAt);
-                    setError(null);
-                  }).catch((e) => setError(String(e))).finally(() => setLoading(false));
+                  setLoadError(false);
+                  invoke<unknown>("get_all_sensors")
+                    .then((raw) => {
+                      const response = normalizeSensorsResponse(raw);
+                      sensorsRef.current = response.sensors;
+                      setSensors(response.sensors);
+                      setUpdatedAt(response.updatedAt);
+                      setLoadError(false);
+                    })
+                    .catch((e) => {
+                      console.error("Failed to load sensor data:", e);
+                      setLoadError(true);
+                    })
+                    .finally(() => setLoading(false));
                 }}
               />
             </VStack>

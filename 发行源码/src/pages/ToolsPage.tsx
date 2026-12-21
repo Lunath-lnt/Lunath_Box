@@ -72,7 +72,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { useState, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { useAppStartup } from "@/contexts/app-startup-context";
+import { useAppStartupCore } from "@/contexts/app-startup-context";
 import { Image } from "@chakra-ui/react";
 import { store } from "@/lib/store";
 import { IS_STORE_BUILD } from "@/lib/build-flags";
@@ -854,7 +854,7 @@ function ThirdPartyToolSection({
   activeCategory: string;
   categoryLabels: Record<string, string>;
 }) {
-  const { tools, initTools } = useAppStartup();
+  const { tools, initTools } = useAppStartupCore();
   const [customToolPaths, setCustomToolPaths] = useState<Record<string, string>>({});
 
   const sectionTitleColor = useColorModeValue("gray.800", "#ffffff");

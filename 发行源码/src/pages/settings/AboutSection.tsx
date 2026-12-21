@@ -2,14 +2,14 @@
 import { Box, Flex, HStack, Text, VStack, useColorModeValue, useDisclosure, Tooltip } from "@chakra-ui/react";
 import { asset } from "@/lib/asset-path";
 import { useDynamicIsland } from "@/components/ui/dynamic-island";
-import { LuInfo, LuCheck, LuDownload, LuRefreshCw, LuBug } from "react-icons/lu";
-import { useState, useRef, useEffect } from "react";
+import { LuInfo, LuCheck, LuDownload, LuRefreshCw, LuBug, LuHistory } from "react-icons/lu";
+import { useState, useRef, useEffect, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import { useAccentText } from "./accent-text";
 import { IS_STORE_BUILD } from "@/lib/build-flags";
 import { APP_VERSION } from "@/lib/app-version";
-import { fetchChangelogForVersion, resolveGroups, fallbackBody, type ChangelogEntry } from "@/lib/changelog";
+import { findChangelogForVersion, resolveGroups, fallbackBody, type ChangelogEntry } from "@/lib/changelog";
 import { ChangelogGroups } from "@/components/changelog-groups";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
 import { LiquidGlassButton } from "@/components/special/liquid-glass-button";
@@ -17,6 +17,7 @@ import { useQQGroups } from "@/hooks/use-qq-groups";
 import { QqGroupIcon } from "@/components/ui/qq-group-icon";
 import { QqGroupModal } from "@/components/ui/qq-group-modal";
 import { FeedbackModal } from "@/components/ui/feedback-modal";
+import { AllChangelogModal } from "@/components/ui/all-changelog-modal";
 import { invoke } from "@tauri-apps/api/core";
 import { useUpdate } from "@/contexts/update-context";
 import { useAdaptiveTextColor } from "@/hooks/use-adaptive-text-color";
@@ -38,8 +39,8 @@ function AboutSettings() {
   const { getActiveColor } = useThemeColor();
   const accentText = useAccentText();
   const adaptiveTitle = useAdaptiveTextColor();
-  const labelColor = adaptiveTitle.text;
-  const subLabelColor = adaptiveTitle.text;
+  const labelColor = useColorModeValue("gray.800", "white");
+  const subLabelColor = useColorModeValue("gray.600", "gray.300");
   const graphicLogoSrc = useColorModeValue(
     `${import.meta.env.BASE_URL}logo/LunathBoxB.png`,
     `${import.meta.env.BASE_URL}logo/LunathBoxW.png`,
@@ -67,6 +68,11 @@ function AboutSettings() {
     isOpen: isFeedbackModalOpen,
     onOpen: onFeedbackModalOpen,
     onClose: onFeedbackModalClose,
+  } = useDisclosure();
+  const {
+    isOpen: isChangelogModalOpen,
+    onOpen: onChangelogModalOpen,
+    onClose: onChangelogModalClose,
   } = useDisclosure();
   // 官方 QQ 群（卡片副标题展示第一个群，弹窗内部自行拉取全量）
   const { groups: qqGroups } = useQQGroups();
@@ -118,7 +124,7 @@ function AboutSettings() {
       try {
         setIsLoadingChangelog(true);
         // 与官网更新日志页同源：/config/changelog.json 的 groups 结构
-        const entry = await fetchChangelogForVersion(currentVersion);
+        const entry = await findChangelogForVersion(currentVersion);
         if (!cancelled) setCurrentRelease(entry);
       } catch (error) {
         console.error("Failed to fetch current release:", error);
@@ -165,6 +171,12 @@ function AboutSettings() {
     if (isDownloading || isDownloadComplete) return;
     if (hasUpdate) openModal();
     else handleCheckUpdate();
+  };
+
+  const handleChangelogCardKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    onChangelogModalOpen();
   };
 
   return (
@@ -491,11 +503,35 @@ function AboutSettings() {
 
       <QqGroupModal isOpen={isQqModalOpen} onClose={onQqModalClose} />
       <FeedbackModal isOpen={isFeedbackModalOpen} onClose={onFeedbackModalClose} />
+      <AllChangelogModal isOpen={isChangelogModalOpen} onClose={onChangelogModalClose} />
 
-      <LiquidGlassCard p={6} boxShadow="sm" mb={6}>
-        <Text fontSize="lg" fontWeight="bold" mb={4} color={adaptiveTitle.text} textShadow={adaptiveTitle.shadow}>
-          {t("settings.aboutSettings.changelogTitle")}
-        </Text>
+      <LiquidGlassCard
+        p={6}
+        boxShadow="sm"
+        mb={6}
+        cursor="pointer"
+        role="button"
+        tabIndex={0}
+        onClick={onChangelogModalOpen}
+        onKeyDown={handleChangelogCardKeyDown}
+        transition="border-color 0.2s"
+        _hover={{ borderColor: getActiveColor() }}
+        _focusVisible={{ boxShadow: `0 0 0 2px ${getActiveColor()}`, outline: "none" }}
+      >
+        <HStack justify="space-between" align="center" mb={4} spacing={3}>
+          <VStack align="start" spacing={0.5} minW={0}>
+            <Text fontSize="lg" fontWeight="bold" color={adaptiveTitle.text} textShadow={adaptiveTitle.shadow}>
+              {t("settings.aboutSettings.changelogTitle")}
+            </Text>
+            <Text fontSize="xs" color={subLabelColor}>
+              {t("settings.aboutSettings.allChangelogSubtitle")}
+            </Text>
+          </VStack>
+          <HStack spacing={1} color={changelogScrollColor} flexShrink={0}>
+            <LuHistory size={18} />
+            <Text fontSize="xl" lineHeight="1">›</Text>
+          </HStack>
+        </HStack>
         {isLoadingChangelog ? (
           <Box p={4} textAlign="center">
             <Text color={subLabelColor}>{t("settings.aboutSettings.loadingChangelog")}</Text>

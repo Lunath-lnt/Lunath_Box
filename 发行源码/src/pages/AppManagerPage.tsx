@@ -534,7 +534,7 @@ export default function AppManagerPage() {
       </AlertDialog>
 
       {/* 详情 */}
-      <Modal isOpen={!!detailApp} onClose={() => setDetailApp(null)} size="md">
+      <Modal isOpen={!!detailApp} onClose={() => setDetailApp(null)} size="md" isCentered>
         <ModalOverlay />
         <ModalContent borderRadius="12px">
           <ModalHeader>{t("appManager.details")}</ModalHeader>

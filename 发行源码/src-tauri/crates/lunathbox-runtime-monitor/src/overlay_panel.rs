@@ -269,6 +269,8 @@ pub struct DisplayItem {
     pub id: String,
     pub label: String,
     pub enabled: bool,
+    #[serde(default)]
+    pub category: String,
 }
 
 pub type DisplayItems = Vec<DisplayItem>;
@@ -296,140 +298,172 @@ fn default_font_color() -> String {
 fn default_display_items() -> DisplayItems {
     vec![
         DisplayItem {
-            id: "time".to_string(),
-            label: "时间".to_string(),
-            enabled: false,
-        },
-        DisplayItem {
-            id: "fps".to_string(),
-            label: "FPS".to_string(),
-            enabled: false,
-        },
-        DisplayItem {
-            id: "fps_1low".to_string(),
-            label: "1% Low".to_string(),
-            enabled: false,
-        },
-        DisplayItem {
-            id: "fps_01low".to_string(),
-            label: "0.1% Low".to_string(),
-            enabled: false,
-        },
-        DisplayItem {
             id: "cpu_temp".to_string(),
             label: "CPU温度".to_string(),
             enabled: false,
+            category: "cpu".to_string(),
         },
         DisplayItem {
             id: "cpu_usage".to_string(),
             label: "CPU占用".to_string(),
             enabled: true,
+            category: "cpu".to_string(),
         },
         DisplayItem {
             id: "cpu_fan_speed".to_string(),
             label: "CPU风扇转速".to_string(),
             enabled: false,
+            category: "cpu".to_string(),
         },
         DisplayItem {
             id: "cpu_clock".to_string(),
             label: "CPU频率".to_string(),
             enabled: false,
+            category: "cpu".to_string(),
         },
         DisplayItem {
             id: "cpu_voltage".to_string(),
             label: "CPU电压".to_string(),
             enabled: false,
+            category: "cpu".to_string(),
         },
         DisplayItem {
             id: "cpu_power".to_string(),
             label: "CPU功耗".to_string(),
             enabled: false,
+            category: "cpu".to_string(),
         },
         DisplayItem {
             id: "gpu_temp".to_string(),
             label: "GPU温度".to_string(),
             enabled: true,
+            category: "gpu".to_string(),
         },
         DisplayItem {
             id: "gpu_usage".to_string(),
             label: "GPU占用".to_string(),
             enabled: true,
+            category: "gpu".to_string(),
         },
         DisplayItem {
             id: "gpu_fan_speed".to_string(),
             label: "GPU风扇转速".to_string(),
             enabled: false,
+            category: "gpu".to_string(),
         },
         DisplayItem {
             id: "gpu_power".to_string(),
             label: "GPU功耗".to_string(),
             enabled: false,
+            category: "gpu".to_string(),
         },
         DisplayItem {
             id: "gpu_clock".to_string(),
             label: "GPU频率".to_string(),
             enabled: false,
+            category: "gpu".to_string(),
         },
         DisplayItem {
             id: "gpu_voltage".to_string(),
             label: "GPU电压".to_string(),
             enabled: false,
+            category: "gpu".to_string(),
         },
         DisplayItem {
             id: "gpu_vram".to_string(),
             label: "GPU显存占用".to_string(),
             enabled: false,
+            category: "gpu".to_string(),
         },
         DisplayItem {
             id: "gpu_memory_clock".to_string(),
             label: "GPU显存频率".to_string(),
             enabled: false,
-        },
-        DisplayItem {
-            id: "memory_usage".to_string(),
-            label: "内存占用".to_string(),
-            enabled: true,
-        },
-        DisplayItem {
-            id: "ssd_temp".to_string(),
-            label: "硬盘温度".to_string(),
-            enabled: false,
-        },
-        DisplayItem {
-            id: "game_ping".to_string(),
-            label: "游戏延迟".to_string(),
-            enabled: true,
-        },
-        DisplayItem {
-            id: "delta_password".to_string(),
-            label: "三角洲密码".to_string(),
-            enabled: false,
-        },
-        DisplayItem {
-            id: "net_down".to_string(),
-            label: "下载速率".to_string(),
-            enabled: false,
-        },
-        DisplayItem {
-            id: "net_up".to_string(),
-            label: "上传速率".to_string(),
-            enabled: false,
-        },
-        // v13.2.0 新增监控项
-        DisplayItem {
-            id: "net_time".to_string(),
-            label: "网络时间".to_string(),
-            enabled: false,
+            category: "gpu".to_string(),
         },
         DisplayItem {
             id: "gpu_vram_used".to_string(),
             label: "显存已用".to_string(),
             enabled: false,
+            category: "gpu".to_string(),
         },
         DisplayItem {
             id: "gpu_vram_total".to_string(),
             label: "显存总量".to_string(),
             enabled: false,
+            category: "gpu".to_string(),
+        },
+        DisplayItem {
+            id: "motherboard_temp".to_string(),
+            label: "主板温度".to_string(),
+            enabled: false,
+            category: "boardMemoryStorage".to_string(),
+        },
+        DisplayItem {
+            id: "memory_usage".to_string(),
+            label: "内存占用".to_string(),
+            enabled: true,
+            category: "boardMemoryStorage".to_string(),
+        },
+        DisplayItem {
+            id: "ssd_temp".to_string(),
+            label: "硬盘温度".to_string(),
+            enabled: false,
+            category: "boardMemoryStorage".to_string(),
+        },
+        DisplayItem {
+            id: "fps".to_string(),
+            label: "FPS".to_string(),
+            enabled: true,
+            category: "networkGame".to_string(),
+        },
+        DisplayItem {
+            id: "fps_1low".to_string(),
+            label: "1% Low".to_string(),
+            enabled: false,
+            category: "networkGame".to_string(),
+        },
+        DisplayItem {
+            id: "fps_01low".to_string(),
+            label: "0.1% Low".to_string(),
+            enabled: false,
+            category: "networkGame".to_string(),
+        },
+        DisplayItem {
+            id: "game_ping".to_string(),
+            label: "游戏延迟".to_string(),
+            enabled: true,
+            category: "networkGame".to_string(),
+        },
+        DisplayItem {
+            id: "delta_password".to_string(),
+            label: "三角洲密码".to_string(),
+            enabled: false,
+            category: "networkGame".to_string(),
+        },
+        DisplayItem {
+            id: "net_down".to_string(),
+            label: "下载速率".to_string(),
+            enabled: false,
+            category: "networkGame".to_string(),
+        },
+        DisplayItem {
+            id: "net_up".to_string(),
+            label: "上传速率".to_string(),
+            enabled: false,
+            category: "networkGame".to_string(),
+        },
+        DisplayItem {
+            id: "time".to_string(),
+            label: "时间".to_string(),
+            enabled: false,
+            category: "time".to_string(),
+        },
+        DisplayItem {
+            id: "net_time".to_string(),
+            label: "网络时间".to_string(),
+            enabled: false,
+            category: "time".to_string(),
         },
     ]
 }
@@ -494,6 +528,41 @@ impl Default for OverlaySettings {
     }
 }
 
+fn normalize_display_items(settings: &mut OverlaySettings) -> bool {
+    let defaults = default_display_items();
+    let mut changed = false;
+
+    settings.display_items.retain_mut(|item| {
+        if let Some(default_item) = defaults.iter().find(|candidate| candidate.id == item.id) {
+            if item.category != default_item.category {
+                item.category = default_item.category.clone();
+                changed = true;
+            }
+            if item.label != default_item.label {
+                item.label = default_item.label.clone();
+                changed = true;
+            }
+            true
+        } else {
+            changed = true;
+            false
+        }
+    });
+
+    for default_item in defaults {
+        if !settings
+            .display_items
+            .iter()
+            .any(|item| item.id == default_item.id)
+        {
+            settings.display_items.push(default_item);
+            changed = true;
+        }
+    }
+
+    changed
+}
+
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
 pub struct OverlayResult {
     pub success: bool,
@@ -540,6 +609,7 @@ pub struct OverlayHardwareData {
     gpu_voltage: Option<f64>,
     cpu_power: Option<f64>,
     ssd_temp: Option<f64>,
+    motherboard_temp: Option<f64>,
     /// 网络标准时间偏移量（毫秒）：net_time = 本地时间 + 该偏移。None 表示尚未同步成功
     pub net_time_offset_ms: Option<i64>,
     /// 实时下载速率（KB/s）
@@ -640,7 +710,8 @@ fn apply_persisted_settings(json: Option<&serde_json::Value>) {
         return;
     }
     if let Some(saved) = json.and_then(|json| json.get("overlay-settings")) {
-        if let Ok(settings) = serde_json::from_value::<OverlaySettings>(saved.clone()) {
+        if let Ok(mut settings) = serde_json::from_value::<OverlaySettings>(saved.clone()) {
+            normalize_display_items(&mut settings);
             log::info!("从持久化存储加载悬浮框设置成功");
             *lock = Some(settings);
         }
@@ -699,6 +770,65 @@ fn extract_sensor(
         }
     }
     None
+}
+
+fn extract_motherboard_temperature(
+    sensors: &[crate::sensor::SensorReading],
+) -> Option<f64> {
+    let mut best: Option<(u8, f64)> = None;
+
+    for sensor in sensors {
+        if sensor.sensor_type != "Temperature" {
+            continue;
+        }
+        let is_super_io = sensor.hardware_type.eq_ignore_ascii_case("SuperIO");
+        let is_motherboard = sensor
+            .hardware_type
+            .eq_ignore_ascii_case("Motherboard");
+        if !is_super_io && !is_motherboard {
+            continue;
+        }
+        if !sensor.value.is_finite() || sensor.value <= 0.0 || sensor.value > 150.0 {
+            continue;
+        }
+
+        let name = sensor.name.to_lowercase();
+        let is_component_sensor = [
+            "cpu", "core", "package", "tctl", "tdie", "gpu", "ssd", "drive", "vrm",
+            "pch", "chipset",
+        ]
+        .iter()
+        .any(|keyword| name.contains(keyword));
+        if is_component_sensor {
+            continue;
+        }
+
+        let mut score = 0u8;
+        if name.contains("motherboard") || name.contains("mainboard") || name.contains("system") {
+            score = if matches!(
+                name.as_str(),
+                "system" | "system temperature" | "system temp" | "motherboard" | "mainboard"
+            ) {
+                3
+            } else {
+                2
+            };
+        } else if name.contains("temperature #1") || name.contains("temperature 1") || name.contains("temp #1") {
+            score = 1;
+        }
+        if score == 0 {
+            continue;
+        }
+        if is_super_io {
+            score = score.saturating_add(1);
+        }
+
+        if best.is_none_or(|(best_score, _)| score > best_score) {
+            best = Some((score, sensor.value));
+        }
+    }
+
+    best.map(|(_, value)| value)
 }
 
 /// 从 LHML 传感器列表中提取所有匹配传感器值的平均值（用于风扇转速等）
@@ -957,6 +1087,11 @@ pub fn collect_hardware_data() -> OverlayHardwareData {
         LAST_LHML_UPDATE.store(current_time, std::sync::atomic::Ordering::Relaxed);
         false
     };
+    let mut motherboard_temp = CURRENT_HARDWARE_DATA
+        .lock()
+        .unwrap()
+        .as_ref()
+        .and_then(|data| data.motherboard_temp);
 
     // 从 LHML (LunathBoxMonitor) 获取硬件传感器数据
     let (
@@ -1119,6 +1254,7 @@ pub fn collect_hardware_data() -> OverlayHardwareData {
                     true,
                 )
                 .unzip();
+                motherboard_temp = extract_motherboard_temperature(&response.sensors);
 
                 // 内存占用 (从 LHML Memory 硬件获取)
                 let memory_usage = extract_sensor(
@@ -1419,6 +1555,7 @@ pub fn collect_hardware_data() -> OverlayHardwareData {
         gpu_voltage,
         cpu_power,
         ssd_temp,
+        motherboard_temp,
         net_time_offset_ms: get_net_offset_ms(),
         net_down_speed,
         net_up_speed,
@@ -1457,6 +1594,7 @@ pub fn collect_hardware_data() -> OverlayHardwareData {
             gpu_voltage: new_data.gpu_voltage.or(prev.gpu_voltage),
             cpu_power: new_data.cpu_power.or(prev.cpu_power),
             ssd_temp: new_data.ssd_temp.or(prev.ssd_temp),
+            motherboard_temp: new_data.motherboard_temp.or(prev.motherboard_temp),
             net_time_offset_ms: new_data.net_time_offset_ms.or(prev.net_time_offset_ms),
             net_down_speed: new_data.net_down_speed.or(prev.net_down_speed),
             net_up_speed: new_data.net_up_speed.or(prev.net_up_speed),
@@ -2300,6 +2438,20 @@ mod win32 {
                         .unwrap_or_else(|| "--°C".to_string());
                     items.push(DisplayItem {
                         label: "硬盘".to_string(),
+                        value: val,
+                        label_width: 0,
+                        value_width: 0,
+                        total_width: 0,
+                        custom_color: None,
+                    });
+                }
+                "motherboard_temp" => {
+                    let val = data
+                        .motherboard_temp
+                        .map(|v| format!("{:.0}°C", v))
+                        .unwrap_or_else(|| "未检测".to_string());
+                    items.push(DisplayItem {
+                        label: "主板".to_string(),
                         value: val,
                         label_width: 0,
                         value_width: 0,
@@ -3505,6 +3657,7 @@ pub async fn update_overlay_settings(
     settings: OverlaySettings,
 ) -> Result<OverlayResult, String> {
     let mut settings = settings;
+    normalize_display_items(&mut settings);
     // 透明度下限钳制为 1：不允许保存为 0（0 会导致背景完全透明，影响文字可读性）
     settings.opacity = settings.opacity.max(1);
     let (old_style, old_font) = {
@@ -3703,20 +3856,8 @@ pub async fn set_overlay_drag_mode(enabled: bool) -> Result<OverlayResult, Strin
 #[tauri::command]
 pub async fn get_overlay_current_settings() -> Result<OverlaySettings, String> {
     let mut settings = CURRENT_SETTINGS.lock().unwrap().clone().unwrap_or_default();
-    // 合并默认项：新增的显示项自动追加到已有设置中
-    let defaults = default_display_items();
-    let mut merged = false;
-    for default_item in &defaults {
-        if !settings
-            .display_items
-            .iter()
-            .any(|i| i.id == default_item.id)
-        {
-            settings.display_items.push(default_item.clone());
-            merged = true;
-        }
-    }
-    drop(defaults); // 释放借用
+    // 补齐新增项、分类元数据并清理已废弃项。
+    let merged = normalize_display_items(&mut settings);
     if merged {
         let mut lock = CURRENT_SETTINGS.lock().unwrap();
         *lock = Some(settings.clone());
@@ -3854,5 +3995,97 @@ pub fn cleanup() {
     #[cfg(target_os = "windows")]
     unsafe {
         win32::shutdown_gdiplus();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sensor::SensorReading;
+
+    fn temperature_sensor(
+        hardware_type: &str,
+        name: &str,
+        value: f64,
+    ) -> SensorReading {
+        SensorReading {
+            hardware: "test".to_string(),
+            hardware_type: hardware_type.to_string(),
+            sub_hardware: None,
+            name: name.to_string(),
+            sensor_type: "Temperature".to_string(),
+            value,
+            unit: Some("°C".to_string()),
+        }
+    }
+
+    #[test]
+    fn extracts_real_motherboard_temperature_without_reusing_cpu_temp() {
+        let sensors = vec![
+            temperature_sensor("SuperIO", "CPU Temperature", 71.0),
+            temperature_sensor("SuperIO", "Temperature #2", 49.0),
+            temperature_sensor("Motherboard", "System", 38.5),
+            temperature_sensor("SuperIO", "System", 42.0),
+        ];
+
+        assert_eq!(extract_motherboard_temperature(&sensors), Some(42.0));
+    }
+
+    #[test]
+    fn motherboard_temperature_degrades_when_only_invalid_or_cpu_sensors_exist() {
+        let sensors = vec![
+            temperature_sensor("SuperIO", "CPU", 65.0),
+            temperature_sensor("Motherboard", "CPU Package", 70.0),
+            temperature_sensor("SuperIO", "System", 0.0),
+            temperature_sensor("SuperIO", "System #2", 180.0),
+            temperature_sensor("SuperIO", "System #3", f64::NAN),
+        ];
+
+        assert_eq!(extract_motherboard_temperature(&sensors), None);
+    }
+
+    #[test]
+    fn normalization_backfills_categories_and_new_motherboard_item() {
+        let mut settings = OverlaySettings::default();
+        settings.display_items = vec![DisplayItem {
+            id: "cpu_usage".to_string(),
+            label: "旧标签".to_string(),
+            enabled: false,
+            category: String::new(),
+        }];
+
+        let changed = normalize_display_items(&mut settings);
+
+        assert!(changed);
+        let cpu = settings
+            .display_items
+            .iter()
+            .find(|item| item.id == "cpu_usage")
+            .unwrap();
+        assert_eq!(cpu.category, "cpu");
+        assert_eq!(cpu.label, "CPU占用");
+        assert!(!cpu.enabled);
+        let motherboard = settings
+            .display_items
+            .iter()
+            .find(|item| item.id == "motherboard_temp")
+            .unwrap();
+        assert_eq!(motherboard.category, "boardMemoryStorage");
+    }
+
+    #[test]
+    fn category_metadata_survives_json_roundtrip() {
+        let settings = OverlaySettings::default();
+        let json = serde_json::to_string(&settings).unwrap();
+        assert!(json.contains("\"category\":\"cpu\""));
+        assert!(json.contains("\"motherboard_temp\""));
+
+        let restored: OverlaySettings = serde_json::from_str(&json).unwrap();
+        let gpu = restored
+            .display_items
+            .iter()
+            .find(|item| item.id == "gpu_temp")
+            .unwrap();
+        assert_eq!(gpu.category, "gpu");
     }
 }

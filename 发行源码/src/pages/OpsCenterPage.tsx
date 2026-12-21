@@ -1,5 +1,5 @@
 /**
- * 运维中心：每日体检简报、证据链报告、智能备份、带宽守护、AI 助手、远程推送。
+ * 运维中心：每日体检简报、证据链报告、智能备份、带宽守护、AI 助手、单向推送与本机只读诊断。
  * 后端只读采集为主；写操作限于自己的数据目录与用户明确确认的处置动作。
  */
 import {
@@ -295,10 +295,6 @@ export default function OpsCenterPage() {
 
 
   const runRemote = async (cmd: string) => {
-    if (cmd === "ping") {
-      toast({ title: t("opsCenter.notAvailable"), description: t("opsCenter.pingNotAvailable"), status: "warning", duration: 3500, isClosable: true });
-      return;
-    }
     setBusy(true);
     try {
       const r = await invoke<RemoteResult>("remote_cmd_run", { cmd: { cmd: cmd, arg: "", updateId: Date.now() } });
@@ -652,7 +648,7 @@ export default function OpsCenterPage() {
                     )}
                     <HStack spacing={2} flexWrap="wrap">
                       {remote !== null && remote.allowed.map((a: string) => (
-                        <Button key={a} size="sm" variant="outline" onClick={() => runRemote(a)} isDisabled={busy || !remote?.enabled || a === "ping"} title={a === "ping" ? t("opsCenter.notAvailable") : undefined}>
+                        <Button key={a} size="sm" variant="outline" onClick={() => runRemote(a)} isDisabled={busy || !remote?.enabled}>
                           {a}
                         </Button>
                       ))}
@@ -674,7 +670,7 @@ export default function OpsCenterPage() {
         </Tabs>
       </VStack>
 
-      <Modal isOpen={!!confirmKill} onClose={() => setConfirmKill(null)}>
+      <Modal isOpen={!!confirmKill} onClose={() => setConfirmKill(null)} isCentered>
         <ModalOverlay />
         <ModalContent>
           <ModalHeader>{t("opsCenter.endProcess")}</ModalHeader>

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { getSensorBaseUrl, fetchSensors } from "./sensors";
+import { getSensorBaseUrl, fetchSensors, normalizeSensorsResponse } from "./sensors";
 
 // sensors.ts：基址解析（window/环境变量回退）+ 一次 fetch 封装，全部用桩替换。
 const DEFAULT_BASE = "http://127.0.0.1:58888";
@@ -79,5 +79,40 @@ describe("fetchSensors", () => {
       throw new TypeError("Failed to fetch");
     }));
     await expect(fetchSensors()).rejects.toThrow("Failed to fetch");
+  });
+});
+
+describe("normalizeSensorsResponse", () => {
+  it("保留标准响应并过滤坏条目", () => {
+    const normalized = normalizeSensorsResponse({
+      updatedAt: "2026-12-21T10:00:00Z",
+      sensors: [
+        { hardware: "CPU", hardwareType: "CPU", name: "Package", sensorType: "Temperature", value: 45, unit: "°C" },
+        { hardware: "CPU", name: "Broken" },
+        null,
+      ],
+    });
+
+    expect(normalized.updatedAt).toBe("2026-12-21T10:00:00Z");
+    expect(normalized.sensors).toHaveLength(1);
+    expect(normalized.sensors[0]).toMatchObject({ name: "Package", value: 45 });
+  });
+
+  it("兼容旧版扁平字段，不让 sensors 缺失直接抛 TypeError", () => {
+    const normalized = normalizeSensorsResponse({
+      cpu_temp: 48,
+      gpu_temp: 41,
+      cpu_fan: 1200,
+      gpu_fan: 960,
+    });
+
+    expect(normalized.sensors).toHaveLength(4);
+    expect(normalized.sensors.map((sensor) => sensor.name)).toContain("CPU 温度");
+    expect(normalized.sensors.map((sensor) => sensor.name)).toContain("GPU 风扇");
+  });
+
+  it("空值或未知对象返回安全空响应", () => {
+    expect(normalizeSensorsResponse(null)).toEqual({ updatedAt: "", sensors: [] });
+    expect(normalizeSensorsResponse({ sensors: "bad" })).toEqual({ updatedAt: "", sensors: [] });
   });
 });

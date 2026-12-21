@@ -32,7 +32,7 @@ function Assert-ExeVersion([string]$ExePath, [string]$Expected, [string]$Label) 
 New-Item -ItemType Directory -Path $TempDir -Force | Out-Null
 
 # 1. Main exe
-$MainTargetDir = "$MainProject\src-tauri\target"
+$MainTargetDir = if ($env:CARGO_TARGET_DIR) { [System.IO.Path]::GetFullPath($env:CARGO_TARGET_DIR) } else { "$MainProject\src-tauri\target" }
 $mainExe = Join-Path $MainTargetDir "release\lunathbox.exe"
 if (Test-Path $mainExe) {
     Assert-ExeVersion $mainExe $ClientVersion "lunathbox.exe"
@@ -94,6 +94,10 @@ if (Test-Path $aqRegistryRestore) {
 #     解压好的扩展＋一键准备/扩展页/复制路径脚本）。源目录已按交付规范改名为
 #     扩展源码，旧脚本却指向不存在的 浏览器扩展，导致教程静默漏包；这里必须失败。
 $foolSrc = Join-Path (Split-Path $Root) "扩展源码\傻瓜安装包"
+if (-not (Test-Path -LiteralPath $foolSrc)) {
+    $categorizedFoolSrc = Join-Path (Split-Path $Root) "源码类\扩展源码\傻瓜安装包"
+    if (Test-Path -LiteralPath $categorizedFoolSrc) { $foolSrc = $categorizedFoolSrc }
+}
 $foolDest = "$TempDir\浏览器扩展安装教程"
 if (-not (Test-Path -LiteralPath "$foolSrc\图文教程.html")) {
     throw "缺少浏览器扩展图文教程：$foolSrc"
@@ -120,7 +124,12 @@ foreach ($file in $rootFiles) {
     Copy-Item $src $TempDir\
     Write-Host "  [OK] $file"
 }
-$licenseSrc = Join-Path (Split-Path $Root) "文档\协议\LICENSE.md"
+$licenseCandidates = @(
+    (Join-Path (Split-Path $Root) "文档\协议\LICENSE.md"),
+    (Join-Path (Split-Path (Split-Path $Root)) "文档\公开\LICENSE.md")
+)
+$licenseSrc = $licenseCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if (-not $licenseSrc) { $licenseSrc = $licenseCandidates[0] }
 if (-not (Test-Path $licenseSrc)) { throw "缺少 LICENSE.md：$licenseSrc" }
 Copy-Item $licenseSrc "$TempDir\LICENSE.md"
 Write-Host "  [OK] LICENSE.md"
@@ -137,7 +146,7 @@ if (Test-Path $nvapiLib) {
 }
 
 # 9. Uninstaller
-$UninstTargetDir = "$UninstallerProject\src-tauri\target"
+$UninstTargetDir = if ($env:CARGO_TARGET_DIR) { [System.IO.Path]::GetFullPath($env:CARGO_TARGET_DIR) } else { "$UninstallerProject\src-tauri\target" }
 $uninstExe = Join-Path $UninstTargetDir "release\uninstlunathbox.exe"
 if (Test-Path $uninstExe) {
     Assert-ExeVersion $uninstExe $ClientVersion "uninstlunathbox.exe"
@@ -156,7 +165,16 @@ if (Test-Path $PayloadZip) {
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 # SmallestSize 只多花约十几秒打包时间，却能把安装器体积压小数千万字节；
 # 解压仍是流式，不会改变载荷文件内容或安装后的功能。
-[System.IO.Compression.ZipFile]::CreateFromDirectory($TempDir, $PayloadZip, [System.IO.Compression.CompressionLevel]::SmallestSize, $false)
+$zipLevel = [System.IO.Compression.CompressionLevel]::SmallestSize
+$fourArgOverload = [System.IO.Compression.ZipFile].GetMethods() | Where-Object {
+    $_.Name -eq 'CreateFromDirectory' -and $_.GetParameters().Count -eq 4
+} | Select-Object -First 1
+if ($fourArgOverload) {
+    # .NET Core/5+ 支持 includeBaseDirectory；Windows PowerShell 5.1 / .NET Framework 只暴露三参数重载。
+    [System.IO.Compression.ZipFile]::CreateFromDirectory($TempDir, $PayloadZip, $zipLevel, $false)
+} else {
+    [System.IO.Compression.ZipFile]::CreateFromDirectory($TempDir, $PayloadZip, $zipLevel)
+}
 
 $zipSize = (Get-ChildItem $PayloadZip).Length
 $fileCount = (Get-ChildItem $TempDir -Recurse -File | Measure-Object).Count
@@ -193,5 +211,10 @@ foreach ($need in @(
 $zip.Dispose()
 Write-Host "  [OK] payload.zip 自检通过（主程序/卸载器/传感器/共享扩展教程/媒体许可）" -ForegroundColor Green
 
-# Cleanup temp
-Remove-Item $TempDir -Recurse -Force -ErrorAction SilentlyContinue
+# Cleanup temp：本轮生成的载荷副本默认移入回收站，不直接永久删除。
+Add-Type -AssemblyName Microsoft.VisualBasic
+[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory(
+    $TempDir,
+    'OnlyErrorDialogs',
+    'SendToRecycleBin'
+)

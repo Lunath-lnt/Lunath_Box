@@ -319,7 +319,7 @@ export const PlayerBar = memo(function PlayerBar({ onExpand, hidden }: { onExpan
                 variant="ghost"
                 onClick={() => {
                   const s = useMusicStore.getState();
-                  s.setVolume(volume === 0 ? s.prevVolume : 0);
+                  s.toggleMute();
                 }}
               />
             </Tooltip>

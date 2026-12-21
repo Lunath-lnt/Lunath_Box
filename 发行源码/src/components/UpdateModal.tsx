@@ -21,9 +21,9 @@ import { LiquidGlassButton } from "@/components/special/liquid-glass-button";
 import { ChangelogGroups } from "@/components/changelog-groups";
 import { useUpdate } from "@/contexts/update-context";
 import { useThemeColor } from "@/contexts/theme-color-context";
-import { fetchChangelogForVersion, resolveGroups, fallbackBody, type ChangelogEntry } from "@/lib/changelog";
+import { findChangelogForVersion, resolveGroups, fallbackBody, type ChangelogEntry } from "@/lib/changelog";
 import { fetchSponsorQr, type SponsorQr } from "@/lib/sponsors";
-import { LuDownload, LuRefreshCw } from "react-icons/lu";
+import { LuDownload, LuRefreshCw, LuX } from "react-icons/lu";
 
 /** 统一更新弹窗：版本号 / 分组更新日志 / 主题色进度条 / 收款码 / 可关闭（关闭后继续下载） */
 interface UpdateModalProps {
@@ -46,6 +46,7 @@ export function UpdateModal({ onVisibleChange, hidden = false }: UpdateModalProp
     downloadError,
     isDownloadComplete,
     manualDownload,
+    cancelDownload,
     retryDownload,
     handleInstall,
     handleSkip,
@@ -79,7 +80,7 @@ export function UpdateModal({ onVisibleChange, hidden = false }: UpdateModalProp
     const tag = latestRelease?.tag_name;
     if (!isModalOpen || !tag) return;
     let cancelled = false;
-    fetchChangelogForVersion(tag).then((entry) => {
+    findChangelogForVersion(tag).then((entry) => {
       if (!cancelled) setReleaseEntry(entry);
     });
     return () => {
@@ -287,6 +288,15 @@ export function UpdateModal({ onVisibleChange, hidden = false }: UpdateModalProp
                 {t("settings.aboutSettings.updateModal.restartInstall")}
               </LiquidGlassButton>
             </>
+          ) : isDownloading ? (
+            <Button
+              variant="outline"
+              colorScheme="red"
+              leftIcon={<LuX size={14} />}
+              onClick={() => void cancelDownload()}
+            >
+              {t("settings.aboutSettings.updateModal.cancelDownload")}
+            </Button>
           ) : (
             <>
               {!isDownloading && (

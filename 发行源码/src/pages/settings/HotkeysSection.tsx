@@ -6,17 +6,17 @@ import { useThemeColor } from "@/contexts/theme-color-context";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
 import { ThemeSwitch } from "@/components/special/theme-switch";
 import { HotkeyRecorder } from "@/components/hotkey-recorder";
-import { DEFAULT_OVERLAY_HOTKEY, DEFAULT_CROSSHAIR_HOTKEY, DEFAULT_FILTER_HOTKEY, DEFAULT_MUSIC_PREV_HOTKEY, DEFAULT_MUSIC_NEXT_HOTKEY, DEFAULT_MUSIC_PLAYPAUSE_HOTKEY, useAppStartup } from "@/contexts/app-startup-context";
+import { DEFAULT_OVERLAY_HOTKEY, DEFAULT_CROSSHAIR_HOTKEY, DEFAULT_FILTER_HOTKEY, DEFAULT_MUSIC_PREV_HOTKEY, DEFAULT_MUSIC_NEXT_HOTKEY, DEFAULT_MUSIC_PLAYPAUSE_HOTKEY, useAppStartupHotkeys } from "@/contexts/app-startup-context";
 import { MouseHotkeyRecorder } from "@/components/mouse-hotkey-recorder";
 import { useAdaptiveTextColor } from "@/hooks/use-adaptive-text-color";
 
 function HotkeySettings() {
   const { t } = useTranslation();
-  const { overlayHotkey, saveOverlayHotkey, overlayHotkeyEnabled, saveOverlayHotkeyEnabled, crosshairHotkey, saveCrosshairHotkey, crosshairHotkeyEnabled, saveCrosshairHotkeyEnabled, filterHotkey, saveFilterHotkey, filterHotkeyEnabled, saveFilterHotkeyEnabled, autoclickerHotkey, saveAutoclickerHotkey, autoclickerHotkeyEnabled, saveAutoclickerHotkeyEnabled, screenshotHotkey, saveScreenshotHotkey, screenshotHotkeyEnabled, saveScreenshotHotkeyEnabled, longShotHotkey, saveLongShotHotkey, longShotHotkeyEnabled, saveLongShotHotkeyEnabled, musicPrevHotkey, saveMusicPrevHotkey, musicPrevHotkeyEnabled, saveMusicPrevHotkeyEnabled, musicNextHotkey, saveMusicNextHotkey, musicNextHotkeyEnabled, saveMusicNextHotkeyEnabled, musicPlayPauseHotkey, saveMusicPlayPauseHotkey, musicPlayPauseHotkeyEnabled, saveMusicPlayPauseHotkeyEnabled, hotkeysEnabled, saveHotkeysEnabled } = useAppStartup();
+  const { overlayHotkey, saveOverlayHotkey, overlayHotkeyEnabled, saveOverlayHotkeyEnabled, crosshairHotkey, saveCrosshairHotkey, crosshairHotkeyEnabled, saveCrosshairHotkeyEnabled, filterHotkey, saveFilterHotkey, filterHotkeyEnabled, saveFilterHotkeyEnabled, autoclickerHotkey, saveAutoclickerHotkey, autoclickerHotkeyEnabled, saveAutoclickerHotkeyEnabled, screenshotHotkey, saveScreenshotHotkey, screenshotHotkeyEnabled, saveScreenshotHotkeyEnabled, longShotHotkey, saveLongShotHotkey, longShotHotkeyEnabled, saveLongShotHotkeyEnabled, musicPrevHotkey, saveMusicPrevHotkey, musicPrevHotkeyEnabled, saveMusicPrevHotkeyEnabled, musicNextHotkey, saveMusicNextHotkey, musicNextHotkeyEnabled, saveMusicNextHotkeyEnabled, musicPlayPauseHotkey, saveMusicPlayPauseHotkey, musicPlayPauseHotkeyEnabled, saveMusicPlayPauseHotkeyEnabled, hotkeysEnabled, saveHotkeysEnabled } = useAppStartupHotkeys();
   const toast = useDynamicIsland("settings");
   const adaptiveTitle = useAdaptiveTextColor();
-  const labelColor = adaptiveTitle.text;
-  const subLabelColor = adaptiveTitle.text;
+  const labelColor = useColorModeValue("gray.800", "white");
+  const subLabelColor = useColorModeValue("gray.600", "gray.300");
   const { getHoverColor, getBorderColor } = useThemeColor();
   // 悬停主题色：背景为主题色半透明，边框为主题色
   const hotkeyHoverBg = getHoverColor();

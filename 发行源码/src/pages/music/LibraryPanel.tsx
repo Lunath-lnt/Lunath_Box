@@ -1,10 +1,11 @@
 // 自 MusicPageView.tsx 拆出：主视图左侧「我的音乐 / 我的歌单 / 歌单曲目」栏（原内联 JSX 原样搬移）
 import { Box, Button, HStack, IconButton, Image as ChakraImage, Input, InputGroup, InputLeftElement, InputRightElement, Progress, Spinner, Text, Tooltip, VStack, useColorModeValue } from "@chakra-ui/react";
-import { AlertCircle, ArrowLeft, ChevronRight, FileMusic, FolderOpen, FolderPlus, History, ListMusic, Music as MusicIcon, Search, Trash2, X } from "lucide-react";
+import { AlertCircle, ArrowLeft, ChevronRight, FileMusic, FolderOpen, FolderPlus, History, ListMusic, LocateFixed, Music as MusicIcon, Search, Trash2, X } from "lucide-react";
 import { motion } from "framer-motion";
-import type { Dispatch, ReactNode, SetStateAction } from "react";
+import { useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
 import { VirtualList } from "@/components/VirtualList";
+import { useDragScroll } from "@/hooks/use-drag-scroll";
 import { useMusicStore } from "@/stores/music-store";
 import type { MusicProvider, PlayHistoryEntry, Playlist, Song } from "@/types/music";
 import { formatCommentTime } from "./CommentPanel";
@@ -126,6 +127,12 @@ export function LibraryPanel({
   downloadQishuiDeps,
 }: LibraryPanelProps) {
   const { t } = useTranslation();
+  const currentSong = useMusicStore((state) => state.currentSong);
+  const [locateRequest, setLocateRequest] = useState(0);
+  const playlistScrollRef = useDragScroll<HTMLDivElement>();
+  const currentTrackIndex = displayedLeftTracks.findIndex(
+    (song) => song.id === currentSong?.id && song.provider === currentSong?.provider,
+  );
   const bgValue2 = useColorModeValue(`${activeColor}1a`, `${activeColor}26`);
   const bgValue = useColorModeValue(`${activeColor}1a`, `${activeColor}26`);
   return (
@@ -151,6 +158,18 @@ export function LibraryPanel({
               {t("music.count.tracksParen", { n: displayedLeftTracks.length })}
             </Text>
             <Box flex={1} />
+            {currentTrackIndex >= 0 && (
+              <Tooltip label={t("music.locateCurrent")}>
+                <IconButton
+                  aria-label={t("music.locateCurrent")}
+                  icon={<LocateFixed size={14} />}
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setLocateRequest((value) => value + 1)}
+                  sx={{ color: activeColor, _hover: { bg: hoverBg } }}
+                />
+              </Tooltip>
+            )}
             <Button
               size="xs"
               leftIcon={<PlayBtn size={12} />}
@@ -212,6 +231,8 @@ export function LibraryPanel({
             loadingText={t("music.loadingTracks")}
             emptyText={searchingPlaylist ? t("music.library.noMatch") : t("music.noTracks")}
             resetKey={leftPlaylistMeta?.id ? `${leftPlaylistMeta.id}|${playlistKeyword}` : playlistKeyword}
+            scrollToIndex={currentTrackIndex >= 0 ? currentTrackIndex : undefined}
+            locateRequest={`${locateRequest}:${currentTrackIndex}`}
             scrollbarSx={memoScrollbarSx}
             onEndReached={searchingPlaylist ? () => {} : () => loadMoreLeftPlaylistTracks()}
             hasMore={searchingPlaylist ? false : (leftPlaylistMeta?.track_count ?? 0) > leftPlaylistTracks.length}
@@ -524,7 +545,7 @@ export function LibraryPanel({
               <Text fontSize="sm" fontWeight="bold" color={textColor} mb={2} flexShrink={0}>
                 {t("music.library.myPlaylists")}
               </Text>
-              <Box flex={1} overflowY="auto" sx={memoScrollbarSx}>
+              <Box ref={playlistScrollRef} flex={1} overflowY="auto" sx={memoScrollbarSx}>
                 {loadingPlaylists ? (
                   <VStack py={6}><Spinner size="sm" sx={{ color: activeColor }} /></VStack>
                 ) : userPlaylists.length > 0 ? (

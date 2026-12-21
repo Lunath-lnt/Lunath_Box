@@ -220,6 +220,39 @@ const DEMO_MONITOR_SAMPLE = {
   ipDiscards: 0,
 };
 
+/** 演示模式保留一段真实形状的 30 分钟历史，让 Aurora 健康时间线不是永久空态。 */
+function demoMonitorHistory() {
+  const now = Date.now();
+  const count = 60;
+  return Array.from({ length: count }, (_, index) => {
+    const wave = Math.sin(index / 5) * 3;
+    const recovering = index < 24;
+    const cpu = Math.max(18, Math.min(96, recovering ? 84 + wave * 1.5 : 54 + wave));
+    const cpuTemp = Math.max(46, Math.min(88, recovering ? 81 + wave * 0.5 : 63 + wave));
+    const gpuUsage = Math.max(12, Math.min(94, 42 + Math.cos(index / 7) * 18));
+    const gpuTemp = Math.max(42, Math.min(84, 60 + Math.cos(index / 8) * 9));
+    return {
+      t: now - (count - 1 - index) * 30_000,
+      cpu,
+      memPct: 58 + Math.sin(index / 9) * 8,
+      cpuTemp,
+      gpuTemp,
+      gpuUsage,
+      cpuFan: 1180 + cpu * 2.2,
+      gpuFan: 980 + gpuUsage * 2.4,
+      ssdTemp: 41,
+      cpuPower: 52 + cpu * 0.42,
+      gpuPower: 82 + gpuUsage * 1.1,
+      netDown: 22 + Math.max(0, Math.sin(index / 3)) * 80,
+      netUp: 2.4 + Math.max(0, Math.cos(index / 4)) * 6,
+      diskRead: 6 + Math.max(0, Math.sin(index / 6)) * 28,
+      diskWrite: 3 + Math.max(0, Math.cos(index / 5)) * 16,
+      tcpRetrans: 0.1,
+      ipDiscards: 0,
+    };
+  });
+}
+
 /** 演示进程列表：CPU 调度页 / 进程类页面都要数组，缺了就 .map 崩 */
 const DEMO_PROCESS_LIST = [
   { pid: 1204, name: "LunathBox.exe", memory_mb: 186, cpu_usage: 12, exe_path: "C:\\Program Files\\Lunath Box\\LunathBox.exe" },
@@ -698,6 +731,217 @@ export function demoGpuOptions() {
   ];
 }
 
+const DEMO_AC_GROUPS = [
+  {
+    key: "ace",
+    name: "ACE 反作弊",
+    vendor: "腾讯",
+    games: "英雄联盟 无畏契约 三角洲行动 CF 等",
+    processes: ["SGuard64", "SGuardSvc64", "ACE-Tray", "ACE-BASE64"],
+  },
+  {
+    key: "eac",
+    name: "EasyAntiCheat",
+    vendor: "Epic",
+    games: "Apex 堡垒之夜 永劫无间 幻兽帕鲁 等",
+    processes: ["EasyAntiCheat", "EasyAntiCheat_EOS"],
+  },
+  {
+    key: "battleye",
+    name: "BattlEye",
+    vendor: "",
+    games: "PUBG 彩虹六号 DayZ 逃离塔科夫 等",
+    processes: ["BEService", "BEService_x64"],
+  },
+  {
+    key: "vanguard",
+    name: "Vanguard",
+    vendor: "Riot",
+    games: "无畏契约 英雄联盟",
+    processes: ["vgc", "vgtray"],
+  },
+  {
+    key: "gameguard",
+    name: "nProtect GameGuard",
+    vendor: "",
+    games: "DNF 等韩系网游",
+    processes: ["GameMon", "GameMon64"],
+  },
+  {
+    key: "ea",
+    name: "EA 反作弊",
+    vendor: "EA",
+    games: "战地 2042 战地 6 FC 等",
+    processes: ["EAAntiCheat.GameService", "EAAntiCheat.GameServiceLauncher"],
+  },
+  {
+    key: "neac",
+    name: "NEAC 反作弊",
+    vendor: "网易",
+    games: "部分网易游戏",
+    processes: ["NeacSafe64", "NeacSafe", "nac"],
+  },
+  {
+    key: "faceit",
+    name: "FACEIT 反作弊",
+    vendor: "",
+    games: "CS2 第三方竞技平台",
+    processes: ["faceitservice", "faceitclient", "faceit"],
+  },
+];
+
+function demoAntiCheatGroups() {
+  return DEMO_AC_GROUPS.map((group) => ({
+    ...group,
+    processes: [...group.processes],
+  }));
+}
+
+function demoBoostConfig() {
+  return {
+    suppressBackground: true,
+    prioritizeGame: true,
+    networkTweaks: true,
+    dnsBoost: false,
+    dnsPrimary: "",
+    dnsSecondary: "",
+    powerPlan: true,
+    clearDnsCache: true,
+  };
+}
+
+function demoBoostStatus() {
+  return {
+    active: false,
+    appliedAt: null,
+    steps: [],
+    gameExe: null,
+  };
+}
+
+function demoPerfSessions() {
+  const now = Date.now();
+  return [
+    {
+      id: "demo-session-during",
+      name: "演示 · 加速中",
+      game: "Counter-Strike 2",
+      stage: "during",
+      startedAt: now - 46 * 60_000,
+      endedAt: now - 36 * 60_000,
+      durationSec: 600,
+      driver: "566.36",
+      sampleCount: 600,
+      avgFps: 238.7,
+      low1: 171.2,
+      low01: 136.4,
+      cpuAvg: 58.4,
+      memPeak: 11920,
+      tempMax: 72.8,
+      notes: "演示模式：加速后会话。",
+    },
+    {
+      id: "demo-session-before",
+      name: "演示 · 加速前",
+      game: "Counter-Strike 2",
+      stage: "before",
+      startedAt: now - 92 * 60_000,
+      endedAt: now - 82 * 60_000,
+      durationSec: 600,
+      driver: "566.36",
+      sampleCount: 600,
+      avgFps: 214.5,
+      low1: 153.8,
+      low01: 119.6,
+      cpuAvg: 64.7,
+      memPeak: 11280,
+      tempMax: 75.1,
+      notes: "演示模式：加速前基线。",
+    },
+    {
+      id: "demo-session-old-driver",
+      name: "旧驱动基线",
+      game: "Dota 2",
+      stage: "before",
+      startedAt: now - 26 * 60 * 60_000,
+      endedAt: now - 26 * 60 * 60_000 + 480_000,
+      durationSec: 480,
+      driver: "560.94",
+      sampleCount: 480,
+      avgFps: 176.2,
+      low1: 121.4,
+      low01: 94.8,
+      cpuAvg: 49.2,
+      memPeak: 9840,
+      tempMax: 69.3,
+      notes: "演示模式：旧驱动对照。",
+    },
+  ];
+}
+
+function demoDriverGroups() {
+  const now = Date.now();
+  return [
+    {
+      driver: "566.36",
+      sessions: 2,
+      avgFps: 226.6,
+      low1: 162.5,
+      low01: 128.0,
+      bestAvgFps: 238.7,
+      lastAt: now - 46 * 60_000,
+    },
+    {
+      driver: "560.94",
+      sessions: 1,
+      avgFps: 176.2,
+      low1: 121.4,
+      low01: 94.8,
+      bestAvgFps: 176.2,
+      lastAt: now - 26 * 60 * 60_000,
+    },
+  ];
+}
+
+function demoHostsView() {
+  return {
+    path: "C:\\Windows\\System32\\drivers\\etc\\hosts",
+    lines: [
+      { index: 0, raw: "# Lunath Box 在线演示 hosts 示例", kind: "comment", ip: "", domain: "" },
+      { index: 1, raw: "", kind: "blank", ip: "", domain: "" },
+      { index: 2, raw: "127.0.0.1 localhost", kind: "entry", ip: "127.0.0.1", domain: "localhost" },
+      { index: 3, raw: "127.0.0.1 lunathbox.demo", kind: "entry", ip: "127.0.0.1", domain: "lunathbox.demo" },
+    ],
+    duplicates: [],
+    backups: [],
+    writable: false,
+    note: "演示模式：仅展示 hosts 检查结果，不会读取或修改本机文件。",
+  };
+}
+
+function demoSensorsResponse() {
+  const updatedAt = new Date().toISOString();
+  return {
+    updatedAt,
+    sensors: [
+      { hardware: "Intel Core i9-14900K", hardwareType: "CPU", name: "CPU Package", sensorType: "Temperature", value: 42 + Math.random() * 4, unit: "°C" },
+      { hardware: "Intel Core i9-14900K", hardwareType: "CPU", name: "CPU Total", sensorType: "Load", value: jitter(23, 8), unit: "%" },
+      { hardware: "Intel Core i9-14900K", hardwareType: "CPU", name: "P-Core #1", sensorType: "Clock", value: 5480 + Math.round(Math.random() * 180), unit: "MHz" },
+      { hardware: "Intel Core i9-14900K", hardwareType: "CPU", name: "CPU Package", sensorType: "Power", value: 68 + Math.random() * 12, unit: "W" },
+      { hardware: "Intel Core i9-14900K", hardwareType: "CPU", name: "CPU Fan", sensorType: "Fan", value: 1180 + Math.round(Math.random() * 40), unit: "RPM" },
+      { hardware: "NVIDIA GeForce RTX 4090", hardwareType: "GpuNvidia", name: "GPU Core", sensorType: "Temperature", value: 38 + Math.random() * 4, unit: "°C" },
+      { hardware: "NVIDIA GeForce RTX 4090", hardwareType: "GpuNvidia", name: "GPU Core", sensorType: "Load", value: jitter(18, 10), unit: "%" },
+      { hardware: "NVIDIA GeForce RTX 4090", hardwareType: "GpuNvidia", name: "GPU Fan", sensorType: "Fan", value: 980 + Math.round(Math.random() * 30), unit: "RPM" },
+      { hardware: "NVIDIA GeForce RTX 4090", hardwareType: "GpuNvidia", name: "GPU Package", sensorType: "Power", value: 112 + Math.random() * 18, unit: "W" },
+      { hardware: "GSKILL 96GB DDR5", hardwareType: "Memory", name: "Memory Usage", sensorType: "Load", value: jitter(42, 4), unit: "%" },
+      { hardware: "Samsung SSD 990 PRO 2TB", hardwareType: "Storage", name: "Composite Temperature", sensorType: "Temperature", value: 40 + Math.random() * 2, unit: "°C" },
+      { hardware: "ROG MAXIMUS Z790 HERO", hardwareType: "Motherboard", name: "System", sensorType: "Temperature", value: 34 + Math.random() * 2, unit: "°C" },
+      { hardware: "Realtek RTL8125 2.5G", hardwareType: "Network", name: "Download Rate", sensorType: "Throughput", value: 1_280_000 + Math.round(Math.random() * 120_000), unit: "B/s" },
+      { hardware: "Realtek RTL8125 2.5G", hardwareType: "Network", name: "Upload Rate", sensorType: "Throughput", value: 340_000 + Math.round(Math.random() * 60_000), unit: "B/s" },
+    ],
+  };
+}
+
 function emptyStringList(value: unknown): string[] {
   return Array.isArray(value) ? value.map(() => "") : [];
 }
@@ -705,6 +949,52 @@ function emptyStringList(value: unknown): string[] {
 /** 演示模式只读白名单：这些命令返回固定演示数据或空集合 */
 export function demoReadOnlyMock(cmd: string, args?: unknown): unknown {
   switch (cmd) {
+    case "anticheat_get_groups":
+      return demoAntiCheatGroups();
+    case "anticheat_get_auto_detect_status":
+      return {
+        enabled: false,
+        is_running: false,
+        last_check: null,
+        total_optimized: 0,
+        currently_optimized: [],
+      };
+    case "boost_get_config":
+      return demoBoostConfig();
+    case "boost_status":
+      return demoBoostStatus();
+    case "perf_list":
+      return demoPerfSessions();
+    case "perf_state":
+      return null;
+    case "perf_driver_compare":
+      return demoDriverGroups();
+    case "filekit_hosts":
+      return demoHostsView();
+    case "filekit_progress":
+      return { files: 0, bytes: 0, running: false };
+    case "update_overlay_settings":
+      return { success: true, message: "演示模式：仅更新当前页面中的悬浮窗设置" };
+    case "restore_filter_state":
+      return {
+        success: true,
+        message: "演示模式：显示滤镜保持关闭",
+        degraded: false,
+        skipped_stale: false,
+        settings: {
+          brightness: 0,
+          contrast: 0,
+          saturation: 0,
+          gamma: 0,
+          temperature: 0,
+          sharpening: 0,
+          digital_vibrance: 0,
+          supported: true,
+        },
+        preview_filter: null,
+        preview_tint_color: null,
+        preview_tint_opacity: null,
+      };
     case "get_hardware":
     case "get_hardware_info":
       return demoHardware();
@@ -822,6 +1112,13 @@ export function demoReadOnlyMock(cmd: string, args?: unknown): unknown {
         width: 3840,
         height: 2160,
         refresh_rate: 240,
+        bits_per_pixel: 32,
+        color_depth: 10,
+        color_encoding: "RGB",
+        output_technology: "DisplayPort",
+        hdr_supported: true,
+        hdr_enabled: true,
+        wide_color_enabled: true,
       }];
     case "get_power_advanced_settings":
       return demoPowerAdvancedSettings();
@@ -865,6 +1162,17 @@ export function demoReadOnlyMock(cmd: string, args?: unknown): unknown {
       return [];
     case "get_runtime_statuses":
       return demoRuntimeStatuses();
+    case "get_dotnet_environment":
+      return [
+        { id: "dotnet:8.0:runtime", channel: "8.0", component: "runtime", installed: true, installed_version: "8.0.34" },
+        { id: "dotnet:8.0:desktop", channel: "8.0", component: "desktop", installed: true, installed_version: "8.0.34" },
+        { id: "dotnet:8.0:aspnetcore", channel: "8.0", component: "aspnetcore", installed: false, installed_version: null },
+        { id: "dotnet:10.0:runtime", channel: "10.0", component: "runtime", installed: true, installed_version: "10.0.16" },
+        { id: "dotnet:10.0:desktop", channel: "10.0", component: "desktop", installed: false, installed_version: null },
+        { id: "dotnet:10.0:aspnetcore", channel: "10.0", component: "aspnetcore", installed: false, installed_version: null },
+      ];
+    case "install_dotnet_component":
+      return "演示模式：已模拟完成安装";
     case "get_vac_repair_status":
       return {
         steam_installed: true,
@@ -1098,7 +1406,13 @@ export function demoReadOnlyMock(cmd: string, args?: unknown): unknown {
     case "feature_flags_query":
       return [];
     case "remote_cmd_status":
-      return { allowed: ["ping"], configured: false, enabled: false, note: "演示模式" };
+      return {
+        allowed: ["status", "perf", "brief", "netguard"],
+        configured: false,
+        enabled: true,
+        mode: "local-readonly",
+        note: "演示模式：仅本机只读诊断",
+      };
     case "get_remote_monitor":
     case "cmd_get_remote_monitor":
       return { ip: null, port: 0, code: null, url: null, enabled: false, style: 0 };
@@ -1124,6 +1438,7 @@ export function demoReadOnlyMock(cmd: string, args?: unknown): unknown {
       return {
         cpu_usage: wobble(24, 14),
         cpu_temp: wobble(52, 8),
+        motherboard_temp: wobble(41, 3),
         gpu_temp: wobble(48, 7),
         gpu_usage: wobble(18, 16),
         memory_usage: wobble(46, 9),
@@ -1227,12 +1542,14 @@ export function demoReadOnlyMock(cmd: string, args?: unknown): unknown {
       // 否则竖排悬浮窗里 settings.display_items.filter(...) 直接抛 TypeError。
       return {
         _version: 4,
-        style: "default",
+        style: "vertical_panel",
         display_items: [],
         custom_items: [],
-        font: "微软雅黑",
+        font: "Microsoft YaHei",
         font_color: "#ffffff",
-        opacity: 0.85,
+        opacity: 200,
+        font_size: 13,
+        item_width: 220,
         position_x: null,
         position_y: null,
       };
@@ -1265,7 +1582,7 @@ export function demoReadOnlyMock(cmd: string, args?: unknown): unknown {
       // 与 Rust DiskInfo 对齐：单盘聚合（name/total_gb/available_gb/used_gb/usage_percent）
       return { name: "Samsung SSD 990 PRO 2TB + WDC WD_BLACK SN850X 1TB", total_gb: 2795, available_gb: jitter(1258, 40), used_gb: jitter(1537, 40), usage_percent: 55 };
     case "get_all_sensors":
-      return { cpu_temp: 42 + Math.round(Math.random() * 3), gpu_temp: 38 + Math.round(Math.random() * 3), cpu_fan: 1180, gpu_fan: 980, available: true };
+      return demoSensorsResponse();
     case "get_thirdparty_tools":
       return [];
     case "get_community_tools":
@@ -1494,6 +1811,25 @@ export function demoReadOnlyMock(cmd: string, args?: unknown): unknown {
     case "get_process_list":
       // 进程列表：数组（页面 .map + 过滤搜索）
       return DEMO_PROCESS_LIST.map((p) => ({ ...p, cpu_usage: jitter(p.cpu_usage, 6) }));
+    case "get_hardware_process_snapshot": {
+      const totalMemoryBytes = 64 * 1024 * 1024 * 1024;
+      return {
+        sampled_at_ms: Date.now(),
+        sample_window_ms: 250,
+        total_memory_bytes: totalMemoryBytes,
+        logical_cpu_count: 16,
+        total_process_count: DEMO_PROCESS_LIST.length,
+        processes: DEMO_PROCESS_LIST.map((p, index) => ({
+          pid: p.pid,
+          name: p.name,
+          cpu_usage_percent: jitter(p.cpu_usage, 4),
+          memory_bytes: p.memory_mb * 1024 * 1024,
+          memory_percent: (p.memory_mb * 1024 * 1024 * 100) / totalMemoryBytes,
+          disk_read_bytes_per_second: 180 * 1024 + index * 64 * 1024,
+          disk_write_bytes_per_second: 42 * 1024 + index * 18 * 1024,
+        })),
+      };
+    }
     case "get_saved_rules":
       return [];
     case "get_process_affinity":
@@ -1716,7 +2052,7 @@ export function demoReadOnlyMock(cmd: string, args?: unknown): unknown {
         },
       };
     case "monitor_history":
-      return [];
+      return demoMonitorHistory();
     case "monitor_get_config":
     case "monitor_set_config":
       return {

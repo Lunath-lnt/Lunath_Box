@@ -40,7 +40,7 @@ import { useTranslation } from "react-i18next";
 import { Eye, EyeOff, ArrowLeft, RotateCcw, Monitor, ChevronDown, Check, Image as ImageIcon, Plus, Minus, Save, Trash2 } from "lucide-react";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
 import { useBackground } from "@/contexts/background-context";
-import { useAppStartup } from "@/contexts/app-startup-context";
+import { useAppStartupHotkeys } from "@/contexts/app-startup-context";
 import { useNavigate } from "react-router-dom";
 import { HotkeyRecorder } from "@/components/hotkey-recorder";
 import { HoldKeyRecorder } from "@/components/hold-key-recorder";
@@ -192,7 +192,7 @@ export default function CrosshairPage() {
   const { t } = useTranslation();
   const toast = useDynamicIsland("target");
   const navigate = useNavigate();
-  const { crosshairHotkey, saveCrosshairHotkey } = useAppStartup();
+  const { crosshairHotkey, saveCrosshairHotkey } = useAppStartupHotkeys();
   const { getActiveColor, getHoverColor, getBorderColor, getContrastTextColor } = useThemeColor();
 
   const [settings, setSettings] = useState<CrosshairSettings>(DEFAULT_SETTINGS);

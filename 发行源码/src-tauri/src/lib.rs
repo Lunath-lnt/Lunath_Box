@@ -74,6 +74,7 @@ mod evidence_chain;
 mod filekit;
 mod game_boost;
 mod guardkit;
+mod hardware_processes;
 mod long_screenshot;
 mod monitor_center;
 mod net_guard;
@@ -923,6 +924,7 @@ pub fn run() {
         hardware::is_nvidia_gpu,
         hardware::get_os_version,
         hardware::get_disk_health_info,
+        hardware_processes::get_hardware_process_snapshot,
         disk_optimize::optimize_disk,
         music::get_music_files,
         music::import_local_music,
@@ -1680,6 +1682,8 @@ pub fn run() {
         // === 运行库补全/修复 ===
         runtime_repair::get_runtime_statuses,
         runtime_repair::repair_runtime,
+        runtime_repair::get_dotnet_environment,
+        runtime_repair::install_dotnet_component,
         // === VT-X 虚拟化修复 ===
         vtx_virtualization::check_vtx_virtualization_status,
         vtx_virtualization::fix_vtx_virtualization_popup,

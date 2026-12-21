@@ -22,11 +22,12 @@ import {
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { invoke } from "@tauri-apps/api/core";
-import { ArrowLeft, Blend, Contrast, Expand, Eye, Gauge, Grid3x3, LayoutGrid, Moon, RefreshCw, Ruler, ScanLine, Shrink, SquareStack, Type, Waves } from "lucide-react";
+import { ArrowLeft, Blend, Contrast, Expand, Eye, Gauge, Grid3x3, LayoutGrid, Monitor, Moon, RefreshCw, Ruler, ScanLine, Shrink, SquareStack, Type, Waves } from "lucide-react";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import { useAdaptiveTextColor } from "@/hooks/use-adaptive-text-color";
 import { useNavPosition } from "@/components/ui/main-layout";
 import { hexToRgba } from "@/lib/color-utils";
+import { ScreenOverview } from "@/components/special/screen-overview";
 
 /**
  * 从帧间隔样本中剔除异常值（掉帧 / 跨屏移动抖动）后取稳健均值，返回稳定 FPS 与帧时间(ms)。
@@ -860,18 +861,19 @@ export default function ScreenTestPage() {
   const [tabIndex, setTabIndex] = useState(0);
 
   const tabs = [
-    { key: "deadPixel", icon: Contrast, node: <DeadPixelTest active={tabIndex === 0} /> },
-    { key: "gradient", icon: Blend, node: <GradientTest active={tabIndex === 1} /> },
-    { key: "responseTime", icon: Gauge, node: <ResponseTimeTest active={tabIndex === 2} /> },
-    { key: "refreshRate", icon: RefreshCw, node: <RefreshRateTest active={tabIndex === 3} /> },
-    { key: "uniformity", icon: LayoutGrid, node: <UniformityTest active={tabIndex === 4} /> },
-    { key: "tearing", icon: Waves, node: <TearingTest active={tabIndex === 5} /> },
-    { key: "subpixel", icon: Grid3x3, node: <SubpixelTest active={tabIndex === 6} /> },
-    { key: "blackLevel", icon: Moon, node: <BlackLevelTest active={tabIndex === 7} /> },
-    { key: "contrastSteps", icon: SquareStack, node: <ContrastStepsTest active={tabIndex === 8} /> },
-    { key: "textClarity", icon: Type, node: <TextClarityTest active={tabIndex === 9} /> },
-    { key: "geometry", icon: Ruler, node: <GeometryTest active={tabIndex === 10} /> },
-    { key: "viewingAngle", icon: Eye, node: <ViewingAngleTest active={tabIndex === 11} /> },
+    { key: "overview", icon: Monitor, node: <ScreenOverview /> },
+    { key: "deadPixel", icon: Contrast, node: <DeadPixelTest active={tabIndex === 1} /> },
+    { key: "gradient", icon: Blend, node: <GradientTest active={tabIndex === 2} /> },
+    { key: "responseTime", icon: Gauge, node: <ResponseTimeTest active={tabIndex === 3} /> },
+    { key: "refreshRate", icon: RefreshCw, node: <RefreshRateTest active={tabIndex === 4} /> },
+    { key: "uniformity", icon: LayoutGrid, node: <UniformityTest active={tabIndex === 5} /> },
+    { key: "tearing", icon: Waves, node: <TearingTest active={tabIndex === 6} /> },
+    { key: "subpixel", icon: Grid3x3, node: <SubpixelTest active={tabIndex === 7} /> },
+    { key: "blackLevel", icon: Moon, node: <BlackLevelTest active={tabIndex === 8} /> },
+    { key: "contrastSteps", icon: SquareStack, node: <ContrastStepsTest active={tabIndex === 9} /> },
+    { key: "textClarity", icon: Type, node: <TextClarityTest active={tabIndex === 10} /> },
+    { key: "geometry", icon: Ruler, node: <GeometryTest active={tabIndex === 11} /> },
+    { key: "viewingAngle", icon: Eye, node: <ViewingAngleTest active={tabIndex === 12} /> },
   ];
 
   return (

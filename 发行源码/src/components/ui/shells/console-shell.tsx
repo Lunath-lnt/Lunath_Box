@@ -93,7 +93,12 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
                       _hover={{ bg: s.dark ? "rgba(255,255,255,0.05)" : "rgba(15,23,42,0.04)" }}
                     >
                       <Box display="flex" opacity={isActive ? 1 : 0.7}>
-                        <NavGlyph item={item} size={15} />
+                        <NavGlyph
+                          item={item}
+                          size={15}
+                          active={isActive}
+                          accent={s.accent}
+                        />
                       </Box>
                       <Text fontFamily={MONO} fontSize="0.78125rem" letterSpacing="0.02em">
                         {item.shortLabel}

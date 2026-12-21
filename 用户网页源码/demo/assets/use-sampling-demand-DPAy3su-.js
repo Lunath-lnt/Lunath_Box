@@ -1,0 +1,1 @@
+import{r,a7 as e}from"./index-Cs2fOnpT.js";function n(t,a=!0){r.useEffect(()=>{if(a)return e("set_sampling_demand",{scope:t,active:!0}).catch(()=>{}),()=>{e("set_sampling_demand",{scope:t,active:!1}).catch(()=>{})}},[t,a])}export{n as u};

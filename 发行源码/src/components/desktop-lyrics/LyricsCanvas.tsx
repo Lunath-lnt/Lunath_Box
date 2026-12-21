@@ -118,6 +118,18 @@ function ActiveKaraokeLine({
     };
   }, [line, nextLine, scrollNeeded, isPlaying]);
 
+  // 暂停时不再运行 RAF，但必须把主窗口同步来的精确位置立即画出来；
+  // 否则首次在暂停态打开歌词、暂停瞬间或暂停后拖动进度都可能停留在旧高亮。
+  useEffect(() => {
+    if (isPlaying || !overlayRef.current) return;
+    const progress = getLineProgress(line, nextLine, currentTime);
+    overlayRef.current.style.width = `${(progress * 100).toFixed(2)}%`;
+    if (scrollNeeded && scrollRef.current) {
+      const offset = calculateScrollOffset(progress, scrollLimitRef.current);
+      scrollRef.current.style.transform = `translate3d(${offset.toFixed(2)}px, 0, 0)`;
+    }
+  }, [currentTime, isPlaying, line, nextLine, scrollNeeded]);
+
   const sharedStyle: React.CSSProperties = {
     display: "inline-block",
     whiteSpace: "nowrap",
