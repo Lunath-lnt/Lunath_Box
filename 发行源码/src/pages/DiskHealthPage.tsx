@@ -200,13 +200,14 @@ function SettingCard({ title, children }: { title: string; children: React.React
 }
 
 function HealthBadge({ status }: { status: string }) {
+  const { t } = useTranslation();
   switch (status.toLowerCase()) {
     case "healthy":
-      return <Badge colorScheme="green" px={2} py={0.5} borderRadius="full">Healthy</Badge>;
+      return <Badge colorScheme="green" px={2} py={0.5} borderRadius="full">{t("diskHealth.healthy")}</Badge>;
     case "warning":
-      return <Badge colorScheme="yellow" px={2} py={0.5} borderRadius="full">Warning</Badge>;
+      return <Badge colorScheme="yellow" px={2} py={0.5} borderRadius="full">{t("diskHealth.warning")}</Badge>;
     case "unhealthy":
-      return <Badge colorScheme="red" px={2} py={0.5} borderRadius="full">Unhealthy</Badge>;
+      return <Badge colorScheme="red" px={2} py={0.5} borderRadius="full">{t("diskHealth.unhealthy")}</Badge>;
     default:
       return <Badge colorScheme="gray" px={2} py={0.5} borderRadius="full">{status}</Badge>;
   }

@@ -315,8 +315,21 @@ export default function OpsCenterPage() {
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
 
-  const levelColor = (level: string) =>
-    level === "bad" ? "red" : level === "warn" ? "orange" : level === "high" ? "red" : "green";
+  const levelColor = (level: string) => {
+    const l = (level || "").toLowerCase();
+    return l === "bad" || l === "high" ? "red" : l === "warn" ? "orange" : l === "info" ? "blue" : "green";
+  };
+  const levelText = (level: string) => {
+    const l = (level || "").toLowerCase();
+    if (l === "ok") return t("opsCenter.levelOk");
+    if (l === "info") return t("opsCenter.levelInfo");
+    if (l === "warn") return t("opsCenter.levelWarn");
+    if (l === "bad") return t("opsCenter.levelBad");
+    if (l === "high") return t("opsCenter.levelHigh");
+    return level;
+  };
+  const sourceText = (source: string) =>
+    (source || "").toLowerCase() === "ai" ? t("opsCenter.sourceAi") : t("opsCenter.sourceOffline");
 
   return (
     <Box minH="100vh" pt={navPosition === "top" ? "64px" : 0}>
@@ -365,7 +378,7 @@ export default function OpsCenterPage() {
                           <Tbody>
                             {brief.items.map((it) => (
                               <Tr key={it.key}>
-                                <Td>{it.label} <Badge colorScheme={levelColor(it.level)}>{it.level}</Badge></Td>
+                                <Td>{it.label} <Badge colorScheme={levelColor(it.level)}>{levelText(it.level)}</Badge></Td>
                                 <Td>{it.value}</Td>
                                 <Td fontSize="sm" color={subText}>{it.advice}</Td>
                               </Tr>
@@ -559,11 +572,11 @@ export default function OpsCenterPage() {
                     {aiResult && (
                       <Box borderWidth="1px" borderColor={borderColor} borderRadius="md" p={3}>
                         <HStack><Text fontWeight="semibold">{aiResult.title}</Text>
-                          <Badge colorScheme={aiResult.source === "ai" ? "purple" : "gray"}>{aiResult.source}</Badge></HStack>
+                          <Badge colorScheme={aiResult.source === "ai" ? "purple" : "gray"}>{sourceText(aiResult.source)}</Badge></HStack>
                         <Text fontSize="sm">{aiResult.summary}</Text>
                         {aiResult.findings.map((f, i) => (
                           <Text key={i} fontSize="sm" color={subText}>
-                            <Badge colorScheme={levelColor(f.level)} mr={2}>{f.level}</Badge>{f.title} · {f.detail} {f.evidence}
+                            <Badge colorScheme={levelColor(f.level)} mr={2}>{levelText(f.level)}</Badge>{f.title} · {f.detail} {f.evidence}
                           </Text>
                         ))}
                         {aiResult.notes.map((n, i) => (<Text key={"n" + i} fontSize="sm" color={subText}>{n}</Text>))}

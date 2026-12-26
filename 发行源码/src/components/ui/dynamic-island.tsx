@@ -39,6 +39,7 @@ import {
   Settings,
 } from "lucide-react";
 import { useMusicStore, coverProxyUrl } from "@/stores/music-store";
+import { readHideMusicIslandWhilePlaying } from "@/lib/island-settings";
 import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import type { ExternalPlayback, Song } from "@/types/music";
@@ -1177,7 +1178,8 @@ export function DynamicIslandHost() {
   const { item, revision } = snapshot;
   const { config } = useThemeColor();
   const primaryColor = config.primaryColor;
-  const { liquidGlassEnabled, islandLiquidGlassEnabled } = useBackground();
+  const { liquidGlassEnabled, islandLiquidGlassEnabled, islandRadiusMode, islandSurface } = useBackground();
+  const hideMusicWhilePlaying = readHideMusicIslandWhilePlaying();
   const { svgSupported } = useLiquidGlassRefraction();
   // 总开关 + 灵动岛子开关（设置页液态玻璃卡片内，默认关闭）同时打开才启用真实折射；不支持时回退磨砂玻璃
   const islandGlass = liquidGlassEnabled && islandLiquidGlassEnabled && svgSupported;
@@ -1261,9 +1263,12 @@ export function DynamicIslandHost() {
       : currentSong
         ? `int:${currentSong.id}:${currentSong.name}`
         : "none";
-    if (key === lastMusicKeyRef.current) return;
-    lastMusicKeyRef.current = key;
-    if (key === "none") {
+    // 「播放时隐藏音乐灵动岛」开启时：有歌也不挂音乐基线岛
+    const hidden = hideMusicWhilePlaying && key !== "none";
+    const effectiveKey = hidden ? `hidden:${key}` : key;
+    if (effectiveKey === lastMusicKeyRef.current) return;
+    lastMusicKeyRef.current = effectiveKey;
+    if (hidden || key === "none") {
       closePersistent("music");
     } else {
       showPersistent({
@@ -1274,7 +1279,7 @@ export function DynamicIslandHost() {
         title: useExternal ? externalTrack!.title : currentSong!.name,
       });
     }
-  }, [currentSong, isPlaying, externalPlaying, externalTrack?.title]);
+  }, [currentSong, isPlaying, externalPlaying, externalTrack?.title, hideMusicWhilePlaying]);
 
   // 静默实时更新（如下载进度）：同 id 时同步 displayed 内容，不触发动画
   useEffect(() => {
@@ -1533,6 +1538,32 @@ export function DynamicIslandHost() {
   const glassBackdrop = `url(#${ISLAND_FILTER_ID}) blur(2px) saturate(1.35)`;
   const frostedBackdrop = "blur(26px) saturate(1.5)";
   const pillBorder = useColorModeValue("rgba(0,0,0,0.08)", "rgba(255,255,255,0.12)");
+
+  // 灵动岛圆角风格：跟随全局（现有 音乐22 / 展开20 / 折叠胶囊）/ 紧凑8 / 圆润18 / 胶囊
+  const islandRadius =
+    islandRadiusMode === "compact"
+      ? 8
+      : islandRadiusMode === "rounded"
+        ? 18
+        : islandRadiusMode === "pill"
+          ? 999
+          : displayed?.kind === "music"
+            ? 22
+            : expanded
+              ? 20
+              : 999;
+  // 灵动岛卡片渲染：毛玻璃（现有磨砂/折射）/ 实色（纯色底、不做背景模糊）
+  const useSolidIsland = islandSurface === "solid";
+  const islandBackground = useSolidIsland
+    ? pillBg
+    : islandGlass
+      ? glassBg
+      : frostedBg;
+  const islandBorder = useSolidIsland
+    ? pillBorder
+    : `1px solid ${islandGlass ? pillBorder : frostedBorder}`;
+  const islandBoxShadow = useSolidIsland || islandGlass ? "none" : frostedShadow;
+  const islandBackdrop = useSolidIsland ? "none" : islandGlass ? glassBackdrop : frostedBackdrop;
   const titleColor = useColorModeValue("#1a1a1a", "#ffffff");
   const descColor = useColorModeValue("rgba(0,0,0,0.62)", "rgba(255,255,255,0.66)");
   const barTrack = useColorModeValue("rgba(0,0,0,0.08)", "rgba(255,255,255,0.14)");
@@ -1573,12 +1604,12 @@ export function DynamicIslandHost() {
         onPointerLeave={handleMouseLeave}
         className={islandGlass ? "real-liquid-glass" : undefined}
         style={{
-          borderRadius: displayed?.kind === "music" ? 22 : (expanded ? 20 : 999),
-          background: islandGlass ? glassBg : frostedBg,
-          border: `1px solid ${islandGlass ? pillBorder : frostedBorder}`,
-          boxShadow: islandGlass ? "none" : frostedShadow,
-          backdropFilter: islandGlass ? glassBackdrop : frostedBackdrop,
-          WebkitBackdropFilter: islandGlass ? glassBackdrop : frostedBackdrop,
+          borderRadius: islandRadius,
+          background: islandBackground,
+          border: islandBorder,
+          boxShadow: islandBoxShadow,
+          backdropFilter: islandBackdrop,
+          WebkitBackdropFilter: islandBackdrop,
           overflow: "hidden",
           cursor: "pointer",
           pointerEvents: displayed ? "auto" : "none",

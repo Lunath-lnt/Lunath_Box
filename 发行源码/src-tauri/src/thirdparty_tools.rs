@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::os::windows::process::CommandExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use tauri::Emitter;
 
@@ -393,18 +393,112 @@ fn get_desktop_paths() -> Vec<PathBuf> {
     paths
 }
 
+/// 工具专属目录内主程序文件名关键词（不使用未核实的硬编码包内 exe 名）
+fn portable_keywords(tool_id: &str) -> Vec<&'static str> {
+    match tool_id {
+        "optimizer" => vec!["optimizer"],
+        "gpu-z" => vec!["gpu-z", "gpuz"],
+        "geek" => vec!["geek"],
+        "dismpp" => vec!["dism"],
+        _ => vec![],
+    }
+}
+
+fn is_non_launcher_exe_name(lower_name: &str) -> bool {
+    !lower_name.contains("unins")
+        && !lower_name.contains("uninstall")
+        && !lower_name.contains("setup")
+        && !lower_name.contains("installer")
+}
+
+/// 解析便携工具真实可执行文件路径：只返回真实存在的 .exe 文件，绝不返回目录路径。
+fn resolve_portable_exe(tools_dir: &Path, tool: &ThirdPartyTool) -> Result<PathBuf, String> {
+    let rel = tool.file_name.trim();
+    if !rel.is_empty() {
+        let direct = tools_dir.join(rel);
+        if direct.is_file() {
+            return Ok(direct);
+        }
+    }
+
+    // 兼容用户手动解压到 Tools/<tool_id>/ 目录的情况：仅在专属子目录内匹配主程序名
+    let sub_dir = tools_dir.join(&tool.id);
+    let keywords = portable_keywords(&tool.id);
+    if sub_dir.is_dir() && !keywords.is_empty() {
+        let mut candidates: Vec<PathBuf> = Vec::new();
+        let mut scan_dirs = vec![sub_dir.clone()];
+        if let Ok(entries) = fs::read_dir(&sub_dir) {
+            for entry in entries.flatten() {
+                let p = entry.path();
+                if p.is_dir() {
+                    scan_dirs.push(p);
+                }
+            }
+        }
+        for dir in scan_dirs {
+            if let Ok(entries) = fs::read_dir(&dir) {
+                for entry in entries.flatten() {
+                    let p = entry.path();
+                    if !p.is_file() {
+                        continue;
+                    }
+                    let fname = entry.file_name().to_string_lossy().to_lowercase();
+                    if !fname.ends_with(".exe") || !is_non_launcher_exe_name(&fname) {
+                        continue;
+                    }
+                    if keywords.iter().any(|kw| fname.contains(kw)) {
+                        candidates.push(p);
+                    }
+                }
+            }
+        }
+        if !candidates.is_empty() {
+            candidates.sort_by(|a, b| {
+                let la = a.file_name().map(|s| s.len()).unwrap_or(usize::MAX);
+                let lb = b.file_name().map(|s| s.len()).unwrap_or(usize::MAX);
+                la.cmp(&lb).then_with(|| a.cmp(b))
+            });
+            return Ok(candidates.remove(0));
+        }
+    }
+
+    Err(format!(
+        "未找到「{}」的可执行程序（尚未下载解压或程序路径未指定）。请点击卡片前往官网下载解压，然后点击卡片右下角「+」手动指定主程序 .exe 后再运行。",
+        tool.name
+    ))
+}
+
+fn validate_tool_download(tool: &ThirdPartyTool) -> Result<(), String> {
+    if tool.download_url.trim().is_empty() {
+        return Err(format!(
+            "「{}」暂未提供内置直链下载地址。请点击卡片前往官网下载，下载后用卡片右下角「+」指定主程序 .exe 运行。",
+            tool.name
+        ));
+    }
+    if tool.file_name.trim().is_empty() {
+        return Err(format!(
+            "「{}」未配置下载文件名，为避免写入无效路径已阻止下载。请前往官网下载后手动指定程序路径。",
+            tool.name
+        ));
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub fn get_tool_download_path(tool_id: String) -> String {
     let tools = get_tools_list();
     if let Some(tool) = tools.iter().find(|t| t.id == tool_id) {
+        if tool.file_name.trim().is_empty() {
+            // 绝不把 tools_dir 目录路径当文件路径返回（避免被当成 exe 去 launch_game 弹文件夹）
+            return String::new();
+        }
         let tools_dir = get_tools_directory();
-        tools_dir
+        return tools_dir
             .join(&tool.file_name)
             .to_string_lossy()
-            .into_owned()
-    } else {
-        String::new()
+            .into_owned();
     }
+    String::new()
 }
 
 #[tauri::command]
@@ -423,12 +517,11 @@ pub fn run_tool(tool_id: String) -> Result<(), String> {
             }
             "portable" => {
                 let tools_dir = get_tools_directory();
-                let tool_path = tools_dir.join(&tool.file_name);
-                if tool_path.exists() {
-                    crate::utils::shell_open::shell_open_path(&tool_path)?;
-                } else {
-                    return Err("Tool not found".to_string());
+                let exe_path = resolve_portable_exe(&tools_dir, tool)?;
+                if !exe_path.is_file() {
+                    return Err(format!("未找到可执行文件: {}", exe_path.display()));
                 }
+                crate::utils::shell_open::shell_open_path(&exe_path)?;
             }
             _ => {}
         }
@@ -442,6 +535,7 @@ pub fn run_tool(tool_id: String) -> Result<(), String> {
 pub async fn download_tool(tool_id: String, window: tauri::Window) -> Result<String, String> {
     let tools = get_tools_list();
     if let Some(tool) = tools.iter().find(|t| t.id == tool_id) {
+        validate_tool_download(tool)?;
         let tools_dir = get_tools_directory();
         let file_path = tools_dir.join(&tool.file_name);
 
@@ -506,4 +600,45 @@ pub async fn download_tool(tool_id: String, window: tauri::Window) -> Result<Str
 #[tauri::command]
 pub async fn open_tool_installer(file_path: String) -> Result<(), String> {
     crate::utils::shell_open::shell_open(&file_path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn portable_tools_never_resolve_directories_or_empty_urls() {
+        let base = std::env::temp_dir().join(format!("lbx-tp-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+
+        let tools = get_tools_list();
+        let optimizer = tools.iter().find(|t| t.id == "optimizer").unwrap();
+        let gpuz = tools.iter().find(|t| t.id == "gpu-z").unwrap();
+
+        let miss = resolve_portable_exe(&base, optimizer);
+        assert!(miss.is_err());
+        assert!(miss.unwrap_err().contains("未找到"));
+
+        assert!(validate_tool_download(optimizer).is_err());
+        assert_eq!(get_tool_download_path("optimizer".to_string()), "");
+        assert_eq!(get_tool_download_path("gpu-z".to_string()), "");
+
+        let opt_dir = base.join("optimizer");
+        fs::create_dir_all(&opt_dir).unwrap();
+        fs::write(opt_dir.join("uninstall.exe"), b"MZ").unwrap();
+        fs::write(opt_dir.join("random-other.exe"), b"MZ").unwrap();
+        let main_exe = opt_dir.join("Optimizer-Win10.exe");
+        fs::write(&main_exe, b"MZ").unwrap();
+        let found = resolve_portable_exe(&base, optimizer).unwrap();
+        assert_eq!(found, main_exe);
+        assert!(found.is_file());
+
+        let gpu_dir = base.join("gpu-z");
+        fs::create_dir_all(&gpu_dir).unwrap();
+        let gpu_exe = gpu_dir.join("GPU-Z.exe");
+        fs::write(&gpu_exe, b"MZ").unwrap();
+        assert_eq!(resolve_portable_exe(&base, gpuz).unwrap(), gpu_exe);
+
+        let _ = fs::remove_dir_all(&base);
+    }
 }

@@ -591,10 +591,6 @@
       "title": "Disable Wi-Fi Sense",
       "desc": "Disable Wi-Fi Sense auto-connect behavior."
     },
-    "lockTcpAutoTuning": {
-      "title": "Disable TCP auto-tuning",
-      "desc": "Lock TCP receive window auto-tuning to disabled. Reboot required."
-    },
     "disableECN": {
       "title": "Disable ECN",
       "desc": "Disable Explicit Congestion Notification. Reboot required."
@@ -890,5 +886,28 @@
       "background": "Background Services",
       "extreme": "Extreme Foreground"
     }
+  },
+  "riskNotes": {
+    "n0": "Low risk: only changes settings, can be reverted at any time.",
+    "n1": "Changes graphics driver stack parameters; a reboot is required to take effect. Use restore to recover if something goes wrong.",
+    "n2": "Disables the corresponding system service; takes effect after reboot. Features depending on it will stop working.",
+    "n3": "Changes system-level settings; some software may behave differently. Reversible at any time.",
+    "n4": "Writes GPU driver parameters; a reboot is required. Use restore to reset to defaults if the driver misbehaves.",
+    "n5": "Changes system-level parameters; a reboot is required to take effect. Reversible at any time.",
+    "n6": "Locks GPU P-State to maximum performance; idle power draw and temperature rise noticeably.",
+    "n7": "Changes system-level settings; a reboot is required to take effect. Some software may behave differently.",
+    "n8": "Disables DCOM; software relying on OLE automation or remote management will error out.",
+    "n9": "Disables SMBv2; LAN file sharing and network printing may become unavailable.",
+    "n10": "Changes file system parameters; may affect disk read/write stability if misconfigured. A reboot is required.",
+    "n11": "Disables UAC; all programs run with elevated privileges by default, allowing malware to silently escalate.",
+    "n12": "Disables Control Flow Guard; exploits leveraging memory vulnerabilities become harder to block.",
+    "n13": "Disables SEHOP exception-chain validation; the exception handler chain becomes easier to hijack.",
+    "n14": "Disables the Windows Firewall service; the machine is directly exposed to the network.",
+    "n15": "Changes network stack parameters; may affect connection stability or LAN sharing.",
+    "n16": "Changes network stack parameters; may affect connection stability or LAN sharing. A reboot is required.",
+    "n17": "Disables Spectre/Meltdown mitigations; side-channel attack risk increases.",
+    "n18": "Enables large pages; some games and drivers are incompatible and may trigger a BSOD or boot failure.",
+    "n19": "Changes memory management parameters; incorrect values may cause a BSOD. A reboot is required.",
+    "n20": "Does not clear the page file on shutdown; shutdown slows down and the page file remains on disk."
   }
 }

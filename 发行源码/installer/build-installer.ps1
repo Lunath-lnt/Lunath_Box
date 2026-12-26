@@ -115,7 +115,7 @@ if (-not $SkipBuild) {
         $prevEap = $ErrorActionPreference
         $ErrorActionPreference = 'Continue'
         try {
-            & node $tauriCli build --no-bundle --ci 2>&1 | ForEach-Object { Write-Host $_ }
+            & node $tauriCli build --no-bundle --ci --ignore-version-mismatches 2>&1 | ForEach-Object { Write-Host $_ }
         } finally {
             $ErrorActionPreference = $prevEap
         }

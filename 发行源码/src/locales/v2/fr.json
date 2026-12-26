@@ -591,10 +591,6 @@
       "title": "Désactiver Wi-Fi Sense",
       "desc": "Plus de connexion automatique aux hotspots ouverts ni de partage, confidentialité et stabilité améliorées."
     },
-    "lockTcpAutoTuning": {
-      "title": "Verrouiller l'auto-réglage TCP sur désactivé",
-      "desc": "TcpAutotuningLevel fixé sur désactivé, peut réduire la latence dans certains jeux, redémarrage requis."
-    },
     "disableECN": {
       "title": "Désactiver ECN",
       "desc": "Notification explicite de congestion désactivée, évite des incompatibilités avec certains routeurs, redémarrage requis."
@@ -890,5 +886,28 @@
       "background": "Services en arrière-plan",
       "extreme": "Premier plan extrême"
     }
+  },
+  "riskNotes": {
+    "n0": "Risque faible : modifie des paramètres seulement, réversible à tout moment.",
+    "n1": "Modifie les paramètres de la pile du pilote graphique ; redémarrage requis. Restaurez en cas d'anomalie.",
+    "n2": "Désactive le service système correspondant ; effectif après redémarrage. Les fonctions dépendantes cessent de fonctionner.",
+    "n3": "Modifie des paramètres système ; certains logiciels peuvent se comporter différemment. Réversible.",
+    "n4": "Écrit les paramètres du pilote GPU ; redémarrage requis. Restaurez par défaut en cas de problème pilote.",
+    "n5": "Modifie des paramètres système ; redémarrage requis. Réversible à tout moment.",
+    "n6": "Verrouille le P-State GPU sur performance maximale ; consommation au repos et température augmentent nettement.",
+    "n7": "Modifie des paramètres système ; redémarrage requis. Certains logiciels peuvent différer.",
+    "n8": "Désactive DCOM ; les logiciels reposant sur l'automatisation OLE ou la gestion distante échoueront.",
+    "n9": "Désactive SMBv2 ; le partage de fichiers réseau et l'impression réseau peuvent devenir indisponibles.",
+    "n10": "Modifie des paramètres de système de fichiers ; une mauvaise config peut affecter la stabilité disque. Redémarrage requis.",
+    "n11": "Désactive l'UAC ; tous les programmes s'exécutent par défaut avec privilèges élevés, les malwares peuvent escalader discrètement.",
+    "n12": "Désactive Control Flow Guard ; les exploits exploitant des failles mémoire sont plus difficiles à bloquer.",
+    "n13": "Désactive la validation de chaîne d'exceptions SEHOP ; la chaîne de traitement devient plus facile à pirater.",
+    "n14": "Désactive le service Pare-feu Windows ; la machine est exposée directement au réseau.",
+    "n15": "Modifie les paramètres de la pile réseau ; peut affecter la stabilité de connexion ou le partage LAN.",
+    "n16": "Modifie les paramètres de la pile réseau ; peut affecter la stabilité ou le partage LAN. Redémarrage requis.",
+    "n17": "Désactive les atténuations Spectre/Meltdown ; le risque d'attaque par canal auxiliaire augmente.",
+    "n18": "Active les grandes pages ; certains jeux et pilotes sont incompatibles, risque d'écran bleu ou d'échec de démarrage.",
+    "n19": "Modifie des paramètres de gestion mémoire ; des valeurs incorrectes peuvent causer un écran bleu. Redémarrage requis.",
+    "n20": "Ne vide pas le fichier d'échange à l'arrêt ; l'arrêt ralentit et le fichier reste sur le disque."
   }
 }

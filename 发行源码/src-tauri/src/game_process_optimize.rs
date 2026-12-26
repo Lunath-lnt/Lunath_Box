@@ -351,7 +351,20 @@ fn apply_game_ifeo_registry(process_name: &str, level: PriorityLevel) -> Result<
     let (key, _) = RegKey::predef(HKEY_LOCAL_MACHINE)
         .create_subkey(&path)
         .map_err(|e| format!("创建 IFEO 注册表键失败 ({}): {}", process_name, e))?;
-    key.set_value("CpuPriorityClass", &priority_to_cpu_class(level))
+    let target_cpu = priority_to_cpu_class(level);
+    let cur_cpu: u32 = key.get_value("CpuPriorityClass").unwrap_or(target_cpu);
+    let norm_proc = if process_name.to_ascii_lowercase().ends_with(".exe") {
+        process_name.to_string()
+    } else {
+        format!("{}.exe", process_name)
+    };
+    let orig_cpu: Option<u32> = crate::game_priority_snapshot::load_snapshot()
+        .entries
+        .iter()
+        .find(|e| e.process_name.eq_ignore_ascii_case(&norm_proc) && e.value_name == "CpuPriorityClass")
+        .and_then(|e| e.original_value);
+    let guarded_cpu = crate::game_priority_snapshot::protected_target_priority(cur_cpu, orig_cpu, target_cpu);
+    key.set_value("CpuPriorityClass", &guarded_cpu)
         .map_err(|e| format!("写入 CpuPriorityClass 失败 ({}): {}", process_name, e))?;
     key.set_value("IoPriority", &priority_to_io_priority(level))
         .map_err(|e| format!("写入 IoPriority 失败 ({}): {}", process_name, e))?;
@@ -423,6 +436,11 @@ fn sync_ifeo_registry(new_configs: &[GameOptimizeConfig], old_configs: &[GameOpt
     // 新增或优先级变化的 → 写入
     for (name, level) in &new {
         if old.get(name) != Some(level) {
+            // 自动同步路径同样必须先落盘原始快照；快照写盘失败则跳过注册表修改，保证可还原。
+            if let Err(e) = crate::game_priority_snapshot::record_before_apply(name) {
+                log::warn!("[游戏进程优化] 自动 IFEO 快照写入失败，跳过修改 {}: {}", name, e);
+                continue;
+            }
             match apply_game_ifeo_registry(name, *level) {
                 Ok(()) => log::info!("[游戏进程优化] 已应用 IFEO: {}", name),
                 Err(e) => log::warn!("[游戏进程优化] 应用 IFEO 失败 ({}): {}", name, e),
@@ -712,6 +730,9 @@ pub async fn apply_game_ifeo(
     let mut modified = 0usize;
     let mut failed = 0usize;
     for name in &game.process_names {
+        // 修改前先记录原始基线（首次原值优先），供一键恢复。
+        crate::game_priority_snapshot::record_before_apply(name)
+            .map_err(|e| format!("写入优先级快照失败({})，已中止本次修改以确保可还原: {}", name, e))?;
         match apply_game_ifeo_registry(name, game.priority) {
             Ok(()) => modified += 1,
             Err(e) => {
@@ -731,7 +752,7 @@ pub async fn apply_game_ifeo(
         } else {
             format!("「{}」IFEO 写入失败（{} 个进程）", game.name, failed)
         },
-        found_count: failed,
+        found_count: game.process_names.len(),
         modified_count: modified,
     })
 }
@@ -774,7 +795,7 @@ pub async fn restore_game_ifeo(
         } else {
             format!("「{}」IFEO 恢复失败（{} 个进程）", game.name, failed)
         },
-        found_count: failed,
+        found_count: game.process_names.len(),
         modified_count: modified,
     })
 }

@@ -14,12 +14,20 @@ import {
 import { useTranslation } from "react-i18next";
 import { useState, useCallback, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import {
+  classifyPawnIoCommandResult,
+  isPawnIoRunning,
+  planPawnIoAction,
+  type PawnIoStatusSnapshot,
+} from "@/lib/pawnio-state";
 
 interface PawnioInstallModalProps {
   isOpen: boolean;
   onClose: () => void;
-  /** 安装成功后的回调 */
+  /** 安装/修复/启动成功且复核为 running 后的回调 */
   onSuccess?: () => void;
+  /** 后端 PawnIO 四态：not_installed | installed_stopped | running | files_missing | unknown */
+  statusState?: string | null;
 }
 
 type InstallPhase = "confirm" | "installing" | "success" | "failure";
@@ -31,40 +39,85 @@ function formatInstallError(error: unknown, fallback: string): string {
 }
 
 /**
- * PawnIO 驱动安装对话框
- * 流程：确认 → 安装中 → 完成/失败 → 用户手动重启
+ * PawnIO 驱动安装 / 修复 / 服务启动对话框。
+ * 关键契约：
+ * 1. already_installed 只代表安装器跳过安装，必须 check_pawnio_status 复核 state === "running"；
+ * 2. 若已安装但服务未运行，先尝试 start_pawnio_service 再复核；
+ * 3. 只有复核为 running 才进入 success 阶段，绝不拿 installed 或 already_installed 冒充已激活。
  */
-export function PawnioInstallModal({ isOpen, onClose, onSuccess }: PawnioInstallModalProps) {
+export function PawnioInstallModal({ isOpen, onClose, onSuccess, statusState }: PawnioInstallModalProps) {
   const { t } = useTranslation();
   const [phase, setPhase] = useState<InstallPhase>("confirm");
   const [errorMsg, setErrorMsg] = useState("");
+  const plan = planPawnIoAction(statusState);
 
-  // 每次打开时重置
   useEffect(() => {
     if (isOpen) {
       setPhase("confirm");
       setErrorMsg("");
     }
-  }, [isOpen]);
+  }, [isOpen, statusState]);
 
   const handleInstall = useCallback(async () => {
     setPhase("installing");
     setErrorMsg("");
     try {
-      const result = await invoke<string>("install_pawnio_driver");
-      if (result === "already_installed") {
-        setPhase("success");
-      } else if (result === "success") {
-        setPhase("success");
+      if (plan.mode === "start") {
+        try {
+          const startRaw = await invoke<string>("start_pawnio_service");
+          if (classifyPawnIoCommandResult(startRaw) === "error") {
+            await invoke<string>("install_pawnio_driver");
+          }
+        } catch {
+          // 服务启动失败（例如驱动文件被安全软件删除），回退执行一次修复安装
+          await invoke<string>("install_pawnio_driver");
+        }
       } else {
-        setErrorMsg(result);
+        const installRaw = await invoke<string>("install_pawnio_driver");
+        const cls = classifyPawnIoCommandResult(installRaw);
+        if (cls === "error") {
+          throw new Error(formatInstallError(installRaw, t("audioEq.installFailed")));
+        }
+      }
+
+      let after = await invoke<PawnIoStatusSnapshot>("check_pawnio_status");
+      if (!isPawnIoRunning(after)) {
+        try {
+          await invoke<string>("start_pawnio_service");
+          after = await invoke<PawnIoStatusSnapshot>("check_pawnio_status");
+        } catch {
+          /* 下方按真实复核结果判定并展示原因 */
+        }
+      }
+
+      if (isPawnIoRunning(after)) {
+        setPhase("success");
+        onSuccess?.();
+      } else {
+        setErrorMsg(t("pawnio.stillNotRunning"));
         setPhase("failure");
       }
     } catch (e) {
       setErrorMsg(formatInstallError(e, t("audioEq.installFailed")));
       setPhase("failure");
     }
-  }, [t]);
+  }, [plan.mode, onSuccess, t]);
+
+  const titleText = plan.mode === "start"
+    ? t("pawnio.startServiceTitle")
+    : plan.mode === "repair"
+      ? t("pawnio.repairTitle")
+      : t("pawnio.installTitle");
+  const descText = plan.mode === "start"
+    ? t("pawnio.stoppedDesc")
+    : plan.mode === "repair"
+      ? t("pawnio.missingDesc")
+      : t("pawnio.installDesc");
+  const btnText = plan.mode === "start"
+    ? t("pawnio.startServiceBtn")
+    : plan.mode === "repair"
+      ? t("pawnio.repairBtn")
+      : t("pawnio.installConfirmBtn");
 
   const canDismiss = phase === "confirm" || phase === "failure";
 
@@ -85,28 +138,25 @@ export function PawnioInstallModal({ isOpen, onClose, onSuccess }: PawnioInstall
         overflow="hidden"
         boxShadow="2xl"
       >
-        {/* 确认阶段 */}
         {phase === "confirm" && (
           <>
-            <ModalHeader>{t("pawnio.installTitle")}</ModalHeader>
+            <ModalHeader>{titleText}</ModalHeader>
             <ModalBody>
-              <Text mb={3}>
-                {t("pawnio.installDesc")}</Text>
+              <Text mb={3}>{descText}</Text>
               <Alert status="info" borderRadius="md">
                 <AlertIcon />
-                <Text fontSize="sm">
-                  {t("pawnio.installEffect")}</Text>
+                <Text fontSize="sm">{t("pawnio.installEffect")}</Text>
               </Alert>
             </ModalBody>
             <ModalFooter>
               <Button variant="ghost" mr={3} onClick={onClose}>{t("common.cancel")}</Button>
-              <Button colorScheme="blue" borderRadius="lg" onClick={handleInstall}>
-                {t("steam.install")}</Button>
+              <Button colorScheme="blue" borderRadius="lg" onClick={handleInstall} whiteSpace="nowrap">
+                {btnText}
+              </Button>
             </ModalFooter>
           </>
         )}
 
-        {/* 安装中 */}
         {phase === "installing" && (
           <>
             <ModalHeader>{t("pawnio.installing")}</ModalHeader>
@@ -119,16 +169,14 @@ export function PawnioInstallModal({ isOpen, onClose, onSuccess }: PawnioInstall
           </>
         )}
 
-        {/* 安装成功 */}
         {phase === "success" && (
           <>
             <ModalHeader>{t("tools.messages.installComplete")}</ModalHeader>
             <ModalBody>
-              <Text mb={3}>{t("pawnio.installDone")}</Text>
-              <Alert status="warning" borderRadius="md">
+              <Text mb={3}>{t("pawnio.installDoneActive")}</Text>
+              <Alert status="info" borderRadius="md">
                 <AlertIcon />
-                <Text fontSize="sm">
-                  {t("pawnio.restartHint")}</Text>
+                <Text fontSize="sm">{t("pawnio.restartHint")}</Text>
               </Alert>
             </ModalBody>
             <ModalFooter>
@@ -145,7 +193,6 @@ export function PawnioInstallModal({ isOpen, onClose, onSuccess }: PawnioInstall
           </>
         )}
 
-        {/* 安装失败 */}
         {phase === "failure" && (
           <>
             <ModalHeader>{t("audioEq.installFailed")}</ModalHeader>
@@ -160,6 +207,9 @@ export function PawnioInstallModal({ isOpen, onClose, onSuccess }: PawnioInstall
             <ModalFooter>
               <Button variant="ghost" borderRadius="lg" onClick={onClose}>
                 {t("common.close")}
+              </Button>
+              <Button colorScheme="blue" borderRadius="lg" ml={3} onClick={handleInstall} whiteSpace="nowrap">
+                {btnText}
               </Button>
             </ModalFooter>
           </>

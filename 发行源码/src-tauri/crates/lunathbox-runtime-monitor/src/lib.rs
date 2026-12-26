@@ -3,6 +3,8 @@ pub mod delta_force;
 pub mod game_fps;
 pub mod game_ping;
 pub mod hardware_report;
+pub mod hardware_report_formats;
+pub mod hardware_png;
 pub mod overlay_panel;
 pub mod vertical_overlay;
 

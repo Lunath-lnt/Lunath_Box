@@ -1,5 +1,5 @@
 import { Box as ChakraBox, Flex, IconButton, Text, useColorModeValue, Badge, Image, useColorMode } from "@chakra-ui/react";
-import { Home, Wrench, Settings, Cpu, TrendingUp, Package, Music, LayoutGrid, Gamepad2, Monitor } from "lucide-react";
+import { Home, Wrench, Settings, Cpu, TrendingUp, Package, Music, LayoutGrid, Gamepad2, Monitor, Megaphone } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { IS_DEMO_BUILD } from "@/lib/build-flags";
 import { useTranslation } from "react-i18next";
@@ -15,7 +15,7 @@ import steamIconLight from "@/assets/tools/Steam-light.webp";
 import steamIconDark from "@/assets/tools/Steam-dark.webp";
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from "react";
 
-const HIDEABLE_NAV_PATHS = ["/hardware", "/tools", "/builtin-tools", "/optimization", "/music", "/wallpaper-engine", "/steam", "/epic-free", "/custom"];
+const HIDEABLE_NAV_PATHS = ["/notice", "/hardware", "/tools", "/builtin-tools", "/optimization", "/music", "/wallpaper-engine", "/steam", "/epic-free", "/custom"];
 const getNavStorageKey = (path: string) => `lunathbox_nav_visible_${path.replace(/\//g, "").replace(/-/g, "_")}`;
 
 // 同步从 localStorage 预填充导航可见性：store 的读取是异步的，若首帧用空对象初始化，
@@ -316,7 +316,7 @@ export function Sidebar() {
       if (orderStr) {
         try {
           const parsed = JSON.parse(orderStr) as string[];
-          const allPaths = ["/hardware", "/tools", "/builtin-tools", "/optimization", "/music", "/wallpaper-engine", "/steam", "/epic-free", "/custom"];
+          const allPaths = ["/notice", "/hardware", "/tools", "/builtin-tools", "/optimization", "/music", "/wallpaper-engine", "/steam", "/epic-free", "/custom"];
           let changed = false;
           for (const p of allPaths) {
             if (!parsed.includes(p)) { parsed.push(p); changed = true; }
@@ -333,7 +333,7 @@ export function Sidebar() {
           const saved = localStorage.getItem(NAV_ORDER_KEY);
           if (saved) {
             const parsed = JSON.parse(saved) as string[];
-            const allPaths = ["/hardware", "/tools", "/builtin-tools", "/optimization", "/music", "/wallpaper-engine", "/steam", "/epic-free", "/custom"];
+            const allPaths = ["/notice", "/hardware", "/tools", "/builtin-tools", "/optimization", "/music", "/wallpaper-engine", "/steam", "/epic-free", "/custom"];
             let changed = false;
             for (const p of allPaths) {
               if (!parsed.includes(p)) { parsed.push(p); changed = true; }
@@ -413,6 +413,7 @@ export function Sidebar() {
 
   const navItems: NavItem[] = [
     { path: "/", icon: Home, ariaLabel: t("sidebar.home") },
+    { path: "/notice", icon: Megaphone, ariaLabel: t("sidebar.notice") },
     { path: "/hardware", icon: Cpu, ariaLabel: t("sidebar.hardware") },
     // 商店版不显示工具箱入口（其全部栏目均为第三方软件获取入口，见 ToolsPage）
     ...(IS_STORE_BUILD ? [] : [{ path: "/tools", icon: Wrench, ariaLabel: t("sidebar.tools") }]),
@@ -440,10 +441,13 @@ export function Sidebar() {
       const item = map.get(p);
       if (item) ordered.push(item);
     }
-    // 追加未在 order 中的新项
+    // 追加未在 order 中的新项（公告默认紧跟首页第二位）
     navItems.forEach(item => {
       if (item.path === "/" || item.path === "/settings") return;
-      if (!ordered.find(i => i.path === item.path)) ordered.push(item);
+      if (!ordered.find(i => i.path === item.path)) {
+        if (item.path === "/notice") ordered.splice(1, 0, item);
+        else ordered.push(item);
+      }
     });
     // 设置始终在最后
     const settings = map.get("/settings");

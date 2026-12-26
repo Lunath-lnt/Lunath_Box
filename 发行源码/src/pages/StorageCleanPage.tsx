@@ -102,6 +102,26 @@ interface CleanResult {
   message: string;
   freed_bytes: number;
   skipped_files: string[];
+  estimated_bytes?: number;
+  estimated_files?: number;
+  cleaned_bytes?: number;
+  freed_files?: number;
+  skipped_count?: number;
+  failed_count?: number;
+}
+
+interface AutoCleanSettings {
+  enabled: boolean;
+  interval_minutes: number;
+  idle_minutes: number;
+  free_threshold_gb: number;
+  safe_categories: string[];
+}
+
+interface LockOwner {
+  pid: number;
+  name: string;
+  path: string;
 }
 
 interface JunkFileInfo {
@@ -444,6 +464,21 @@ interface JunkCategoryCardProps {
   onToggleExpand: (name: string) => void;
   primaryColor: string;
 }
+
+const ALWAYS_VISIBLE_QUICK_ITEM_IDS = new Set([
+  "ai_tool_cache",
+  "launcher_cache",
+  "package_manager_cache",
+  "crash_dumps",
+  "old_logs",
+]);
+const ALWAYS_VISIBLE_JUNK_CATEGORY_NAMES = new Set([
+  "AI 工具缓存",
+  "启动器缓存",
+  "包管理器缓存",
+  "崩溃转储",
+  "旧日志",
+]);
 
 const JunkCategoryCard = memo(function JunkCategoryCard({
   category,
@@ -811,6 +846,16 @@ export default function StorageCleanPage() {
   const cancelCleanRef = useRef<HTMLButtonElement>(null);
   const cancelJunkCleanRef = useRef<HTMLButtonElement>(null);
 
+  // ---------- 自动清理设置 / 占用进程助手 ----------
+  const [autoSettings, setAutoSettings] = useState<AutoCleanSettings | null>(null);
+  const [autoSaving, setAutoSaving] = useState(false);
+  const [lockDialogOpen, setLockDialogOpen] = useState(false);
+  const [lockedOwners, setLockedOwners] = useState<LockOwner[]>([]);
+  const [lockedPids, setLockedPids] = useState<Set<number>>(new Set());
+  const [lookupLocking, setLookupLocking] = useState(false);
+  const [terminatingLocks, setTerminatingLocks] = useState(false);
+  const cancelLockRef = useRef<HTMLButtonElement>(null);
+
   // 扫描去重:进行中的请求复用同一 Promise;自动扫描仅在首次挂载时触发一次,
   // 避免 StrictMode 双执行/依赖重建导致对后端重复发起全量扫描
   const scanInFlight = useRef<Promise<void> | null>(null);
@@ -854,6 +899,84 @@ export default function StorageCleanPage() {
     autoScanDone.current = true;
     doScan();
   }, [doScan]);
+
+  // 自动清理设置：后端默认关闭，前端只读取/回写，不主动后台轮询。
+  useEffect(() => {
+    invoke<AutoCleanSettings>("get_auto_clean_settings")
+      .then((s) => setAutoSettings(s))
+      .catch(() => {});
+  }, []);
+
+  const saveAutoSettings = useCallback(
+    async (patch: Partial<AutoCleanSettings>) => {
+      if (!autoSettings) return;
+      const next: AutoCleanSettings = { ...autoSettings, ...patch };
+      setAutoSaving(true);
+      try {
+        await invoke("set_auto_clean_settings", { settings: next });
+        setAutoSettings(next);
+      } catch (e) {
+        toast({ title: String(e), status: "error", duration: 2000 });
+      } finally {
+        setAutoSaving(false);
+      }
+    },
+    [autoSettings, toast]
+  );
+
+  const lookupLocked = useCallback(
+    async (paths: string[]) => {
+      const targets = paths.filter((p) => p && (p.startsWith("\\\\") || /^[A-Za-z]:[\\/]/.test(p)));
+      if (targets.length === 0) {
+        toast({ title: t("storageClean.lockNoPathsToast"), status: "info", duration: 2000 });
+        return;
+      }
+      setLookupLocking(true);
+      setLockDialogOpen(true);
+      try {
+        const owners = await invoke<LockOwner[]>("lookup_locked_processes", { paths: targets });
+        setLockedOwners(owners);
+        setLockedPids(new Set(owners.map((o) => o.pid)));
+      } catch (e) {
+        toast({ title: String(e), status: "error", duration: 2000 });
+        setLockedOwners([]);
+      } finally {
+        setLookupLocking(false);
+      }
+    },
+    [toast, t]
+  );
+
+  const toggleLockPid = useCallback((pid: number) => {
+    setLockedPids((prev) => {
+      const next = new Set(prev);
+      if (next.has(pid)) next.delete(pid); else next.add(pid);
+      return next;
+    });
+  }, []);
+
+  const terminateSelectedLocks = useCallback(async () => {
+    const pids = Array.from(lockedPids);
+    if (pids.length === 0) return;
+    setTerminatingLocks(true);
+    try {
+      const done = await invoke<number[]>("terminate_confirmed_processes", { pids });
+      toast({ title: `${t("storageClean.closedConfirmedProcesses")}: ${done.length}`, status: "success", duration: 2000 });
+      const remaining = lockedOwners.filter((o) => !done.includes(o.pid));
+      setLockedOwners(remaining);
+      setLockedPids(new Set(remaining.map((o) => o.pid)));
+    } catch (e) {
+      toast({ title: String(e), status: "error", duration: 2000 });
+    } finally {
+      setTerminatingLocks(false);
+    }
+  }, [lockedPids, lockedOwners, toast, t]);
+
+  const selectedItemsPaths = useCallback(() => {
+    return (scanResult?.items ?? [])
+      .filter((i) => selectedItems.has(i.id))
+      .map((i) => i.path);
+  }, [scanResult, selectedItems]);
 
   // 重建图标/缩略图缓存：后端流程是 退出 Explorer -> 删干净 -> 拉起来按当前
   // 显示缩放从零重画，用来修桌面与资源管理器里图标、快捷方式发糊的问题。
@@ -1011,13 +1134,27 @@ export default function StorageCleanPage() {
       });
 
       if (result.success) {
+        const skippedText =
+          result.skipped_files.length > 0
+            ? t("storageClean.skippedFiles", { count: result.skipped_files.length })
+            : undefined;
+        const reconParts: string[] = [];
+        if (typeof result.estimated_bytes === "number") {
+          reconParts.push(`${t("storageClean.reconEstimated")} ${formatSize(result.estimated_bytes)}`);
+        }
+        if (typeof result.cleaned_bytes === "number") {
+          reconParts.push(`${t("storageClean.reconFreed")} ${formatSize(result.cleaned_bytes)}`);
+        }
+        if (typeof result.freed_files === "number") {
+          reconParts.push(`${result.freed_files} ${t("storageClean.reconFilesUnit")}`);
+        }
+        if (typeof result.failed_count === "number" && result.failed_count > 0) {
+          reconParts.push(`${t("storageClean.reconFailed")} ${result.failed_count}`);
+        }
         toast({
           title: t("storageClean.cleanSuccess", { size: formatSize(result.freed_bytes) }),
-          description:
-            result.skipped_files.length > 0
-              ? t("storageClean.skippedFiles", { count: result.skipped_files.length })
-              : undefined,
-          status: "success",
+          description: [skippedText, reconParts.join(" · ")].filter(Boolean).join(" · "),
+          status: (typeof result.failed_count === "number" && result.failed_count > 0) ? "warning" : "success",
           duration: 4000,
           isClosable: true,
         });
@@ -1353,14 +1490,14 @@ export default function StorageCleanPage() {
   const quickItems = useMemo(() => {
     if (!scanResult) return [];
     return scanResult.items
-      .filter((item) => item.exists && item.size_bytes > 0)
+      .filter((item) => (item.exists && item.size_bytes > 0) || ALWAYS_VISIBLE_QUICK_ITEM_IDS.has(item.id))
       .sort((a, b) => (sortDesc ? b.size_bytes - a.size_bytes : a.size_bytes - b.size_bytes));
   }, [scanResult, sortDesc]);
 
   const junkCategories = useMemo(() => {
     if (!junkResult) return [];
     return junkResult.categories
-      .filter((c) => c.file_count > 0)
+      .filter((c) => c.file_count > 0 || ALWAYS_VISIBLE_JUNK_CATEGORY_NAMES.has(c.display_name))
       .sort((a, b) => (sortDesc ? b.total_size - a.total_size : a.total_size - b.total_size));
   }, [junkResult, sortDesc]);
 
@@ -2166,6 +2303,111 @@ export default function StorageCleanPage() {
               _active={{ bg: "red.700" }}
             >
               {t("storageClean.bigDeleteConfirmButton")}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <LiquidGlassCard p={5} borderRadius="xl" mb={4}>
+        <HStack mb={3}>
+          <Text fontSize="sm" fontWeight="bold" color={headingColor}>{t("storageClean.autoCleanTitle")}</Text>
+          <Badge colorScheme={autoSettings?.enabled ? "green" : "gray"} variant="subtle">
+            {autoSettings?.enabled ? t("storageClean.autoCleanOn") : t("storageClean.autoCleanOff")}
+          </Badge>
+        </HStack>
+        <VStack align="start" spacing={3}>
+          <Checkbox
+            isChecked={!!autoSettings?.enabled}
+            onChange={(e) => saveAutoSettings({ enabled: e.target.checked })}
+          >
+            {t("storageClean.autoCleanEnable")}
+          </Checkbox>
+          <HStack flexWrap="wrap" spacing={4}>
+            <label style={{ fontSize: "xs", color: tipTextColor }}>
+              {t("storageClean.autoCleanIntervalMin")}
+              <input
+                type="number"
+                min={1}
+                disabled={!autoSettings?.enabled}
+                value={autoSettings?.interval_minutes ?? 60}
+                onChange={(e) => saveAutoSettings({ interval_minutes: Number(e.target.value) || 1 })}
+                style={{ width: 80, marginLeft: 6 }}
+              />
+            </label>
+            <label style={{ fontSize: "xs", color: tipTextColor }}>
+              {t("storageClean.autoCleanIdleMin")}
+              <input
+                type="number"
+                min={0}
+                disabled={!autoSettings?.enabled}
+                value={autoSettings?.idle_minutes ?? 0}
+                onChange={(e) => saveAutoSettings({ idle_minutes: Number(e.target.value) || 0 })}
+                style={{ width: 80, marginLeft: 6 }}
+              />
+            </label>
+            <label style={{ fontSize: "xs", color: tipTextColor }}>
+              {t("storageClean.autoCleanFreeThresholdGb")}
+              <input
+                type="number"
+                min={0}
+                step={0.5}
+                disabled={!autoSettings?.enabled}
+                value={autoSettings?.free_threshold_gb ?? 0}
+                onChange={(e) => saveAutoSettings({ free_threshold_gb: Number(e.target.value) || 0 })}
+                style={{ width: 90, marginLeft: 6 }}
+              />
+            </label>
+          </HStack>
+          <HStack spacing={3}>
+            <Button size="sm" variant="outline" onClick={async () => {
+              try {
+                const r = await invoke<{ triggered: boolean; freed_bytes: number; reason: string }>("run_auto_clean_tick");
+                toast({ title: `${r.triggered ? t("storageClean.autoCleanRan") : t("storageClean.autoCleanNotTriggered")}: ${r.reason} (${r.freed_bytes} B)`, status: "info", duration: 3000 });
+              } catch (e) { toast({ title: String(e), status: "error", duration: 2500 }); }
+            }}>
+              {t("storageClean.autoCleanRunBtn")}
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => lookupLocked(selectedItemsPaths())}>
+              {t("storageClean.autoCleanCheckLocksBtn")}
+            </Button>
+            <Text fontSize="xs" color="gray.500">{t("storageClean.autoCleanPersistHint")}</Text>
+          </HStack>
+        </VStack>
+      </LiquidGlassCard>
+
+      <AlertDialog isOpen={lockDialogOpen} leastDestructiveRef={cancelLockRef} onClose={() => setLockDialogOpen(false)}>
+        <AlertDialogOverlay />
+        <AlertDialogContent>
+          <AlertDialogHeader>{t("storageClean.lockDialogTitle")}</AlertDialogHeader>
+          <AlertDialogBody>
+            {lookupLocking ? (
+              <Spinner />
+            ) : lockedOwners.length === 0 ? (
+              <Text fontSize="sm">{t("storageClean.lockDialogEmpty")}</Text>
+            ) : (
+              <VStack align="start" spacing={2}>
+                {lockedOwners.map((o) => (
+                  <HStack key={o.pid} align="start">
+                    <Checkbox isChecked={lockedPids.has(o.pid)} onChange={() => toggleLockPid(o.pid)} />
+                    <VStack align="start" spacing={0}>
+                      <Text fontSize="sm">{o.name} (PID {o.pid})</Text>
+                      <Text fontSize="xs" color="gray.500">{o.path}</Text>
+                    </VStack>
+                  </HStack>
+                ))}
+              </VStack>
+            )}
+          </AlertDialogBody>
+          <AlertDialogFooter>
+            <Button ref={cancelLockRef} variant="ghost" onClick={() => setLockDialogOpen(false)}>{t("storageClean.lockDialogCloseBtn")}</Button>
+            <Button
+              ml={3}
+              colorScheme="red"
+              isLoading={terminatingLocks}
+              onClick={terminateSelectedLocks}
+              isDisabled={lockedPids.size === 0}
+            >
+              {t("storageClean.lockDialogCloseSelectedBtn")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -60,6 +60,7 @@ import {
   type ExtensionPackage,
 } from "@/lib/extension";
 import { APP_VERSION } from "@/lib/app-version";
+import { localizeBackendError } from "@/lib/localize-backend-error";
 import { useAdaptiveTextColor } from "@/hooks/use-adaptive-text-color";
 
 /** 浏览器授权状态（Rust extension_policy::extension_policy_status） */
@@ -339,7 +340,7 @@ function ExtensionSettings() {
       await refreshPolicy();
       await refresh(true);
     } catch (e) {
-      const reason = typeof e === "string" && e.trim() ? e : t("settings.extensionSettings.installFailed");
+      const reason = typeof e === "string" && e.trim() ? localizeBackendError(e, t) : t("settings.extensionSettings.installFailed");
       toast({ title: reason, status: "error", duration: 3600 });
     } finally {
       setInstalling(false);

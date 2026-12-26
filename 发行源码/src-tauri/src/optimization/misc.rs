@@ -163,23 +163,86 @@ pub fn check_pause_update_state() -> Result<bool, String> {
     Ok(paused)
 }
 
-/// 检查 Windows Defender 是否已被关闭（组策略键 DisableAntiSpyware == 1）
+/// 纯函数：综合组策略与 Defender 实际实时防护状态（RealTimeProtectionEnabled）判断是否已关闭。
+/// 以实际实时防护为准：RTP 明确开着时绝不可显示「已关闭」；RTP 查不到时回退组策略标志。
+fn is_defender_disabled_verified(policy_disabled: bool, rtp_enabled: Option<bool>) -> bool {
+    match rtp_enabled {
+        Some(true) => false,
+        Some(false) => true,
+        None => policy_disabled,
+    }
+}
+
+/// 只读查询 Defender 实时防护状态（绝不调用任何关闭/修改 Defender 的命令）。
+fn query_defender_rtp_enabled() -> Option<bool> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW_FLAG: u32 = 0x08000000;
+    let output = std::process::Command::new("powershell.exe")
+        .args([
+            "-NoLogo",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "(Get-MpComputerStatus).RealTimeProtectionEnabled",
+        ])
+        .creation_flags(CREATE_NO_WINDOW_FLAG)
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    let last_line = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .last()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if last_line == "true" {
+        Some(true)
+    } else if last_line == "false" {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// 检查 Windows Defender 是否已被关闭（组策略 DisableAntiSpyware + 实时防护 RealTimeProtectionEnabled 双重核实）
 #[tauri::command]
-pub fn check_defender_state() -> Result<bool, String> {
+pub async fn check_defender_state() -> Result<bool, String> {
     if !cfg!(target_os = "windows") {
         return Err("此功能仅支持 Windows 系统".to_string());
     }
 
-    let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
-    let disabled: bool = hklm
-        .open_subkey(r"SOFTWARE\Policies\Microsoft\Windows Defender")
-        .ok()
-        .and_then(|key| key.get_value::<u32, _>("DisableAntiSpyware").ok())
-        .map(|v| v == 1)
-        .unwrap_or(false);
-
-    Ok(disabled)
+    tauri::async_runtime::spawn_blocking(|| {
+        let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
+        let policy_disabled: bool = hklm
+            .open_subkey(r"SOFTWARE\Policies\Microsoft\Windows Defender")
+            .ok()
+            .and_then(|key| key.get_value::<u32, _>("DisableAntiSpyware").ok())
+            .map(|v| v == 1)
+            .unwrap_or(false);
+        let rtp = query_defender_rtp_enabled();
+        Ok(is_defender_disabled_verified(policy_disabled, rtp))
+    })
+    .await
+    .map_err(|e| format!("查询 Defender 状态任务异常: {e}"))?
 }
 
 // ===================== 虚拟内存（页面文件）管理 =====================
 // 完全基于 winreg + ShellExecuteExW(runas)，不使用 PowerShell。
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn defender_state_verifies_realtime_protection_not_just_policy() {
+        assert!(!is_defender_disabled_verified(false, Some(true)));
+        assert!(!is_defender_disabled_verified(true, Some(true)));
+        assert!(is_defender_disabled_verified(false, Some(false)));
+        assert!(is_defender_disabled_verified(true, Some(false)));
+        assert!(is_defender_disabled_verified(true, None));
+        assert!(!is_defender_disabled_verified(false, None));
+    }
+}

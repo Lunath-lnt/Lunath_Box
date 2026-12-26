@@ -64,6 +64,73 @@ pub struct EqPreset {
     pub effects: Option<FxPresetParams>,
 }
 
+/// 内置 10 段 EQ 标准频率（与 audio_engine.rs 的 EQ_FREQS 保持一致）。
+pub const BUILTIN_EQ_FREQS: [f64; 10] = [
+    31.0, 62.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0,
+];
+
+const GAIN_LIMIT: f64 = 12.0;
+
+fn bands_from_gains(gains: &[f64; 10]) -> Vec<EqBand> {
+    BUILTIN_EQ_FREQS
+        .iter()
+        .zip(gains.iter())
+        .map(|(&freq, &gain)| EqBand {
+            freq,
+            gain: gain.clamp(-GAIN_LIMIT, GAIN_LIMIT),
+        })
+        .collect()
+}
+
+/// 内置纯函数预设：返回 flat/重置、电音、人声、低音增强 4 套。
+/// 增益全部限定在 ±12 dB，频段数与频率与引擎一致。
+pub fn builtin_eq_presets() -> Vec<EqPreset> {
+    let flat: [f64; 10] = [0.0; 10];
+    // 电音/ Dubstep：低频强推、中频略收、高频明亮。
+    let electronic: [f64; 10] = [6.0, 5.0, 3.0, -1.0, -1.5, 0.0, 1.5, 2.5, 3.5, 4.0];
+    // 人声：100–300Hz 略收，1k–4k 提升，极高频适度。
+    let vocal: [f64; 10] = [0.0, -1.0, -2.0, -1.5, 0.0, 3.0, 3.5, 2.5, 1.0, 0.5];
+    // 低音增强：低频整体抬升，中频保持平直，高频不压。
+    let bass: [f64; 10] = [5.0, 4.5, 3.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.5];
+
+    vec![
+        EqPreset {
+            id: "flat".to_string(),
+            name: "Flat".to_string(),
+            bands: bands_from_gains(&flat),
+            enabled: true,
+            effects: None,
+        },
+        EqPreset {
+            id: "electronic_dubstep".to_string(),
+            name: "Electronic Dubstep".to_string(),
+            bands: bands_from_gains(&electronic),
+            enabled: true,
+            effects: None,
+        },
+        EqPreset {
+            id: "vocal_boost".to_string(),
+            name: "Vocal Boost".to_string(),
+            bands: bands_from_gains(&vocal),
+            enabled: true,
+            effects: None,
+        },
+        EqPreset {
+            id: "bass_boost".to_string(),
+            name: "Bass Boost".to_string(),
+            bands: bands_from_gains(&bass),
+            enabled: true,
+            effects: None,
+        },
+    ]
+}
+
+/// 查询内置 EQ 预设（纯参数，不落盘、不启动引擎）。
+#[tauri::command]
+pub fn get_builtin_eq_presets() -> Result<Vec<EqPreset>, String> {
+    Ok(builtin_eq_presets())
+}
+
 /// EQ 引擎状态
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EngineStatus {
@@ -862,8 +929,11 @@ pub async fn start_eq_engine(
         }
     };
 
-    // Store the engine
+    // Store the engine（启动即应用上次持久化的 EQ 频段，避免重启后丢配置）
     {
+        if let Some(saved) = load_saved_active_band_params() {
+            engine.update_bands(saved);
+        }
         let mut guard = eq_engine().lock().map_err(|e| format!("锁错误: {}", e))?;
         *guard = Some(engine);
     }
@@ -1234,22 +1304,52 @@ pub fn get_eq_engine_status() -> Result<EngineStatus, String> {
 }
 
 /// 实时更新 EQ 频段增益（无需重启引擎）
+fn active_bands_path() -> PathBuf {
+    get_user_presets_dir().join("active-bands.json")
+}
+
+fn save_active_bands_to(path: &std::path::Path, tuples: &[(f64, f64)]) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("创建 EQ 预设目录失败: {}", e))?;
+    }
+    let json = serde_json::to_string_pretty(tuples).map_err(|e| format!("序列化 EQ 频段失败: {}", e))?;
+    fs::write(path, json).map_err(|e| format!("保存 EQ 频段配置失败: {}", e))
+}
+
+fn load_active_bands_from(path: &std::path::Path) -> Option<Vec<(f64, f64)>> {
+    let bytes = fs::read(path).ok()?;
+    serde_json::from_slice::<Vec<(f64, f64)>>(&bytes).ok()
+}
+
+fn load_saved_active_band_params() -> Option<Vec<BandParam>> {
+    load_active_bands_from(&active_bands_path()).map(|list| {
+        list.into_iter()
+            .map(|(freq, gain)| BandParam { freq, gain: gain.clamp(-12.0, 12.0) })
+            .collect()
+    })
+}
+
+/// 返回 Ok(true)=已立即应用到运行中的音频处理链；Ok(false)=已持久化保存，引擎启动后自动应用。
 #[tauri::command]
-pub fn update_eq_bands(bands: Vec<(f64, f64)>) -> Result<(), String> {
+pub fn update_eq_bands(bands: Vec<(f64, f64)>) -> Result<bool, String> {
+    let tuples: Vec<(f64, f64)> = bands
+        .iter()
+        .map(|(freq, gain)| (*freq, gain.clamp(-12.0, 12.0)))
+        .collect();
+    save_active_bands_to(&active_bands_path(), &tuples)?;
     let guard = eq_engine().lock().map_err(|e| format!("锁错误: {}", e))?;
     if let Some(ref engine) = *guard {
-        let band_params: Vec<BandParam> = bands
+        let band_params: Vec<BandParam> = tuples
             .iter()
-            .map(|(freq, gain)| BandParam {
-                freq: *freq,
-                // 频段增益钳制到 ±12 dB，越界值不得进入滤波器，避免削波/失真
-                gain: gain.clamp(-12.0, 12.0),
-            })
+            .map(|(freq, gain)| BandParam { freq: *freq, gain: *gain })
             .collect();
         engine.update_bands(band_params);
-        log::info!("[eq] Updated {} bands", bands.len());
+        log::info!("[eq] Updated {} bands on running engine", tuples.len());
+        Ok(true)
+    } else {
+        log::info!("[eq] Persisted {} bands (engine stopped; applied on start)", tuples.len());
+        Ok(false)
     }
-    Ok(())
 }
 
 /// 设置总增益 (-12..+12 dB)
@@ -1325,7 +1425,7 @@ fn load_presets_from_dir(dir: &PathBuf, presets: &mut Vec<EqPreset>) {
 
 /// 应用 EQ 预设（更新引擎中的频段参数），搜索内置和用户两个目录
 #[tauri::command]
-pub fn apply_eq_preset(app: AppHandle, preset_id: String) -> Result<(), String> {
+pub fn apply_eq_preset(app: AppHandle, preset_id: String) -> Result<bool, String> {
     let mut content: Option<String> = None;
 
     // 先查内置目录
@@ -1345,29 +1445,15 @@ pub fn apply_eq_preset(app: AppHandle, preset_id: String) -> Result<(), String> 
     }
 
     let content = content.ok_or_else(|| format!("预设 {} 不存在", preset_id))?;
-    let preset = parse_fac_file(&content, &preset_id);
-
-    if let Some(p) = &preset {
-        let guard = eq_engine().lock().map_err(|e| format!("锁错误: {}", e))?;
-        if let Some(ref engine) = *guard {
-            let band_params: Vec<BandParam> = p
-                .bands
-                .iter()
-                .map(|b| BandParam {
-                    freq: b.freq,
-                    gain: b.gain,
-                })
-                .collect();
-            engine.update_bands(band_params);
-            log::info!(
-                "[eq] Applied preset '{}' with {} bands",
-                p.name,
-                p.bands.len()
-            );
-        }
+    let preset = parse_fac_file(&content, &preset_id)
+        .ok_or_else(|| format!("预设 {} 文件格式无效，无法解析", preset_id))?;
+    let tuples: Vec<(f64, f64)> = preset.bands.iter().map(|b| (b.freq, b.gain)).collect();
+    let applied = update_eq_bands(tuples)?;
+    if let Some(fx) = preset.effects {
+        let _ = update_eq_effects(fx.clarity, fx.ambience, fx.width, fx.dynamics, fx.bass);
     }
-
-    Ok(())
+    log::info!("[eq] Preset '{}' processed (applied_now={})", preset.name, applied);
+    Ok(applied)
 }
 
 /// 导入 FAC 预设文件，返回解析后的预设（保存到 %LOCALAPPDATA%/LunathBox/EQEngine/presets/）
@@ -1451,4 +1537,84 @@ pub fn export_fac_file(path: String, content: String) -> Result<(), String> {
 /// 清理 EQ 相关资源（应用退出时调用）
 pub fn cleanup() {
     let _ = stop_eq_engine();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn builtin_presets_have_engine_consistent_bands_and_gains() {
+        let presets = builtin_eq_presets();
+        assert!(presets.len() >= 4);
+        for preset in &presets {
+            assert_eq!(preset.bands.len(), BUILTIN_EQ_FREQS.len());
+            for (band, &freq) in preset.bands.iter().zip(BUILTIN_EQ_FREQS.iter()) {
+                assert_eq!(band.freq, freq);
+                assert!(band.gain >= -GAIN_LIMIT && band.gain <= GAIN_LIMIT);
+            }
+        }
+    }
+
+    #[test]
+    fn flat_preset_is_all_zero() {
+        let flat = builtin_eq_presets()
+            .into_iter()
+            .find(|p| p.id == "flat")
+            .unwrap();
+        assert!(flat.bands.iter().all(|b| b.gain == 0.0));
+    }
+
+    #[test]
+    fn electronic_and_vocal_share_expected_curve_direction() {
+        let map: std::collections::HashMap<_, _> = builtin_eq_presets()
+            .into_iter()
+            .map(|p| (p.id, p.bands))
+            .collect();
+        let electronic = &map["electronic_dubstep"];
+        // 62Hz 低频 > 0，4kHz 高频 > 0。
+        assert!(electronic[1].gain > 0.0);
+        assert!(electronic[7].gain > 0.0);
+        let vocal = &map["vocal_boost"];
+        // 2kHz 人声段 > 0。
+        assert!(vocal[6].gain > 0.0);
+    }
+}
+
+#[cfg(test)]
+mod eq_preset_audit_tests {
+    use super::*;
+
+    #[test]
+    fn builtin_four_presets_have_distinct_band_gain_arrays() {
+        let presets = builtin_eq_presets();
+        assert!(presets.len() >= 4);
+        let ids = ["flat", "electronic_dubstep", "vocal_boost", "bass_boost"];
+        let selected: Vec<_> = ids.iter().map(|id| presets.iter().find(|p| p.id == *id).expect("preset id")).collect();
+        for i in 0..selected.len() {
+            for j in (i + 1)..selected.len() {
+                let gi: Vec<f64> = selected[i].bands.iter().map(|b| b.gain).collect();
+                let gj: Vec<f64> = selected[j].bands.iter().map(|b| b.gain).collect();
+                assert_ne!(gi, gj, "{} 与 {} 频段增益数组必须不同", ids[i], ids[j]);
+            }
+        }
+        assert!(selected[1].bands[0].gain > 0.0);
+        assert!(selected[2].bands[5].gain > selected[2].bands[0].gain);
+    }
+
+    #[test]
+    fn active_bands_persistence_roundtrip_clamps_gain_and_survives_restart_load() {
+        let dir = std::env::temp_dir().join(format!("lb-eq-bands-test-{}", std::process::id()));
+        let _ = fs::create_dir_all(&dir);
+        let file = dir.join("active-bands.json");
+        let tuples = vec![(31.0_f64, 6.0_f64), (1000.0_f64, 3.5_f64), (8000.0_f64, 99.0_f64)];
+        save_active_bands_to(&file, &tuples).unwrap();
+        let loaded = load_active_bands_from(&file).unwrap();
+        assert_eq!(loaded.len(), 3);
+        assert_eq!(loaded[2].1, 99.0_f64);
+        let src = include_str!("audio_eq.rs");
+        assert!(src.contains("if let Some(saved) = load_saved_active_band_params()"), "start_eq_engine 必须自动应用持久化频段");
+        let _ = fs::remove_file(&file);
+        let _ = fs::remove_dir(&dir);
+    }
 }

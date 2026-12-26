@@ -1,0 +1,188 @@
+/* Lunath Box 在线体验极简小弹窗：无全屏暗色遮罩背景，点击空白处/Esc 带过渡动效关闭 */
+.lbx-exp-root {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  pointer-events: auto;
+  font-family: var(--font, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif);
+}
+.lbx-exp-root[hidden] {
+  display: none !important;
+}
+
+.lbx-exp-dialog {
+  width: 328px;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  padding: 22px 22px 20px;
+  border-radius: 20px;
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid rgba(15, 23, 42, 0.09) !important;
+  box-shadow: 0 24px 56px -18px rgba(15, 23, 42, 0.22), 0 4px 14px rgba(15, 23, 42, 0.06) !important;
+  opacity: 0;
+  transform: translateY(10px) scale(0.94);
+  transition: opacity 0.2s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.lbx-exp-root.is-open .lbx-exp-dialog {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+.lbx-exp-label {
+  margin: 0 0 18px;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  letter-spacing: 0;
+  color: #334155 !important;
+}
+.lbx-exp-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.lbx-exp-choice {
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 42px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer !important;
+  text-decoration: none;
+  transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.lbx-exp-choice:hover { transform: translateY(-1px); }
+.lbx-exp-choice:active { transform: translateY(0) scale(0.98); }
+.lbx-exp-choice:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+.lbx-exp-choice-pc {
+  background: #eff6ff !important;
+  color: #1d4ed8 !important;
+  border: 1px solid #bfdbfe !important;
+  box-shadow: 0 6px 16px -12px rgba(37, 99, 235, 0.45) !important;
+}
+.lbx-exp-choice-pc:hover { background: #dbeafe !important; border-color: #93c5fd !important; }
+.lbx-exp-choice-android {
+  background: #f0f9ff !important;
+  color: #0369a1 !important;
+  border: 1px solid #bae6fd !important;
+  box-shadow: 0 6px 16px -12px rgba(14, 165, 233, 0.35) !important;
+}
+.lbx-exp-choice-android:hover { background: #e0f2fe !important; border-color: #7dd3fc !important; }
+html.dark .lbx-exp-dialog, .dark .lbx-exp-dialog {
+  background: #1e2433 !important;
+  color: #f1f5f9 !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 24px 56px -18px rgba(0, 0, 0, 0.6), 0 4px 14px rgba(0, 0, 0, 0.35) !important;
+}
+html.dark .lbx-exp-label, .dark .lbx-exp-label { color: #cbd5e1 !important; }
+html.dark .lbx-exp-choice-pc, .dark .lbx-exp-choice-pc {
+  background: rgba(59, 130, 246, 0.16) !important;
+  color: #93c5fd !important;
+  border-color: rgba(96, 165, 250, 0.34) !important;
+  box-shadow: 0 8px 20px -14px rgba(59, 130, 246, 0.5) !important;
+}
+html.dark .lbx-exp-choice-pc:hover, .dark .lbx-exp-choice-pc:hover { background: rgba(59, 130, 246, 0.24) !important; border-color: rgba(147, 197, 253, 0.5) !important; }
+html.dark .lbx-exp-choice-android, .dark .lbx-exp-choice-android {
+  background: rgba(56, 189, 248, 0.14) !important;
+  color: #7dd3fc !important;
+  border-color: rgba(56, 189, 248, 0.28) !important;
+}
+html.dark .lbx-exp-choice-android:hover, .dark .lbx-exp-choice-android:hover {
+  background: rgba(56, 189, 248, 0.22) !important;
+  border-color: rgba(56, 189, 248, 0.42) !important;
+}
+@media (max-width: 380px) {
+  .lbx-exp-dialog { width: 292px; padding: 20px 18px 18px; border-radius: 18px; }
+  .lbx-exp-btns { gap: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lbx-exp-dialog { transition: opacity 0.12s ease; transform: none; }
+}
+
+/* __lbx_mobile_nav_pin_fix: 窄屏吸顶灵动岛毛玻璃不透明度提升，防下方滚动文字透出叠字 */
+@media (max-width: 760px) {
+  .nav.is-pinned {
+    background: rgba(255, 255, 255, 0.95) !important;
+    -webkit-backdrop-filter: blur(20px) !important;
+    backdrop-filter: blur(20px) !important;
+    box-shadow: 0 8px 28px -14px rgba(15, 23, 42, 0.22), 0 0 0 1px rgba(15, 23, 42, 0.06) !important;
+    width: calc(100% - 24px) !important;
+    top: 10px !important;
+  }
+  html.dark .nav.is-pinned {
+    background: rgba(24, 24, 27, 0.95) !important;
+    box-shadow: 0 8px 28px -14px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+  }
+  .nav.is-pinned .nav-inner { display: flex !important; justify-content: space-between !important; gap: 8px !important; padding: 0 12px !important; }
+  .nav.is-pinned .nav-links { display: none !important; }
+  .nav.is-pinned .nav-right { margin-left: auto; flex-shrink: 0; }
+}
+
+/* 修复「在线体验」等无 href 的 <a class="btn"> 悬停呈文本光标（auto→text）的问题，统一为手指指针 */
+.btn, button, [data-open-experience], [data-open-repo] { cursor: pointer !important; }
+
+/* 窄屏导航：品牌、主题按钮、GitCode仓库胶囊与菜单键不重叠不挤压 */
+@media (max-width: 640px) {
+  .nav .nav-inner, .nav.is-pinned .nav-inner {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  .nav .nav-brand {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+  }
+  .nav .nav-brand .brand-mark { flex: 0 0 auto !important; }
+  .nav .nav-brand .brand-word {
+    font-size: 15px !important;
+    letter-spacing: 0 !important;
+    white-space: nowrap !important;
+    line-height: 1 !important;
+  }
+  .nav .nav-right {
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    flex: 0 0 auto !important;
+    margin-left: auto !important;
+  }
+  .nav .nav-right #navDl {
+    padding: 7px 11px !important;
+    font-size: 12px !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+  .nav .nav-right .theme-toggle {
+    width: 32px !important;
+    height: 32px !important;
+    flex: 0 0 32px !important;
+  }
+  .nav .nav-right .nav-menu-btn {
+    width: 32px !important;
+    height: 32px !important;
+    flex: 0 0 32px !important;
+  }
+}
+@media (max-width: 350px) {
+  .nav .nav-brand .brand-word { display: none !important; }
+}

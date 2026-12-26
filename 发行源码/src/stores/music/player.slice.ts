@@ -11,6 +11,7 @@ import {
   songRequestKey,
 } from "@/lib/music-quality-switch";
 import { reorderPlayQueue } from "@/lib/music-queue";
+import { PlaybackResumeGuard } from "@/lib/playback-race";
 import { useMusicStore } from "../music-store";
 import { notifyQishuiDepsMissing, qualityLabel, getStore, flushPersistHistory, appendPersistedHistory, getProxyAudioUrl, shouldHandleSmtc, pushSmtc } from "./internals";
 import { MusicState, MusicStoreSet, MusicStoreGet } from "./state";
@@ -162,6 +163,8 @@ export const MAX_PLAY_QUEUE = 2000;
 export let playSongSeq = 0;
 // 音质切换请求序号：切歌、关闭播放或发起更新的音质切换后，旧请求不得覆盖新音源
 export let qualitySwitchSeq = 0;
+// 恢复播放竞态令牌：暂停/切歌后，迟到的 play() resolve 不得再把状态置回播放中
+const resumeGuard = new PlaybackResumeGuard();
 // ── 播放/暂停音量缓入缓出 ──
 // 进度按已流逝时间计算：定时器被后台节流时只会跳变到终点，不会卡在半途
 export const VOLUME_FADE_MS = 350;
@@ -659,6 +662,7 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
     // 同时递增序列号，使任何正在飞行中的 playSong 调用被忽略
     const mySeq = ++playSongSeq;
     qualitySwitchSeq++;
+    resumeGuard.invalidate();
     // 取消进行中的音量渐变，防止旧定时器在切歌后拉低新歌音量甚至误暂停
     cancelVolumeFade();
     audio.pause();
@@ -901,7 +905,10 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
   togglePlay: async () => {
     const { audioRef, isPlaying } = get();
     if (!audioRef) return;
+    const resumeToken = resumeGuard.begin();
     if (isPlaying) {
+      // 暂停即作废所有未决的恢复播放令牌：避免旧 play() 迟到 resolve 后把状态翻回播放中
+      resumeGuard.invalidate();
       // 缓出：UI 立即翻转为暂停态，音量渐弱结束后才真正 pause；
       // 渐弱期间再次点播放会取消本次渐变并从当前音量继续渐入
       volumeFadeIsPause = true;
@@ -925,6 +932,7 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
       volumeFadeIsPause = false;
       try {
         await audioRef.play();
+        if (!resumeGuard.isValid(resumeToken)) return;
         startVolumeFade(audioRef, get().volume);
         set({ isPlaying: true });
         pushSmtc(true);
@@ -945,6 +953,7 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
               audioRef.currentTime = savedTime;
               try {
                 await audioRef.play();
+                if (!resumeGuard.isValid(resumeToken)) return;
                 set({ isPlaying: true });
                 pushSmtc(true);
                 emitDesktopLyricsPlayback(audioRef.currentTime);
@@ -992,6 +1001,7 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
               audioRef.src = audioUrl;
               audioRef.currentTime = savedTime;
               await audioRef.play();
+              if (!resumeGuard.isValid(resumeToken)) return;
               set({ isPlaying: true });
               pushSmtc(true);
               emitDesktopLyricsPlayback(audioRef.currentTime);
@@ -1008,6 +1018,7 @@ export const createPlayerSlice = (set: MusicStoreSet, get: MusicStoreGet) => ({
   closePlayback: () => {
     const state = get();
     qualitySwitchSeq++;
+    resumeGuard.invalidate();
     // 取消进行中的音量渐变，防止残留定时器在清空后拉低音量
     cancelVolumeFade();
     if (state.audioRef) {

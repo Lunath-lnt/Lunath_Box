@@ -1,9 +1,10 @@
 import { lazy, Suspense } from "react";
-import { Routes, Route, useLocation, Navigate } from "react-router-dom";
+import { Routes, Route, useLocation, useNavigate, Navigate } from "react-router-dom";
 import { Box, Center, Spinner, Text, VStack } from "@chakra-ui/react";
 import { MainLayout } from "./components/ui/main-layout";
 import { PageErrorBoundary } from "./components/ui/page-error-boundary";
 const HomePage = lazy(() => import("./pages/HomePage"));
+const NoticeCenterPage = lazy(() => import("./pages/NoticeCenterPage"));
 const HardwarePage = lazy(() => import("./pages/HardwarePage"));
 const ToolsPage = lazy(() => import("./pages/ToolsPage"));
 const OptimizePage = lazy(() => import("./pages/OptimizePage"));
@@ -24,6 +25,11 @@ const WallpaperEngineWindow = lazy(() => import("./pages/WallpaperEngineWindow")
 const MoodPage = lazy(() => import("./pages/MoodPage"));
 const BuiltinToolsPage = lazy(() => import("./pages/BuiltinToolsPage"));
 const CloudDrivePage = lazy(() => import("./pages/CloudDrivePage"));
+const LanTransferPage = lazy(() => import("./pages/LanTransferPage"));
+const DeltaForcePage = lazy(() => import("./pages/DeltaForcePage"));
+const OtherGunCodePlatformsPage = lazy(() => import("./pages/OtherGunCodePlatformsPage"));
+const DeltaForceRoulettePage = lazy(() => import("./pages/DeltaForceRoulettePage"));
+const DeltaStatsPage = lazy(() => import("./pages/DeltaStatsPage"));
 const GpuRenamePage = lazy(() => import("./pages/GpuRenamePage"));
 const ResolutionConverterPage = lazy(() => import("./pages/ResolutionConverterPage"));
 const ShaderCachePage = lazy(() => import("./pages/ShaderCachePage"));
@@ -95,6 +101,7 @@ import { SplashScreen } from "./components/SplashScreen";
 import { StartupAdModal } from "./components/ads/startup-ad-popup";
 import { useAds } from "./hooks/use-ads";
 import { useVisibleInterval } from "./hooks/use-visible-interval";
+import { useEdgeSwipeNav } from "./hooks/use-edge-swipe-nav";
 import { useAppStartupCore } from "./contexts/app-startup-context";
 const MusicPage = lazy(() => import("./pages/MusicPage"));
 // v13：独立音乐窗口（完整听歌生态，关闭只 hide 复用）
@@ -161,6 +168,16 @@ function isEditingDocument(): boolean {
 function App() {
   const { isStartupComplete } = useAppStartupCore();
   const location = useLocation();
+  const navigate = useNavigate();
+  // 触屏边缘滑动：左边缘右滑前进，右边缘左滑返回；无历史时导航静默失效
+  const handleEdgeSwipe = useCallback(
+    (direction: "prev" | "next") => {
+      if (direction === "prev") navigate(-1);
+      else navigate(1);
+    },
+    [navigate],
+  );
+  useEdgeSwipeNav(handleEdgeSwipe);
 
   // S-01 三弹窗互斥门闩：优先级 公告 > 更新 > 广告。各组件把"想显示"上报到这里，
   // App 侧按优先级决定谁真正渲染；高优先级在场时低优先级不渲染（不是渲染后被盖住）。
@@ -329,8 +346,8 @@ function App() {
     return (<Suspense fallback={null}><SensorMonitorPage /></Suspense>);
   }
 
-  // Mood window: standalone, no main layout（主页「心境」卡片点击打开独立窗口）
-  if (location.pathname === "/mood") {
+  // Mood window: standalone, no main layout（仅原生客户端；网页演示站不提供心境路由）
+  if (!IS_DEMO_BUILD && location.pathname === "/mood") {
     return (<Suspense fallback={null}><MoodPage /></Suspense>);
   }
 
@@ -386,6 +403,12 @@ function App() {
               <Suspense fallback={<RouteLoadingFallback />}>
               <Routes location={location}>
                   <Route
+                    path="/notice"
+                    element={
+                      <NoticeCenterPage />
+                    }
+                  />
+                  <Route
                     path="/hardware"
                     element={
                       <HardwarePage />
@@ -401,6 +424,36 @@ function App() {
                     path="/builtin-tools/cloud-drive"
                     element={
                       <CloudDrivePage />
+                    }
+                  />
+                  <Route
+                    path="/builtin-tools/lan-transfer"
+                    element={
+                      <LanTransferPage />
+                    }
+                  />
+                  <Route
+                    path="/delta-force"
+                    element={
+                      <DeltaForcePage />
+                    }
+                  />
+                  <Route
+                    path="/delta-force/other-platforms"
+                    element={
+                      <OtherGunCodePlatformsPage />
+                    }
+                  />
+                  <Route
+                    path="/delta-force/random-equipment"
+                    element={
+                      <DeltaForceRoulettePage />
+                    }
+                  />
+                  <Route
+                    path="/delta-force/stats"
+                    element={
+                      <DeltaStatsPage />
                     }
                   />
                   <Route

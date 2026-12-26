@@ -1,8 +1,5 @@
 export type EffectiveSurfaceMode = "normal" | "real";
 
-export const AURORA_FIXED_GLASS_BLUR = 18;
-export const AURORA_FIXED_GLASS_MODE: EffectiveSurfaceMode = "normal";
-
 export interface SurfaceGlassSettings {
   liquidGlassEnabled: boolean;
   liquidGlassBlur: number;
@@ -12,18 +9,12 @@ export interface SurfaceGlassSettings {
 }
 
 /**
- * 极光指挥舱固定使用完整玻璃质感，不受液态玻璃开关、模糊值、模式或透明质感影响。
- * 其它界面风格仍按用户配置与既有 paper/nova 禁玻璃规则计算。
+ * 极光指挥舱与其他风格一样响应液态玻璃开关、模糊值、模式与透明质感设置；
+ * 仅素纸（paper）与极简控制台（nova）保留各自的无玻璃排版设定。
  */
 export function resolveEffectiveSurfaceGlass(uiStyle: string, raw: SurfaceGlassSettings): SurfaceGlassSettings {
   if (uiStyle === "aurora") {
-    return {
-      liquidGlassEnabled: true,
-      liquidGlassBlur: AURORA_FIXED_GLASS_BLUR,
-      liquidGlassMode: AURORA_FIXED_GLASS_MODE,
-      islandLiquidGlassEnabled: true,
-      transparentTexture: false,
-    };
+    return { ...raw };
   }
   const allowGlass = uiStyle !== "paper" && uiStyle !== "nova";
   return {

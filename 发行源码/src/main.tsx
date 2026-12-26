@@ -3,7 +3,7 @@ import ReactDOM from "react-dom/client";
 import { ChakraProvider, ColorModeScript } from "@chakra-ui/react";
 import { CacheProvider } from "@emotion/react";
 import createCache from "@emotion/cache";
-import { BrowserRouter } from "react-router-dom";
+import { BrowserRouter, HashRouter } from "react-router-dom";
 const App = lazy(() => import("./App"));
 const TrayMenuPage = lazy(() => import("./pages/TrayMenuPage"));
 const DesktopLyricsPage = lazy(() => import("./pages/DesktopLyricsPage"));
@@ -41,8 +41,11 @@ import {
   type StandaloneWindowKind,
 } from "@/lib/standalone-routes";
 
-const initialStandaloneKind =
+const detectedStandaloneKind =
   typeof window === "undefined" ? null : getStandaloneWindowKind(window.location.pathname);
+// 心境只保留在原生客户端，网页演示站不提供 /demo/mood 独立窗口直达
+const initialStandaloneKind =
+  IS_DEMO_BUILD && detectedStandaloneKind === "mood" ? null : detectedStandaloneKind;
 
 // 动效/阴影档位在第一帧之前写到 <html> 上，避免"先按默认档画一帧再切档"的跳变
 initAppearanceQuality();
@@ -111,6 +114,11 @@ function StandalonePage({ kind }: { kind: StandaloneWindowKind }) {
 }
 
 function Root() {
+  // 演示构建挂在官网 /demo/ 子路径下：服务器对无扩展名子路由（如 /demo/hardware）
+  // 只会回退到官网首页 HTML，深链接/刷新必白屏。改用 HashRouter 后路径恒为
+  // /demo/，路由状态全部落在 # 后面，服务器始终返回 /demo/index.html；
+  // 桌面端继续用 BrowserRouter，行为不变。
+  const DemoRouter = IS_DEMO_BUILD ? HashRouter : BrowserRouter;
   const [isI18nReady, setIsI18nReady] = useState(false);
   // CSS 与 Framer Motion 共用应用内动效档；系统偏好也强制作为最低要求。
   const [motionOff, setMotionOff] = useState(() =>
@@ -150,7 +158,7 @@ function Root() {
         <ColorModeScript initialColorMode={theme.config.initialColorMode} />
         <I18nextProvider i18n={i18n}>
           <ChakraProvider theme={theme}>
-            <BrowserRouter basename={IS_DEMO_BUILD ? "/demo" : undefined}>
+            <DemoRouter>
               {initialStandaloneKind ? (
                 <StandalonePage kind={initialStandaloneKind} />
               ) : (
@@ -181,7 +189,7 @@ function Root() {
                   </UpdateProvider>
                 </AppStartupProvider>
               )}
-            </BrowserRouter>
+            </DemoRouter>
           </ChakraProvider>
         </I18nextProvider>
         </MotionConfig>

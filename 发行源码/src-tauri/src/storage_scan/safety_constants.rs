@@ -794,6 +794,13 @@ impl CleanupPolicy {
                 temps.push(key);
             }
         }
+        for root in crate::storage_clean::extra_cache_and_launcher_roots() {
+            if let Some(key) = normalize_path_key(&root) {
+                if !policy.developer_cache_roots.contains(&key) {
+                    policy.developer_cache_roots.push(key);
+                }
+            }
+        }
         policy.temp_roots = temps;
         policy
     }

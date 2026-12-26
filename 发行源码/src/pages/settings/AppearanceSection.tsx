@@ -5,7 +5,7 @@ import { useDynamicIsland } from "@/components/ui/dynamic-island";
 import { LuCheck, LuUpload, LuX, LuPalette } from "react-icons/lu";
 import { useState, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { useBackground } from "@/contexts/background-context";
+import { useBackground, MAX_BG_IMAGES } from "@/contexts/background-context";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import { useAccentText } from "./accent-text";
 import { useThemeMode } from "@/contexts/theme-mode-context";
@@ -15,7 +15,7 @@ import { RADIUS_DEFAULT, RADIUS_MAX, RADIUS_MIN, radiusLgPx } from "@/lib/appear
 import { useFont } from "@/contexts/font-context";
 import { PRESET_COLORS } from "@/lib/color-utils";
 import { CustomColorPicker } from "@/components/special/custom-color-picker";
-import { MOTION_KEY, MOTION_LEVELS, MOTION_AUTO_ENABLED_KEY, MOTION_AUTO_LOCKED_KEY, SHADOW_KEY, SHADOW_LEVELS, FONT_SIZE_KEY, FONT_SIZE_LEVELS, FONT_WEIGHT_KEY, FONT_WEIGHT_LEVELS, GRID_COLUMNS_KEY, GRID_COLUMNS, applyMotionLevel, applyShadowLevel, applyFontSizeLevel, applyFontWeightLevel, applyGridColumns, applyMotionAutoNow, defaultMotionLevel, getCurrentAutoMotionLevel, isMotionAutoEnabled, lockMotionAuto, readMotionLevel, startMotionAutoWatch, stopMotionAutoWatch, pickSaved, readShadowLevel, readFontSizeLevel, readFontWeightLevel, readGridColumns, type MotionLevel, type ShadowLevel, type FontSizeLevel, type FontWeightLevel, type GridColumns } from "@/lib/appearance-quality";
+import { MOTION_KEY, MOTION_LEVELS, MOTION_AUTO_ENABLED_KEY, MOTION_AUTO_LOCKED_KEY, SHADOW_KEY, SHADOW_LEVELS, FONT_SIZE_KEY, FONT_SIZE_LEVELS, FONT_WEIGHT_KEY, FONT_WEIGHT_LEVELS, GRID_COLUMNS_KEY, GRID_COLUMNS, applyMotionLevel, applyShadowLevel, applyFontSizeLevel, applyFontWeightLevel, applyGridColumns, applyMotionAutoNow, defaultMotionLevel, isMotionAutoEnabled, lockMotionAuto, readMotionLevel, resumeMotionAuto, getMotionAutoState, getCurrentAutoMotionLevel, subscribeMotionAuto, pickSaved, readShadowLevel, readFontSizeLevel, readFontWeightLevel, readGridColumns, type MotionLevel, type MotionAutoSnapshot, type AutoPerfReason, type ShadowLevel, type FontSizeLevel, type FontWeightLevel, type GridColumns } from "@/lib/appearance-quality";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
 import { LiquidGlassButton } from "@/components/special/liquid-glass-button";
 import { ThemeSwitch } from "@/components/special/theme-switch";
@@ -31,6 +31,17 @@ import {
   secondsToAuroraRefreshMs,
   writeAuroraRefreshMs,
 } from "@/lib/aurora-refresh";
+import {
+  readAuroraDensity,
+  readAuroraSections,
+  writeAuroraDensity,
+  writeAuroraSections,
+  type AuroraSections,
+} from "@/lib/aurora-settings";
+import {
+  readHideMusicIslandWhilePlaying,
+  writeHideMusicIslandWhilePlaying,
+} from "@/lib/island-settings";
 
 function ThemeColorSettings() {
   const { t } = useTranslation();
@@ -161,6 +172,16 @@ function AppearanceSettings() {
     setMrCustomColor,
     configuredTransparentTexture: transparentTexture,
     setTransparentTexture,
+    bgBrightness,
+    bgSaturation,
+    bgTopFadeStrength,
+    setBgBrightness,
+    setBgSaturation,
+    setBgTopFadeStrength,
+    islandRadiusMode,
+    setIslandRadiusMode,
+    islandSurface,
+    setIslandSurface,
   } = useBackground();
   const videoPreviewSrc = useMemo(() => dynamicBgVideo ? convertFileSrc(dynamicBgVideo) : null, [dynamicBgVideo]);
   /**
@@ -177,9 +198,21 @@ function AppearanceSettings() {
   const [gridColumnsSetting, setGridColumnsSetting] = useState<GridColumns>(readGridColumns);
   const [auroraRefreshMs, setAuroraRefreshMs] = useState(readAuroraRefreshMs);
   const [auroraRefreshDraft, setAuroraRefreshDraft] = useState(() => formatAuroraRefreshSeconds(readAuroraRefreshMs()));
-  // 性能自适应：开关默认开；autoMotionLevel 是"自动降档后实际生效的档位"，关掉/有手工锁时为 null
+  const [auroraDensity, setAuroraDensity] = useState(readAuroraDensity);
+  const [auroraSections, setAuroraSections] = useState(readAuroraSections);
+  const updateAuroraDensity = (value: string) => setAuroraDensity(writeAuroraDensity(value));
+  const toggleAuroraSection = (key: keyof AuroraSections) =>
+    setAuroraSections(writeAuroraSections({ [key]: !auroraSections[key] }));
+  const [hideMusicIslandWhilePlaying, setHideMusicIslandWhilePlaying] = useState(readHideMusicIslandWhilePlaying);
+  const toggleHideMusicIsland = () => {
+    const next = !hideMusicIslandWhilePlaying;
+    writeHideMusicIslandWhilePlaying(next);
+    setHideMusicIslandWhilePlaying(next);
+  };
+  // 性能自适应适配（v13.0.0 唯一控制器，14.3.2 强化）：订阅内部实时快照保证 UI 与后台完全一致
   const [motionAuto, setMotionAuto] = useState<boolean>(isMotionAutoEnabled);
-  const [autoMotionLevel, setAutoMotionLevel] = useState<MotionLevel | null>(getCurrentAutoMotionLevel);
+  const [autoSnap, setAutoSnap] = useState<MotionAutoSnapshot>(() => getMotionAutoState());
+  useEffect(() => subscribeMotionAuto((snap) => { setAutoSnap(snap); setMotionAuto(snap.enabled); }), []);
   useEffect(() => {
     (async () => {
       const m = pickSaved<MotionLevel>(await store.get<string>(MOTION_KEY), MOTION_KEY, MOTION_LEVELS, defaultMotionLevel());
@@ -196,7 +229,7 @@ function AppearanceSettings() {
       // 这里不能拿基准档覆盖，否则一进设置页就把自动降档抹平了
       applyMotionLevel(getCurrentAutoMotionLevel() ?? m);
       setMotionAuto(isMotionAutoEnabled());
-      setAutoMotionLevel(getCurrentAutoMotionLevel());
+      setAutoSnap(getMotionAutoState());
       applyShadowLevel(s);
       applyFontSizeLevel(fs);
       applyFontWeightLevel(fw);
@@ -217,34 +250,27 @@ function AppearanceSettings() {
   const changeMotionLevel = (next: string) => {
     if (!MOTION_LEVELS.includes(next as MotionLevel)) return;
     const v = next as MotionLevel;
-    // 用户手动挑过档位就永久不再自动改（写 motion-auto-locked 记忆，并停掉运行时观察）
+    // 用户手动挑过档位 -> 暂停自适应（写锁标记并停观察），UI 立即显示「已因手动选择档位而暂停」
     lockMotionAuto();
-    localStorage.setItem(MOTION_AUTO_LOCKED_KEY, "true");
     store.set(MOTION_AUTO_LOCKED_KEY, true);
-    setAutoMotionLevel(null);
     setMotionLevel(v);
     applyMotionLevel(v);
     localStorage.setItem(MOTION_KEY, v);
     store.set(MOTION_KEY, v).then(() => store.save());
+    setAutoSnap(getMotionAutoState());
   };
-  // 「性能自适应」开关：关掉立刻恢复用户基准档，重新打开视为用户要自动（解除手工锁）
+  // 「性能自适应适配」唯一开关：打开立即解除手工锁恢复自适应；关掉恢复用户基准档并持久化
   const changeMotionAuto = (enabled: boolean) => {
     setMotionAuto(enabled);
     localStorage.setItem(MOTION_AUTO_ENABLED_KEY, enabled ? "true" : "false");
     if (enabled) {
-      localStorage.removeItem(MOTION_AUTO_LOCKED_KEY);
+      resumeMotionAuto();
       store.delete(MOTION_AUTO_LOCKED_KEY);
-      applyMotionLevel(readMotionLevel());
-      // 统一走 applyMotionAutoNow：硬件初判 + 挂观察一处逻辑，避免两处判档走偏
-      const level = applyMotionAutoNow();
-      startMotionAutoWatch();
-      setAutoMotionLevel(level);
     } else {
-      stopMotionAutoWatch();
-      setAutoMotionLevel(null);
-      // 关掉自适应就把用户自己的基准档还回去，不然会停在自动降下来的那一档
+      applyMotionAutoNow();
       applyMotionLevel(readMotionLevel());
     }
+    setAutoSnap(getMotionAutoState());
     store.set(MOTION_AUTO_ENABLED_KEY, enabled).then(() => store.save());
   };
   const changeShadowLevel = (next: string) => {
@@ -284,9 +310,9 @@ function AppearanceSettings() {
     store.set(FONT_WEIGHT_KEY, next.fontWeight);
     store.set(GRID_COLUMNS_KEY, next.columns).then(() => store.save());
     // 「恢复默认配置」等于用户把选择权交回默认：清掉手工锁，让性能自适应重新接管
-    localStorage.removeItem(MOTION_AUTO_LOCKED_KEY);
+    resumeMotionAuto();
     store.delete(MOTION_AUTO_LOCKED_KEY);
-    setAutoMotionLevel(applyMotionAutoNow());
+    setAutoSnap(getMotionAutoState());
   };
   const changeFontSizeLevel = (next: string) => {
     if (!FONT_SIZE_LEVELS.includes(next as FontSizeLevel)) return;
@@ -328,11 +354,28 @@ function AppearanceSettings() {
     ],
     [t]
   );
-  // 当前自动档位的显示名（复用动效档位文案）；自适应关掉或有手工锁时为空
-  const autoMotionLabel = useMemo(
-    () => (autoMotionLevel ? motionOptions.find((o) => o.value === autoMotionLevel)?.label ?? "" : ""),
-    [autoMotionLevel, motionOptions]
-  );
+  const motionAutoLevelBadgeLabel = (lvl: MotionLevel | null): string => {
+    if (lvl === "off") return t("settings.appearanceSettings.motionAutoLevelOff");
+    if (lvl === "standard") return t("settings.appearanceSettings.motionAutoLevelStandard");
+    if (lvl === "rich") return t("settings.appearanceSettings.motionAutoLevelRich");
+    return t("settings.appearanceSettings.motionAutoLevelMax");
+  };
+  const motionAutoReasonText = (reason: AutoPerfReason): string => {
+    switch (reason) {
+      case "slow": return t("settings.appearanceSettings.motionReasonSlow");
+      case "severe": return t("settings.appearanceSettings.motionReasonSevere");
+      case "reduced_motion": return t("settings.appearanceSettings.motionReasonReducedMotion");
+      case "stable":
+      case "recovering": return t("settings.appearanceSettings.motionReasonStable");
+      default: return t("settings.appearanceSettings.motionReasonSampling");
+    }
+  };
+  const autoSwitchOn = motionAuto && autoSnap.enabled && !autoSnap.locked;
+  const autoStatusLabel = autoSnap.locked
+    ? t("settings.appearanceSettings.motionAutoPaused")
+    : autoSwitchOn
+      ? t("settings.appearanceSettings.motionAutoRunning")
+      : t("settings.appearanceSettings.motionAutoOff");
   const fontSizeOptions = useMemo(
     () => [
       { value: "compact", label: t("settings.appearanceSettings.fontSizeCompact") },
@@ -406,7 +449,7 @@ function AppearanceSettings() {
         const success = addCustomBgImage(result);
         if (!success) {
           toast({
-            title: t("settings.appearanceSettings.maxImagesReached") || "最多只能添加3张背景图片",
+            title: t("settings.appearanceSettings.maxImagesReached") || "最多只能添加4张背景图片",
             status: "warning",
             duration: 2000,
             isClosable: true,
@@ -441,9 +484,9 @@ function AppearanceSettings() {
   };
 
   const handleAddClick = () => {
-    if (customBgImages.length >= 3) {
+    if (customBgImages.length >= MAX_BG_IMAGES) {
       toast({
-        title: t("settings.appearanceSettings.maxImagesReached") || "最多只能添加3张背景图片",
+        title: t("settings.appearanceSettings.maxImagesReached") || "最多只能添加4张背景图片",
         status: "warning",
         duration: 2000,
         isClosable: true,
@@ -504,7 +547,7 @@ function AppearanceSettings() {
         <SimpleGrid columns={{ base: 1, md: 2, xl: 3 }} spacing={3}>
           {uiStyles.map((meta) => {
             const isActive = meta.id === uiStyle;
-            // 带 nameKey / descKey 的风格走语言包（nova），其余仍用字面量，行为不变
+            // 9 套风格全部带 nameKey / descKey，统一走语言包
             const styleName = meta.nameKey ? t(meta.nameKey) : meta.name;
             const styleDesc = meta.descKey ? t(meta.descKey) : meta.desc;
             return (
@@ -621,8 +664,51 @@ function AppearanceSettings() {
                   <Text fontSize="xs" color={subLabelColor}>{t("common.seconds", "秒")}</Text>
                 </HStack>
               </HStack>
+              <HStack justify="space-between" align="center">
+                <Box flex={1}>
+                  <Text fontSize="sm" color={labelColor} fontWeight="medium">
+                    {t("settings.appearanceSettings.auroraDensityLabel")}
+                  </Text>
+                  <Text fontSize="xs" color={subLabelColor} mt={0.5} lineHeight="1.7">
+                    {t("settings.appearanceSettings.auroraDensityDesc")}
+                  </Text>
+                </Box>
+                <CustomSelect
+                  value={auroraDensity}
+                  onChange={updateAuroraDensity}
+                  options={[
+                    { value: "comfortable", label: t("settings.appearanceSettings.auroraDensityComfortable") },
+                    { value: "compact", label: t("settings.appearanceSettings.auroraDensityCompact") },
+                  ]}
+                  width="8.75rem"
+                  aria-label={t("settings.appearanceSettings.auroraDensityLabel")}
+                />
+              </HStack>
+              <Box>
+                <Text fontSize="sm" color={labelColor} fontWeight="medium" mb={2}>
+                  {t("settings.appearanceSettings.auroraSectionsLabel")}
+                </Text>
+                <VStack align="stretch" spacing={3}>
+                  <HStack justify="space-between" align="center">
+                    <Text fontSize="xs" color={subLabelColor}>{t("settings.appearanceSettings.auroraSectionHero")}</Text>
+                    <ThemeSwitch size="md" isChecked={auroraSections.hero} onChange={() => toggleAuroraSection("hero")} />
+                  </HStack>
+                  <HStack justify="space-between" align="center">
+                    <Text fontSize="xs" color={subLabelColor}>{t("settings.appearanceSettings.auroraSectionMetrics")}</Text>
+                    <ThemeSwitch size="md" isChecked={auroraSections.metrics} onChange={() => toggleAuroraSection("metrics")} />
+                  </HStack>
+                  <HStack justify="space-between" align="center">
+                    <Text fontSize="xs" color={subLabelColor}>{t("settings.appearanceSettings.auroraSectionHealth")}</Text>
+                    <ThemeSwitch size="md" isChecked={auroraSections.health} onChange={() => toggleAuroraSection("health")} />
+                  </HStack>
+                  <HStack justify="space-between" align="center">
+                    <Text fontSize="xs" color={subLabelColor}>{t("settings.appearanceSettings.auroraSectionQuickActions")}</Text>
+                    <ThemeSwitch size="md" isChecked={auroraSections.quickActions} onChange={() => toggleAuroraSection("quickActions")} />
+                  </HStack>
+                </VStack>
+              </Box>
               <Text fontSize="xs" color={subLabelColor}>
-                {t("settings.appearanceSettings.auroraGlassFixed", "极光指挥舱固定采用全局玻璃质感，不受液态玻璃、模糊值和透明质感开关影响；动效仍遵循全站设置。")}
+                {t("settings.appearanceSettings.auroraGlassFixed", "极光指挥舱与其他风格一样跟随上方液态玻璃开关与模糊设置：开启后呈现极致通透折射质感，关闭后恢复干净实色卡片；动效仍遵循全站设置。")}
               </Text>
             </VStack>
           </LiquidGlassCard>
@@ -651,29 +737,10 @@ function AppearanceSettings() {
                   {t("settings.appearanceSettings.motionDesc")}
                 </Text>
               </Box>
-              <CustomSelect value={motionLevel} onChange={changeMotionLevel} options={motionOptions} width="min(8.75rem, 100%)" />
+              <CustomSelect aria-label={t("settings.appearanceSettings.motionLabel")} value={motionLevel} onChange={changeMotionLevel} options={motionOptions} width="min(8.75rem, 100%)" />
             </HStack>
             <Divider />
-            {/* 性能自适应（默认开）：设备吃力时自动往下调，用户手动挑过档位就永久不再自动改 */}
-            <HStack justify="space-between" py={2}>
-              <Box flex={1}>
-                <Text fontSize="sm" color={labelColor} fontWeight="medium">
-                  {t("settings.appearanceSettings.motionAutoLabel")}
-                </Text>
-                <Text fontSize="xs" color={subLabelColor} mt={0.5}>
-                  {t("settings.appearanceSettings.motionAutoDesc")}
-                  {autoMotionLabel
-                    ? ` · ${t("settings.appearanceSettings.motionAutoCurrent")}${autoMotionLabel}`
-                    : ""}
-                </Text>
-              </Box>
-              <ThemeSwitch
-                size="md"
-                isChecked={motionAuto}
-                onChange={() => changeMotionAuto(!motionAuto)}
-              />
-            </HStack>
-            <Divider />
+            {/* 性能自适应适配已移至「液态玻璃」卡片旁（全站仅此一处开关） */}
             <HStack justify="space-between" py={2}>
               <Box flex={1}>
                 <Text fontSize="sm" color={labelColor} fontWeight="medium">
@@ -965,6 +1032,7 @@ function AppearanceSettings() {
               size="md"
               isChecked={liquidGlassEnabled}
               onChange={() => setLiquidGlassEnabled(!liquidGlassEnabled)}
+              aria-label="liquid-glass-toggle"
             />
           </HStack>
           {/* 语义区分：液态玻璃 = 有没有磨砂（backdrop-filter），透明质感 = 底衬多实（底色不透明度）。
@@ -1024,7 +1092,7 @@ function AppearanceSettings() {
               <Slider
                 value={liquidGlassBlur}
                 min={1}
-                max={100}
+                max={120}
                 step={1}
                 onChange={(val) => setLiquidGlassBlur(val)}
               >
@@ -1055,6 +1123,61 @@ function AppearanceSettings() {
             </Box>
           )}
         </LiquidGlassCard>
+
+          <LiquidGlassCard px={4} py={3} boxShadow="sm" mt={4} data-testid="motion-auto-card">
+            <VStack align="stretch" spacing={2}>
+              <Flex justify="space-between" align="center" wrap="wrap" gap={2}>
+                <HStack spacing={2} flexWrap="wrap">
+                  <Text fontSize="sm" color={labelColor} fontWeight="semibold">
+                    {t("settings.appearanceSettings.motionAutoLabel")}
+                  </Text>
+                  <Badge
+                    colorScheme={autoSnap.locked ? "orange" : autoSwitchOn ? "green" : "gray"}
+                    variant="subtle"
+                    px={2}
+                    py={0.5}
+                    borderRadius="full"
+                    fontSize="xs"
+                    data-testid="motion-auto-status-badge"
+                  >
+                    {autoStatusLabel}
+                    {autoSwitchOn && autoSnap.level ? ` · ${motionAutoLevelBadgeLabel(autoSnap.level)}` : ""}
+                  </Badge>
+                </HStack>
+                <ThemeSwitch
+                  size="md"
+                  isChecked={autoSwitchOn}
+                  onChange={() => changeMotionAuto(!autoSwitchOn)}
+                  aria-label="motion-auto-toggle"
+                />
+              </Flex>
+              <Text fontSize="xs" color={subLabelColor}>
+                {t("settings.appearanceSettings.motionAutoDesc")}
+              </Text>
+              {autoSwitchOn && (
+                <Text fontSize="xs" fontWeight="medium" color="cyan.500" data-testid="motion-auto-fps-text">
+                  {autoSnap.fps != null
+                    ? t("settings.appearanceSettings.motionAutoFps", { fps: Math.round(autoSnap.fps), ms: (autoSnap.avgFrameMs ?? 0).toFixed(1) })
+                    : t("settings.appearanceSettings.motionAutoSampling")}
+                </Text>
+              )}
+              {autoSwitchOn && (
+                <Text fontSize="xs" color={subLabelColor} data-testid="motion-auto-reason">
+                  {motionAutoReasonText(autoSnap.reason)}
+                </Text>
+              )}
+              {autoSnap.locked && (
+                <Flex justify="space-between" align="center" mt={1} wrap="wrap" gap={2}>
+                  <Text fontSize="xs" color={subLabelColor}>
+                    {motionAutoLevelBadgeLabel(motionLevel)}
+                  </Text>
+                  <Button size="xs" colorScheme="cyan" variant="solid" onClick={() => changeMotionAuto(true)} data-testid="resume-motion-auto-btn">
+                    {t("settings.appearanceSettings.motionResumeBtn")}
+                  </Button>
+                </Flex>
+              )}
+            </VStack>
+          </LiquidGlassCard>
       </Box>
 
       <Box mb={6}>
@@ -1306,7 +1429,7 @@ function AppearanceSettings() {
 
                 {backgroundMode === "image" && (
                   <HStack spacing={2} justify="flex-end">
-                    {[0, 1, 2].map((index) => (
+                    {Array.from({ length: MAX_BG_IMAGES }, (_, index) => (
                       <Box
                         key={index}
                         position="relative"
@@ -1584,6 +1707,121 @@ function AppearanceSettings() {
             <Text fontSize="xs" color={subLabelColor}>
               {t("settings.appearanceSettings.backgroundBlurHint")}
             </Text>
+
+            <Divider borderColor={cardBorder} />
+            <HStack justify="space-between">
+              <Text fontSize="sm" color={labelColor} fontWeight="medium">
+                {t("settings.appearanceSettings.bgBrightnessLabel")}
+              </Text>
+              <Text fontSize="sm" color={accentText} fontWeight="bold">{bgBrightness}%</Text>
+            </HStack>
+            <Slider
+              value={bgBrightness}
+              min={50}
+              max={150}
+              step={1}
+              onChange={(val) => setBgBrightness(val)}
+            >
+              <SliderTrack bg={useColorModeValue("gray.200", "gray.700")}>
+                <SliderFilledTrack bg={getActiveColor()} />
+              </SliderTrack>
+              <SliderThumb />
+            </Slider>
+
+            <HStack justify="space-between">
+              <Text fontSize="sm" color={labelColor} fontWeight="medium">
+                {t("settings.appearanceSettings.bgSaturationLabel")}
+              </Text>
+              <Text fontSize="sm" color={accentText} fontWeight="bold">{bgSaturation}%</Text>
+            </HStack>
+            <Slider
+              value={bgSaturation}
+              min={0}
+              max={200}
+              step={1}
+              onChange={(val) => setBgSaturation(val)}
+            >
+              <SliderTrack bg={useColorModeValue("gray.200", "gray.700")}>
+                <SliderFilledTrack bg={getActiveColor()} />
+              </SliderTrack>
+              <SliderThumb />
+            </Slider>
+
+            <HStack justify="space-between">
+              <Text fontSize="sm" color={labelColor} fontWeight="medium">
+                {t("settings.appearanceSettings.bgTopFadeLabel")}
+              </Text>
+              <Text fontSize="sm" color={accentText} fontWeight="bold">{bgTopFadeStrength}%</Text>
+            </HStack>
+            <Slider
+              value={bgTopFadeStrength}
+              min={0}
+              max={100}
+              step={1}
+              onChange={(val) => setBgTopFadeStrength(val)}
+            >
+              <SliderTrack bg={useColorModeValue("gray.200", "gray.700")}>
+                <SliderFilledTrack bg={getActiveColor()} />
+              </SliderTrack>
+              <SliderThumb />
+            </Slider>
+
+            <Divider borderColor={cardBorder} />
+            <Text fontSize="sm" color={labelColor} fontWeight="medium">
+              {t("settings.appearanceSettings.islandRadiusLabel")}
+            </Text>
+            <HStack spacing={2} wrap="wrap">
+              {([
+                { value: "follow", label: t("settings.appearanceSettings.islandRadiusFollow") },
+                { value: "compact", label: t("settings.appearanceSettings.islandRadiusCompact") },
+                { value: "rounded", label: t("settings.appearanceSettings.islandRadiusRounded") },
+                { value: "pill", label: t("settings.appearanceSettings.islandRadiusPill") },
+              ] as const).map((opt) => (
+                <Button
+                  key={opt.value}
+                  size="xs"
+                  variant={islandRadiusMode === opt.value ? "solid" : "outline"}
+                  bg={islandRadiusMode === opt.value ? getActiveColor() : undefined}
+                  color={islandRadiusMode === opt.value ? "#ffffff" : labelColor}
+                  borderColor={islandRadiusMode === opt.value ? getActiveColor() : borderColorValue}
+                  onClick={() => setIslandRadiusMode(opt.value)}
+                >
+                  {opt.label}
+                </Button>
+              ))}
+            </HStack>
+            <Text fontSize="sm" color={labelColor} fontWeight="medium" mt={2}>
+              {t("settings.appearanceSettings.islandSurfaceLabel")}
+            </Text>
+            <HStack spacing={2} wrap="wrap">
+              {([
+                { value: "glass", label: t("settings.appearanceSettings.islandSurfaceGlass") },
+                { value: "solid", label: t("settings.appearanceSettings.islandSurfaceSolid") },
+              ] as const).map((opt) => (
+                <Button
+                  key={opt.value}
+                  size="xs"
+                  variant={islandSurface === opt.value ? "solid" : "outline"}
+                  bg={islandSurface === opt.value ? getActiveColor() : undefined}
+                  color={islandSurface === opt.value ? "#ffffff" : labelColor}
+                  borderColor={islandSurface === opt.value ? getActiveColor() : borderColorValue}
+                  onClick={() => setIslandSurface(opt.value)}
+                >
+                  {opt.label}
+                </Button>
+              ))}
+            </HStack>
+            <HStack justify="space-between" mt={2}>
+              <Box flex={1}>
+                <Text fontSize="sm" color={labelColor} fontWeight="medium">
+                  {t("settings.appearanceSettings.hideMusicIslandWhilePlaying")}
+                </Text>
+                <Text fontSize="xs" color={subLabelColor} mt={0.5} lineHeight="1.7">
+                  {t("settings.appearanceSettings.hideMusicIslandWhilePlayingDesc")}
+                </Text>
+              </Box>
+              <ThemeSwitch size="md" isChecked={hideMusicIslandWhilePlaying} onChange={toggleHideMusicIsland} />
+            </HStack>
           </VStack>
         </LiquidGlassCard>
       </Box>

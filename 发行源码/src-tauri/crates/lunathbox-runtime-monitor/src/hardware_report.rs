@@ -140,8 +140,8 @@ fn list_history_files(dir: &Path) -> Vec<PathBuf> {
 
 // ─── 内部录制器 ───────────────────────────────────
 
-struct Recorder {
-    samples: VecDeque<HardwareSnapshot>,
+pub(crate) struct Recorder {
+    pub(crate) samples: VecDeque<HardwareSnapshot>,
     start_time: std::time::Instant,
     start_timestamp: String,
     disk_buffer: Vec<HardwareSnapshot>, // 攒一批再写磁盘
@@ -149,7 +149,7 @@ struct Recorder {
     disk_date: NaiveDate,
 }
 
-static RECORDER: Mutex<Option<Recorder>> = Mutex::new(None);
+pub(crate) static RECORDER: Mutex<Option<Recorder>> = Mutex::new(None);
 
 /// 启动记录器（在 lib.rs setup 中调用）
 pub fn start_recording() {
@@ -191,7 +191,7 @@ pub fn stop_recording() {
 }
 
 /// 将内存中的磁盘缓冲区刷入文件
-fn flush_disk_buffer(recorder: &mut Recorder) {
+pub(crate) fn flush_disk_buffer(recorder: &mut Recorder) {
     if recorder.disk_buffer.is_empty() {
         return;
     }
@@ -247,7 +247,7 @@ pub fn push_snapshot(mut snapshot: HardwareSnapshot) {
 }
 
 /// 从按天文件与旧版单文件读取历史数据（最多 30 天）
-fn load_disk_data() -> Vec<HardwareSnapshot> {
+pub(crate) fn load_disk_data() -> Vec<HardwareSnapshot> {
     let thirty_days_ago = Utc::now() - ChronoDuration::days(HISTORY_RETENTION_DAYS);
     let mut all_data = Vec::new();
 
@@ -279,7 +279,7 @@ fn load_disk_data() -> Vec<HardwareSnapshot> {
 }
 
 /// 将磁盘数据与当前会话数据合并、去重、采样
-fn merge_data(
+pub(crate) fn merge_data(
     mut disk: Vec<HardwareSnapshot>,
     session: Vec<HardwareSnapshot>,
 ) -> Vec<HardwareSnapshot> {
@@ -449,7 +449,7 @@ pub fn clear_hardware_data() -> Result<String, String> {
 
 // ─── HTML 报告生成 ───────────────────────────────
 
-fn generate_html_report(
+pub(crate) fn generate_html_report(
     samples: &[HardwareSnapshot],
     start_ts: &str,
     hardware: &crate::hardware::HardwareInfo,

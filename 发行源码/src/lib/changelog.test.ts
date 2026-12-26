@@ -48,8 +48,8 @@ describe("fetchChangelog", () => {
     const mod = await fresh();
 
     const first = await mod.fetchChangelog();
-    expect(first[0].version).toBe("14.0.0");
-    expect(first[0].groups?.length).toBeGreaterThanOrEqual(4);
+    expect(first[0].version).toBe("14.4.0");
+    expect(first[0].groups?.length).toBeGreaterThanOrEqual(3);
     expect(first.at(-1)?.version).toBe("1.0.0");
     expect(await mod.fetchChangelog()).toEqual(first);
     expect(h.state.fetchBox).toHaveBeenCalledTimes(1);
@@ -64,11 +64,11 @@ describe("fetchChangelog", () => {
   it("fetchBox 返回 null 或非数组时仍返回内置当前版本日志", async () => {
     h.state.fetchBox.mockResolvedValue(null);
     let mod = await fresh();
-    expect((await mod.fetchChangelog())[0].version).toBe("14.0.0");
+    expect((await mod.fetchChangelog())[0].version).toBe("14.4.0");
 
     h.state.fetchBox.mockResolvedValue({ json: async () => ({ nope: 1 }) });
     mod = await fresh();
-    expect((await mod.fetchChangelog())[0].version).toBe("14.0.0");
+    expect((await mod.fetchChangelog())[0].version).toBe("14.4.0");
   });
 
   it("服务器给空数组时不回写缓存，返回旧缓存", async () => {
@@ -84,7 +84,7 @@ describe("fetchChangelog", () => {
   it("请求抛错 / json 解析抛错时回退缓存或内置日志", async () => {
     h.state.fetchBox.mockRejectedValue(new Error("net"));
     let mod = await fresh();
-    expect((await mod.fetchChangelog())[0].version).toBe("14.0.0");
+    expect((await mod.fetchChangelog())[0].version).toBe("14.4.0");
 
     h.state.fetchBox.mockResolvedValue({ json: async () => [A] });
     mod = await fresh();
@@ -98,7 +98,7 @@ describe("fetchChangelog", () => {
       },
     });
     mod = await fresh();
-    expect((await mod.fetchChangelog())[0].version).toBe("14.0.0");
+    expect((await mod.fetchChangelog())[0].version).toBe("14.4.0");
   });
 });
 
@@ -113,9 +113,10 @@ describe("fetchChangelogForVersion", () => {
 
     expect(await mod.fetchChangelogForVersion("v2.0.0")).toMatchObject(list[0]);
     expect(await mod.fetchChangelogForVersion("V1.5.0")).toMatchObject(list[1]);
-    expect((await mod.fetchChangelogForVersion("9.9.9"))?.version).toBe("14.0.0");
-    expect((await mod.fetchChangelogForVersion(""))?.version).toBe("14.0.0");
-    expect((await mod.fetchChangelogForVersion("vv14.0.0"))?.version).toBe("14.0.0");
+    expect((await mod.fetchChangelogForVersion("9.9.9"))?.version).toBe("14.4.0");
+    expect((await mod.fetchChangelogForVersion(""))?.version).toBe("14.4.0");
+    expect((await mod.fetchChangelogForVersion("vv14.4.0"))?.version).toBe("14.4.0");
+    expect((await mod.fetchChangelogForVersion("vv14.3.2"))?.version).toBe("14.3.2");
   });
 
   it("严格查找未命中时返回 null，不把当前版本日志冒充新版本说明", async () => {
@@ -147,7 +148,7 @@ describe("全量日志版本选择", () => {
       entry({ version: "vv14.0.0", date: "old" }),
       entry({ version: "v13.3.0", date: "2026-12-16" }),
     ]);
-    expect(merged.map((item) => item.version)).toEqual(["14.0.0", "13.3.0"]);
+    expect(merged.map((item) => item.version)).toEqual(["14.4.0", "14.3.2", "14.0.0", "13.3.0"]);
     expect(merged.filter((item) => item.version === "14.0.0")).toHaveLength(1);
   });
 
@@ -156,9 +157,9 @@ describe("全量日志版本选择", () => {
       entry({ version: "v9.9.9", latest: true }),
       entry({ version: "14.1.0-beta.2", latest: true }),
     ]);
-    expect(merged.map((item) => item.version)).toEqual(["14.1.0-beta.2", "14.0.0", "9.9.9"]);
+    expect(merged.map((item) => item.version)).toEqual(["14.4.0", "14.3.2", "14.1.0-beta.2", "14.0.0", "9.9.9"]);
     expect(merged.filter((item) => item.latest).map((item) => item.version)).toEqual([
-      "14.1.0-beta.2",
+      "14.4.0",
     ]);
     expect(compareChangelogVersions("14.0.0", "14.0.0-beta.1")).toBeGreaterThan(0);
     expect(compareChangelogVersions("v13.10.0", "v13.9.9")).toBeGreaterThan(0);

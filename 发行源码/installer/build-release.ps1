@@ -114,7 +114,7 @@ function Invoke-LocalTauriBuild([string]$Dir) {
     $ErrorActionPreference = 'Continue'
     Push-Location $Dir
     try {
-        & node $cli build --no-bundle --ci 2>&1 | ForEach-Object { Write-Host $_ }
+        & node $cli build --no-bundle --ci --ignore-version-mismatches 2>&1 | ForEach-Object { Write-Host $_ }
         $code = $LASTEXITCODE
     } finally {
         Pop-Location

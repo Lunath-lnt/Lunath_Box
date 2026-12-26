@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://gitcode.com/Lunath/Lunath_Box"><img src="https://gitcode.com/Lunath/Lunath_Box/star/badge.svg" alt="GitCode Stars"></a>
-  <img src="https://img.shields.io/badge/version-14.0.0-2dd4bf?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/version-14.4.0-2dd4bf?style=flat-square" alt="Version">
   <img src="https://img.shields.io/badge/Tauri-2-ffc131?style=flat-square&logo=tauri" alt="Tauri">
   <img src="https://img.shields.io/badge/React-19-61dafb?style=flat-square&logo=react" alt="React">
   <img src="https://img.shields.io/badge/Rust-stable-dea584?style=flat-square&logo=rust" alt="Rust">
@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://box.lunath.cn/download.html">官网下载</a> ·
-  <a href="https://box.lunath.cn/demo/">在线体验</a> ·
+  <a href="https://box.lunath.cn/demo/windows">在线体验</a> ·
   <a href="https://box.lunath.cn/changelog.html">更新日志</a> ·
   <a href="https://box.lunath.cn/docs.html">使用文档</a>
 </p>
@@ -24,23 +24,26 @@ Lunath Box 是一个 Windows 桌面游戏工具箱，把硬件监控、系统优
 
 项目基于木流老师（MuLiuSaMa）的 [NexBox](https://github.com/MuLiuSaMa/NexBox) 二次开发，主体遵循 GPL-3.0，保留原作者署名与许可。
 
-- 当前版本：**v14.0.0**（2026-12-21）
+- 当前版本：**v14.4.0**（2026-12-26）
+- 手机版：**Android v1.0.0**
 - 平台：Windows 10 / 11 x86_64
 - 运行时：WebView2
 - 发行形态：EXE 安装包 + 浏览器扩展套件
 
-## 下载 v14.0.0
+## 下载 v14.4.0（电脑版）与 Android v1.0.0（手机版）
 
 - 官网下载页：https://box.lunath.cn/download.html
-- GitCode 发行版：https://gitcode.com/Lunath/Lunath_Box/releases/tag/v14.0.0
-- 官方直链：https://gitcode.com/Lunath/Lunath_Box/releases/download/v14.0.0/Lunath_Box_14.0.0.exe
-- 安装包：`Lunath_Box_14.0.0.exe`，`152,791,910` 字节（`145.7` MB）
-- SHA256：`2d22eac59ccbb12fc894a11a6bec26da1886c7b84872e6eca4fb166dee3fee3f`
+- GitCode 发行版：https://gitcode.com/Lunath/Lunath_Box/releases/tag/v14.4.0
+- Windows 官方直链：https://gitcode.com/Lunath/Lunath_Box/releases/download/v14.4.0/Lunath_Box_14.4.0.exe
+- 安装包：`Lunath_Box_14.4.0.exe`，`154,537,875` 字节（`147.4` MB）
+- SHA256：`6b14a2d3b46b54dc325ef804af845af3d0270f303039e4bb78e8d9d9b4032909`
+- Android 官方直链（GitCode 发行版 APK）：https://gitcode.com/Lunath/Lunath_Box_Android/releases/download/v1.0.0/Lunath_Box_Android_1.0.0.apk
+- Android APK SHA256：`454df2ed98e00e74ee77491aa98e8eed46309ea25c672a8169778d777d2fbf48`（`2,484,694` 字节）
 
 校验命令：
 
 ```powershell
-Get-FileHash .\Lunath_Box_14.0.0.exe -Algorithm SHA256
+Get-FileHash .\Lunath_Box_14.4.0.exe -Algorithm SHA256
 ```
 
 ## 核心亮点
@@ -56,17 +59,15 @@ Get-FileHash .\Lunath_Box_14.0.0.exe -Algorithm SHA256
 | 实用工具 | 剪贴板历史、右键菜单管理、批量重命名、OCR、护眼、时间同步、蓝屏记录、安全中心、外设优化与云盘直链 |
 | 界面体验 | 多套界面风格、深浅主题、圆角与阴影档位、统一动效令牌、键盘焦点与减少动态效果模式 |
 
-## v14.0.0 更新摘要
+## v14.4.0 更新摘要
 
-- 全新 Aurora 极光指挥舱：半透明液态玻璃侧轨、实时硬件指标、30 分钟健康时间线、智能建议与原首页常用内容完整融合。
-- Aurora 导航支持长按或直接拖动：玻璃放大胶囊跟随指针并实时放大目标项，松手即可切换页面；首页刷新最低支持 0.5 秒，最高无限制。
-- 云盘直链新增 30 天回收站、清理倒计时与立即永久删除；直链库支持检索、筛选、排序、多选和带失败明细的批量管理。
-- 云盘粘贴自动从混合文本中提取正确的直链与提取码；直链管理页支持单条详情、自主封禁原因、改因、解封与永久删除。
-- 灵动岛新增操作回执中心，报错与处理结果不再消失；全站下拉、弹窗、窄窗口布局、深色对比度与多语言覆盖全面提升。
-- 下载更新支持分段并行、代理恢复、取消隔离与完整性校验；背景轮播、启动流程与高频刷新深度优化，减少闪屏和卡顿。
-- 浏览器扩展校验、外部链接协议、普通下载隔离与管理令牌仅当前标签页有效等安全细节同步加固。
+- 局域网高速传输升级：专属传输码收发分离、二维码配对、断点续传与冲突策略归入「内置工具」独立页，跨端流密钥编码统一并锁定一致性测试。
+- 右键菜单管理支持 UWP/打包应用：识别 MSIX 应用（如 ChatGPT）注册的资源管理器右键菜单项，支持当前用户级禁用与恢复。
+- 液态玻璃开关与独立公告页：可切换极致通透玻璃或磨砂质感；左侧新增「公告」页聚合官方公告、版本日志、热门与社区入口。
+- 存储清理扩展五类新项：覆盖 AI 工具、启动器、包管理器缓存与崩溃转储、旧日志，保留对账与可撤销隔离机制；硬件报告支持原生 PNG 与 Markdown 导出。
+- 首页与硬件页质感升级：首页实用清爽平铺布局，硬件指标与规格卡统一 Aurora 玻璃质感；修复假温度、驱动状态误判与批量优化部分失败冒充全成等问题。
 
-完整说明见 [v14.0.0 更新日志](文档/Lunath_Box_v14.0.0_更新日志.txt)、[CHANGELOG.md](文档/CHANGELOG.md) 与 [Release Notes](文档/release-notes/v14.0.0.md)。
+完整说明见 [v14.4.0 更新日志](文档/Lunath_Box_v14.4.0_更新日志.txt)、[CHANGELOG.md](文档/CHANGELOG.md) 与 [Release Notes](文档/release-notes/v14.4.0.md)。
 
 ## 界面预览
 
@@ -118,7 +119,7 @@ cd 发行源码
 powershell -NoProfile -ExecutionPolicy Bypass -File installer/build-release.ps1 -Stage all
 ```
 
-产物为 `Lunath_Box_14.0.0.exe` 与同名 `.sha256`。主 crate 默认使用 `codegen-units = 1` 控制 release 阶段内存峰值。
+产物为 `Lunath_Box_14.4.0.exe` 与同名 `.sha256`。主 crate 默认使用 `codegen-units = 1` 控制 release 阶段内存峰值。
 
 ## 公开包与安全检查
 

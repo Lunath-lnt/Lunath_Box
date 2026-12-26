@@ -207,7 +207,8 @@
     "reportDesc": "把十项体检结论汇总成一段纯文本，截图不方便时直接贴群里问。",
     "reportMake": "生成并复制",
     "cooldownMinutes": "{{n}} 分钟",
-    "timerWillRun": "{{minutes}} 分钟后将执行「{{action}}」。"
+    "timerWillRun": "{{minutes}} 分钟后将执行「{{action}}」。",
+    "days": "{{n}} 天"
   },
   "common": {
     "appName": "Lunath Box",
@@ -331,7 +332,21 @@
     "opsCenter": "运维中心",
     "macro": "宏",
     "ocr": "截图识字",
-    "cloudDrive": "云盘直链解析"
+    "cloudDrive": "云盘直链解析",
+    "short": {
+      "home": "首页",
+      "hardware": "硬件",
+      "tools": "工具",
+      "builtinTools": "内置工具",
+      "optimization": "系统优化",
+      "music": "在线音乐",
+      "wallpaperEngine": "动态壁纸",
+      "epicFree": "Epic 喜加一",
+      "custom": "自定义页面",
+      "settings": "设置",
+      "notice": "公告"
+    },
+    "notice": "公告"
   },
   "customPage": {
     "title": "自定义页面",
@@ -589,7 +604,10 @@
       "serviceActionError": "修改服务自启动失败",
       "serviceAdminRequired": "修改服务启动类型需要管理员权限",
       "tipTitle": "提示",
-      "tipDescription": "查看和管理开机自启项目。禁用不必要的启动项可加快开机；系统必需的启动项请谨慎处理。"
+      "tipDescription": "查看和管理开机自启项目。禁用不必要的启动项可加快开机；系统必需的启动项请谨慎处理。",
+      "deleteSuccess": "已删除: {{name}}",
+      "deleteError": "删除失败",
+      "delete": "删除"
     },
     "memoryLimit": {
       "title": "内存限制",
@@ -664,7 +682,8 @@
       "laptopUnlockRestartHint": "已写入解锁配置，请重启电脑后再重新导入电源计划",
       "unlocking": "解锁中",
       "importSuccessCount": "成功导入 {{n}} 个电源计划",
-      "importFailCount": "{{n}} 个电源计划导入失败"
+      "importFailCount": "{{n}} 个电源计划导入失败",
+      "importFailCounted": "{{count}} 个电源计划导入失败，已计入结果"
     },
     "memoryCleanupPro": {
       "title": "节省内存监控 · 新内存清理",
@@ -802,7 +821,9 @@
         "affinityDescription": "把三角洲进程分到除 CPU0 外的所有核心，多核性能拉满，核心 0 留给系统",
         "success": "三角洲进程优先级已提升至实时",
         "notRunning": "三角洲游戏未运行",
-        "affinitySuccess": "三角洲核心分配已优化"
+        "affinitySuccess": "三角洲核心分配已优化",
+        "button": "优化三角洲",
+        "optimizing": "优化中…"
       },
       "aceSection": {
         "title": "ACE 反作弊优化",
@@ -817,7 +838,9 @@
         "notRunning": "未找到运行中的 ACE 进程",
         "affinitySuccess": "已限制 {{count}} 个 ACE 进程使用单核心",
         "desc": "把 {{name}} 优先级降为「低」，让游戏多拿 CPU。",
-        "affinityDesc": "把 {{name}} 限制在 E 核（小核），不占游戏的大核。"
+        "affinityDesc": "把 {{name}} 限制在 E 核（小核），不占游戏的大核。",
+        "button": "限制 ACE",
+        "limiting": "限制中…"
       },
       "aceEfficiency": {
         "title": "调度优化",
@@ -974,6 +997,115 @@
     "startupProcessOptimize": {
       "title": "启动进程优化",
       "description": "启动时自动提升进程优先级，退出后自动还原"
+    },
+    "systemOptimize": {
+      "title": "系统优化",
+      "description": "优化系统服务与隐私设置",
+      "loadFailed": "状态读取失败",
+      "loading": "正在检测当前状态…",
+      "optimizing": "优化中…",
+      "restoring": "恢复中…",
+      "optimizeAll": {
+        "title": "全部启用",
+        "description": "打开全部开关，启用所有优化项",
+        "button": "全部启用"
+      },
+      "restore": {
+        "title": "全部取消",
+        "description": "关闭全部开关，停用所有优化项",
+        "button": "全部取消"
+      },
+      "enabled": "已启用",
+      "tweakList": "优化状态",
+      "tweaks": {
+        "master": "自动结束无响应程序",
+        "removeMenuDelay": "缩短菜单延迟",
+        "disableNetworkThrottling": "禁用网络节流",
+        "disableErrorReporting": "禁用错误报告",
+        "disableCompatibilityAssistant": "禁用兼容性助手",
+        "disablePrintService": "禁用打印服务",
+        "disableFaxService": "禁用传真服务",
+        "disableStickyKeys": "禁用粘滞键",
+        "disableSmartScreen": "禁用 SmartScreen",
+        "disableSystemRestore": "禁用系统还原",
+        "disableSuperfetch": "禁用 Superfetch / SysMain",
+        "disableHibernate": "禁用休眠",
+        "disableNtfsTimestamp": "禁用 NTFS 时间戳更新",
+        "disableTelemetryTasks": "禁用遥测计划任务",
+        "disableMediaPlayerSharing": "禁用媒体播放器共享",
+        "disableHomeGroup": "禁用家庭组",
+        "disableSmb1": "禁用 SMB1 协议",
+        "disableSmb2": "禁用 SMB2 协议",
+        "disableCortana": "禁用 Cortana",
+        "disableTelemetryServices": "禁用遥测服务",
+        "disableNewsInterests": "禁用资讯和兴趣",
+        "disableStartMenuAds": "禁用开始菜单广告",
+        "disableAdvertisingId": "禁用广告 ID",
+        "disableDiagnosticData": "禁用诊断数据收集",
+        "disableOfficeTelemetry": "禁用 Office 遥测",
+        "disableFirefoxTelemetry": "禁用 Firefox 遥测",
+        "disableChromeTelemetry": "禁用 Chrome 遥测",
+        "disableNvidiaTelemetry": "禁用 NVIDIA 遥测",
+        "disableVsTelemetry": "禁用 VS 遥测",
+        "disableEdgeTelemetry": "禁用 Edge 遥测",
+        "disableEdgeDiscoverBar": "禁用 Edge 发现栏",
+        "optimizeProcessCount": "优化进程数量",
+        "disableStoreSearchApp": "禁用商店搜索应用",
+        "disableStorePromotions": "禁用商店促销",
+        "disableStoreAutoUpdate": "禁用商店自动更新",
+        "disableSpotlightLock": "禁用 Spotlight 锁屏",
+        "disableMyPeople": "禁用人员关注",
+        "disableTPMCheck": "禁用 TPM 检查",
+        "disableSensorServices": "禁用传感器服务",
+        "removeCastToDevice": "移除“投射到设备”",
+        "disableVBS": "禁用基于虚拟化的安全",
+        "disableModernStandby": "禁用现代待机",
+        "enableGameMode": "启用游戏模式",
+        "disableXboxLive": "禁用 Xbox Live",
+        "disableGameBar": "禁用游戏栏",
+        "disableWindowsInk": "禁用 Windows Ink",
+        "disableSpellCheck": "禁用拼写检查",
+        "disableAppLaunchTracking": "禁用应用启动跟踪",
+        "disableFileSystemAccess": "禁用文件系统访问",
+        "disableDocumentsAccess": "禁用文档访问",
+        "disableCalendarAccess": "禁用日历访问",
+        "disableContactsAccess": "禁用联系人访问",
+        "disableLanguageTracking": "禁用语言跟踪",
+        "disableWelcomeExperience": "禁用欢迎体验",
+        "disableFeedbackFrequency": "禁用反馈频率",
+        "disableWritingHabits": "禁用书写习惯收集"
+      }
+    },
+    "peripheralOptimize": {
+      "pageTitle": "外设优化",
+      "pageDesc": "优化鼠标与键盘注册表参数，降低输入延迟",
+      "mouseSection": "鼠标注册表优化",
+      "mouseDesc": "设置 Win32PrioritySeparation 十进制值",
+      "keyboardSection": "键盘注册表优化",
+      "keyboardDesc": "设置 KeyboardDataQueueSize 十进制值（事件缓冲区，默认 100；越小延迟越低，过小可能丢键）",
+      "mouseQueueSection": "鼠标队列优化",
+      "mouseQueueDesc": "设置 MouseDataQueueSize 十进制值（事件缓冲区，默认 100；越小延迟越低，过小可能丢事件）",
+      "recommended": "推荐",
+      "mouseValue26": "长时间片 + 固定：上下文切换最少，最平滑，后台任务稳定",
+      "mouseValue36": "短时间片 + 前后台均等：输入延迟最低，无前台加成",
+      "mouseValue38": "短时间片 + 前台约 3 倍时间片：Windows 官方“程序”方案，均衡之选",
+      "mouseValue40": "短时间片 + 前后台均等：公平分配，无前台加成",
+      "keyboardValue16": "最小缓冲区：延迟最低，极端连按可能丢键",
+      "keyboardValue18": "小缓冲区：低延迟且连发稳定，均衡之选",
+      "keyboardValue20": "中等缓冲区：连发更稳定，延迟略高",
+      "keyboardValue22": "较大缓冲区：最不易丢键，延迟最高",
+      "mouseQueueValue16": "最小缓冲区：延迟最低，快速滑动可能丢事件",
+      "mouseQueueValue18": "小缓冲区：低延迟且追踪稳定，均衡之选",
+      "mouseQueueValue20": "中等缓冲区：追踪更稳定，延迟略高",
+      "mouseQueueValue22": "较大缓冲区：最不易丢事件，延迟最高",
+      "apply": "写入注册表",
+      "applying": "应用中…",
+      "success": "注册表优化已应用",
+      "error": "优化失败",
+      "revert": "恢复默认",
+      "reverting": "恢复中…",
+      "revertSuccess": "已恢复为系统默认",
+      "currentValue": "当前"
     }
   },
   "home": {
@@ -995,7 +1127,9 @@
       "loading": "加载中...",
       "line1": "游戏时",
       "line2": "禁用 Win 键",
-      "desc": "运行游戏时自动屏蔽 Win 键，防止误触弹回桌面"
+      "desc": "运行游戏时自动屏蔽 Win 键，防止误触弹回桌面",
+      "title": "游戏时禁用 Win 键",
+      "subtitle": "运行游戏时自动屏蔽 Win 键，防止误触弹回桌面"
     },
     "randomImage": {
       "loading": "加载中...",
@@ -1180,7 +1314,11 @@
     "processColumnCpu": "CPU",
     "processColumnMemory": "内存",
     "processColumnDiskRead": "磁盘读取",
-    "processColumnDiskWrite": "磁盘写入"
+    "processColumnDiskWrite": "磁盘写入",
+    "driverInstall": "安装驱动",
+    "driverRepair": "修复驱动",
+    "driverStart": "启动驱动",
+    "cpuTempNotReady": "--"
   },
   "tools": {
     "addCustomTool": "添加工具",
@@ -1330,7 +1468,9 @@
       "installed": "已安装",
       "notInstalled": "未安装",
       "downloading": "下载中",
-      "scanning": "扫描中..."
+      "scanning": "扫描中...",
+      "cancelDownload": "取消下载",
+      "cancelDownloadFailed": "取消下载失败"
     },
     "buttons": {
       "openTool": "打开工具",
@@ -1864,7 +2004,10 @@
     "enterValidFee": "请输入有效的改枪费用",
     "submitting": "提交中...",
     "reportedState": "已报告",
-    "mapSettings": "地图设置"
+    "mapSettings": "地图设置",
+    "statsDesc": "战绩 / 藏品 / 出货多维数据分析",
+    "stats": "战绩分析",
+    "toolDesc": "每日密码、改枪码查询、随机装备与战绩分析专区"
   },
   "dlssPreset": {
     "title": "三角洲DLSS设置",
@@ -2465,9 +2608,10 @@
       "folder": "文件夹",
       "desktop": "桌面空白",
       "drive": "磁盘",
-      "allFiles": "所有文件系统"
+      "allFiles": "所有文件系统",
+      "uwp": "UWP 应用"
     },
-    "readOnlyHint": "带「只读」标签的 Windows 11 程序级条目由应用包或程序内置覆盖注册，不能在这里隐藏；请在对应应用设置中关闭。",
+    "readOnlyHint": "打包应用（Windows 11 程序级）条目可直接禁用/恢复，重启资源管理器后生效；带「只读」标签的程序级共享命令需在对应应用内关闭。",
     "readOnly": "只读",
     "readOnlyAction": "只读，需在应用内关闭",
     "kind": {
@@ -2477,7 +2621,7 @@
       "program": "程序级"
     },
     "readOnlyReason": {
-      "packaged_com": "由 Windows 11 应用包/稀疏包注册，不能在这里隐藏；请在对应应用设置中关闭。",
+      "packaged_com": "由 Windows 11 应用包/稀疏包注册，可通过按钮在当前用户级屏蔽；重启资源管理器后生效。",
       "program_builtin": "由程序级共享命令注册，直接修改可能影响系统或其他菜单；请在对应应用内关闭。"
     }
   },
@@ -2684,7 +2828,8 @@
     "fromFolder": "选择文件夹批量添加",
     "fromFolderDesc": "递归扫描所选文件夹内的全部 .exe，并套用默认优化",
     "fromExeCardDesc": "选择单个 .exe，支持一键启动并自动优化",
-    "saveFailed": "保存失败: {{e}}"
+    "saveFailed": "保存失败: {{e}}",
+    "restoreSnapshot": "恢复优先级快照"
   },
   "speedtest": {
     "title": "网络测速",
@@ -2893,7 +3038,8 @@
       "noCrash": "未发现蓝屏或非正常关机记录",
       "noFindings": "无可输出的归因结论",
       "noDumps": "转储目录为空，可能尚未开启小内存转储"
-    }
+    },
+    "cacheHitsLabel": "缓存命中"
   },
   "autoclicker": {
     "title": "连点器",
@@ -3160,7 +3306,7 @@
       "auroraRefreshLabel": "首页刷新频率",
       "auroraRefreshDesc": "最低 0.5 秒，最高无上限；离开首页或窗口隐藏时自动暂停，重新进入后立即刷新。",
       "auroraRefreshCustom": "自定义刷新秒数",
-      "auroraGlassFixed": "极光指挥舱固定采用全局玻璃质感，不受液态玻璃、模糊值和透明质感开关影响；动效仍遵循全站设置。",
+      "auroraGlassFixed": "极光指挥舱与其他风格一样跟随上方液态玻璃开关与模糊设置：开启后呈现极致通透折射质感，关闭后恢复干净实色卡片；动效仍遵循全站设置。",
       "quality": "界面质感",
       "motionLabel": "界面动效",
       "motionDesc": "页面切换、悬停与按压的过渡强度，默认「正常」。",
@@ -3196,11 +3342,11 @@
       "liquidGlass": "液态玻璃",
       "liquidGlassLabel": "液态玻璃",
       "motionAutoLabel": "性能自适应",
-      "motionAutoDesc": "按设备性能与实时帧率自动下调动效档位",
+      "motionAutoDesc": "根据实时帧率自动增减动画档位并联动模糊负载；流畅后冷却自动恢复升档，切后台不误判。手动改档位会暂停自适应。",
       "motionAutoCurrent": "当前自动档位：",
       "transparentTextureLabel": "透明质感",
       "transparentTextureDesc": "降低卡片底衬的实心程度，让壁纸透出来（磨砂由「液态玻璃」控制）",
-      "liquidGlassDesc": "启用后部分界面用「液态玻璃」效果，可能影响性能",
+      "liquidGlassDesc": "开启极致液态通透：半透明磨砂折射底、高光边缘与 32px 景深模糊，极光指挥舱同步生效；关闭恢复干净实色卡片。",
       "liquidGlassBlurLabel": "模糊程度",
       "liquidGlassModeLabel": "玻璃模式",
       "liquidGlassModeNormal": "普通液态玻璃",
@@ -3215,7 +3361,7 @@
       "customBackground": "自定义背景",
       "customBackgroundLabel": "启用自定义背景",
       "imageUrlPlaceholder": "输入图片URL或点击上传",
-      "maxImagesReached": "最多只能添加3张背景图片",
+      "maxImagesReached": "最多只能添加4张背景图片",
       "presetBackground": "预设背景",
       "carouselLabel": "自动轮播",
       "carouselDesc": "每10秒自动切换预设壁纸",
@@ -3273,7 +3419,44 @@
       "resetQualityDefaults": "恢复默认配置",
       "themeSystem": "跟随系统",
       "themeLight": "浅色",
-      "themeDark": "深色"
+      "themeDark": "深色",
+      "bgBrightnessLabel": "背景亮度",
+      "bgSaturationLabel": "背景饱和度",
+      "bgTopFadeLabel": "顶部渐隐强度",
+      "islandRadiusLabel": "灵动岛圆角",
+      "islandRadiusFollow": "跟随全局",
+      "islandRadiusCompact": "紧凑 8px",
+      "islandRadiusRounded": "圆润 18px",
+      "islandRadiusPill": "胶囊",
+      "islandSurfaceLabel": "灵动岛卡片",
+      "islandSurfaceGlass": "毛玻璃",
+      "islandSurfaceSolid": "实色",
+      "auroraDensityLabel": "布局密度",
+      "auroraDensityDesc": "紧凑布局减小间距与内边距；舒适布局保留默认间距。",
+      "auroraDensityComfortable": "舒适",
+      "auroraDensityCompact": "紧凑",
+      "auroraSectionsLabel": "分区显示",
+      "auroraSectionHero": "顶部横幅（问候语与在线状态）",
+      "auroraSectionMetrics": "系统监控指标",
+      "auroraSectionHealth": "健康度与建议",
+      "auroraSectionQuickActions": "快捷工具入口",
+      "hideMusicIslandWhilePlaying": "播放时隐藏音乐灵动岛",
+      "hideMusicIslandWhilePlayingDesc": "开启后，音乐播放期间不在顶部显示音乐控制灵动岛。",
+      "motionAutoRunning": "自适应运行中",
+      "motionAutoPaused": "已因手动选择档位而暂停",
+      "motionAutoOff": "已关闭",
+      "motionAutoLevelOff": "关闭动画",
+      "motionAutoLevelStandard": "精简动效",
+      "motionAutoLevelRich": "均衡动效",
+      "motionAutoLevelMax": "全效动效",
+      "motionAutoSampling": "帧率采样中…",
+      "motionAutoFps": "实测 {{fps}} FPS · 平均帧间隔 {{ms}} ms",
+      "motionReasonSampling": "正在分析当前帧率与掉帧情况，样本足够后自动调整。",
+      "motionReasonStable": "帧率稳定，保留完整动效；若持续流畅可自动恢复更高档位。",
+      "motionReasonSlow": "检测到连续掉帧，已自动减少动画与模糊负载以保流畅。",
+      "motionReasonSevere": "检测到明显卡顿，已快速降低动画与模糊负载。",
+      "motionReasonReducedMotion": "系统已开启“减少动态效果”，当前保持关闭动画。",
+      "motionResumeBtn": "恢复自适应"
     },
     "networkSettings": {
       "title": "网络延迟测试",
@@ -3377,7 +3560,9 @@
         "alipayQrAlt": "支付宝收款码",
         "noReleaseNotes": "无更新说明",
         "wechat": "微信",
-        "wechatQrAlt": "微信收款码"
+        "wechatQrAlt": "微信收款码",
+        "cancelDownload": "取消下载",
+        "cancelDownloadFailed": "取消下载失败"
       },
       "eggProgress": "彩蛋触发中 {{current}}/5",
       "eggRemaining": "还差 {{remaining}} 次",
@@ -3853,7 +4038,8 @@
     "loading": "加载中...",
     "versionClassic": "经典",
     "versionV2": "2.0",
-    "versionHint": "切换系统优化器的版本，选择会自动记住"
+    "versionHint": "切换系统优化器的版本，选择会自动记住",
+    "batchPartial": "部分优化项未生效"
   },
   "windowsUpdate": {
     "pageTitle": "Windows 更新与 Defender",
@@ -4002,7 +4188,8 @@
     "batch": {
       "title": "批量优化",
       "enable": "全部优化",
-      "disable": "全部恢复默认"
+      "disable": "全部恢复默认",
+      "description": "一次性应用或恢复全部网络优化项"
     },
     "batchOptimized": "全部网络优化已执行",
     "batchReverted": "全部网络优化已恢复",
@@ -4020,7 +4207,10 @@
     "pingLowLatency": "延迟低于 1ms{{via}}，查询未真正到达目标服务器",
     "pingViaBracket": "（经网卡「{{via}}」路由）",
     "pingViaPlain": "经网卡「{{via}}」路由",
-    "dnsInvalid": "DNS 地址格式不对，请输 IPv4 地址（如 223.5.5.5）。"
+    "dnsInvalid": "DNS 地址格式不对，请输 IPv4 地址（如 223.5.5.5）。",
+    "title": "网络优化",
+    "description": "优化网络参数与 DNS 设置",
+    "restore": "恢复默认"
   },
   "peripheralOptimize": {
     "pageTitle": "外设优化",
@@ -4087,7 +4277,8 @@
     "cleanSuccess": "清理完成，释放了 {{size}}",
     "cleanError": "清理失败",
     "scanError": "扫描失败",
-    "noVendorSelected": "请至少选择一个显卡厂商"
+    "noVendorSelected": "请至少选择一个显卡厂商",
+    "cleanConfirmWarn": "被占用的文件将在重启后删除，缓存清理后不可恢复。"
   },
   "storageClean": {
     "title": "存储清理",
@@ -4262,7 +4453,29 @@
     },
     "scanning": "扫描中...",
     "junkScanning": "正在深度扫描...",
-    "originalPath": "原位置: {{path}}"
+    "originalPath": "原位置: {{path}}",
+    "autoCleanTitle": "自动清理",
+    "autoCleanOn": "开启",
+    "autoCleanOff": "关闭",
+    "autoCleanEnable": "启用自动清理（仅限安全分类）",
+    "autoCleanIntervalMin": "间隔（分钟）",
+    "autoCleanIdleMin": "空闲（分钟，0 = 关闭）",
+    "autoCleanFreeThresholdGb": "剩余空间阈值（GB，0 = 关闭）",
+    "autoCleanRunBtn": "立即执行一次自动清理检查",
+    "autoCleanRan": "已执行自动清理",
+    "autoCleanNotTriggered": "未触发自动清理",
+    "autoCleanCheckLocksBtn": "查询所选文件占用进程",
+    "autoCleanPersistHint": "设置实时保存到本地；仅在开启且满足间隔/空闲/阈值条件时执行。",
+    "lockNoPathsToast": "没有可查询的文件路径",
+    "closedConfirmedProcesses": "已关闭所选进程数",
+    "lockDialogTitle": "占用文件的进程",
+    "lockDialogEmpty": "没有进程正在占用所选文件。",
+    "lockDialogCloseBtn": "关闭",
+    "lockDialogCloseSelectedBtn": "结束所选进程并重试",
+    "reconEstimated": "预估释放",
+    "reconFreed": "实际释放",
+    "reconFilesUnit": "个文件",
+    "reconFailed": "失败"
   },
   "epic": {
     "title": "Epic 喜加一",
@@ -4504,7 +4717,16 @@
     "fxSoundPreset": "FxSound 预设",
     "exportSuccess": "导出成功",
     "exportFac": "导出 .fac",
-    "saveAsPresetDesc": "将当前的频段设置保存为新预设"
+    "saveAsPresetDesc": "将当前的频段设置保存为新预设",
+    "presetSavedPendingEngine": "预设已保存",
+    "presetSavedPendingEngineDesc": "音效引擎未运行，启动引擎后将自动应用",
+    "presetApplyFailed": "预设应用失败",
+    "builtinPresetNames": {
+      "flat": "平直（原声）",
+      "electronic_dubstep": "电音 / Dubstep",
+      "vocal_boost": "人声增强",
+      "bass_boost": "低音增强"
+    }
   },
   "nvidiaDriverDownload": {
     "title": "NVIDIA 显卡驱动下载",
@@ -5163,7 +5385,12 @@
     "scriptSave": "另存为",
     "scriptSaved": "已保存到",
     "scriptNeedPath": "先填保存路径",
-    "scriptFail": "脚本操作失败"
+    "scriptFail": "脚本操作失败",
+    "save": "保存",
+    "runServiceCheck": "立即服务检查",
+    "add": "添加",
+    "saved": "已保存",
+    "runAutoclean": "立即自动清理"
   },
   "pingMonitor": {
     "title": "网络延迟监测",
@@ -5601,7 +5828,14 @@
     "pushChannel": "远程推送渠道",
     "webhookPlaceholder": "webhook https 地址",
     "pidPrefix": "（PID",
-    "restoreWarn": "还原会用备份覆盖来源目录的现有文件，不可撤销；先核对干跑计划。"
+    "restoreWarn": "还原会用备份覆盖来源目录的现有文件，不可撤销；先核对干跑计划。",
+    "levelOk": "正常",
+    "levelInfo": "提示",
+    "levelWarn": "警告",
+    "levelBad": "异常",
+    "levelHigh": "高风险",
+    "sourceAi": "AI 诊断",
+    "sourceOffline": "本地规则"
   },
   "macro": {
     "listTitle": "宏列表",
@@ -6316,7 +6550,11 @@
     "rescanLogin": "请重新扫码登录",
     "backToDelta": "返回三角洲专区",
     "weGameTitle": "三角洲行动 · WeGame 数据",
-    "loggedIn": "已登录"
+    "loggedIn": "已登录",
+    "noCollectibles": "暂无藏品",
+    "noMatchesFiltered": "当前筛选条件下没有对局",
+    "noMatchData": "暂无对局数据",
+    "noMatches": "没有符合条件的对局"
   },
   "verticalOverlay": {
     "enableItemsHint": "请在设置中启用显示项"
@@ -6335,7 +6573,7 @@
     "refreshInterval": "刷新间隔 {{seconds}} 秒",
     "autoRefreshDynamic": "每 {{seconds}} 秒自动刷新",
     "moreContent": "快捷内容",
-    "moreContentHint": "公告、互动与本地工具卡片完整保留，可继续使用原有开关控制。",
+    "moreContentHint": "默认收起，避免挤占指挥舱主区；展开后仍可继续使用原有卡片开关。",
     "liveTelemetry": "实时遥测",
     "offline": "遥测离线",
     "updatedAt": "更新于 {{time}}",
@@ -6387,7 +6625,11 @@
     "gradeExcellent": "极佳",
     "gradeGood": "良好",
     "gradeWatch": "需关注",
-    "gradeRisk": "高风险"
+    "gradeRisk": "高风险",
+    "expandExtra": "展开快捷内容",
+    "collapseExtra": "收起快捷内容",
+    "cleanEyebrow": "LUNATH BOX · 实用首页",
+    "cleanSubtitle": "常用功能直接摆开，公告与更新日志收进了左侧「公告」页，想看随时点开。"
   },
   "overlay": {
     "notDetected": "未检测",
@@ -6537,7 +6779,16 @@
     "installTitle": "安装 PawnIO 驱动",
     "installing": "正在安装 PawnIO 驱动",
     "installingHint": "正在安装驱动，请稍候...",
-    "restartHint": "重启 Lunath Box 后即可获取 CPU 温度等传感器数据。"
+    "restartHint": "重启 Lunath Box 后即可获取 CPU 温度等传感器数据。",
+    "repairBtn": "修复驱动",
+    "startServiceBtn": "启动服务",
+    "installConfirmBtn": "开始安装",
+    "repairTitle": "修复 PawnIO 驱动",
+    "startServiceTitle": "启动 PawnIO 驱动服务",
+    "missingDesc": "检测到 PawnIO 已登记安装，但核心驱动文件缺失（可能被安全软件隔离）。点击下方按钮重新安装驱动文件以恢复传感器数据读取。",
+    "stoppedDesc": "PawnIO 驱动已安装，但后台服务当前未运行。点击启动服务即可恢复传感器数据读取，无需重复安装。",
+    "stillNotRunning": "驱动安装流程已执行，但内核驱动当前仍未进入运行状态。请在 Windows 安全中心「保护历史记录」中检查驱动文件是否被隔离并还原，或重启电脑后再试。",
+    "installDoneActive": "PawnIO 驱动已安装并确认运行中，传感器数据通道已就绪。"
   },
   "textCodec": {
     "badgeLocal": "本地处理",
@@ -6704,5 +6955,164 @@
     "announcement": {
       "cachedNote": "显示{{when}}的缓存内容（暂时没连上服务器）"
     }
+  },
+  "errors": {
+    "backend": {
+      "unknown": "未知错误，请稍后重试",
+      "cannotReadSendFile": "无法读取要发送的文件",
+      "receiveDirMissing": "接收目录不存在，请检查保存路径",
+      "codeMustBe": "传输码格式不正确，请核对后重试",
+      "cannotListenLan": "无法在局域网内监听连接，请检查网络",
+      "portInUse": "端口被占用，请关闭占用程序后重试",
+      "permissionDenied": "权限不足，请检查文件或目录权限",
+      "fileNotFound": "找不到指定文件",
+      "pathMissing": "路径不存在或已失效",
+      "fileTooLarge": "文件过大，超出可处理大小",
+      "diskFull": "磁盘空间不足，请清理后重试",
+      "checksumMismatch": "文件哈希校验不匹配，下载可能已损坏",
+      "networkUnreachable": "网络不可达，请检查网络连接",
+      "timeout": "连接超时，请稍后重试",
+      "connectionRefused": "连接被拒绝，请检查对端服务",
+      "remoteComputer": "无法连接远程计算机",
+      "registry": "注册表操作失败，请检查系统权限",
+      "invalidParameter": "参数无效，请检查输入项",
+      "unsupported": "操作不被当前环境支持",
+      "operationCanceled": "操作已被取消",
+      "checksumFailed": "数据校验失败，请重试",
+      "ioError": "读写数据失败，请检查设备状态"
+    }
+  },
+  "uiStyle": {
+    "classic": {
+      "name": "经典侧栏",
+      "desc": "现有布局：左侧悬浮图标栏 + 顶部标题栏"
+    },
+    "dock": {
+      "name": "悬浮坞",
+      "desc": "底部胶囊工具坞，内容全宽铺开，把宽度让给页面"
+    },
+    "console": {
+      "name": "任务控制台",
+      "desc": "左侧分组导航 + 等宽字体 + 底部状态栏，像一台调参台"
+    },
+    "mosaic": {
+      "name": "磁贴墙",
+      "desc": "顶部分段导航，主页改成大磁贴墙，搜索优先"
+    },
+    "paper": {
+      "name": "素纸",
+      "desc": "极窄文字导航、大留白、无玻璃拟态，只留排版"
+    },
+    "glass": {
+      "name": "次元玻璃",
+      "desc": "竖排图标胶囊侧栏 + 全站壁纸透出 + 卡片统一毛玻璃"
+    },
+    "prism": {
+      "name": "棱镜晶体",
+      "desc": "斜切棱柱导航 + 菱形导航节点，晶体切面质感"
+    }
+  },
+  "lanTransfer": {
+    "trigger": "局域网传输",
+    "modalTitle": "局域网高速传输",
+    "pickDir": "接收文件夹",
+    "startReceive": "开启接收",
+    "stopReceive": "停止接收",
+    "codeHint": "8–16 位专属传输码（字母数字，需与对方一致）",
+    "codePlaceholder": "留空自动生成",
+    "copyCode": "复制专属码",
+    "pairLabel": "配对串",
+    "pairEmpty": "开启接收后生成二维码与配对串",
+    "copyPair": "一键复制配对信息",
+    "scanPair": "扫码配对",
+    "tabSend": "发送与队列",
+    "tabPeers": "设备发现与测速",
+    "tabHistory": "传输历史",
+    "targetPlaceholder": "目标设备 IP:端口（如 192.168.1.23:52712）",
+    "importPlaceholder": "粘贴对方二维码/配对链接，一键导入地址与专属码",
+    "importPair": "导入配对",
+    "conflictLabel": "同名冲突策略：",
+    "conflictRename": "自动重命名 (1)（默认，不覆盖）",
+    "conflictSkip": "跳过同名文件",
+    "conflictAsk": "询问我",
+    "retry": "重试",
+    "remove": "移除",
+    "discoverBtn": "搜索同码局域网设备",
+    "diagnoseBtn": "测速/诊断",
+    "sendBtn": "发送",
+    "refresh": "刷新",
+    "clearHistory": "清空记录",
+    "emptyHistory": "暂无传输记录",
+    "dirSend": "↑ 发送",
+    "dirRecv": "↓ 接收",
+    "failReason": "失败原因：",
+    "close": "关闭",
+    "pickSendHint": "选好文件后会自动加入队列并立即发送；点击右侧闪电图标可先做链路测速。",
+    "pickSend": "选择文件",
+    "leaveHint": "提示：开启接收后离开本页会自动停止监听，避免后台静默占用端口。",
+    "noPeers": "暂未发现同码在线设备，可在上方手动输入对方 IP:端口（点击刷新自动发现）",
+    "copyOk": "已复制到剪贴板",
+    "toolDesc": "通过局域网专属码在手机与电脑之间高速互传文件，支持扫码配对、断点续传与速率诊断。",
+    "copyFailed": "复制失败，请手动选中复制",
+    "receiveCardTitle": "接收设置",
+    "pairCardTitle": "扫码与配对",
+    "receivingBadge": "正在监听",
+    "idleBadge": "未开启接收",
+    "noDirSelected": "尚未选择接收目录（点击左侧按钮选择）",
+    "startedMsg": "已开始监听，端口",
+    "stoppedMsg": "已停止局域网接收监听",
+    "needDirMsg": "请先选择接收目录再开启监听",
+    "needCodeMsg": "请先填写或开启生成专属传输码",
+    "needPeerMsg": "请先填写对方 IP:端口（或在发现页选择设备）",
+    "needTargetMsg": "请先填写目标设备地址再测速",
+    "pickFileDialogTitle": "选择要发送的文件（可多选）",
+    "startedOnPort": "已开始监听，端口 {{port}}",
+    "foundPeers": "发现 {{count}} 台同码设备",
+    "pairInvalid": "配对信息无效：请粘贴完整的 lunathbox-lan://pair 链接或 JSON 配对串",
+    "pairImported": "已导入配对目标 {{peer}}，可直接选择文件发送",
+    "qStatusPending": "等待中",
+    "qStatusSending": "发送中",
+    "qStatusDone": "已完成",
+    "qStatusSkipped": "已跳过",
+    "qStatusFailed": "失败",
+    "resSuccess": "成功",
+    "resFailed": "失败",
+    "resSkipped": "已跳过",
+    "preparingSend": "准备发送…",
+    "waitingSend": "等待发送",
+    "skippedSameName": "已跳过同名文件",
+    "skippedByUser": "已取消，跳过此文件",
+    "resumedFrom": "从 {{size}} 续传",
+    "renamedTo": "已重命名 {{name}}",
+    "conflictConfirmMsg": "目标设备已存在同名文件「{{name}}」。点击“确定”自动重命名后发送；点击“取消”跳过该文件。",
+    "queueSummary": "本次队列处理完成：成功 {{ok}} 个，跳过 {{skip}} 个，失败 {{fail}} 个",
+    "myIpLabel": "本机局域网 IP（告诉别人这个 IP）",
+    "noLocalIp": "未检测到局域网 IPv4",
+    "copyIp": "复制 IP",
+    "copyAddr": "复制地址",
+    "myListenAddrLabel": "本机监听地址（对方 IP:端口 填这个）",
+    "portAfterStart": "开启接收后自动分配端口（默认 52712 起）",
+    "peerFillLabel": "对方设备“目标 IP:端口”填：",
+    "copyPairTip": "复制完整配对链接（可粘贴到下方导入框一键填入）",
+    "localIpSendHint": "你的本机局域网 IP 是 {{ip}}（这是别人发给你的地址；给别的设备发文件请在下方填对方的 IP:端口）",
+    "receiveDirLabel": "接收保存目录",
+    "changeDir": "选择目录",
+    "sendCodeLabel": "对方传输码",
+    "sendCodePlaceholder": "输入对方设备显示的 8–16 位传输码，或在下方导入配对自动填入",
+    "sendCodeRequired": "请先填写对方设备显示的传输码（或在下方粘贴对方配对链接导入），再选择文件发送",
+    "codeRestartHint": "本机接收码的修改将在下次开启接收服务时生效；上方二维码与配对串始终对应正在运行的接收服务。"
+  },
+  "noticeCenter": {
+    "title": "公告与资讯",
+    "subtitle": "官方公告、版本更新日志与日常资讯集中在这里，点开就能直接看。",
+    "changelogTitle": "版本更新日志",
+    "noChangelog": "暂无更新日志",
+    "newsSection": "今日热门与每日一言",
+    "personalSection": "个性化小组件",
+    "communitySection": "社区与支持",
+    "switchHint": "以上小卡片的显示与隐藏仍由「设置」里的对应开关控制",
+    "latestLabel": "最新公告",
+    "viewAll": "点击查看官方公告与更新日志",
+    "openNotice": "公告与资讯"
   }
 }

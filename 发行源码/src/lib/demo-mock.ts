@@ -12,6 +12,7 @@
 
 import { IS_DEMO_BUILD } from "@/lib/build-flags";
 import { APP_VERSION } from "@/lib/app-version";
+import bundledLatestChangelog from "@/lib/changelog-14.4.0";
 
 /**
  * ─── 演示站同源数据拉取 ────────────────────────────────────────────────
@@ -710,6 +711,7 @@ const BLOCKED_PREFIXES = [
   "anticheat_", "music_", "kugou_", "qq_", "migu_", "qishui_", "syscheck_",
   "charge_guard_", "feature_flags_", "game_mode_set_", "monitor_", "auto_",
   "ai_", "brief_", "net_guard_", "push_", "remote_cmd_", "bsod_",
+  "cmd_",
 ];
 
 export function demoGpuList() {
@@ -947,6 +949,22 @@ function emptyStringList(value: unknown): string[] {
 }
 
 /** 演示模式只读白名单：这些命令返回固定演示数据或空集合 */
+const DEMO_EQ_FREQS = [31.0, 62.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0];
+
+function eqBands(gains: number[]) {
+  return DEMO_EQ_FREQS.map((freq, i) => ({ freq, gain: gains[i] }));
+}
+
+/** 内置 EQ 预设：形状与 Rust 侧 audio_eq.rs 的 builtin_eq_presets 对齐 */
+function demoBuiltinEqPresets() {
+  return [
+    { id: "flat", name: "Flat", bands: eqBands([0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), enabled: true, effects: null },
+    { id: "electronic_dubstep", name: "Electronic Dubstep", bands: eqBands([6.0, 5.0, 3.0, -1.0, -1.5, 0.0, 1.5, 2.5, 3.5, 4.0]), enabled: true, effects: null },
+    { id: "vocal_boost", name: "Vocal Boost", bands: eqBands([0.0, -1.0, -2.0, -1.5, 0.0, 3.0, 3.5, 2.5, 1.0, 0.5]), enabled: true, effects: null },
+    { id: "bass_boost", name: "Bass Boost", bands: eqBands([5.0, 4.5, 3.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.5]), enabled: true, effects: null },
+  ];
+}
+
 export function demoReadOnlyMock(cmd: string, args?: unknown): unknown {
   switch (cmd) {
     case "anticheat_get_groups":
@@ -1646,6 +1664,28 @@ export function demoReadOnlyMock(cmd: string, args?: unknown): unknown {
       return [];
     case "get_eq_engine_status":
       return { running: false, pid: null };
+    case "get_builtin_eq_presets":
+      return demoBuiltinEqPresets();
+    // 演示站不执行真实启停自动清理 / 切换显示器，按 Ok(()) 返回 null，
+    // 页面不能把空响应当成失败报错（这些命令落在写操作前缀拦截名单之前）。
+    case "start_auto_clean":
+    case "stop_auto_clean":
+    case "set_active_display":
+      return null;
+    // 局域网传输：挂载时读取的状态/历史给演示空数据；其余收发/发现命令走写操作拦截
+    case "cmd_transfer_status":
+      return {
+        enabled: false,
+        protocol: "lan",
+        code: null,
+        receive_dir: null,
+        port: 0,
+        transferred_bytes: 0,
+        instance_id: null,
+        local_ip: null,
+      };
+    case "cmd_get_lan_transfer_history":
+      return [];
     case "scan_startup_items":
       return [];
     case "scan_services":
@@ -2366,6 +2406,7 @@ export function demoReadOnlyMock(cmd: string, args?: unknown): unknown {
  */
 export async function demoAnnouncementsResponse() {
   const remote = await fetchDemoJson<{ version?: number; announce_list?: DemoAnnouncement[] }>("notice.json");
+  void prefetchDemoChangelog();
   const list = Array.isArray(remote?.announce_list)
     ? remote!.announce_list!.filter(
         (a) => a && typeof a.title === "string" && a.title.trim() && typeof a.content === "string",
@@ -2543,23 +2584,57 @@ export function demoSteamInventory() {
   };
 }
 
-/** 演示更新日志：版本号与演示构建一致，关于页的"当前版本更新内容"不会是空的 */
+/**
+ * 演示更新日志：优先返回同源拉到的真实管理端 changelog.json 条目，
+ * 拉不到时回退随客户端内置的真实 14.4.0 日志（不再使用写死日期和假条目的占位数据）。
+ */
 const DEMO_VERSION = APP_VERSION;
+type DemoRemoteLogItem = {
+  version?: string;
+  date?: string;
+  badge?: string;
+  groups?: { label?: string; items?: string[] }[];
+  body?: string;
+};
+let remoteDemoLogs: DemoRemoteLogItem[] | null = null;
+let remoteDemoLogsInflight: Promise<void> | null = null;
+
+function prefetchDemoChangelog(): Promise<void> {
+  if (remoteDemoLogsInflight) return remoteDemoLogsInflight;
+  remoteDemoLogsInflight = (async () => {
+    try {
+      const list = await fetchDemoJson<DemoRemoteLogItem[]>("changelog.json");
+      if (Array.isArray(list)) {
+        const valid = list.filter((e) => e && typeof e.version === "string" && e.version.trim());
+        if (valid.length) remoteDemoLogs = valid;
+      }
+    } catch {
+      /* 拉取失败保持内置真实兜底 */
+    } finally {
+      remoteDemoLogsInflight = null;
+    }
+  })();
+  return remoteDemoLogsInflight;
+}
 
 export function demoChangelog() {
-  return [
-    {
-      version: DEMO_VERSION,
-      date: "2026-11-12",
-      badge: "最新",
-      latest: true,
-      groups: [
-        { label: "新增", items: ["官方推荐列表支持分类与搜索", "硬件页新增显卡重命名与显存占用明细"] },
-        { label: "优化", items: ["启动速度与内存占用进一步优化", "界面在浅色/深色主题下的一致性"] },
-        { label: "修复", items: ["连不上服务器时不再把原始报错显示到界面上", "公告、工具页、Steam 页在离线时的兜底显示"] },
-      ],
-    },
-  ];
+  if (remoteDemoLogs && remoteDemoLogs.length > 0) {
+    return remoteDemoLogs.map((e, i) => ({
+      version: String(e.version || DEMO_VERSION).replace(/^v+/i, ""),
+      date: String(e.date || ""),
+      badge: e.badge || (i === 0 ? "最新" : "更新"),
+      latest: i === 0,
+      ...(e.groups ? { groups: e.groups } : {}),
+      ...(e.body ? { body: e.body } : {}),
+    }));
+  }
+  return bundledLatestChangelog.map((e, i) => ({
+    version: String(e.version || DEMO_VERSION).replace(/^v+/i, ""),
+    date: e.date,
+    badge: i === 0 ? "最新" : "更新",
+    latest: i === 0,
+    groups: e.groups,
+  }));
 }
 
 
@@ -2595,6 +2670,7 @@ export function demoHttpResponse(path: string): Response | null {
     case "/config/sponsors.json":
       return json({ update_time: "2026-11-12", wechat_qr: "", alipay_qr: "", list: [] });
     case "/config/changelog.json":
+      void prefetchDemoChangelog();
       return json(demoChangelog());
     // ── 云更新在演示站彻底关闭 ──
     // tag_name 固定 = 当前版本：compareVersions() 恒为 false，
@@ -2605,7 +2681,7 @@ export function demoHttpResponse(path: string): Response | null {
         name: `Lunath Box ${APP_VERSION}`,
         body: "",
         assets: [],
-        published_at: "2026-11-12T00:00:00Z",
+        published_at: `${(remoteDemoLogs?.[0]?.date || bundledLatestChangelog[0]?.date || "2026-12-25")}T00:00:00Z`,
         html_url: "",
       });
     case "/api/releases":

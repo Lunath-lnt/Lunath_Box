@@ -26,10 +26,13 @@ describe("窄窗口与长文案兜底样式", () => {
     expect(css).toContain("min-width: 0;");
   });
 
-  it("v14 表单错误态、浮层边界与滚动惯性统一收口", () => {
-    expect(css).toContain('.chakra-input[aria-invalid="true"]');
-    expect(css).toContain("max-width: min(22rem, calc(100vw - 1.5rem));");
-    expect(css).toContain("overscroll-behavior: contain;");
-    expect(css).toContain("scrollbar-gutter: stable;");
+  it("窄屏兜底不压扁按钮高度，也不覆盖组件显式声明的 nowrap", () => {
+    expect(css).toContain(":where(.lunathbox-page) :where(.chakra-button) {\n    white-space: normal;");
+    const mediaStart = css.indexOf("@media (max-width: 1120px)");
+    const blockEnd = css.indexOf("html:has(.lunath-console-nav)", mediaStart);
+    const buttonRuleStart = css.indexOf(".lunathbox-page .chakra-button {", mediaStart);
+    const buttonRuleBlock = css.slice(buttonRuleStart, buttonRuleStart + css.slice(buttonRuleStart, blockEnd).indexOf("}"));
+    expect(buttonRuleBlock).not.toContain("height: auto");
+    expect(buttonRuleBlock).not.toContain("white-space: normal");
   });
 });

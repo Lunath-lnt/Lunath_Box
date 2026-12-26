@@ -300,10 +300,269 @@ fn try_add_firewall_rule() {
     let _ = cmd.spawn();
 }
 
+// ───────────────────────── 内嵌 HTML 多语言 ─────────────────────────
+
+/// 支持的界面语言；未知语言回落到英文。
+fn normalize_lang(lang: &str) -> &'static str {
+    match lang.to_ascii_lowercase().as_str() {
+        "zh" | "zh-cn" | "zh_cn" | "zh-hans" => "zh",
+        "zh-tw" | "zh-hant" | "zhhk" => "zh-TW",
+        "en" | "en-us" | "en-gb" => "en",
+        "ja" => "ja",
+        "de" => "de",
+        "fr" => "fr",
+        _ => "en",
+    }
+}
+
+/// 中 → 英 文案字典（按长词优先替换，避免部分命中）。
+fn en_dict() -> &'static [(&'static str, &'static str)] {
+    &[
+        ("Lunath Box · 远程监控", "Lunath Box · Remote Monitor"),
+        ("Lunath Box 远程监控", "Lunath Box Remote Monitor"),
+        ("请输入电脑上显示的 8 位访问码", "Enter the 8-digit access code shown on the PC"),
+        ("请输入 8 位访问码", "Please enter the 8-digit access code"),
+        ("失败次数过多，已临时锁定，请稍后再试", "Too many attempts, temporarily locked, please try later"),
+        ("功能已在电脑上关闭", "Feature disabled on the PC"),
+        ("访问码错误", "Invalid access code"),
+        ("CPU 占用 %", "CPU Usage %"),
+        ("GPU 占用 %", "GPU Usage %"),
+        ("CPU 温度 °C", "CPU Temp °C"),
+        ("GPU 温度 °C", "GPU Temp °C"),
+        ("内存占用 %", "Memory Usage %"),
+        ("CPU 占用", "CPU Usage"),
+        ("CPU 温度", "CPU Temp"),
+        ("CPU 功耗", "CPU Power"),
+        ("CPU 频率", "CPU Clock"),
+        ("GPU 占用", "GPU Usage"),
+        ("GPU 温度", "GPU Temp"),
+        ("GPU 功耗", "GPU Power"),
+        ("GPU 频率", "GPU Clock"),
+        ("游戏延迟", "Game Ping"),
+        ("显存", "VRAM"),
+        ("内存占用", "Memory Usage"),
+        ("SSD 温度", "SSD Temp"),
+        ("网速 下/上", "Net Down/Up"),
+        ("连接中…", "Connecting…"),
+        ("主机：", "Host: "),
+        ("最低", "Min"),
+        ("最高", "Max"),
+        ("实时", "Live"),
+        ("已断开", "Disconnected"),
+        ("图表", "Chart"),
+        ("卡片", "Cards"),
+        ("列表", "List"),
+        ("进入", "Enter"),
+        ("黑", "Dark"),
+        ("白", "Light"),
+    ]
+}
+fn ja_dict() -> Vec<(&'static str, &'static str)> {
+    vec![
+        ("Lunath Box · 远程监控", "Lunath Box · リモート監視"),
+        ("Lunath Box 远程监控", "Lunath Box リモート監視"),
+        ("请输入电脑上显示的 8 位访问码", "PCに表示されている8桁のアクセスコードを入力してください"),
+        ("请输入 8 位访问码", "8桁のアクセスコードを入力してください"),
+        ("失败次数过多，已临时锁定，请稍后再试", "試行回数が多すぎます。一時的にロックされました。しばらくしてから再試行してください"),
+        ("功能已在电脑上关闭", "PC側でこの機能が無効になっています"),
+        ("访问码错误", "アクセスコードが正しくありません"),
+        ("CPU 占用 %", "CPU使用率 %"),
+        ("GPU 占用 %", "GPU使用率 %"),
+        ("CPU 温度 °C", "CPU温度 °C"),
+        ("GPU 温度 °C", "GPU温度 °C"),
+        ("内存占用 %", "メモリ使用率 %"),
+        ("CPU 占用", "CPU使用率"),
+        ("CPU 温度", "CPU温度"),
+        ("CPU 功耗", "CPU電力"),
+        ("CPU 频率", "CPUクロック"),
+        ("GPU 占用", "GPU使用率"),
+        ("GPU 温度", "GPU温度"),
+        ("GPU 功耗", "GPU電力"),
+        ("GPU 频率", "GPUクロック"),
+        ("游戏延迟", "ゲーム遅延"),
+        ("显存", "VRAM"),
+        ("内存占用", "メモリ使用率"),
+        ("SSD 温度", "SSD温度"),
+        ("网速 下/上", "ネット速度 下/上"),
+        ("连接中…", "接続中…"),
+        ("主机：", "ホスト："),
+        ("最低", "最小"),
+        ("最高", "最大"),
+        ("实时", "リアルタイム"),
+        ("已断开", "切断されました"),
+        ("图表", "グラフ"),
+        ("卡片", "カード"),
+        ("列表", "リスト"),
+        ("进入", "開始"),
+        ("黑", "黒"),
+        ("白", "白"),
+    ]
+}
+fn de_dict() -> Vec<(&'static str, &'static str)> {
+    vec![
+        ("Lunath Box · 远程监控", "Lunath Box · Fernüberwachung"),
+        ("Lunath Box 远程监控", "Lunath Box Fernüberwachung"),
+        ("请输入电脑上显示的 8 位访问码", "Geben Sie den 8-stelligen Zugangscode ein, der auf dem PC angezeigt wird"),
+        ("请输入 8 位访问码", "Bitte 8-stelligen Zugangscode eingeben"),
+        ("失败次数过多，已临时锁定，请稍后再试", "Zu viele Versuche, vorübergehend gesperrt. Bitte später erneut versuchen"),
+        ("功能已在电脑上关闭", "Funktion auf dem PC deaktiviert"),
+        ("访问码错误", "Ungültiger Zugangscode"),
+        ("CPU 占用 %", "CPU-Auslastung %"),
+        ("GPU 占用 %", "GPU-Auslastung %"),
+        ("CPU 温度 °C", "CPU-Temperatur °C"),
+        ("GPU 温度 °C", "GPU-Temperatur °C"),
+        ("内存占用 %", "Arbeitsspeicherauslastung %"),
+        ("CPU 占用", "CPU-Auslastung"),
+        ("CPU 温度", "CPU-Temperatur"),
+        ("CPU 功耗", "CPU-Leistung"),
+        ("CPU 频率", "CPU-Takt"),
+        ("GPU 占用", "GPU-Auslastung"),
+        ("GPU 温度", "GPU-Temperatur"),
+        ("GPU 功耗", "GPU-Leistung"),
+        ("GPU 频率", "GPU-Takt"),
+        ("游戏延迟", "Spiel-Ping"),
+        ("显存", "VRAM"),
+        ("内存占用", "RAM-Auslastung"),
+        ("SSD 温度", "SSD-Temperatur"),
+        ("网速 下/上", "Netzwerk Down/Up"),
+        ("连接中…", "Verbindung wird hergestellt…"),
+        ("主机：", "Host: "),
+        ("最低", "Min"),
+        ("最高", "Max"),
+        ("实时", "Live"),
+        ("已断开", "Getrennt"),
+        ("图表", "Diagramm"),
+        ("卡片", "Karten"),
+        ("列表", "Liste"),
+        ("进入", "Start"),
+        ("黑", "Dunkel"),
+        ("白", "Hell"),
+    ]
+}
+fn fr_dict() -> Vec<(&'static str, &'static str)> {
+    vec![
+        ("Lunath Box · 远程监控", "Lunath Box · Surveillance à distance"),
+        ("Lunath Box 远程监控", "Lunath Box Surveillance à distance"),
+        ("请输入电脑上显示的 8 位访问码", "Saisissez le code d'accès à 8 chiffres affiché sur le PC"),
+        ("请输入 8 位访问码", "Veuillez saisir le code d'accès à 8 chiffres"),
+        ("失败次数过多，已临时锁定，请稍后再试", "Trop de tentatives, temporairement verrouillé, réessayez plus tard"),
+        ("功能已在电脑上关闭", "Fonction désactivée sur le PC"),
+        ("访问码错误", "Code d'accès invalide"),
+        ("CPU 占用 %", "Utilisation CPU %"),
+        ("GPU 占用 %", "Utilisation GPU %"),
+        ("CPU 温度 °C", "Température CPU °C"),
+        ("GPU 温度 °C", "Température GPU °C"),
+        ("内存占用 %", "Utilisation mémoire %"),
+        ("CPU 占用", "Utilisation CPU"),
+        ("CPU 温度", "Température CPU"),
+        ("CPU 功耗", "Puissance CPU"),
+        ("CPU 频率", "Fréquence CPU"),
+        ("GPU 占用", "Utilisation GPU"),
+        ("GPU 温度", "Température GPU"),
+        ("GPU 功耗", "Puissance GPU"),
+        ("GPU 频率", "Fréquence GPU"),
+        ("游戏延迟", "Latence de jeu"),
+        ("显存", "VRAM"),
+        ("内存占用", "Utilisation mémoire"),
+        ("SSD 温度", "Température SSD"),
+        ("网速 下/上", "Réseau Desc/Mont"),
+        ("连接中…", "Connexion en cours…"),
+        ("主机：", "Hôte : "),
+        ("最低", "Min"),
+        ("最高", "Max"),
+        ("实时", "Direct"),
+        ("已断开", "Déconnecté"),
+        ("图表", "Graphique"),
+        ("卡片", "Cartes"),
+        ("列表", "Liste"),
+        ("进入", "Entrer"),
+        ("黑", "Sombre"),
+        ("白", "Clair"),
+    ]
+}
+fn tw_dict() -> Vec<(&'static str, &'static str)> {
+    vec![
+        ("Lunath Box · 远程监控", "Lunath Box · 遠端監控"),
+        ("Lunath Box 远程监控", "Lunath Box 遠端監控"),
+        ("请输入电脑上显示的 8 位访问码", "請輸入電腦上顯示的 8 位存取碼"),
+        ("请输入 8 位访问码", "請輸入 8 位存取碼"),
+        ("失败次数过多，已临时锁定，请稍后再试", "失敗次數過多，已暫時鎖定，請稍後再試"),
+        ("功能已在电脑上关闭", "功能已在電腦上關閉"),
+        ("访问码错误", "存取碼錯誤"),
+        ("CPU 占用 %", "CPU 佔用 %"),
+        ("GPU 占用 %", "GPU 佔用 %"),
+        ("CPU 温度 °C", "CPU 溫度 °C"),
+        ("GPU 温度 °C", "GPU 溫度 °C"),
+        ("内存占用 %", "記憶體佔用 %"),
+        ("CPU 占用", "CPU 佔用"),
+        ("CPU 温度", "CPU 溫度"),
+        ("CPU 功耗", "CPU 功耗"),
+        ("CPU 频率", "CPU 頻率"),
+        ("GPU 占用", "GPU 佔用"),
+        ("GPU 温度", "GPU 溫度"),
+        ("GPU 功耗", "GPU 功耗"),
+        ("GPU 频率", "GPU 頻率"),
+        ("游戏延迟", "遊戲延遲"),
+        ("显存", "顯存"),
+        ("内存占用", "記憶體佔用"),
+        ("SSD 温度", "SSD 溫度"),
+        ("网速 下/上", "網速 下/上"),
+        ("连接中…", "連線中…"),
+        ("主机：", "主機："),
+        ("最低", "最低"),
+        ("最高", "最高"),
+        ("实时", "即時"),
+        ("已断开", "已中斷連線"),
+        ("图表", "圖表"),
+        ("卡片", "卡片"),
+        ("列表", "列表"),
+        ("进入", "進入"),
+        ("黑", "黑"),
+        ("白", "白"),
+    ]
+}
+
+fn localized_dict(lang: &str) -> Vec<(&'static str, &'static str)> {
+    let mut v = match lang {
+        "ja" => ja_dict(),
+        "de" => de_dict(),
+        "fr" => fr_dict(),
+        "zh-TW" => tw_dict(),
+        _ => en_dict().to_vec(),
+    };
+    v.sort_by(|a, b| b.0.chars().count().cmp(&a.0.chars().count()));
+    v
+}
+/// 渲染指定语言的内嵌 HTML：6 种语言均使用各自词典直译，未知语言回落英文。
+fn render_index_html(lang: &str) -> String {
+    let lang = normalize_lang(lang);
+    let mut html = INDEX_HTML.to_string();
+    if lang == "zh" {
+        return html;
+    }
+    let target_lang = match lang {
+        "en" | "ja" | "de" | "fr" | "zh-TW" => lang,
+        _ => "en",
+    };
+    for (zh, translated) in localized_dict(target_lang) {
+        html = html.replace(zh, translated);
+    }
+    html = html.replace(r#"<html lang="zh">"#, &format!(r#"<html lang="{}">"#, target_lang));
+    html
+}
 // ───────────────────────── HTTP handlers ─────────────────────────
 
-async fn handle_index() -> Response {
-    Html(INDEX_HTML).into_response()
+async fn handle_index(req: axum::http::Request<axum::body::Body>) -> Response {
+    let lang = req
+        .uri()
+        .query()
+        .and_then(|q| {
+            q.split('&')
+                .find(|p| p.starts_with("lang="))
+                .and_then(|p| p.split('=').nth(1))
+        })
+        .unwrap_or("zh");
+    Html(render_index_html(lang)).into_response()
 }
 
 async fn handle_stats(
@@ -737,3 +996,73 @@ const INDEX_HTML: &str = r##"<!doctype html>
 </script>
 </body>
 </html>"##;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zh_render_keeps_chinese_labels() {
+        let html = render_index_html("zh");
+        assert!(html.contains("CPU 占用"));
+        assert!(html.contains("游戏延迟"));
+        assert!(html.contains(r#"<html lang="zh">"#));
+    }
+
+    #[test]
+    fn en_render_uses_english_labels() {
+        let html = render_index_html("en");
+        assert!(html.contains("CPU Usage"));
+        assert!(html.contains("Game Ping"));
+        assert!(html.contains(r#"<html lang="en">"#));
+        // 中文主标签不应残留
+        assert!(!html.contains("游戏延迟"));
+    }
+
+    #[test]
+    fn render_keeps_script_variables_and_structure() {
+        for lang in ["zh", "en", "ja", "de", "fr", "zh-TW"] {
+            let html = render_index_html(lang);
+            for var in ["const CARDS", "const CHARTS", "const HIST", "function poll", "/api/stats"] {
+                assert!(html.contains(var), "missing {} in {}", var, lang);
+            }
+        }
+    }
+
+    #[test]
+    fn unknown_language_falls_back_to_en() {
+        let html = render_index_html("xx");
+        assert!(html.contains("CPU Usage"));
+    }
+
+    #[test]
+    fn five_non_zh_languages_render_real_localized_labels_without_english_fallback() {
+        let cases = [
+            ("en", r#"<html lang="en">"#, "CPU Usage", "Game Ping", "Enter the 8-digit access code shown on the PC"),
+            ("ja", r#"<html lang="ja">"#, "CPU使用率", "ゲーム遅延", "アクセスコードを入力"),
+            ("de", r#"<html lang="de">"#, "CPU-Auslastung", "Spiel-Ping", "Zugangscode"),
+            ("fr", r#"<html lang="fr">"#, "Utilisation CPU", "Latence de jeu", "code d'accès"),
+            ("zh-TW", r#"<html lang="zh-TW">"#, "遊戲延遲", "記憶體佔用", "存取碼"),
+        ];
+        for (lang, html_tag, k1, k2, k3) in cases {
+            let html = render_index_html(lang);
+            assert!(html.contains(html_tag), "missing {html_tag}");
+            assert!(html.contains(k1), "{lang} missing {k1}");
+            assert!(html.contains(k2), "{lang} missing {k2}");
+            assert!(html.contains(k3), "{lang} missing {k3}");
+            assert!(!html.contains("游戏延迟"), "{lang} still has simplified 游戏延迟");
+            if lang != "en" {
+                assert!(!html.contains("Game Ping"), "{lang} fell back to English Game Ping");
+                assert!(!html.contains("CPU Usage"), "{lang} fell back to English CPU Usage");
+            }
+            for (zh, translated) in localized_dict(lang) {
+                if translated != zh {
+                    assert!(!html.contains(zh), "{lang} still contains zh label: {zh}");
+                }
+            }
+            for var in ["const CARDS", "const CHARTS", "function poll", "/api/stats"] {
+                assert!(html.contains(var), "{lang} lost script structure {var}");
+            }
+        }
+    }
+}

@@ -71,9 +71,11 @@ export function CustomSelect({
         viewportWidth: window.innerWidth,
         viewportHeight: window.innerHeight,
         direction,
+        itemCount: options.length,
+        itemHeight: compact ? 32 : 40,
       }),
     );
-  }, [direction]);
+  }, [direction, options.length, compact]);
 
   const close = useCallback((restoreFocus = false) => {
     if (closeTimer.current) clearTimeout(closeTimer.current);
@@ -102,18 +104,63 @@ export function CustomSelect({
   useEffect(() => {
     if (!isOpen) return;
     updatePosition();
+    let cancelled = false;
+    let rafId = 0;
     const frame = requestAnimationFrame(() => {
       const item = dropdownRef.current?.querySelector<HTMLElement>('[aria-selected="true"]') ?? dropdownRef.current?.querySelector<HTMLElement>("[role=option]");
       item?.focus();
     });
-    window.addEventListener("resize", updatePosition);
-    window.addEventListener("scroll", updatePosition, true);
+    // 侧栏宽度等 CSS transition 会在 window resize 后继续改变触发框位置且不再派发 resize：
+    // 用 rAF 追帧直到矩形连续稳定，杜绝展开菜单与触发框错位。
+    let lastKey = "";
+    const scheduleSync = () => {
+      cancelAnimationFrame(rafId);
+      let ticks = 0;
+      const tick = () => {
+        if (cancelled) return;
+        updatePosition();
+        const el = selectRef.current;
+        if (!el) { rafId = requestAnimationFrame(tick); return; }
+        const r = el.getBoundingClientRect();
+        const key = `${Math.round(r.left)}|${Math.round(r.top)}|${Math.round(r.width)}|${Math.round(r.height)}`;
+        ticks += 1;
+        if (key !== lastKey && ticks < 90) {
+          lastKey = key;
+          rafId = requestAnimationFrame(tick);
+        }
+      };
+      rafId = requestAnimationFrame(tick);
+    };
+    scheduleSync();
+    window.addEventListener("resize", scheduleSync);
+    window.addEventListener("scroll", scheduleSync, true);
+    document.addEventListener("transitionend", scheduleSync, true);
     return () => {
+      cancelled = true;
       cancelAnimationFrame(frame);
-      window.removeEventListener("resize", updatePosition);
-      window.removeEventListener("scroll", updatePosition, true);
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", scheduleSync);
+      window.removeEventListener("scroll", scheduleSync, true);
+      document.removeEventListener("transitionend", scheduleSync, true);
     };
   }, [isOpen, updatePosition]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    // 无论焦点在触发框、选项还是页面其它位置，Esc 都只关闭当前下拉，不触发全局 Esc 返回或外层弹窗关闭
+    const onDocKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        if (event.defaultPrevented) return;
+        event.preventDefault();
+        event.stopPropagation();
+        close(true);
+      } else if (event.key === "Tab") {
+        close();
+      }
+    };
+    document.addEventListener("keydown", onDocKeyDown, true);
+    return () => document.removeEventListener("keydown", onDocKeyDown, true);
+  }, [isOpen, close]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -216,7 +263,8 @@ export function CustomSelect({
           className={`lunathbox-pop lunathbox-select-menu${closing ? (position.opensUp ? " is-closing-up" : " is-closing") : ""}${position.opensUp ? " opens-up" : ""}`}
           data-side={position.opensUp ? "up" : "down"}
           position="fixed"
-          top={position.top}
+          top={position.opensUp ? "auto" : `${position.top}px`}
+          bottom={position.opensUp ? `${position.bottom ?? 0}px` : "auto"}
           left={position.left}
           width={position.width}
           maxH={`${position.maxHeight}px`}

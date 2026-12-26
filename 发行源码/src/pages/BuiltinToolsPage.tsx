@@ -42,6 +42,7 @@ import {
   Thermometer,
   Radar,
   ScanText,
+  Network,
 } from "lucide-react";
 import nvidiaLogoImg from "@/assets/nvidia.png";
 import csLogoImg from "@/assets/cs-logo.png";
@@ -188,6 +189,22 @@ const defaultTools: ViewItem[] = [
     titleKey: "sidebar.speedtest",
     descriptionKey: "builtinTools.speedtestDesc",
     color: "#00B4D8",
+  },
+  {
+    id: "lan-transfer",
+    path: "/builtin-tools/lan-transfer",
+    icon: Network,
+    titleKey: "lanTransfer.trigger",
+    descriptionKey: "lanTransfer.toolDesc",
+    color: "#0EA5E9",
+  },
+  {
+    id: "delta-force",
+    path: "/delta-force",
+    icon: Crosshair,
+    titleKey: "deltaForce.title",
+    descriptionKey: "deltaForce.toolDesc",
+    color: "#D97706",
   },
   {
     id: "runtime-repair",

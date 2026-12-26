@@ -28,6 +28,8 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet"></noscript>
   <link rel="stylesheet" href="styles.index.css?v=155">
   <link rel="stylesheet" href="styles.home.css?v=141">
+  <link rel="stylesheet" href="/assets/site-experience.css?v=8">
+  <style>body.managed-home-background::before{display:none!important;content:none!important}button,.btn,[role="button"],[role="tab"]{cursor:pointer}</style>
   <!-- v13.2.0：首屏主截图提前预加载，缩短 LCP；与下方 <img> 同地址同版本，不产生重复请求 -->
   <link rel="preload" as="image" href="assets/shots/hero-home.webp?v=prism" fetchpriority="high">
   <script>
@@ -38,63 +40,6 @@
       document.documentElement.classList.add('js');
     })();
   </script>
-  <style>
-    /* ===== 新境预告区（首页私有样式，不动 styles.index.css / styles.home.css）===== */
-    .newworld { padding: 16vh 0; }
-    .nw-head { max-width: 46ch; margin-bottom: clamp(28px, 4vw, 48px); }
-    .nw-kicker {
-      display: flex; align-items: center; gap: 9px; margin-bottom: 14px;
-      font-family: var(--mono); font-size: 12px; font-weight: 600;
-      letter-spacing: .18em; text-transform: uppercase; color: var(--text-3);
-    }
-    .nw-kicker::before { content: ""; width: 18px; height: 2px; background: currentColor; opacity: .8; }
-    .nw-title {
-      margin: 0 0 14px; font-family: var(--display-face); font-weight: 800;
-      font-size: clamp(2rem, 3.6vw, 3.4rem); line-height: 1.02; letter-spacing: -.04em; color: var(--text);
-    }
-    .nw-desc { margin: 0; max-width: 52ch; font-size: 17px; line-height: 1.5; color: var(--text-2); }
-    .nw-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .nw-card {
-      position: relative; display: flex; flex-direction: column; gap: 12px; overflow: hidden;
-      min-width: 0; min-height: 260px; padding: clamp(22px, 3vw, 36px); border-radius: 14px;
-      background: var(--surface-2); color: var(--text); text-decoration: none;
-      transition: background-color .25s ease, transform .25s ease;
-    }
-    .nw-card::after {
-      content: ""; position: absolute; right: -44px; bottom: -60px; width: 220px; height: 220px;
-      background: var(--nw-c, var(--c-cyan)); opacity: .15;
-      clip-path: polygon(25% 6.7%, 75% 6.7%, 100% 50%, 75% 93.3%, 25% 93.3%, 0% 50%);
-      transition: opacity .25s ease;
-    }
-    .nw-card:hover { background: var(--surface); transform: translateY(-2px); }
-    .nw-card:hover::after { opacity: .22; }
-    .nw-card--web { --nw-c: var(--c-cyan); }
-    .nw-card--app { --nw-c: var(--c-violet); }
-    .nw-card > * { position: relative; z-index: 1; }
-    .nw-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .nw-tag {
-      font-family: var(--mono); font-size: 11.5px; font-weight: 600; letter-spacing: .12em;
-      text-transform: uppercase; color: var(--text-3);
-    }
-    .nw-hex {
-      width: 18px; height: 18px; flex: none; background: var(--nw-c);
-      clip-path: polygon(25% 6.7%, 75% 6.7%, 100% 50%, 75% 93.3%, 25% 93.3%, 0% 50%);
-    }
-    .nw-card h3 {
-      margin: 0; font-family: var(--display-face); font-weight: 800;
-      font-size: clamp(1.25rem, 2.2vw, 1.75rem); line-height: 1.15; letter-spacing: -.03em;
-    }
-    .nw-card p { margin: 0; max-width: 34ch; font-size: 15.5px; line-height: 1.55; color: var(--text-2); }
-    .nw-go { margin-top: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; }
-    .nw-go span { transition: transform .2s ease; }
-    .nw-card:hover .nw-go span { transform: translateX(4px); }
-    @media (max-width: 900px) {
-      .newworld { padding: 96px 0; }
-      .nw-grid { grid-template-columns: 1fr; }
-      .nw-card { min-height: 210px; }
-      .nw-desc { font-size: 16px; }
-    }
-  </style>
   <link rel="icon" href="logo/LunathBoxB.png" type="image/png">
   <link rel="alternate icon" href="favicon.ico" type="image/x-icon">
   <link rel="shortcut icon" href="logo/LunathBoxB.png" type="image/png">
@@ -112,7 +57,6 @@
         <li><a href="download.html">下载</a></li>
         <li><a href="changelog.html">更新日志</a></li>
         <li><a href="docs.html">使用文档</a></li>
-      <li><a href="love.html">新境</a></li>
       </ul>
       <div class="nav-right">
         <button class="theme-toggle" id="themeToggle" aria-label="切换主题">
@@ -133,8 +77,7 @@
       <li><a href="download.html">下载</a></li>
       <li><a href="changelog.html">更新日志</a></li>
       <li><a href="docs.html">使用文档</a></li>
-      <li><a href="love.html">新境</a></li>
-    </ul>
+      </ul>
   </div>
 
   <!-- HERO: 六边棱镜巨型裁切 + 左标题右演示 -->
@@ -142,7 +85,7 @@
     <div class="hero-inner">
       <div class="hero-copy">
         <!-- 照抄原作者的 .hero-chip（绿点 + 版本），版本号从副标题里挪出来 -->
-        <div class="hero-chip reveal"><span class="dot"></span>v14.0.0 已发布</div>
+        <div class="hero-chip reveal"><span class="dot"></span>v14.4.0 已发布</div>
         <h1 class="hero-title reveal">为现代玩家打造的<em>游戏工具箱</em></h1>
         <p class="hero-sub reveal">硬件监控 · 系统优化 · 显示增强 · 游戏辅助 · 影音娱乐</p>
         <div class="hero-actions reveal">
@@ -150,7 +93,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
             立即下载
           </a>
-          <a class="btn btn-ghost btn-lg" href="demo/" target="_blank" rel="noopener noreferrer">在线体验</a>
+          <a class="btn btn-ghost btn-lg" data-open-experience="pc" role="button" tabindex="0">在线体验</a>
         </div>
       </div>
       <div class="hero-visual reveal" data-slot="hero">
@@ -216,7 +159,7 @@
             <li class="feat-item"><span class="feat-dot"></span>游戏内悬浮面板，20+ 项指标自由配置</li>
           </ul>
         </div>
-        <div class="split-visual reveal">
+        <div class="split-visual reveal" data-slot="hw">
           <img class="split-img" src="assets/shots/hardware.webp?v=prism" alt="Lunath Box 硬件信息界面" width="1280" height="800" loading="lazy" decoding="async" />
         </div>
       </div>
@@ -243,7 +186,7 @@
             <span class="chip">CPU 调度优化</span>
           </div>
         </div>
-        <div class="split-visual reveal">
+        <div class="split-visual reveal" data-slot="sys">
           <img class="split-img" src="assets/shots/optimize.webp?v=prism" alt="Lunath Box 系统优化界面" width="1280" height="800" loading="lazy" decoding="async" />
         </div>
       </div>
@@ -265,7 +208,7 @@
             <li class="feat-item"><span class="feat-dot"></span>辅助准星、显示滤镜、GPU 改名等外设级增强</li>
           </ul>
         </div>
-        <div class="split-visual reveal">
+        <div class="split-visual reveal" data-slot="display">
           <img class="split-img" src="assets/shots/display.webp?v=prism" alt="Lunath Box 显示滤镜界面" width="1280" height="800" loading="lazy" decoding="async" />
         </div>
       </div>
@@ -287,7 +230,7 @@
             <li class="feat-item"><span class="feat-dot"></span>独立音乐窗口：可单独摆放，退出主程序仍可听</li>
           </ul>
         </div>
-        <div class="split-visual reveal">
+        <div class="split-visual reveal" data-slot="music">
           <img class="split-img" src="assets/shots/music.webp?v=prism" alt="Lunath Box 音乐播放器界面" width="1280" height="800" loading="lazy" decoding="async" />
         </div>
       </div>
@@ -340,37 +283,13 @@
   </section>
 
   <!-- 新境：同一内容源，两种入口（官网版 iframe / 客户端「心境」） -->
-  <section class="newworld" data-home-section="newworld" aria-label="新境">
-    <div class="container">
-      <div class="nw-head reveal">
-        <div class="nw-kicker">New World · 新境</div>
-        <h2 class="nw-title">同一个内容源，<br>两种打开方式</h2>
-        <p class="nw-desc">官网里直接读，或装进客户端的「心境」独立窗口。两版都只引用同一个地址，页面里不复制任何文案。</p>
-      </div>
-      <div class="nw-grid reveal">
-        <a class="nw-card nw-card--web" href="love.html">
-          <div class="nw-card-top"><span class="nw-tag">官网版 · WEB</span><span class="nw-hex" aria-hidden="true"></span></div>
-          <h3>在网页里直接体验</h3>
-          <p>iframe 直接引用同一内容源，顶部悬浮条随取随用，不用装客户端。</p>
-          <span class="nw-go">进入新境 <span aria-hidden="true">→</span></span>
-        </a>
-        <a class="nw-card nw-card--app" href="love.html?mode=app">
-          <div class="nw-card-top"><span class="nw-tag">程序版 · APP</span><span class="nw-hex" aria-hidden="true"></span></div>
-          <h3>在客户端「心境」里打开</h3>
-          <p>桌面端独立窗口，内嵌同一个地址；形态不变，入口在首页「心境」卡片。</p>
-          <span class="nw-go">看程序版 <span aria-hidden="true">→</span></span>
-        </a>
-      </div>
-    </div>
-  </section>
-
   <!-- CTA: The action tile -->
   <section class="cta" data-home-section="cta">
     <div class="cta-row">
       <div class="cta-side" aria-hidden="true"></div>
       <div class="cta-tile reveal">
         <h2 class="cta-title">立即体验 Lunath Box</h2>
-        <p class="cta-desc">免费使用，即刻下载。v14.0.0 · 已发布</p>
+        <p class="cta-desc">免费使用，即刻下载。v14.4.0 · 已发布</p>
         <a class="btn btn-white btn-lg" href="download.html">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
           立即下载
@@ -390,7 +309,7 @@
         <a href="download.html">下载</a>
         <a href="changelog.html">更新日志</a>
         <a href="docs.html">使用文档</a>
-        <a href="love.html">新境</a>
+        
       </div>
       <div class="footer-note">
         为现代玩家打造的游戏工具箱<br>
@@ -475,10 +394,7 @@
 </script>
 
 
-  <script src="assets/dl-nav.js?v=3" defer></script>
-  <!-- 顶部「GitCode仓库」按钮: 跳转由 assets/dl-nav.js 运行时解析, HTML 中不暴露 -->
-
-  <script src="assets/home-meta.js?v=2" defer></script>
+  <script src="/assets/home-meta.js?v=6" defer></script>
 
 
   <script>
@@ -503,8 +419,8 @@
     } else { load(); }
   })();
   </script>
-  <script src="assets/hidden-links.js?v=3" defer></script>
-
-
+  <script src="/assets/site-experience.js?v=8"></script>
+  <script src="/assets/dl-nav.js?v=5"></script>
+  <script src="/assets/hidden-links.js?v=8"></script>
 </body>
 </html>

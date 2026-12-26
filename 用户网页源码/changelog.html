@@ -21,6 +21,18 @@
       if (dark) document.documentElement.classList.add('dark');
     })();
   </script>
+  <style>
+    /* 更新日志平台视图切换（仅本页生效，不影响其他页面） */
+    .plat-bar { display: flex; flex-direction: column; align-items: center; margin: 28px 0 22px; gap: 12px; }
+    .plat-tabs { display: inline-flex; align-items: center; gap: 4px; padding: 5px; border-radius: 999px; background: var(--glass-bg); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); border: 1px solid var(--border); box-shadow: 0 8px 28px rgba(0,0,0,.05); }
+    .plat-tab { appearance: none; -webkit-appearance: none; border: 1px solid transparent; background: transparent; color: var(--text-2); font-family: var(--sans); font-size: 14px; font-weight: 600; line-height: 1.2; padding: 10px 28px; border-radius: 999px; cursor: pointer; transition: background .2s ease, color .2s ease, box-shadow .2s ease, border-color .2s ease; }
+    .plat-tab:hover { color: var(--text); background: color-mix(in srgb, var(--surface) 72%, transparent); }
+    .plat-tab.active, .plat-tab.active:hover { background: var(--invert); color: var(--invert-text); border-color: var(--invert); box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+    .plat-tab:focus-visible { outline: 2px solid var(--c-blue); outline-offset: 3px; }
+    .plat-meta { font-size: 13px; color: var(--text-3); text-align: center; line-height: 1.6; }
+    .log-note { margin-top: 12px; font-size: 13px; line-height: 1.6; color: var(--text-3); }
+  </style>
+  <link rel="stylesheet" href="/assets/site-experience.css?v=8">
 </head>
 <body class="has-pager is-log-loading">
 
@@ -40,8 +52,7 @@
       <li><a href="download.html">下载</a></li>
       <li><a href="changelog.html" class="active">更新日志</a></li>
       <li><a href="docs.html">使用文档</a></li>
-      <li><a href="love.html">新境</a></li>
-    </ul>
+      </ul>
     <div class="nav-right">
       <button class="theme-toggle" id="themeToggle" aria-label="切换主题">
         <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
@@ -63,8 +74,7 @@
     <li><a href="download.html">下载</a></li>
     <li><a href="changelog.html">更新日志</a></li>
     <li><a href="docs.html">使用文档</a></li>
-    <li><a href="love.html">新境</a></li>
-  </ul>
+    </ul>
 </div>
 
 <!-- ░░ CHANGELOG ░░ -->
@@ -73,11 +83,18 @@
     <div class="sec-head reveal">
       <div class="sec-eyebrow">Release Log</div>
       <h1 class="sec-title">更新日志</h1>
-      <p class="sec-desc">记录 Lunath Box 每个版本的发展历程</p>
+      <p class="sec-desc">记录 Lunath Box 每一个版本的发展历程</p>
     </div>
 
         <!-- v13.2.1：加载态改用圈（原来空着的 .log-pager 会露出一个白点） -->
-    <div class="log" id="logList"><div class="log-loading"><span class="log-spinner"></span></div></div>
+        <div class="plat-bar">
+      <div class="plat-tabs" role="tablist" aria-label="更新日志平台视图切换">
+        <button type="button" class="plat-tab active" id="platTabWindows" role="tab" aria-selected="true" aria-controls="logList" data-plat="windows" tabindex="0">电脑端</button>
+        <button type="button" class="plat-tab" id="platTabAndroid" role="tab" aria-selected="false" aria-controls="logList" data-plat="android" tabindex="-1">Android端</button>
+      </div>
+      <div class="plat-meta" id="platMeta" aria-live="polite">正在加载电脑端更新日志...</div>
+    </div>
+<div class="log" id="logList"><div class="log-loading"><span class="log-spinner"></span></div></div>
     <div class="log-pager" id="logPager"></div>
   </div>
 </section>
@@ -156,55 +173,130 @@
   })();
   /* 禁右键(去掉"复制链接"等) */
   document.addEventListener('contextmenu',function(e){e.preventDefault();});
-  /* 更新日志 数据驱动 + 分页(每页10条, 页间清晰分界) */
+  /* 更新日志：按平台独立数据源加载（默认电脑端，电脑端与 Android 端互不混排） */
   (function(){
-    var list=document.getElementById('logList'),pager=document.getElementById('logPager');
-    if(!list)return;var PER=10,page=1,data=[];
+    var list=document.getElementById('logList'),pager=document.getElementById('logPager'),meta=document.getElementById('platMeta');
+    if(!list)return;
+    var PER=10,page=1,data=[],currentPlat='windows',dlConfig=null;
+    var cache={windows:null,android:null};
+    var PLATS={
+      windows:{url:'/assets/changelog-windows.json?v=20261226c',label:'电脑端',scope:'电脑端'},
+      android:{url:'/assets/changelog-android.json?v=20261226c',label:'Android端',scope:'Android端'}
+    };
     function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
-    const idx=(function(){let i=0;return function(){return ' data-i="'+(i++%10)+'"';};})();
-    let stagger='';
+    var idxSeq=(function(){var i=0;return function(){return ' data-i="'+(i++%10)+'"';};})();
     function entry(e){
-      stagger=idx();
+      var stagger=idxSeq();
       var badge=e.badge?'<span class="log-badge'+(e.latest?'':' ghost')+'">'+esc(e.badge)+'</span>':'';
-      var groups=(e.groups||[]).map(function(g){return '<div class="log-group"><div class="log-group-label">'+esc(g.label)+'</div><ul>'+ (g.items||[]).map(function(i){return '<li>'+esc(i)+'</li>';}).join('') +'</ul></div>';}).join('');
+      var groups=(e.groups||[]).map(function(g){return '<div class="log-group"><div class="log-group-label">'+esc(g.label)+'</div><ul>'+(g.items||[]).map(function(it){return '<li>'+esc(it)+'</li>';}).join('')+'</ul></div>';}).join('');
       var body=groups?'<div class="log-body"><div class="log-groups">'+groups+'</div></div>':'';
-      /* 只给最新版出下载按钮: 旧版本一律不带, 避免用户下到旧包 */
-      var dl=(e.latest&&e.asset&&e.asset.url)?'<div class="log-dl"><button class="btn btn-invert log-dl-btn" data-v="'+esc(e.version)+'">下载 '+esc(e.version)+'</button></div>':'';
+      var note=e.note?'<div class="log-note">'+esc(e.note)+'</div>':'';
+      var btnText=(e.asset&&e.asset.actionLabel)?(e.asset.actionLabel+' '+e.version):('下载 '+e.version);
+      var dl=(e.latest&&e.asset&&e.asset.url)?'<div class="log-dl"><button type="button" class="btn btn-invert log-dl-btn" data-url="'+esc(e.asset.url)+'" data-name="'+esc(e.asset.name||'')+'">'+esc(btnText)+'</button></div>':'';
       return '<div class="log-entry'+(e.latest?' latest':'')+'"'+stagger+'>'+
-        '<div class="log-head"><div class="log-version">'+esc(e.version)+'</div><div class="log-date">'+esc(e.date)+'</div>'+badge+'</div>'+body+dl+'</div>';
+        '<div class="log-head"><div class="log-version">'+esc(e.version)+'</div><div class="log-date">'+esc(e.date)+'</div>'+badge+'</div>'+body+note+dl+'</div>';
     }
     function render(){
       var tp=Math.max(1,Math.ceil(data.length/PER));if(page>tp)page=tp;
       var s=(page-1)*PER;
       list.innerHTML=data.slice(s,s+PER).map(entry).join('')||'<div class="log-entry in"><div class="log-body"><div class="log-group"><ul><li>暂无更新日志</li></ul></div></div></div>';
       list.querySelectorAll('[data-i]').forEach(function(el,i){el.style.animationDelay=(i*70)+'ms';});
-      list.querySelectorAll('.log-dl-btn').forEach(function(b){b.addEventListener('click',function(){var v=b.getAttribute('data-v');var e=data.find(function(x){return x.version===v;});if(e&&e.asset&&e.asset.url)window.open(e.asset.url,'_blank','noopener');});});
+      if(meta){
+        var scope=(PLATS[currentPlat]||PLATS.windows).scope;
+        meta.textContent='当前显示 '+scope+' 更新日志 · 共 '+data.length+' 个版本记录';
+      }
+      if(!list.__dlBound){list.__dlBound=true;list.addEventListener('click',function(ev){var b=ev.target.closest?ev.target.closest('.log-dl-btn'):null;if(!b)return;ev.preventDefault();var u=b.getAttribute('data-url'),n=b.getAttribute('data-name')||'';if(!u)return;var a=document.createElement('a');a.setAttribute('data-dl-tmp','1');a.href=u;a.setAttribute('download',n);a.style.display='none';document.body.appendChild(a);a.click();setTimeout(function(){if(a.parentNode)a.parentNode.removeChild(a);},1500);});}
+      list.setAttribute('aria-busy','false');
+      document.body.classList.remove('is-log-loading');
       if(tp>1){
         var b=[];
         b.push('<span class="log-pager-label">第 '+page+' / '+tp+' 页</span>');
-        b.push('<button class="pg pg-prev" data-p="prev" '+(page<=1?'disabled':'')+' aria-label="上一页"><span class="pg-txt">上一页</span><span class="pg-arr">‹</span></button>');
-        for(var i=1;i<=tp;i++)b.push('<button class="pg num'+(i===page?' on':'')+'" data-p="'+i+'">'+i+'</button>');
-        b.push('<button class="pg pg-next" data-p="next" '+(page>=tp?'disabled':'')+' aria-label="下一页"><span class="pg-txt">下一页</span><span class="pg-arr">›</span></button>');
+        b.push('<button type="button" class="pg pg-prev" data-p="prev" '+(page<=1?'disabled':'')+' aria-label="上一页"><span class="pg-txt">上一页</span><span class="pg-arr">‹</span></button>');
+        for(var i=1;i<=tp;i++)b.push('<button type="button" class="pg num'+(i===page?' on':'')+'" data-p="'+i+'">'+i+'</button>');
+        b.push('<button type="button" class="pg pg-next" data-p="next" '+(page>=tp?'disabled':'')+' aria-label="下一页"><span class="pg-txt">下一页</span><span class="pg-arr">›</span></button>');
         pager.innerHTML='<div class="log-pager-inner">'+b.join('')+'</div>';
+        pager.style.display='flex';
         pager.querySelectorAll('button.pg').forEach(function(x){x.addEventListener('click',function(){
           var p=x.getAttribute('data-p');if(p==='prev')page=Math.max(1,page-1);else if(p==='next')page=Math.min(tp,page+1);else page=parseInt(p,10);
           render();list.scrollIntoView({behavior:'smooth',block:'start'});
         });});
       }else{pager.innerHTML='';pager.style.display='none';}
-      // v13.2.1：渲染完成 —— 撤加载态、露出页脚、分页器按需显示
-      document.body.classList.remove('is-log-loading');
-      if(tp>1){pager.style.display='flex';}else{pager.style.display='none';}
     }
-    fetch('/config/changelog.json').then(function(r){return r.json();}).then(function(d){data=Array.isArray(d)?d:[];
-      /* 下载链接与管理端 downloads.json 同步: latest 条目的 asset.url 优先用 exe_url */
-      return fetch('/config/downloads.json').then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})
-      .then(function(dl){
-        if(dl&&dl.exe_url){data.forEach(function(e){if(e.latest){e.asset=e.asset||{};e.asset.url=dl.exe_url;e.asset.name=e.asset.name||(dl.version||'')+'.exe';}});}
-        render();
+    function showLoading(){
+      document.body.classList.add('is-log-loading');
+      list.setAttribute('aria-busy','true');
+      list.innerHTML='<div class="log-loading"><span class="log-spinner"></span></div>';
+      pager.innerHTML='';pager.style.display='none';
+    }
+    function showError(){
+      var lbl=(PLATS[currentPlat]||PLATS.windows).label;
+      list.innerHTML='<div class="log-entry in"><div class="log-body"><div class="log-group"><ul><li>'+esc(lbl)+'更新日志加载失败，请稍后重试</li></ul></div></div></div>';
+      if(meta)meta.textContent=lbl+' 更新日志加载失败';
+      list.setAttribute('aria-busy','false');
+      document.body.classList.remove('is-log-loading');
+      pager.innerHTML='';pager.style.display='none';
+    }
+    function applyWindowsDl(){
+      if(currentPlat!=='windows'||!dlConfig)return;
+      var officialVer=String(dlConfig.version||'').replace(/^v/i,'');
+      data.forEach(function(e){
+        var ev=String(e.version||'').replace(/^v/i,'');
+        var isOff=!!officialVer&&ev===officialVer;
+        e.latest=isOff;
+        if(isOff&&dlConfig.exe_url){
+          e.asset={name:dlConfig.asset_name||('Lunath_Box_'+officialVer+'.exe'),url:dlConfig.exe_url};
+          if(e.note&&/官网当前正式开放下载版本/.test(e.note))delete e.note;
+        }
       });
-    }).catch(function(){list.innerHTML='<div class="log-entry in"><div class="log-body"><div class="log-group"><ul><li>更新日志加载失败</li></ul></div></div></div>';document.body.classList.remove('is-log-loading');pager.style.display='none';});
+    }
+    function loadPlat(plat,forceLoading){
+      if(currentPlat!==plat){data=[];page=1;}
+      if(forceLoading)showLoading();
+      if(cache[plat]){
+        data=cache[plat];
+        if(plat==='windows')applyWindowsDl();
+        render();
+        return;
+      }
+      fetch(PLATS[plat].url,{cache:'no-cache'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(d){
+        cache[plat]=Array.isArray(d)?d:[];
+        if(currentPlat!==plat)return;
+        data=cache[plat];page=1;
+        if(plat==='windows'){
+          if(dlConfig){applyWindowsDl();render();}
+          else{
+            fetch('/config/downloads.json',{cache:'no-cache'}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}).then(function(dl){
+              dlConfig=dl;
+              if(currentPlat!=='windows')return;
+              applyWindowsDl();render();
+            });
+          }
+        }else{render();}
+      }).catch(function(){if(currentPlat===plat)showError();});
+    }
+    var tabs=Array.prototype.slice.call(document.querySelectorAll('.plat-tab[data-plat]'));
+    function selectPlat(plat,focusTab){
+      if(!PLATS[plat])return;
+      currentPlat=plat;
+      tabs.forEach(function(t){
+        var on=t.getAttribute('data-plat')===plat;
+        t.classList.toggle('active',on);
+        t.setAttribute('aria-selected',on?'true':'false');
+        t.setAttribute('tabindex',on?'0':'-1');
+        if(on&&focusTab)t.focus();
+      });
+      loadPlat(plat,true);
+    }
+    tabs.forEach(function(t,i){
+      t.addEventListener('click',function(){selectPlat(t.getAttribute('data-plat'),false);});
+      t.addEventListener('keydown',function(ev){
+        if(ev.key==='ArrowRight'){ev.preventDefault();var next=tabs[(i+1)%tabs.length];selectPlat(next.getAttribute('data-plat'),true);}
+        else if(ev.key==='ArrowLeft'){ev.preventDefault();var prev=tabs[(i-1+tabs.length)%tabs.length];selectPlat(prev.getAttribute('data-plat'),true);}
+      });
+    });
+    /* 默认进入页面始终显示 Windows PC 端视图（不持久化安卓选择，刷新后仍默认 Windows） */
+    selectPlat('windows',false);
   })();
-
 </script>
 
   <script>
@@ -222,7 +314,8 @@
     }).catch(function(){});
   })();
   </script>
-  <script src="assets/dl-nav.js?v=3" defer></script>
-  <script src="assets/hidden-links.js?v=3" defer></script>
+  <script src="/assets/site-experience.js?v=8"></script>
+  <script src="/assets/dl-nav.js?v=5"></script>
+  <script src="/assets/hidden-links.js?v=8"></script>
 </body>
 </html>

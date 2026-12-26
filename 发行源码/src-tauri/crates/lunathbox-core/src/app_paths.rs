@@ -18,11 +18,32 @@ fn is_drive_root(p: &Path) -> bool {
     matches!((chars.next(), chars.next(), chars.next()), (Some(drive), Some(':'), None) if drive.is_ascii_alphabetic())
 }
 
-/// 应用专用缓存根：`%LOCALAPPDATA%\LunathBox`（卸载器已整目录覆盖删除）。
+/// 缓存根解析纯函数（与清理/卸载逻辑同源的 LOCALAPPDATA 优先，绝不回落相对路径 "."）。
+fn resolve_cache_root_from(
+    local_app_data: Option<std::ffi::OsString>,
+    dirs_local: Option<PathBuf>,
+    temp_dir: PathBuf,
+) -> PathBuf {
+    if let Some(p) = local_app_data.filter(|s| !s.is_empty()) {
+        return PathBuf::from(p).join("LunathBox");
+    }
+    if let Some(p) = dirs_local.filter(|p| !p.as_os_str().is_empty()) {
+        return p.join("LunathBox");
+    }
+    if !temp_dir.as_os_str().is_empty() {
+        return temp_dir.join("LunathBox-cache");
+    }
+    PathBuf::from(r"C:\ProgramData").join("LunathBox-cache")
+}
+
+/// 应用专用缓存根：优先 %LOCALAPPDATA%\LunathBox，其次 dirs::data_local_dir()/LunathBox，
+/// 最后回退系统 TEMP 下的 LunathBox-cache（绝对路径，绝不使用当前工作目录 "."）。
 pub fn cache_root() -> PathBuf {
-    dirs::data_local_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("LunathBox")
+    resolve_cache_root_from(
+        std::env::var_os("LOCALAPPDATA"),
+        dirs::data_local_dir(),
+        std::env::temp_dir(),
+    )
 }
 
 /// 命名子缓存目录（自动创建），如 `app_paths::sub("PawnIO-setup")`。
@@ -70,5 +91,30 @@ mod tests {
     fn cache_root_under_profile() {
         let r = cache_root();
         assert!(r.to_string_lossy().ends_with("LunathBox"));
+    }
+
+    #[test]
+    fn cache_root_prefers_localappdata_env_and_never_relative() {
+        let r1 = resolve_cache_root_from(
+            Some(std::ffi::OsString::from(r"D:\EnvLocal")),
+            Some(PathBuf::from(r"D:\DirsLocal")),
+            PathBuf::from(r"C:\Temp"),
+        );
+        assert_eq!(r1, PathBuf::from(r"D:\EnvLocal\LunathBox"));
+
+        let r2 = resolve_cache_root_from(
+            Some(std::ffi::OsString::from("")),
+            Some(PathBuf::from(r"D:\DirsLocal")),
+            PathBuf::from(r"C:\Temp"),
+        );
+        assert_eq!(r2, PathBuf::from(r"D:\DirsLocal\LunathBox"));
+
+        let r3 = resolve_cache_root_from(None, None, PathBuf::from(r"C:\Temp"));
+        assert_eq!(r3, PathBuf::from(r"C:\Temp\LunathBox-cache"));
+        let r4 = resolve_cache_root_from(None, None, PathBuf::new());
+        assert!(r4.is_absolute(), "cache_root fallback must be absolute: {:?}", r4);
+        for r in [r1, r2, r3, r4] {
+            assert!(!r.components().any(|c| matches!(c, std::path::Component::CurDir)));
+        }
     }
 }

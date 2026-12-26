@@ -247,12 +247,14 @@ export default function GuardKitPage() {
   }, [timer, loadTimer]);
 
   const wrap = useCallback(
-    async (fn: () => Promise<void>) => {
+    async (fn: () => Promise<void>): Promise<boolean> => {
       setBusy(true);
       try {
         await fn();
+        return true;
       } catch (err) {
         toast({ title: t("guard.failed"), description: typeof err === "string" ? err : String(err), status: "error", duration: 6000, isClosable: true });
+        return false;
       } finally {
         setBusy(false);
       }
@@ -278,13 +280,16 @@ export default function GuardKitPage() {
   }, [wrap, cleanOn, everyDays, clean, picked, alsoShader, minMb, toast, t, loadClean]);
 
   const saveTemp = useCallback(
-    (enabled: boolean) => {
-      void wrap(async () => {
-        await invoke("temp_set", { cfg: { enabled, cpu_limit: cpuLimit, gpu_limit: gpuLimit, cooldown_secs: cooldown, auto_low_priority: autoLower } });
-        loadTemp();
+    (override?: { enabled?: boolean; cooldownSecs?: number; autoLower?: boolean }): Promise<boolean> => {
+      const nextEnabled = override?.enabled ?? tempOn;
+      const nextCooldown = override?.cooldownSecs ?? cooldown;
+      const nextAutoLower = override?.autoLower ?? autoLower;
+      return wrap(async () => {
+        await invoke("temp_set", { cfg: { enabled: nextEnabled, cpu_limit: cpuLimit, gpu_limit: gpuLimit, cooldown_secs: nextCooldown, auto_low_priority: nextAutoLower } });
+        await loadTemp();
       });
     },
-    [wrap, cpuLimit, gpuLimit, cooldown, autoLower, loadTemp]
+    [wrap, tempOn, cpuLimit, gpuLimit, cooldown, autoLower, loadTemp]
   );
 
   const startTimer = useCallback(() => {
@@ -480,7 +485,7 @@ export default function GuardKitPage() {
                       </HStack>
                       <HStack spacing={3}>
                         <Badge colorScheme={temp?.running ? "green" : "gray"}>{temp?.running ? t("guard.running") : t("guard.idle")}</Badge>
-                        <Switch size="sm" isChecked={tempOn} onChange={(e) => { setTempOn(e.target.checked); saveTemp(e.target.checked); }} colorScheme="red" />
+                        <Switch size="sm" isChecked={tempOn} onChange={(e) => { const next = e.target.checked; setTempOn(next); void saveTemp({ enabled: next }).then((ok) => { if (!ok) setTempOn(!next); }); }} colorScheme="red" />
                       </HStack>
                     </HStack>
                     <VStack align="stretch" spacing={2}>
@@ -493,7 +498,7 @@ export default function GuardKitPage() {
                             {cpuLimit} ℃
                           </Text>
                         </HStack>
-                        <Slider min={60} max={110} step={1} value={cpuLimit} onChange={(v) => setCpuLimit(v)} onChangeEnd={() => saveTemp(tempOn)}>
+                        <Slider min={60} max={110} step={1} value={cpuLimit} onChange={(v) => setCpuLimit(v)} onChangeEnd={() => { void saveTemp(); }}>
                           <SliderTrack bg={border}>
                             <SliderFilledTrack bg={activeColor} />
                           </SliderTrack>
@@ -509,7 +514,7 @@ export default function GuardKitPage() {
                             {gpuLimit} ℃
                           </Text>
                         </HStack>
-                        <Slider min={55} max={105} step={1} value={gpuLimit} onChange={(v) => setGpuLimit(v)} onChangeEnd={() => saveTemp(tempOn)}>
+                        <Slider min={55} max={105} step={1} value={gpuLimit} onChange={(v) => setGpuLimit(v)} onChangeEnd={() => { void saveTemp(); }}>
                           <SliderTrack bg={border}>
                             <SliderFilledTrack bg={activeColor} />
                           </SliderTrack>
@@ -523,7 +528,7 @@ export default function GuardKitPage() {
                         <CustomSelect
                           width="min(8.125rem, 100%)"
                           value={String(cooldown)}
-                          onChange={(value) => { setCooldown(Number(value)); }}
+                          onChange={(value) => { const prev = cooldown; const next = Number(value); setCooldown(next); void saveTemp({ cooldownSecs: next }).then((ok) => { if (!ok) setCooldown(prev); }); }}
                           options={[60, 180, 600, 1800].map((s) => ({ value: String(s), label: s < 600 ? t("guard.cooldownMinutes", { n: s / 60 }) : t("guard.cooldownMinutes", { n: s / 60 }) }))}
                           aria-label={t("guard.tempCooldown")}
                         />
@@ -537,7 +542,7 @@ export default function GuardKitPage() {
                             {t("guard.tempAutoDesc")}
                           </Text>
                         </VStack>
-                        <Switch size="sm" isChecked={autoLower} onChange={(e) => { setAutoLower(e.target.checked); }} colorScheme="orange" />
+                        <Switch size="sm" isChecked={autoLower} onChange={(e) => { const prev = autoLower; const next = e.target.checked; setAutoLower(next); void saveTemp({ autoLower: next }).then((ok) => { if (!ok) setAutoLower(prev); }); }} colorScheme="orange" />
                       </HStack>
                     </VStack>
                     <Text fontSize="0.625rem" color={sub}>

@@ -182,14 +182,19 @@ const packagedItem = {
   verb: "{11111111-2222-3333-4444-555555555555}",
   command: "qoder_context.dll",
   hive: "HKLM",
-  category: "allFiles",
+  category: "uwp",
   reg_path:
     "Software\\Classes\\PackagedCom\\Package\\Qoder_1.0_x64__abc\\Class",
   icon: "",
   is_hidden: false,
   kind: "packaged",
-  read_only: true,
-  read_only_reason: "packaged_com",
+  read_only: false,
+  read_only_reason: "",
+};
+
+const hiddenPackagedItem = {
+  ...packagedItem,
+  is_hidden: true,
 };
 
 const classicVerbItem = {
@@ -229,29 +234,42 @@ beforeEach(() => {
 });
 
 describe("ContextMenuManagerPage 右键菜单来源与保护", () => {
-  it("PackagedCom 只读项显示来源标签、说明，并禁用隐藏按钮", async () => {
-    const root = await mountWith([packagedItem]);
+  it("打包应用条目可直接禁用并恢复（不再锁定）", async () => {
+    let root = await mountWith([packagedItem]);
     const allText = texts(root);
 
     expect(allText).toContain("contextMenu.kind.packaged");
-    expect(allText).toContain("contextMenu.readOnly");
-    expect(allText).toContain("contextMenu.readOnlyHint");
-    expect(allText).toContain("contextMenu.readOnlyReason.packaged_com");
     expect(allText).toContain("HKLM");
 
     const buttons = byType(root, "IconButton");
-    const readOnlyButton = buttons.find((button) =>
+    const lockButton = buttons.find((button) =>
       String(button.props["aria-label"]).includes("contextMenu.readOnlyAction")
     );
-    expect(readOnlyButton).toBeTruthy();
-    expect(readOnlyButton?.props.isDisabled).toBe(true);
-    expect(readOnlyButton?.props["aria-disabled"]).toBe("true");
-    expect(String(readOnlyButton?.props["aria-label"])).toContain(
-      "contextMenu.readOnlyReason.packaged_com"
+    expect(lockButton).toBeFalsy();
+
+    const hideButton = buttons.find(
+      (button) => button.props["aria-label"] === "contextMenu.hide"
     );
-    expect(buttons.some((button) => button.props["aria-label"] === "contextMenu.hide")).toBe(
-      false
+    expect(hideButton).toBeTruthy();
+    expect(hideButton?.props.isDisabled).toBeFalsy();
+
+    (hideButton?.props.onClick as () => void)();
+    await flush();
+    expect(h.invoke).toHaveBeenCalledWith("hide_context_menu_item", {
+      item: packagedItem,
+    });
+
+    // 已隐藏状态：展示恢复按钮
+    root = await mountWith([hiddenPackagedItem]);
+    const restoreButton = byType(root, "IconButton").find(
+      (button) => button.props["aria-label"] === "contextMenu.restore"
     );
+    expect(restoreButton).toBeTruthy();
+    (restoreButton?.props.onClick as () => void)();
+    await flush();
+    expect(h.invoke).toHaveBeenCalledWith("restore_context_menu_item", {
+      item: hiddenPackagedItem,
+    });
   });
 
   it("普通 HKCU verb 仍可隐藏并恢复", async () => {

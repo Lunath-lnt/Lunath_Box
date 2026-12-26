@@ -10,7 +10,6 @@ import {
   Badge,
   IconButton,
   Switch,
-  Select,
   Modal,
   ModalOverlay,
   ModalContent,
@@ -759,6 +758,8 @@ export default function StartupProcessOptimizePage() {
   const [startupStatuses, setStartupStatuses] = useState<Record<string, StartupStatus>>({});
   const [isAdmin, setIsAdmin] = useState(true);
   const [clearing, setClearing] = useState(false);
+  const [snapshotInfo, setSnapshotInfo] = useState<{ exists: boolean; count: number } | null>(null);
+  const [restoringSnapshot, setRestoringSnapshot] = useState(false);
   const [coreCount, setCoreCount] = useState(4);
   const [busy, setBusy] = useState<Record<string, { priority: boolean; affinity: boolean; ifeo: boolean; ifeoRestore: boolean; launch: boolean }>>({});
   const [topology, setTopology] = useState<{ has_e_cores: boolean; default_mask: number }>({ has_e_cores: false, default_mask: 0 });
@@ -818,6 +819,9 @@ export default function StartupProcessOptimizePage() {
       .then((tp) => {
         if (isMountedRef.current && tp && typeof tp.default_mask === "number") setTopology(tp);
       })
+      .catch(() => {});
+    invoke<{ exists: boolean; count: number }>("cmd_get_game_priority_snapshot_info")
+      .then((info) => { if (isMountedRef.current) setSnapshotInfo(info); })
       .catch(() => {});
     void loadAll();
     return () => {
@@ -959,6 +963,23 @@ export default function StartupProcessOptimizePage() {
       }
     },
     [toast, runBusy]
+  );
+
+  const handleRestoreSnapshot = useCallback(
+    async () => {
+      setRestoringSnapshot(true);
+      try {
+        const n = await invoke<number>("cmd_restore_game_priority_snapshot");
+        toast({ title: `Restored ${n} original priority entries`, status: "success", duration: 2000 });
+        const info = await invoke<{ exists: boolean; count: number }>("cmd_get_game_priority_snapshot_info");
+        setSnapshotInfo(info);
+      } catch (e) {
+        toast({ title: String(e), status: "error", duration: 2000 });
+      } finally {
+        setRestoringSnapshot(false);
+      }
+    },
+    [toast]
   );
 
   const handleApplyNow = useCallback(
@@ -1321,6 +1342,9 @@ export default function StartupProcessOptimizePage() {
               </HStack>
             </Badge>
           )}
+          <Button size="sm" variant="outline" leftIcon={<RotateCcw size={14} />} isLoading={restoringSnapshot} onClick={handleRestoreSnapshot} isDisabled={!snapshotInfo?.exists}>
+            {t("gameProcessOptimize.restoreSnapshot")}{snapshotInfo?.count ? ` (${snapshotInfo.count})` : ""}
+          </Button>
           <Button size="sm" variant="outline" colorScheme="red" leftIcon={<Trash2 size={14} />} isLoading={clearing} onClick={clearPermanent}>
             {t("gameProcessOptimize.clearPermanent")}
           </Button>

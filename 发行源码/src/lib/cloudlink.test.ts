@@ -294,7 +294,7 @@ describe("直链请求契约", () => {
   it("getServerStatus 读取版本、能力、聚合计数并附带请求延迟", async () => {
     const payload = {
       service: "lunath-cloudlink",
-      version: "14.0.0",
+      version: "14.3.2",
       serverTime: 1_800_000_000_000,
       uptimeSec: 120,
       retentionDays: 30,
@@ -321,7 +321,7 @@ describe("直链请求契约", () => {
     };
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(payload)));
     const status = await getServerStatus();
-    expect(status.version).toBe("14.0.0");
+    expect(status.version).toBe("14.3.2");
     expect(status.capabilities.permanentDelete).toBe(true);
     expect(status.storage.stats?.trashed).toBe(1);
     expect(status.latencyMs).toBeGreaterThanOrEqual(0);

@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createBatchSuccessTracker } from "@/lib/optimizer-batch-outcome";
 import {
   Badge,
   Box,
@@ -496,15 +497,22 @@ export default function SystemOptimizerV2Page({ headerExtra }: { headerExtra?: R
       setBusy(true);
       try {
         const names = items.map((item) => optimizerV2ApplyName(item, states[item.id]));
-        await invoke("batch_apply_registry_tweaks", { names });
+        const rawRes = await invoke<unknown>("batch_apply_registry_tweaks", { names });
+        const tracker = createBatchSuccessTracker(rawRes);
+        const okCount = names.filter((n) => tracker.isNameSucceeded(n)).length;
+        const failCount = names.length - okCount;
         const reboot = items.filter((item) => item.requiresReboot === true).length;
         setSelected(new Set());
         await runScan(true);
         toast({
-          title: t("page.applyDone", { count: items.length }),
-          description: reboot > 0 ? t("page.rebootNotice", { count: reboot }) : undefined,
-          status: "success",
-          duration: 3500,
+          title: t("page.applyDone", { count: failCount > 0 ? okCount : items.length }),
+          description: failCount > 0
+            ? (tracker.message || undefined)
+            : reboot > 0
+              ? t("page.rebootNotice", { count: reboot })
+              : undefined,
+          status: failCount > 0 ? "warning" : "success",
+          duration: failCount > 0 ? 5000 : 3500,
           isClosable: true,
         });
       } catch (err) {
@@ -545,12 +553,18 @@ export default function SystemOptimizerV2Page({ headerExtra }: { headerExtra?: R
     setBusy(true);
     try {
       const names = appliedItems.flatMap((item) => optimizerV2RestoreNames(item));
-      await invoke("batch_restore_registry_tweaks", { names });
+      const rawRes = await invoke<unknown>("batch_restore_registry_tweaks", { names });
+      const tracker = createBatchSuccessTracker(rawRes);
+      const okItems = appliedItems.filter((item) =>
+        optimizerV2RestoreNames(item).every((rn) => tracker.isNameSucceeded(rn)),
+      ).length;
+      const failItems = appliedItems.length - okItems;
       await runScan(true);
       toast({
-        title: t("page.restoreDone", { count: appliedItems.length }),
-        status: "success",
-        duration: 3000,
+        title: t("page.restoreDone", { count: failItems > 0 ? okItems : appliedItems.length }),
+        description: failItems > 0 ? (tracker.message || undefined) : undefined,
+        status: failItems > 0 ? "warning" : "success",
+        duration: failItems > 0 ? 5000 : 3000,
         isClosable: true,
       });
     } catch (err) {
@@ -939,7 +953,7 @@ export default function SystemOptimizerV2Page({ headerExtra }: { headerExtra?: R
                     title={t(item.titleKey)}
                     desc={t(item.descKey)}
                     riskLabel={t("risk." + item.risk)}
-                    riskNote={item.riskNote ?? ""}
+                    riskNote={item.riskNoteKey ? t(item.riskNoteKey) : ""}
                     rebootLabel={t("page.rebootBadge")}
                     appliedLabel={t("page.appliedBadge")}
                     selected={selected.has(item.id)}
@@ -1011,7 +1025,7 @@ export default function SystemOptimizerV2Page({ headerExtra }: { headerExtra?: R
                     {t(item.titleKey)}
                   </Text>
                   <Text fontSize="0.625rem" color={subTextColor} mt={0.5}>
-                    {item.riskNote ?? ""}
+                    {item.riskNoteKey ? t(item.riskNoteKey) : ""}
                   </Text>
                 </Box>
               ))}

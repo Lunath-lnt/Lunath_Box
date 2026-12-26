@@ -1,7 +1,9 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "UninstLunathBox",
-  "version": "14.0.0",
+  "version": "14.4.0",
+
+
 
 
 

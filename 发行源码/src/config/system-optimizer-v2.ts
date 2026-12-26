@@ -22,8 +22,8 @@
  *   HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers
  * 没标注 = 不需要重启。本次 200 项里标了 64 项。
  *
- * riskNote 按 .reg 实际写了哪些键生成单句说明：停用服务、显卡驱动键、图形驱动栈、内存管理、
- * 文件系统、网络栈各有对应句式；10 个高风险项逐条手写。
+ * riskNoteKey 指向 v2 语言包 riskNotes 下的单句风险说明：停用服务、显卡驱动键、图形驱动栈、
+ * 内存管理、文件系统、网络栈各有对应句式；10 个高风险项逐条手写。
  */
 
 export type OptimizerV2Category =
@@ -67,8 +67,8 @@ export interface OptimizerV2Item {
   defaultSelectValue?: string;
   /** 需要重启才生效（启发式推导，见文件头）；没标表示不需要重启 */
   requiresReboot?: boolean;
-  /** 一句话风险说明（中文） */
-  riskNote?: string;
+  /** v2 语言包里的风险说明键（形如 riskNotes.n0） */
+  riskNoteKey?: string;
 }
 
 /** 左侧分类导航的固定顺序 */
@@ -125,7 +125,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.mmcssGameConfig.title",
     descKey: "items.mmcssGameConfig.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "gamePriority",
@@ -134,7 +134,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.gamePriority.title",
     descKey: "items.gamePriority.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "directXAutoHDR",
@@ -143,7 +143,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.directXAutoHDR.title",
     descKey: "items.directXAutoHDR.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "directXFlipModel",
@@ -152,7 +152,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.directXFlipModel.title",
     descKey: "items.directXFlipModel.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "directXVRR",
@@ -161,7 +161,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.directXVRR.title",
     descKey: "items.directXVRR.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableDXMaxWindow",
@@ -170,7 +170,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableDXMaxWindow.title",
     descKey: "items.disableDXMaxWindow.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableGPUPreemption",
@@ -180,7 +180,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableGPUPreemption.title",
     descKey: "items.disableGPUPreemption.desc",
     requiresReboot: true,
-    riskNote: "改动图形驱动栈参数，需要重启才生效，异常时用还原恢复。",
+    riskNoteKey: "riskNotes.n1",
   },
   {
     id: "disableGameBar",
@@ -189,7 +189,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableGameBar.title",
     descKey: "items.disableGameBar.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableGameDVR",
@@ -198,7 +198,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableGameDVR.title",
     descKey: "items.disableGameDVR.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableBcastDVR",
@@ -208,7 +208,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableBcastDVR.title",
     descKey: "items.disableBcastDVR.desc",
     requiresReboot: true,
-    riskNote: "会停用对应系统服务，重启后生效，依赖它的功能会失效。",
+    riskNoteKey: "riskNotes.n2",
   },
   {
     id: "disableAutoColorMgmt",
@@ -217,7 +217,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableAutoColorMgmt.title",
     descKey: "items.disableAutoColorMgmt.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "gameMode",
@@ -226,7 +226,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.gameMode.title",
     descKey: "items.gameMode.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   // 上游这里写的是占位名 win32Priority，磁盘上没有同名 .reg，真正写盘的是三个档位文件；
   // 所以 regName 指向默认档 program，扫描/应用时按 options 里的档位展开。
@@ -244,7 +244,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
       { value: "background", regName: "win32Priority_background", labelKey: "options.win32Priority.background" },
       { value: "extreme", regName: "win32Priority_extreme", labelKey: "options.win32Priority.extreme" },
     ],
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "systemResponsiveness",
@@ -253,7 +253,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.systemResponsiveness.title",
     descKey: "items.systemResponsiveness.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "hags",
@@ -263,7 +263,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.hags.title",
     descKey: "items.hags.desc",
     requiresReboot: true,
-    riskNote: "改动图形驱动栈参数，需要重启才生效，异常时用还原恢复。",
+    riskNoteKey: "riskNotes.n1",
   },
   {
     id: "backgroundServices",
@@ -272,7 +272,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.backgroundServices.title",
     descKey: "items.backgroundServices.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableMpo",
@@ -281,7 +281,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disableMpo.title",
     descKey: "items.disableMpo.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
 
   // ===== 显卡（14 项） =====
@@ -293,7 +293,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.lowLatencyThreshold.title",
     descKey: "items.lowLatencyThreshold.desc",
     requiresReboot: true,
-    riskNote: "写显卡驱动参数，改完要重启，驱动异常时用还原恢复默认。",
+    riskNoteKey: "riskNotes.n4",
   },
   {
     id: "perCpuDPC",
@@ -303,7 +303,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.perCpuDPC.title",
     descKey: "items.perCpuDPC.desc",
     requiresReboot: true,
-    riskNote: "写显卡驱动参数，改完要重启，驱动异常时用还原恢复默认。",
+    riskNoteKey: "riskNotes.n4",
   },
   {
     id: "imageSharpening",
@@ -313,7 +313,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.imageSharpening.title",
     descKey: "items.imageSharpening.desc",
     requiresReboot: true,
-    riskNote: "改的是系统级参数，需要重启才生效，可随时还原。",
+    riskNoteKey: "riskNotes.n5",
   },
   {
     id: "disableGpuPowerMgmt",
@@ -323,7 +323,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableGpuPowerMgmt.title",
     descKey: "items.disableGpuPowerMgmt.desc",
     requiresReboot: true,
-    riskNote: "写显卡驱动参数，改完要重启，驱动异常时用还原恢复默认。",
+    riskNoteKey: "riskNotes.n4",
   },
   {
     id: "disableHDCP",
@@ -333,7 +333,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableHDCP.title",
     descKey: "items.disableHDCP.desc",
     requiresReboot: true,
-    riskNote: "写显卡驱动参数，改完要重启，驱动异常时用还原恢复默认。",
+    riskNoteKey: "riskNotes.n4",
   },
   {
     id: "disableWriteCombining",
@@ -343,7 +343,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableWriteCombining.title",
     descKey: "items.disableWriteCombining.desc",
     requiresReboot: true,
-    riskNote: "写显卡驱动参数，改完要重启，驱动异常时用还原恢复默认。",
+    riskNoteKey: "riskNotes.n4",
   },
   {
     id: "disableClockGating",
@@ -353,7 +353,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableClockGating.title",
     descKey: "items.disableClockGating.desc",
     requiresReboot: true,
-    riskNote: "写显卡驱动参数，改完要重启，驱动异常时用还原恢复默认。",
+    riskNoteKey: "riskNotes.n4",
   },
   {
     id: "disableTelemetry",
@@ -363,7 +363,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableTelemetry.title",
     descKey: "items.disableTelemetry.desc",
     requiresReboot: true,
-    riskNote: "会停用对应系统服务，重启后生效，依赖它的功能会失效。",
+    riskNoteKey: "riskNotes.n2",
   },
   {
     id: "disableDriverLog",
@@ -373,7 +373,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableDriverLog.title",
     descKey: "items.disableDriverLog.desc",
     requiresReboot: true,
-    riskNote: "写显卡驱动参数，改完要重启，驱动异常时用还原恢复默认。",
+    riskNoteKey: "riskNotes.n4",
   },
   {
     id: "lockPState0",
@@ -383,7 +383,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.lockPState0.title",
     descKey: "items.lockPState0.desc",
     requiresReboot: true,
-    riskNote: "锁定显卡 P-State 到最高性能，待机功耗与温度明显上升。",
+    riskNoteKey: "riskNotes.n6",
   },
   {
     id: "disableMiracastOverlay",
@@ -393,7 +393,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableMiracastOverlay.title",
     descKey: "items.disableMiracastOverlay.desc",
     requiresReboot: true,
-    riskNote: "写显卡驱动参数，改完要重启，驱动异常时用还原恢复默认。",
+    riskNoteKey: "riskNotes.n4",
   },
   {
     id: "shaderCache",
@@ -403,7 +403,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.shaderCache.title",
     descKey: "items.shaderCache.desc",
     requiresReboot: true,
-    riskNote: "写显卡驱动参数，改完要重启，驱动异常时用还原恢复默认。",
+    riskNoteKey: "riskNotes.n4",
   },
   {
     id: "amdPowerOptimization",
@@ -413,7 +413,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.amdPowerOptimization.title",
     descKey: "items.amdPowerOptimization.desc",
     requiresReboot: true,
-    riskNote: "写显卡驱动参数，改完要重启，驱动异常时用还原恢复默认。",
+    riskNoteKey: "riskNotes.n4",
   },
   {
     id: "intelGraphicsOptimization",
@@ -423,7 +423,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.intelGraphicsOptimization.title",
     descKey: "items.intelGraphicsOptimization.desc",
     requiresReboot: true,
-    riskNote: "写显卡驱动参数，改完要重启，驱动异常时用还原恢复默认。",
+    riskNoteKey: "riskNotes.n4",
   },
 
   // ===== 系统性能（33 项） =====
@@ -435,7 +435,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.intelTSX.title",
     descKey: "items.intelTSX.desc",
     requiresReboot: true,
-    riskNote: "改动系统级设置，需要重启才生效，个别软件表现可能变化。",
+    riskNoteKey: "riskNotes.n7",
   },
   {
     id: "mergeSvcHost",
@@ -444,7 +444,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.mergeSvcHost.title",
     descKey: "items.mergeSvcHost.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "shortenTaskTimeout",
@@ -453,7 +453,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.shortenTaskTimeout.title",
     descKey: "items.shortenTaskTimeout.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "shortenServiceTimeout",
@@ -462,7 +462,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.shortenServiceTimeout.title",
     descKey: "items.shortenServiceTimeout.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "mouseHoverDelay",
@@ -471,7 +471,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.mouseHoverDelay.title",
     descKey: "items.mouseHoverDelay.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableStartupDelay",
@@ -480,7 +480,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableStartupDelay.title",
     descKey: "items.disableStartupDelay.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disablePowerSaving",
@@ -489,7 +489,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disablePowerSaving.title",
     descKey: "items.disablePowerSaving.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "nvmeTuning",
@@ -499,7 +499,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.nvmeTuning.title",
     descKey: "items.nvmeTuning.desc",
     requiresReboot: true,
-    riskNote: "改的是系统级参数，需要重启才生效，可随时还原。",
+    riskNoteKey: "riskNotes.n5",
   },
   {
     id: "disableMenuDelay",
@@ -508,7 +508,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableMenuDelay.title",
     descKey: "items.disableMenuDelay.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "keyboardLatency",
@@ -517,7 +517,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.keyboardLatency.title",
     descKey: "items.keyboardLatency.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableAutoComplete",
@@ -526,7 +526,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableAutoComplete.title",
     descKey: "items.disableAutoComplete.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableWindowShake",
@@ -535,7 +535,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableWindowShake.title",
     descKey: "items.disableWindowShake.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "enableLowDiskCheck",
@@ -544,7 +544,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.enableLowDiskCheck.title",
     descKey: "items.enableLowDiskCheck.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableLinkResolve",
@@ -553,7 +553,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableLinkResolve.title",
     descKey: "items.disableLinkResolve.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "excludeWUDrivers",
@@ -562,7 +562,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.excludeWUDrivers.title",
     descKey: "items.excludeWUDrivers.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "ifeoProcessTuning",
@@ -571,7 +571,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.ifeoProcessTuning.title",
     descKey: "items.ifeoProcessTuning.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
 
   // ===== 隐私与遥测（55 项） =====
@@ -583,7 +583,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableTelemetrySvc.title",
     descKey: "items.disableTelemetrySvc.desc",
     requiresReboot: true,
-    riskNote: "会停用对应系统服务，重启后生效，依赖它的功能会失效。",
+    riskNoteKey: "riskNotes.n2",
   },
   {
     id: "disableCEIP",
@@ -592,7 +592,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableCEIP.title",
     descKey: "items.disableCEIP.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableDotNetTelemetry",
@@ -601,7 +601,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableDotNetTelemetry.title",
     descKey: "items.disableDotNetTelemetry.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableAppImpactTelemetry",
@@ -610,7 +610,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableAppImpactTelemetry.title",
     descKey: "items.disableAppImpactTelemetry.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableLicenseTelemetry",
@@ -619,7 +619,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableLicenseTelemetry.title",
     descKey: "items.disableLicenseTelemetry.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableScheduledDiag",
@@ -628,7 +628,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableScheduledDiag.title",
     descKey: "items.disableScheduledDiag.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableWebcamTelemetry",
@@ -637,7 +637,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disableWebcamTelemetry.title",
     descKey: "items.disableWebcamTelemetry.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "disableWritingFeedback",
@@ -646,7 +646,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableWritingFeedback.title",
     descKey: "items.disableWritingFeedback.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableErrorReporting",
@@ -655,7 +655,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableErrorReporting.title",
     descKey: "items.disableErrorReporting.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableAdvertisingId",
@@ -664,7 +664,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableAdvertisingId.title",
     descKey: "items.disableAdvertisingId.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableAdsPromotional",
@@ -673,7 +673,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableAdsPromotional.title",
     descKey: "items.disableAdsPromotional.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableOnlineSpeechRecognition",
@@ -682,7 +682,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableOnlineSpeechRecognition.title",
     descKey: "items.disableOnlineSpeechRecognition.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableTailoredExperiences",
@@ -691,7 +691,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableTailoredExperiences.title",
     descKey: "items.disableTailoredExperiences.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableLockScreenSpotlight",
@@ -700,7 +700,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableLockScreenSpotlight.title",
     descKey: "items.disableLockScreenSpotlight.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableInkingDictionary",
@@ -709,7 +709,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableInkingDictionary.title",
     descKey: "items.disableInkingDictionary.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableFeedbackRequests",
@@ -718,7 +718,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableFeedbackRequests.title",
     descKey: "items.disableFeedbackRequests.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableNewsAndInterests",
@@ -727,7 +727,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableNewsAndInterests.title",
     descKey: "items.disableNewsAndInterests.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableCloudOptimizedContent",
@@ -736,7 +736,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableCloudOptimizedContent.title",
     descKey: "items.disableCloudOptimizedContent.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableEdgeTelemetry",
@@ -746,7 +746,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableEdgeTelemetry.title",
     descKey: "items.disableEdgeTelemetry.desc",
     requiresReboot: true,
-    riskNote: "会停用对应系统服务，重启后生效，依赖它的功能会失效。",
+    riskNoteKey: "riskNotes.n2",
   },
   {
     id: "disableVisualStudioTelemetry",
@@ -756,7 +756,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableVisualStudioTelemetry.title",
     descKey: "items.disableVisualStudioTelemetry.desc",
     requiresReboot: true,
-    riskNote: "会停用对应系统服务，重启后生效，依赖它的功能会失效。",
+    riskNoteKey: "riskNotes.n2",
   },
   {
     id: "disableChromeTelemetry",
@@ -765,7 +765,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableChromeTelemetry.title",
     descKey: "items.disableChromeTelemetry.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableFirefoxTelemetry",
@@ -774,7 +774,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableFirefoxTelemetry.title",
     descKey: "items.disableFirefoxTelemetry.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableActivityFeed",
@@ -783,7 +783,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableActivityFeed.title",
     descKey: "items.disableActivityFeed.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableCdp",
@@ -792,7 +792,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disableCdp.title",
     descKey: "items.disableCdp.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "disableDiagnosticsToast",
@@ -801,7 +801,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableDiagnosticsToast.title",
     descKey: "items.disableDiagnosticsToast.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableHandwritingSharing",
@@ -810,7 +810,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableHandwritingSharing.title",
     descKey: "items.disableHandwritingSharing.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableTextInputCollection",
@@ -819,7 +819,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableTextInputCollection.title",
     descKey: "items.disableTextInputCollection.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableInputPersonalization",
@@ -828,7 +828,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableInputPersonalization.title",
     descKey: "items.disableInputPersonalization.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableActivityUploads",
@@ -837,7 +837,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableActivityUploads.title",
     descKey: "items.disableActivityUploads.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableMessageSync",
@@ -846,7 +846,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableMessageSync.title",
     descKey: "items.disableMessageSync.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableSettingSync",
@@ -855,7 +855,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disableSettingSync.title",
     descKey: "items.disableSettingSync.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "disableVoiceActivation",
@@ -864,7 +864,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableVoiceActivation.title",
     descKey: "items.disableVoiceActivation.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableFindMyDevice",
@@ -873,7 +873,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disableFindMyDevice.title",
     descKey: "items.disableFindMyDevice.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
 
   // ===== Windows AI（9 项） =====
@@ -884,7 +884,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableCopilot.title",
     descKey: "items.disableCopilot.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableRecallSnapshots",
@@ -893,7 +893,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableRecallSnapshots.title",
     descKey: "items.disableRecallSnapshots.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "blockRecallEnablement",
@@ -902,7 +902,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.blockRecallEnablement.title",
     descKey: "items.blockRecallEnablement.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableAiDataAnalysis",
@@ -911,7 +911,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableAiDataAnalysis.title",
     descKey: "items.disableAiDataAnalysis.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableClickToDo",
@@ -920,7 +920,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableClickToDo.title",
     descKey: "items.disableClickToDo.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableAiSettingsAgent",
@@ -929,7 +929,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableAiSettingsAgent.title",
     descKey: "items.disableAiSettingsAgent.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableAgentConnectors",
@@ -938,7 +938,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableAgentConnectors.title",
     descKey: "items.disableAgentConnectors.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableAgentWorkspaces",
@@ -947,7 +947,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableAgentWorkspaces.title",
     descKey: "items.disableAgentWorkspaces.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableRemoteAgentConnectors",
@@ -956,7 +956,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableRemoteAgentConnectors.title",
     descKey: "items.disableRemoteAgentConnectors.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
 
   // ===== 系统服务（22 项） =====
@@ -968,7 +968,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableSensorSvc.title",
     descKey: "items.disableSensorSvc.desc",
     requiresReboot: true,
-    riskNote: "会停用对应系统服务，重启后生效，依赖它的功能会失效。",
+    riskNoteKey: "riskNotes.n2",
   },
   {
     id: "disableFaxSvc",
@@ -978,7 +978,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableFaxSvc.title",
     descKey: "items.disableFaxSvc.desc",
     requiresReboot: true,
-    riskNote: "会停用对应系统服务，重启后生效，依赖它的功能会失效。",
+    riskNoteKey: "riskNotes.n2",
   },
   {
     id: "disablePrintSvc",
@@ -988,7 +988,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disablePrintSvc.title",
     descKey: "items.disablePrintSvc.desc",
     requiresReboot: true,
-    riskNote: "会停用对应系统服务，重启后生效，依赖它的功能会失效。",
+    riskNoteKey: "riskNotes.n2",
   },
   {
     id: "disableMapsBroker",
@@ -998,7 +998,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableMapsBroker.title",
     descKey: "items.disableMapsBroker.desc",
     requiresReboot: true,
-    riskNote: "会停用对应系统服务，重启后生效，依赖它的功能会失效。",
+    riskNoteKey: "riskNotes.n2",
   },
   {
     id: "disableUCPD",
@@ -1008,7 +1008,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableUCPD.title",
     descKey: "items.disableUCPD.desc",
     requiresReboot: true,
-    riskNote: "会停用对应系统服务，重启后生效，依赖它的功能会失效。",
+    riskNoteKey: "riskNotes.n2",
   },
   {
     id: "disableDCOM",
@@ -1017,7 +1017,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "high",
     titleKey: "items.disableDCOM.title",
     descKey: "items.disableDCOM.desc",
-    riskNote: "停用 DCOM，依赖 OLE 自动化或远程管理的软件会直接报错。",
+    riskNoteKey: "riskNotes.n8",
   },
   {
     id: "disableStorageSense",
@@ -1026,7 +1026,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableStorageSense.title",
     descKey: "items.disableStorageSense.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableAutoMaintenance",
@@ -1035,7 +1035,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disableAutoMaintenance.title",
     descKey: "items.disableAutoMaintenance.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "disableAppCompat",
@@ -1044,7 +1044,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disableAppCompat.title",
     descKey: "items.disableAppCompat.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "disableStepRecorder",
@@ -1053,7 +1053,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableStepRecorder.title",
     descKey: "items.disableStepRecorder.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disablePerfTips",
@@ -1062,7 +1062,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disablePerfTips.title",
     descKey: "items.disablePerfTips.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableRemoteRegistry",
@@ -1072,7 +1072,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableRemoteRegistry.title",
     descKey: "items.disableRemoteRegistry.desc",
     requiresReboot: true,
-    riskNote: "会停用对应系统服务，重启后生效，依赖它的功能会失效。",
+    riskNoteKey: "riskNotes.n2",
   },
   {
     id: "disableSysMain",
@@ -1082,7 +1082,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableSysMain.title",
     descKey: "items.disableSysMain.desc",
     requiresReboot: true,
-    riskNote: "会停用对应系统服务，重启后生效，依赖它的功能会失效。",
+    riskNoteKey: "riskNotes.n2",
   },
   {
     id: "disableSystemRestore",
@@ -1091,7 +1091,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disableSystemRestore.title",
     descKey: "items.disableSystemRestore.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "disableSMBv1",
@@ -1101,7 +1101,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableSMBv1.title",
     descKey: "items.disableSMBv1.desc",
     requiresReboot: true,
-    riskNote: "改的是系统级参数，需要重启才生效，可随时还原。",
+    riskNoteKey: "riskNotes.n5",
   },
   {
     id: "disableSMBv2",
@@ -1111,7 +1111,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableSMBv2.title",
     descKey: "items.disableSMBv2.desc",
     requiresReboot: true,
-    riskNote: "关闭 SMBv2，局域网文件共享与网络打印可能连不上。",
+    riskNoteKey: "riskNotes.n9",
   },
 
   // ===== 磁盘与文件系统（6 项） =====
@@ -1123,7 +1123,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disable8dot3.title",
     descKey: "items.disable8dot3.desc",
     requiresReboot: true,
-    riskNote: "改动文件系统参数，异常时可能影响磁盘读写稳定性，改完要重启。",
+    riskNoteKey: "riskNotes.n10",
   },
   {
     id: "disableNtfsEncryption",
@@ -1132,7 +1132,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disableNtfsEncryption.title",
     descKey: "items.disableNtfsEncryption.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "disableLastAccess",
@@ -1142,7 +1142,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableLastAccess.title",
     descKey: "items.disableLastAccess.desc",
     requiresReboot: true,
-    riskNote: "改动文件系统参数，异常时可能影响磁盘读写稳定性，改完要重启。",
+    riskNoteKey: "riskNotes.n10",
   },
   {
     id: "disableReservedStorage",
@@ -1151,7 +1151,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableReservedStorage.title",
     descKey: "items.disableReservedStorage.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableFullFsSearch",
@@ -1160,7 +1160,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableFullFsSearch.title",
     descKey: "items.disableFullFsSearch.desc",
-    riskNote: "改动文件系统参数，异常时可能影响磁盘读写稳定性，改完要重启。",
+    riskNoteKey: "riskNotes.n10",
   },
   {
     id: "ntfsMftZone",
@@ -1170,7 +1170,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.ntfsMftZone.title",
     descKey: "items.ntfsMftZone.desc",
     requiresReboot: true,
-    riskNote: "改动文件系统参数，异常时可能影响磁盘读写稳定性，改完要重启。",
+    riskNoteKey: "riskNotes.n10",
   },
 
   // ===== 应用与界面（6 项） =====
@@ -1181,7 +1181,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableBackgroundApps.title",
     descKey: "items.disableBackgroundApps.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableEdgeStartupBoost",
@@ -1190,7 +1190,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableEdgeStartupBoost.title",
     descKey: "items.disableEdgeStartupBoost.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "slimEdgeAds",
@@ -1199,7 +1199,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.slimEdgeAds.title",
     descKey: "items.slimEdgeAds.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableSearchWebView2",
@@ -1208,7 +1208,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableSearchWebView2.title",
     descKey: "items.disableSearchWebView2.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "addCopyMoveContextMenu",
@@ -1217,7 +1217,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.addCopyMoveContextMenu.title",
     descKey: "items.addCopyMoveContextMenu.desc",
-    riskNote: "改动文件系统参数，异常时可能影响磁盘读写稳定性，改完要重启。",
+    riskNoteKey: "riskNotes.n10",
   },
   {
     id: "disableStoreAutoUpdate",
@@ -1226,7 +1226,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disableStoreAutoUpdate.title",
     descKey: "items.disableStoreAutoUpdate.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
 
   // ===== 系统性能（33 项） =====
@@ -1237,7 +1237,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "high",
     titleKey: "items.disableUAC.title",
     descKey: "items.disableUAC.desc",
-    riskNote: "关闭 UAC，所有程序默认高权限运行，恶意程序也能静默提权。",
+    riskNoteKey: "riskNotes.n11",
   },
   {
     id: "disableCFG",
@@ -1247,7 +1247,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableCFG.title",
     descKey: "items.disableCFG.desc",
     requiresReboot: true,
-    riskNote: "关闭控制流保护，利用内存漏洞的攻击更难被拦截。",
+    riskNoteKey: "riskNotes.n12",
   },
   {
     id: "disableSEHOP",
@@ -1257,7 +1257,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableSEHOP.title",
     descKey: "items.disableSEHOP.desc",
     requiresReboot: true,
-    riskNote: "关闭 SEHOP 异常链校验，异常处理链更容易被劫持利用。",
+    riskNoteKey: "riskNotes.n13",
   },
   {
     id: "disableSmartScreen",
@@ -1266,7 +1266,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disableSmartScreen.title",
     descKey: "items.disableSmartScreen.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "disableSecurityNotifications",
@@ -1275,7 +1275,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableSecurityNotifications.title",
     descKey: "items.disableSecurityNotifications.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableMapAutoUpdate",
@@ -1284,7 +1284,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disableMapAutoUpdate.title",
     descKey: "items.disableMapAutoUpdate.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "disableFirewallSvc",
@@ -1294,7 +1294,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableFirewallSvc.title",
     descKey: "items.disableFirewallSvc.desc",
     requiresReboot: true,
-    riskNote: "停用 Windows 防火墙服务，本机直接暴露在网络上。",
+    riskNoteKey: "riskNotes.n14",
   },
 
   // ===== 网络（19 项） =====
@@ -1305,7 +1305,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.networkThrottlingOff.title",
     descKey: "items.networkThrottlingOff.desc",
-    riskNote: "改动网络栈参数，可能影响连接稳定性或局域网共享。",
+    riskNoteKey: "riskNotes.n15",
   },
   {
     id: "disableDiagAutoLogger",
@@ -1314,7 +1314,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableDiagAutoLogger.title",
     descKey: "items.disableDiagAutoLogger.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableWifiSense",
@@ -1323,18 +1323,11 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableWifiSense.title",
     descKey: "items.disableWifiSense.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
-  {
-    id: "lockTcpAutoTuning",
-    regName: "lockTcpAutoTuning",
-    category: "network",
-    risk: "low",
-    titleKey: "items.lockTcpAutoTuning.title",
-    descKey: "items.lockTcpAutoTuning.desc",
-    requiresReboot: true,
-    riskNote: "改动网络栈参数，可能影响连接稳定性或局域网共享，改完要重启。",
-  },
+  // 安全说明：原 lockTcpAutoTuning 项已移除。它会通过注册表把 TcpAutotuningLevel 锁为禁用，
+  // 关闭 Windows TCP 自动调优可能影响网络吞吐，属于不建议的强制锁定；本版本仅保留其他 TCP 参数优化，
+  // 不再下发该锁定项（对应 .reg 文件保留在磁盘但不被前端清单引用）。
   {
     id: "disableECN",
     regName: "disableECN",
@@ -1343,7 +1336,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableECN.title",
     descKey: "items.disableECN.desc",
     requiresReboot: true,
-    riskNote: "改动网络栈参数，可能影响连接稳定性或局域网共享，改完要重启。",
+    riskNoteKey: "riskNotes.n16",
   },
   {
     id: "disableRSC",
@@ -1353,7 +1346,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableRSC.title",
     descKey: "items.disableRSC.desc",
     requiresReboot: true,
-    riskNote: "改动网络栈参数，可能影响连接稳定性或局域网共享，改完要重启。",
+    riskNoteKey: "riskNotes.n16",
   },
   {
     id: "enableRSS",
@@ -1363,7 +1356,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.enableRSS.title",
     descKey: "items.enableRSS.desc",
     requiresReboot: true,
-    riskNote: "改动网络栈参数，可能影响连接稳定性或局域网共享，改完要重启。",
+    riskNoteKey: "riskNotes.n16",
   },
   {
     id: "enableTcp1323Opts",
@@ -1373,7 +1366,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.enableTcp1323Opts.title",
     descKey: "items.enableTcp1323Opts.desc",
     requiresReboot: true,
-    riskNote: "改动网络栈参数，可能影响连接稳定性或局域网共享，改完要重启。",
+    riskNoteKey: "riskNotes.n16",
   },
   {
     id: "enableCTCP",
@@ -1383,7 +1376,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.enableCTCP.title",
     descKey: "items.enableCTCP.desc",
     requiresReboot: true,
-    riskNote: "改动网络栈参数，可能影响连接稳定性或局域网共享，改完要重启。",
+    riskNoteKey: "riskNotes.n16",
   },
   {
     id: "increaseMaxUserPort",
@@ -1393,7 +1386,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.increaseMaxUserPort.title",
     descKey: "items.increaseMaxUserPort.desc",
     requiresReboot: true,
-    riskNote: "改动网络栈参数，可能影响连接稳定性或局域网共享，改完要重启。",
+    riskNoteKey: "riskNotes.n16",
   },
   {
     id: "shortenTcpTimedWait",
@@ -1403,7 +1396,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.shortenTcpTimedWait.title",
     descKey: "items.shortenTcpTimedWait.desc",
     requiresReboot: true,
-    riskNote: "改动网络栈参数，可能影响连接稳定性或局域网共享，改完要重启。",
+    riskNoteKey: "riskNotes.n16",
   },
   {
     id: "setDefaultTTL",
@@ -1413,7 +1406,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.setDefaultTTL.title",
     descKey: "items.setDefaultTTL.desc",
     requiresReboot: true,
-    riskNote: "改动网络栈参数，可能影响连接稳定性或局域网共享，改完要重启。",
+    riskNoteKey: "riskNotes.n16",
   },
   {
     id: "setTcpMaxDupAcks",
@@ -1423,7 +1416,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.setTcpMaxDupAcks.title",
     descKey: "items.setTcpMaxDupAcks.desc",
     requiresReboot: true,
-    riskNote: "改动网络栈参数，可能影响连接稳定性或局域网共享，改完要重启。",
+    riskNoteKey: "riskNotes.n16",
   },
   {
     id: "preferIPv4",
@@ -1433,7 +1426,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.preferIPv4.title",
     descKey: "items.preferIPv4.desc",
     requiresReboot: true,
-    riskNote: "改动网络栈参数，可能影响连接稳定性或局域网共享，改完要重启。",
+    riskNoteKey: "riskNotes.n16",
   },
   {
     id: "disableQosScheduler",
@@ -1442,7 +1435,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableQosScheduler.title",
     descKey: "items.disableQosScheduler.desc",
-    riskNote: "改动网络栈参数，可能影响连接稳定性或局域网共享。",
+    riskNoteKey: "riskNotes.n15",
   },
   {
     id: "disableDeliveryOpt",
@@ -1451,7 +1444,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableDeliveryOpt.title",
     descKey: "items.disableDeliveryOpt.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableLmhosts",
@@ -1461,7 +1454,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableLmhosts.title",
     descKey: "items.disableLmhosts.desc",
     requiresReboot: true,
-    riskNote: "改动网络栈参数，可能影响连接稳定性或局域网共享，改完要重启。",
+    riskNoteKey: "riskNotes.n16",
   },
   {
     id: "optimizeDnsCache",
@@ -1471,7 +1464,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.optimizeDnsCache.title",
     descKey: "items.optimizeDnsCache.desc",
     requiresReboot: true,
-    riskNote: "改的是系统级参数，需要重启才生效，可随时还原。",
+    riskNoteKey: "riskNotes.n5",
   },
   {
     id: "optimizeAfdWindows",
@@ -1481,7 +1474,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.optimizeAfdWindows.title",
     descKey: "items.optimizeAfdWindows.desc",
     requiresReboot: true,
-    riskNote: "改动系统级设置，需要重启才生效，个别软件表现可能变化。",
+    riskNoteKey: "riskNotes.n7",
   },
 
   // ===== 隐私与遥测（55 项） =====
@@ -1492,7 +1485,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.denyAppRadios.title",
     descKey: "items.denyAppRadios.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "denyAppMessaging",
@@ -1501,7 +1494,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.denyAppMessaging.title",
     descKey: "items.denyAppMessaging.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "denyAppEmail",
@@ -1510,7 +1503,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.denyAppEmail.title",
     descKey: "items.denyAppEmail.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "denyAppCalendar",
@@ -1519,7 +1512,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.denyAppCalendar.title",
     descKey: "items.denyAppCalendar.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "denyAppContacts",
@@ -1528,7 +1521,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.denyAppContacts.title",
     descKey: "items.denyAppContacts.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "denyAppCamera",
@@ -1537,7 +1530,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.denyAppCamera.title",
     descKey: "items.denyAppCamera.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "denyAppPhoneCalls",
@@ -1546,7 +1539,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.denyAppPhoneCalls.title",
     descKey: "items.denyAppPhoneCalls.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "denyAppCallHistory",
@@ -1555,7 +1548,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.denyAppCallHistory.title",
     descKey: "items.denyAppCallHistory.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "denyAppTrustedDevices",
@@ -1564,7 +1557,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.denyAppTrustedDevices.title",
     descKey: "items.denyAppTrustedDevices.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "denyAppMotion",
@@ -1573,7 +1566,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.denyAppMotion.title",
     descKey: "items.denyAppMotion.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "denyAppTasks",
@@ -1582,7 +1575,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.denyAppTasks.title",
     descKey: "items.denyAppTasks.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "denyAppNotifications",
@@ -1591,7 +1584,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.denyAppNotifications.title",
     descKey: "items.denyAppNotifications.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "denyAppAccountInfo",
@@ -1600,7 +1593,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.denyAppAccountInfo.title",
     descKey: "items.denyAppAccountInfo.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "denyAppDiagnostics",
@@ -1609,7 +1602,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.denyAppDiagnostics.title",
     descKey: "items.denyAppDiagnostics.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "skipPrivacyExperience",
@@ -1618,7 +1611,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.skipPrivacyExperience.title",
     descKey: "items.skipPrivacyExperience.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "hideMostUsedApps",
@@ -1627,7 +1620,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.hideMostUsedApps.title",
     descKey: "items.hideMostUsedApps.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "blockLanguageListAccess",
@@ -1636,7 +1629,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.blockLanguageListAccess.title",
     descKey: "items.blockLanguageListAccess.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "disableCloudContent",
@@ -1645,7 +1638,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableCloudContent.title",
     descKey: "items.disableCloudContent.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableInventoryCollector",
@@ -1654,7 +1647,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableInventoryCollector.title",
     descKey: "items.disableInventoryCollector.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableSystemCamera",
@@ -1663,7 +1656,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disableSystemCamera.title",
     descKey: "items.disableSystemCamera.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "disableOneDriveSync",
@@ -1672,7 +1665,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableOneDriveSync.title",
     descKey: "items.disableOneDriveSync.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableUpnpSharing",
@@ -1682,7 +1675,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableUpnpSharing.title",
     descKey: "items.disableUpnpSharing.desc",
     requiresReboot: true,
-    riskNote: "会停用对应系统服务，重启后生效，依赖它的功能会失效。",
+    riskNoteKey: "riskNotes.n2",
   },
 
   // ===== 资源管理器（11 项） =====
@@ -1693,7 +1686,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.showFileExtensions.title",
     descKey: "items.showFileExtensions.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "showHiddenFiles",
@@ -1702,7 +1695,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.showHiddenFiles.title",
     descKey: "items.showHiddenFiles.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "removeThumbnailDelay",
@@ -1711,7 +1704,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.removeThumbnailDelay.title",
     descKey: "items.removeThumbnailDelay.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableStartupSound",
@@ -1720,7 +1713,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disableStartupSound.title",
     descKey: "items.disableStartupSound.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "disableEdgeGameAssist",
@@ -1729,7 +1722,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableEdgeGameAssist.title",
     descKey: "items.disableEdgeGameAssist.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableEdgeGameAssistPolicy",
@@ -1738,7 +1731,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disableEdgeGameAssistPolicy.title",
     descKey: "items.disableEdgeGameAssistPolicy.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "disableWindowsTips",
@@ -1747,7 +1740,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disableWindowsTips.title",
     descKey: "items.disableWindowsTips.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "disableSuggestedApps",
@@ -1756,7 +1749,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disableSuggestedApps.title",
     descKey: "items.disableSuggestedApps.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "disableClipboardHistory",
@@ -1765,7 +1758,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disableClipboardHistory.title",
     descKey: "items.disableClipboardHistory.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "disableFocusAssist",
@@ -1774,7 +1767,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableFocusAssist.title",
     descKey: "items.disableFocusAssist.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "taskbarEndTask",
@@ -1783,7 +1776,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.taskbarEndTask.title",
     descKey: "items.taskbarEndTask.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
 
   // ===== 系统性能（33 项） =====
@@ -1795,7 +1788,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableSpectreMeltdown.title",
     descKey: "items.disableSpectreMeltdown.desc",
     requiresReboot: true,
-    riskNote: "关闭 Spectre/Meltdown 缓解，侧信道攻击风险上升。",
+    riskNoteKey: "riskNotes.n17",
   },
 
   // ===== 游戏与图形（20 项） =====
@@ -1806,7 +1799,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.preferDedicatedGpu.title",
     descKey: "items.preferDedicatedGpu.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "disableDwmAnimations",
@@ -1815,7 +1808,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableDwmAnimations.title",
     descKey: "items.disableDwmAnimations.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "disableXboxGameMonitoring",
@@ -1825,7 +1818,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableXboxGameMonitoring.title",
     descKey: "items.disableXboxGameMonitoring.desc",
     requiresReboot: true,
-    riskNote: "会停用对应系统服务，重启后生效，依赖它的功能会失效。",
+    riskNoteKey: "riskNotes.n2",
   },
 
   // ===== 系统性能（33 项） =====
@@ -1836,7 +1829,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disableMouseAcceleration.title",
     descKey: "items.disableMouseAcceleration.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "optimizeKeyboardResponse",
@@ -1845,7 +1838,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.optimizeKeyboardResponse.title",
     descKey: "items.optimizeKeyboardResponse.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "disableMouseTrails",
@@ -1854,7 +1847,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disableMouseTrails.title",
     descKey: "items.disableMouseTrails.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "disableSnapToDefault",
@@ -1863,7 +1856,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disableSnapToDefault.title",
     descKey: "items.disableSnapToDefault.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "disableTouchFeedback",
@@ -1872,7 +1865,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disableTouchFeedback.title",
     descKey: "items.disableTouchFeedback.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "disablePenFeedback",
@@ -1881,7 +1874,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disablePenFeedback.title",
     descKey: "items.disablePenFeedback.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
 
   // ===== 系统服务（22 项） =====
@@ -1893,7 +1886,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableWindowsSearchSvc.title",
     descKey: "items.disableWindowsSearchSvc.desc",
     requiresReboot: true,
-    riskNote: "会停用对应系统服务，重启后生效，依赖它的功能会失效。",
+    riskNoteKey: "riskNotes.n2",
   },
   {
     id: "disableDmwappushSvc",
@@ -1903,7 +1896,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableDmwappushSvc.title",
     descKey: "items.disableDmwappushSvc.desc",
     requiresReboot: true,
-    riskNote: "会停用对应系统服务，重启后生效，依赖它的功能会失效。",
+    riskNoteKey: "riskNotes.n2",
   },
   {
     id: "disableWalletSvc",
@@ -1913,7 +1906,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableWalletSvc.title",
     descKey: "items.disableWalletSvc.desc",
     requiresReboot: true,
-    riskNote: "会停用对应系统服务，重启后生效，依赖它的功能会失效。",
+    riskNoteKey: "riskNotes.n2",
   },
   {
     id: "disableXboxServices",
@@ -1923,7 +1916,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableXboxServices.title",
     descKey: "items.disableXboxServices.desc",
     requiresReboot: true,
-    riskNote: "会停用对应系统服务，重启后生效，依赖它的功能会失效。",
+    riskNoteKey: "riskNotes.n2",
   },
   {
     id: "disableBluetoothSvc",
@@ -1933,7 +1926,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableBluetoothSvc.title",
     descKey: "items.disableBluetoothSvc.desc",
     requiresReboot: true,
-    riskNote: "会停用对应系统服务，重启后生效，依赖它的功能会失效。",
+    riskNoteKey: "riskNotes.n2",
   },
   {
     id: "disableWerSvc",
@@ -1943,7 +1936,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.disableWerSvc.title",
     descKey: "items.disableWerSvc.desc",
     requiresReboot: true,
-    riskNote: "会停用对应系统服务，重启后生效，依赖它的功能会失效。",
+    riskNoteKey: "riskNotes.n2",
   },
 
   // ===== 系统性能（33 项） =====
@@ -1955,7 +1948,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.enableLargePages.title",
     descKey: "items.enableLargePages.desc",
     requiresReboot: true,
-    riskNote: "启用大页内存，部分游戏与驱动不兼容，可能蓝屏或启动失败。",
+    riskNoteKey: "riskNotes.n18",
   },
   {
     id: "optimizeSystemCache",
@@ -1965,7 +1958,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.optimizeSystemCache.title",
     descKey: "items.optimizeSystemCache.desc",
     requiresReboot: true,
-    riskNote: "改动内存管理参数，取值不当可能导致蓝屏，改完要重启。",
+    riskNoteKey: "riskNotes.n19",
   },
   {
     id: "keepPageFileAtShutdown",
@@ -1975,7 +1968,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.keepPageFileAtShutdown.title",
     descKey: "items.keepPageFileAtShutdown.desc",
     requiresReboot: true,
-    riskNote: "关机不清空页面文件，关机变慢且页面文件留在磁盘上。",
+    riskNoteKey: "riskNotes.n20",
   },
 
   // ===== 音频（5 项） =====
@@ -1986,7 +1979,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disableAudioEnhancements.title",
     descKey: "items.disableAudioEnhancements.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "disableSpatialAudio",
@@ -1995,7 +1988,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.disableSpatialAudio.title",
     descKey: "items.disableSpatialAudio.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "disableCommDucking",
@@ -2004,7 +1997,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "low",
     titleKey: "items.disableCommDucking.title",
     descKey: "items.disableCommDucking.desc",
-    riskNote: "低风险项，只改设置项，可随时还原。",
+    riskNoteKey: "riskNotes.n0",
   },
   {
     id: "gameAudioLatencySensitive",
@@ -2013,7 +2006,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     risk: "medium",
     titleKey: "items.gameAudioLatencySensitive.title",
     descKey: "items.gameAudioLatencySensitive.desc",
-    riskNote: "改动系统级设置，个别软件表现可能变化，可随时还原。",
+    riskNoteKey: "riskNotes.n3",
   },
   {
     id: "audioServiceNoDelay",
@@ -2023,7 +2016,7 @@ export const OPTIMIZER_V2_ITEMS: OptimizerV2Item[] = [
     titleKey: "items.audioServiceNoDelay.title",
     descKey: "items.audioServiceNoDelay.desc",
     requiresReboot: true,
-    riskNote: "改的是系统级参数，需要重启才生效，可随时还原。",
+    riskNoteKey: "riskNotes.n5",
   },
 ];
 

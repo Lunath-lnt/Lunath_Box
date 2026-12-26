@@ -750,6 +750,17 @@ pub fn get_or_init_settings() -> OverlaySettings {
 }
 
 /// 从 LHML 传感器列表中提取指定类型的传感器值（多模式匹配）
+fn sensor_value_passes_filter(value: f64, sensor_type: &str, skip_zero: bool) -> bool {
+    if !skip_zero {
+        return true;
+    }
+    if sensor_type == "Temperature" {
+        // 温度 <=1°C（含常见 0°C 假值）或 >125°C 异常值一律视为无效，绝不展示 0°C
+        return value.is_finite() && value > 1.0 && value <= 125.0;
+    }
+    value.is_finite() && value > 0.0
+}
+
 fn extract_sensor(
     sensors: &[crate::sensor::SensorReading],
     sensor_type: &str,
@@ -764,7 +775,7 @@ fn extract_sensor(
                 && s.hardware_type.eq_ignore_ascii_case(hardware_type)
                 && hardware.is_none_or(|h| s.hardware == h)
                 && s.name.contains(name)
-                && (!skip_zero || s.value > 0.0)
+                && sensor_value_passes_filter(s.value, sensor_type, skip_zero)
         }) {
             return Some((s.value, s.name.clone()));
         }
@@ -1161,14 +1172,15 @@ pub fn collect_hardware_data() -> OverlayHardwareData {
                 if cpu_usage.is_none() {
                     cpu_usage = crate::hardware::get_cpu_dynamic_info();
                 }
-                // CPU 温度 (AMD Ryzen: Core (Tctl/Tdie), Intel: CPU Package, 老AMD(A系列): SuperIO/Motherboard)
+                // CPU 温度 (AMD Ryzen: Core (Tctl/Tdie) / CCD1 (Tdie), Intel: CPU Package, 老AMD(A系列): SuperIO/Motherboard)
+                // skip_zero 必须为 true：PawnIO 未就绪时 LHM 会报 0°C，跳过 0°C 并继续找 CCD/Tdie 等有效温度
                 let (cpu_temp, cpu_name) = extract_sensor(
                     &response.sensors,
                     "Temperature",
                     "CPU",
                     None,
-                    &["Core (Tctl/Tdie)", "CPU Package", "Tctl", "Core"],
-                    false,
+                    &["Core (Tctl/Tdie)", "CPU Package", "Tctl", "Tdie", "Core", "CPU Temperature", "CPU", "CCD"],
+                    true,
                 )
                 .or_else(|| {
                     extract_sensor(
@@ -1176,8 +1188,8 @@ pub fn collect_hardware_data() -> OverlayHardwareData {
                         "Temperature",
                         "SuperIO",
                         None,
-                        &["CPU", "CPU Core", "CPU Temperature", "Core"],
-                        false,
+                        &["CPU", "CPU Core", "CPU Temperature", "Core", "Tdie"],
+                        true,
                     )
                 })
                 .or_else(|| {
@@ -1187,7 +1199,7 @@ pub fn collect_hardware_data() -> OverlayHardwareData {
                         "Motherboard",
                         None,
                         &["CPU", "CPU Core", "CPU Temperature", "Core"],
-                        false,
+                        true,
                     )
                 })
                 .unzip();
@@ -4087,5 +4099,35 @@ mod tests {
             .find(|item| item.id == "gpu_temp")
             .unwrap();
         assert_eq!(gpu.category, "gpu");
+    }
+
+    #[test]
+    fn cpu_temp_extract_skips_zero_and_picks_ccd_tdie() {
+        let mk = |name: &str, val: f64| crate::sensor::SensorReading {
+            hardware: "AMD Ryzen".into(),
+            hardware_type: "CPU".into(),
+            sub_hardware: None,
+            name: name.into(),
+            sensor_type: "Temperature".into(),
+            value: val,
+            unit: Some("°C".into()),
+        };
+        let list = vec![mk("Core (Tctl/Tdie)", 0.0), mk("CCD1 (Tdie)", 62.0)];
+        let got = extract_sensor(
+            &list,
+            "Temperature",
+            "CPU",
+            None,
+            &["Core (Tctl/Tdie)", "CPU Package", "Tctl", "Tdie", "Core", "CPU Temperature", "CPU", "CCD"],
+            true,
+        );
+        assert_eq!(got.map(|(v, _)| v), Some(62.0));
+
+        let zeros = vec![mk("Core (Tctl/Tdie)", 0.0)];
+        let none_got = extract_sensor(&zeros, "Temperature", "CPU", None, &["Core (Tctl/Tdie)"], true);
+        assert!(none_got.is_none(), "all-zero temperature must return None instead of 0.0");
+        assert!(!sensor_value_passes_filter(0.0, "Load", true));
+        assert!(!sensor_value_passes_filter(0.0, "Temperature", true));
+        assert!(sensor_value_passes_filter(0.0, "Temperature", false));
     }
 }

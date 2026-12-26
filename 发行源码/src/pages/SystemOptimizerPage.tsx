@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo, memo, type ReactNode } from "react";
+import { createBatchSuccessTracker } from "@/lib/optimizer-batch-outcome";
 import type { TFunction } from "i18next";
 import {
   Box,
@@ -396,7 +397,7 @@ export default function SystemOptimizerPage({ headerExtra }: { headerExtra?: Rea
   // guardIndex 额外并入登记的单选组（批量执行拦截用），pendingConflicts 驱动提示弹窗
   const [conflictGroups, setConflictGroups] = useState<OptimizerConflictGroup[]>([]);
   const [pendingConflicts, setPendingConflicts] = useState<
-    { target: string; names: string[] }[] | null
+    OptimizerConflictGroup[] | null
   >(null);
 
   // 用 ref 持有最新状态，确保 toggleItem/selectItem 引用稳定（配合 memo 生效）
@@ -667,20 +668,27 @@ export default function SystemOptimizerPage({ headerExtra }: { headerExtra?: Rea
           });
           return;
         }
-        await invoke("batch_apply_registry_tweaks", { names });
+        const rawRes = await invoke<unknown>("batch_apply_registry_tweaks", { names });
+        const tracker = createBatchSuccessTracker(rawRes);
         const newSaved: Record<string, boolean | string> = { ...savedStatesRef.current };
-        for (const item of targets) {
-          newSaved[item.id] = item.type === "select"
-            ? (item.defaultSelectValue ?? "")
-            : true;
+        let okItems = 0;
+        let failItems = 0;
+        for (let i = 0; i < targets.length; i += 1) {
+          const item = targets[i];
+          if (tracker.isNameSucceeded(names[i])) {
+            newSaved[item.id] = item.type === "select" ? (item.defaultSelectValue ?? "") : true;
+            okItems += 1;
+          } else {
+            failItems += 1;
+          }
         }
         setSavedStates(newSaved);
         persistStates(newSaved);
         toast({
-          title: t(labelKey),
-          description: t("systemOptimizer.batchDone"),
-          status: "success",
-          duration: 3000,
+          title: failItems > 0 ? t("systemOptimizer.batchPartial") : t(labelKey),
+          description: failItems > 0 ? (tracker.message || `${okItems}/${targets.length}`) : t("systemOptimizer.batchDone"),
+          status: failItems > 0 ? "warning" : "success",
+          duration: failItems > 0 ? 5000 : 3000,
           isClosable: true,
         });
       } catch (err) {
@@ -711,19 +719,30 @@ export default function SystemOptimizerPage({ headerExtra }: { headerExtra?: Rea
           ? (item.options ?? []).map((opt) => opt.regName)
           : [item.regName],
       );
-      await invoke("batch_restore_registry_tweaks", { names });
-      const newSaved: Record<string, boolean | string> = {};
+      const rawRes = await invoke<unknown>("batch_restore_registry_tweaks", { names });
+      const tracker = createBatchSuccessTracker(rawRes);
+      const newSaved: Record<string, boolean | string> = { ...savedStatesRef.current };
+      let okItems = 0;
+      let failItems = 0;
       for (const item of optimizerItems) {
-        newSaved[item.id] = item.type === "select"
-          ? (item.defaultSelectValue ?? "")
-          : false;
+        const itemRegNames = item.type === "select"
+          ? (item.options ?? []).map((opt) => opt.regName)
+          : [item.regName];
+        const allRestored = itemRegNames.every((rn) => tracker.isNameSucceeded(rn));
+        if (allRestored) {
+          newSaved[item.id] = item.type === "select" ? (item.defaultSelectValue ?? "") : false;
+          okItems += 1;
+        } else {
+          failItems += 1;
+        }
       }
       setSavedStates(newSaved);
       persistStates(newSaved);
       toast({
-        title: t("systemOptimizer.batchReverted"),
-        status: "success",
-        duration: 3000,
+        title: failItems > 0 ? t("systemOptimizer.batchPartial") : t("systemOptimizer.batchReverted"),
+        description: failItems > 0 ? (tracker.message || `${okItems}/${optimizerItems.length}`) : undefined,
+        status: failItems > 0 ? "warning" : "success",
+        duration: failItems > 0 ? 5000 : 3000,
         isClosable: true,
       });
     } catch (err) {
@@ -912,6 +931,11 @@ export default function SystemOptimizerPage({ headerExtra }: { headerExtra?: Rea
                   <Text color={subTextColor} fontSize="xs" mt={1}>
                     {c.names.join(" / ")}
                   </Text>
+                  {c.values && c.values.length > 0 && (
+                    <Text color={subTextColor} fontSize="xs" mt={1} noOfLines={2}>
+                      {c.values.join(" | ")}
+                    </Text>
+                  )}
                 </Box>
               ))}
             </VStack>

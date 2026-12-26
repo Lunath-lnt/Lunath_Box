@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next";
 import { useBackground } from "@/contexts/background-context";
 import { useThemeColor } from "@/contexts/theme-color-context";
 import { useAccentText } from "./accent-text";
-import { IS_STORE_BUILD } from "@/lib/build-flags";
+import { IS_STORE_BUILD, IS_DEMO_BUILD } from "@/lib/build-flags";
 import { hexToRgba } from "@/lib/color-utils";
 import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
 import { ThemeSwitch } from "@/components/special/theme-switch";
@@ -132,7 +132,7 @@ function GeneralSettings() {
   const [navVisibility, setNavVisibility] = useState<Record<string, boolean>>({});
   const [navPosition, setNavPosition] = useState<"left" | "top">("left");
   const NAV_ORDER_KEY = "lunathbox_nav_order";
-  const defaultNavOrder = ["/hardware", "/tools", "/builtin-tools", "/optimization", "/music", "/wallpaper-engine", "/steam", "/epic-free", "/custom"];
+  const defaultNavOrder = ["/notice", "/hardware", "/tools", "/builtin-tools", "/optimization", "/music", "/wallpaper-engine", "/steam", "/epic-free", "/custom"];
   const [navOrder, setNavOrder] = useState<string[]>(defaultNavOrder);
   const navSensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -477,7 +477,7 @@ function GeneralSettings() {
 
       // 导航可见性
       const visibilityMap: Record<string, boolean> = {};
-      for (const p of ["/hardware", "/tools", "/builtin-tools", "/optimization", "/music", "/wallpaper-engine", "/steam", "/epic-free", "/custom"]) {
+      for (const p of ["/notice", "/hardware", "/tools", "/builtin-tools", "/optimization", "/music", "/wallpaper-engine", "/steam", "/epic-free", "/custom"]) {
         const key = `lunathbox_nav_visible_${p.replace(/\//g, "").replace(/-/g, "_")}`;
         let vis = await store.get<boolean>(key);
         if (vis === null || vis === undefined) {
@@ -1180,6 +1180,7 @@ function GeneralSettings() {
                     onChange={handleRandomImageToggle}
                   />
                 </HStack>
+                {!IS_DEMO_BUILD && (<>
                 <Divider />
                 <HStack justify="space-between" py={2} minH="3.125rem" align="center">
                   <Box flex={1}>
@@ -1193,6 +1194,7 @@ function GeneralSettings() {
                     onChange={handleMoodCardToggle}
                   />
                 </HStack>
+                </>)}
                 <Divider />
                 <HStack justify="space-between" py={2} minH="3.125rem" align="center">
                   <Box flex={1}>
@@ -1495,6 +1497,7 @@ function GeneralSettings() {
               <SortableContext items={navOrder} strategy={verticalListSortingStrategy}>
                 {navOrder.map((path) => {
                   const labelMap: Record<string, string> = {
+                    "/notice": t("sidebar.notice"),
                     "/hardware": t("sidebar.hardware"),
                     "/tools": t("sidebar.tools"),
                     "/builtin-tools": t("sidebar.builtinTools"),

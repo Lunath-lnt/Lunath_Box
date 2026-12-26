@@ -154,6 +154,8 @@ interface BsodEvidence {
   summary: Summary;
   errors: string[];
   generated_at: string;
+  scan_duration_ms?: number;
+  cache_hits?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -496,7 +498,20 @@ export default function BsodLogPage() {
                     <Text fontSize="sm" color={subTextColor}>{data.summary.sub}</Text>
                   </VStack>
                 </HStack>
-                <Text fontSize="xs" color={subTextColor}>{t("bsodLog.generatedAt")}: {data.generated_at}</Text>
+                <Text fontSize="xs" color={subTextColor}>
+                  {t("bsodLog.generatedAt")}: {data.generated_at}
+                  {typeof data.scan_duration_ms === "number" && (
+                    <>
+                      {" · "}
+                      {data.scan_duration_ms >= 1000
+                        ? `${(data.scan_duration_ms / 1000).toFixed(2)} s`
+                        : `${data.scan_duration_ms} ms`}
+                    </>
+                  )}
+                  {typeof data.cache_hits === "number" && (
+                    <>{" · "}{t("bsodLog.cacheHitsLabel")}: {data.cache_hits}</>
+                  )}
+                </Text>
               </HStack>
               <Box borderTopWidth="1px" borderColor={borderColorValue} pt={3}>
                 <SimpleGrid columns={{ base: 1, md: 2, lg: 4 }} spacing={2} fontSize="sm">

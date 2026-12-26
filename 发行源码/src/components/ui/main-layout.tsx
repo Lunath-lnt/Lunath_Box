@@ -85,6 +85,9 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
     carouselIntervalSec,
     mrColorMode,
     mrCustomColor,
+    bgBrightness,
+    bgSaturation,
+    bgTopFadeStrength,
   } = useBackground();
   const { config } = useThemeColor();
   const navPosition = useNavPosition();
@@ -145,6 +148,24 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
 
   const activeImage = customBgImages[activeBgIndex];
   const activePreset = presetBackgrounds[activePresetIndex];
+  // 背景图层滤镜：模糊（原有）+ 亮度 + 饱和度（新增），与背景模糊同一层
+  const bgLayerFilter = useMemo(() => {
+    const parts = [
+      backgroundBlur > 0 ? `blur(${backgroundBlur}px)` : "",
+      bgBrightness !== 100 ? `brightness(${bgBrightness / 100})` : "",
+      bgSaturation !== 100 ? `saturate(${bgSaturation / 100})` : "",
+    ].filter(Boolean);
+    return parts.length > 0 ? parts.join(" ") : undefined;
+  }, [backgroundBlur, bgBrightness, bgSaturation]);
+
+  // 顶部渐隐强度写到根节点 CSS 变量，供 index.css 标题栏渐变读取（0–100，默认 50）
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--bg-top-fade-strength", String(bgTopFadeStrength));
+    // 顶部遮罩峰值不透明度：强度 0–100 映射到 0–0.72
+    root.style.setProperty("--bg-top-fade-alpha", (0.72 * Math.max(0, Math.min(100, bgTopFadeStrength)) / 100).toFixed(3));
+  }, [bgTopFadeStrength]);
+
   const showImageBg = backgroundMode === "image" && activeImage;
   const showDynamicBg = backgroundMode === "dynamic" && dynamicBgVideo;
   const showMrBg = backgroundMode === "mr";
@@ -404,8 +425,8 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
                 height: "100%",
                 objectFit: "cover",
                 display: "block",
-                filter: backgroundBlur > 0 ? `blur(${backgroundBlur}px)` : undefined,
-                willChange: backgroundBlur > 0 ? "filter" : undefined,
+                filter: bgLayerFilter,
+                willChange: bgLayerFilter ? "filter" : undefined,
               }}
             />
           </Box>
@@ -437,7 +458,7 @@ export function MainLayout({ children, phase = "ui", onBackgroundReady }: MainLa
               width: "100%",
               height: "100%",
               objectFit: "cover",
-              filter: backgroundBlur > 0 ? `blur(${backgroundBlur}px)` : undefined,
+              filter: bgLayerFilter,
             }}
           />
         </Box>

@@ -456,6 +456,7 @@ export default function AudioEqPage() {
   const [driverStatus, setDriverStatus] = useState<DriverStatus | null>(null);
   const [engineStatus, setEngineStatus] = useState<EngineStatus>({ running: false, pid: null });
   const [presets, setPresets] = useState<EqPreset[]>([]);
+  const [builtinPresets, setBuiltinPresets] = useState<EqPreset[]>([]);
   const [selectedPresetId, setSelectedPresetId] = useState<string>("");
   const [bands, setBands] = useState<EqBand[]>(
     DEFAULT_EQ_FREQS.map((f) => ({ freq: f, gain: 0 }))
@@ -482,6 +483,8 @@ export default function AudioEqPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const builtInPresets = presets.filter((p) => !importedIds.includes(p.id) && !savedIds.includes(p.id));
+  const displayPresetName = (preset: EqPreset) =>
+    t(`audioEq.builtinPresetNames.${preset.id}`, { defaultValue: preset.name });
   const savedPresets = presets.filter((p) => savedIds.includes(p.id));
   const importedPresets = presets.filter((p) => importedIds.includes(p.id));
 
@@ -489,7 +492,7 @@ export default function AudioEqPage() {
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
-      const [status, engine, presetList, savedId, savedBands, savedImported, savedUser, savedPreamp, savedFx, devList, savedDevice] = await Promise.all([
+      const [status, engine, presetList, savedId, savedBands, savedImported, savedUser, savedPreamp, savedFx, devList, savedDevice, builtinList] = await Promise.all([
         invoke<DriverStatus>("check_virtual_audio_driver"),
         invoke<EngineStatus>("get_eq_engine_status"),
         invoke<EqPreset[]>("get_eq_presets"),
@@ -501,10 +504,12 @@ export default function AudioEqPage() {
         store.get<typeof defaultFx>(EQ_STORE_FX),
         invoke<AudioDevice[]>("list_audio_devices"),
         store.get<string>(EQ_STORE_DEVICE),
+        invoke<EqPreset[]>("get_builtin_eq_presets"),
       ]);
       setDriverStatus(status);
       setEngineStatus(engine);
       setPresets(presetList);
+      setBuiltinPresets(builtinList);
       setImportedIds(savedImported ?? []);
       setSavedIds(savedUser ?? []);
       setPreamp(savedPreamp ?? 0);
@@ -734,22 +739,39 @@ export default function AudioEqPage() {
         }
       : { clarity: 0, ambience: 0, width: 0, dynamics: 0, bass: 0 };
     setFx(fx);
-    invoke("update_eq_effects", { ...fx }).catch(() => {});
     await store.set(EQ_STORE_FX, fx);
-
     await store.save();
+
     try {
-      await invoke("apply_eq_preset", { presetId: preset.id });
+      const bandTuples = preset.bands.map((b) => [b.freq, b.gain] as [number, number]);
+      const results = await Promise.all([
+        invoke<boolean>("update_eq_bands", { bands: bandTuples }),
+        invoke("update_eq_effects", { ...fx }),
+      ]);
+      const appliedNow = results[0] === true;
+      const nameLabel = displayPresetName(preset);
       toast({
-        title: t("audioEq.presetApplied"),
-        description: preset.name,
-        status: "success",
-        duration: 2000,
+        title: appliedNow ? t("audioEq.presetApplied") : t("audioEq.presetSavedPendingEngine", { defaultValue: "预设已保存" }),
+        description: appliedNow ? nameLabel : `${nameLabel} · ${t("audioEq.presetSavedPendingEngineDesc", { defaultValue: "启动音效引擎后自动生效" })}`,
+        status: appliedNow ? "success" : "info",
+        duration: 2500,
         isClosable: true,
       });
     } catch (error) {
       console.error("Failed to apply preset:", error);
+      toast({
+        title: t("audioEq.presetApplyFailed", { defaultValue: "预设应用失败" }),
+        description: String(error),
+        status: "error",
+        duration: 3500,
+        isClosable: true,
+      });
     }
+  };
+
+  // 内置预设：统一走 handleSelectPreset（直接下发频段参数到 update_eq_bands，持久化并由 Rust 返回真实生效状态）。
+  const handleBuiltinPreset = (preset: EqPreset) => {
+    void handleSelectPreset(preset);
   };
 
   // 节流同步到音频引擎（避免拖拽时每帧都发送）
@@ -1285,6 +1307,15 @@ ${bandsStr}`;
                     </Button>
                   </HStack>
                 </HStack>
+                {builtinPresets.length > 0 && (
+                  <HStack flexWrap="wrap" spacing={2}>
+                    {builtinPresets.map((p) => (
+                      <Button key={p.id} size="xs" variant="outline" onClick={() => handleBuiltinPreset(p)}>
+                        {p.name}
+                      </Button>
+                    ))}
+                  </HStack>
+                )}
                 <Box position="relative">
                   <Box position="absolute" inset={0} zIndex={1} pointerEvents="none">
                     <FrequencyResponseCurve bands={bands} />
@@ -1391,7 +1422,7 @@ ${bandsStr}`;
                             <HStack spacing={2}>
                               <Icon size={16} color={isSelected ? activeColor : presetIconColor} />
                               <Text fontSize="sm" fontWeight={isSelected ? "bold" : "medium"}
-                                color={isSelected ? activeColor : labelColor} isTruncated>{preset.name}</Text>
+                                color={isSelected ? activeColor : labelColor} isTruncated>{displayPresetName(preset)}</Text>
                             </HStack>
                           </Box>
                         );
@@ -1410,7 +1441,7 @@ ${bandsStr}`;
                               <HStack spacing={2}>
                                 <Icon size={14} color={isSelected ? activeColor : presetIconColor} />
                                 <Text fontSize="xs" fontWeight={isSelected ? "bold" : "medium"}
-                                  color={isSelected ? activeColor : labelColor} isTruncated>{preset.name}</Text>
+                                  color={isSelected ? activeColor : labelColor} isTruncated>{displayPresetName(preset)}</Text>
                               </HStack>
                             </Box>
                             <IconButton aria-label={t("audioEq.deletePreset") ?? "删除"}
@@ -1464,7 +1495,7 @@ ${bandsStr}`;
                                   <HStack spacing={2}>
                                     <Icon size={14} color={isSelected ? activeColor : presetIconColor} />
                                     <Text fontSize="xs" fontWeight={isSelected ? "bold" : "medium"}
-                                      color={isSelected ? activeColor : labelColor} isTruncated>{preset.name}</Text>
+                                      color={isSelected ? activeColor : labelColor} isTruncated>{displayPresetName(preset)}</Text>
                                   </HStack>
                                 </Box>
                                 <IconButton aria-label={t("audioEq.deletePreset") ?? "删除"}

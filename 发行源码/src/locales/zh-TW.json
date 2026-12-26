@@ -121,7 +121,21 @@
     "vtxVirtualization": "VT-X 虛擬化修復",
     "contextMenu": "右鍵選單",
     "vacRepair": "CS:GO VAC 修復",
-    "screenTest": "螢幕檢測"
+    "screenTest": "螢幕檢測",
+    "short": {
+      "home": "首頁",
+      "hardware": "硬體",
+      "tools": "工具",
+      "builtinTools": "內建工具",
+      "optimization": "系統最佳化",
+      "music": "線上音樂",
+      "wallpaperEngine": "動態壁紙",
+      "epicFree": "Epic 喜加一",
+      "custom": "自訂頁面",
+      "settings": "設定",
+      "notice": "公告"
+    },
+    "notice": "公告"
   },
   "customPage": {
     "title": "自訂頁面",
@@ -470,7 +484,8 @@
       "laptopUnlockRestartHint": "已寫入解鎖配置，請重啟電腦後再重新匯入電源計劃",
       "unlocking": "解鎖中",
       "importSuccessCount": "成功匯入 {{n}} 個電源計畫",
-      "importFailCount": "{{n}} 個電源計畫匯入失敗"
+      "importFailCount": "{{n}} 個電源計畫匯入失敗",
+      "importFailCounted": "{{count}} 個電源計劃匯入失敗，已計入結果"
     },
     "memoryCleanup": {
       "title": "記憶體清理",
@@ -784,6 +799,37 @@
     "startupProcessOptimize": {
       "title": "啟動程序優化",
       "description": "啟動時自動提升程序優先順序，退出後自動還原"
+    },
+    "peripheralOptimize": {
+      "pageTitle": "週邊裝置最佳化",
+      "pageDesc": "最佳化滑鼠與鍵盤登錄檔參數，降低輸入延遲",
+      "mouseSection": "滑鼠登錄檔最佳化",
+      "mouseDesc": "設定 Win32PrioritySeparation 十進位值",
+      "keyboardSection": "鍵盤登錄檔最佳化",
+      "keyboardDesc": "設定 KeyboardDataQueueSize 十進位值（事件緩衝區，預設 100；越小延遲越低，過小可能漏鍵）",
+      "mouseQueueSection": "滑鼠佇列最佳化",
+      "mouseQueueDesc": "設定 MouseDataQueueSize 十進位值（事件緩衝區，預設 100；越小延遲越低，過小可能漏事件）",
+      "recommended": "推薦",
+      "mouseValue26": "長時間片 + 固定：上下文切換最少，最平滑，背景工作穩定",
+      "mouseValue36": "短時間片 + 前後台均等：輸入延遲最低，無前台加成",
+      "mouseValue38": "短時間片 + 前台約 3 倍時間片：Windows 官方「程式」方案，均衡之選",
+      "mouseValue40": "短時間片 + 前後台均等：公平分配，無前台加成",
+      "keyboardValue16": "最小緩衝區：延遲最低，極端連按可能漏鍵",
+      "keyboardValue18": "小緩衝區：低延遲且連發穩定，均衡之選",
+      "keyboardValue20": "中等緩衝區：連發更穩定，延遲略高",
+      "keyboardValue22": "較大緩衝區：最不易漏鍵，延遲最高",
+      "mouseQueueValue16": "最小緩衝區：延遲最低，快速滑動可能漏事件",
+      "mouseQueueValue18": "小緩衝區：低延遲且追蹤穩定，均衡之選",
+      "mouseQueueValue20": "中等緩衝區：追蹤更穩定，延遲略高",
+      "mouseQueueValue22": "較大緩衝區：最不易漏事件，延遲最高",
+      "apply": "寫入登錄檔",
+      "applying": "套用中…",
+      "success": "登錄檔最佳化已套用",
+      "error": "最佳化失敗",
+      "revert": "恢復預設",
+      "reverting": "恢復中…",
+      "revertSuccess": "已恢復為系統預設",
+      "currentValue": "目前"
     }
   },
   "home": {
@@ -805,7 +851,9 @@
       "loading": "載入中...",
       "line1": "遊戲時",
       "line2": "停用 Win 鍵",
-      "desc": "執行遊戲時自動停用 Win 鍵，防止誤觸退回桌面"
+      "desc": "執行遊戲時自動停用 Win 鍵，防止誤觸退回桌面",
+      "title": "遊戲時禁用 Win 鍵",
+      "subtitle": "執行遊戲時自動屏蔽 Win 鍵，避免誤觸彈回桌面"
     },
     "randomImage": {
       "loading": "載入中...",
@@ -981,7 +1029,11 @@
     "chassisType": "機箱型別",
     "version": "版本",
     "noDetail": "暫無詳細資訊",
-    "sensorUnavailable": "感測器資料不可用"
+    "sensorUnavailable": "感測器資料不可用",
+    "driverInstall": "安裝驅動",
+    "driverRepair": "修復驅動",
+    "driverStart": "啟動驅動",
+    "cpuTempNotReady": "--"
   },
   "tools": {
     "title": "工具",
@@ -1667,7 +1719,10 @@
       "ammoGrade": "彈藥等級"
     },
     "reportedState": "已回報",
-    "mapSettings": "地圖設定"
+    "mapSettings": "地圖設定",
+    "stats": "戰績分析",
+    "statsDesc": "戰績 / 藏品 / 出貨多維數據分析",
+    "toolDesc": "每日密碼、改槍碼查詢、隨機裝備與戰績分析專區"
   },
   "dlssPreset": {
     "title": "三角洲DLSS設定",
@@ -1920,7 +1975,8 @@
     "fromFolder": "選擇資料夾批次新增",
     "fromFolderDesc": "遞迴掃描所選資料夾內的全部 .exe，並套用預設最佳化",
     "fromExeCardDesc": "選擇單個 .exe，支援一鍵啟動並自動最佳化",
-    "saveFailed": "儲存失敗: {{e}}"
+    "saveFailed": "儲存失敗: {{e}}",
+    "restoreSnapshot": "恢復優先級快照"
   },
   "gpuRename": {
     "cpuRename": "CPU 改名",
@@ -2324,7 +2380,8 @@
     "optimizing": "執行中...",
     "operationError": "操作執行失敗",
     "loading": "載入中...",
-    "noticeContent": "這裡只改系統層設定，逐項看清楚再開，按自己的裝置選。\n\n看不懂的項別開，拿不準就保持預設。\n\n優化後幀率反而變低，用下面「還原」一鍵退回。"
+    "noticeContent": "這裡只改系統層設定，逐項看清楚再開，按自己的裝置選。\n\n看不懂的項別開，拿不準就保持預設。\n\n優化後幀率反而變低，用下面「還原」一鍵退回。",
+    "batchPartial": "部分優化項目未生效"
   },
   "shaderCache": {
     "title": "著色器快取清理",
@@ -2359,7 +2416,8 @@
     "cleanError": "清理失敗",
     "scanError": "掃描失敗",
     "noVendorSelected": "請至少選擇一個顯卡廠商",
-    "rebootPending": "{{count}} 個檔案已被佔用，將在重啟後自動刪除。"
+    "rebootPending": "{{count}} 個檔案已被佔用，將在重啟後自動刪除。",
+    "cleanConfirmWarn": "被佔用的檔案將在重新啟動後刪除，快取清理後無法復原。"
   },
   "settings": {
     "general": "一般",
@@ -2537,7 +2595,7 @@
       "auroraRefreshLabel": "首頁重新整理頻率",
       "auroraRefreshDesc": "最低 0.5 秒，最高無上限；離開首頁或視窗隱藏時自動暫停，重新進入後立即重新整理。",
       "auroraRefreshCustom": "自訂重新整理秒數",
-      "auroraGlassFixed": "極光指揮艙固定採用全域玻璃質感，不受液態玻璃、模糊值與透明質感開關影響；動效仍遵循全站設定。",
+      "auroraGlassFixed": "極光指揮艙與其他風格一樣跟隨上方液態玻璃開關與模糊設定：開啟後呈現極致通透折射質感，關閉後恢復乾淨實色卡片；動效仍遵循全站設定。",
       "quality": "介面質感",
       "motionLabel": "介面動態",
       "motionDesc": "頁面切換、游標懸停與按壓的過渡。系統開啟「減少動態效果」時預設為「關閉」。",
@@ -2572,7 +2630,7 @@
       "importFontFailed": "匯入字體失敗",
       "liquidGlass": "液態玻璃",
       "liquidGlassLabel": "液態玻璃",
-      "liquidGlassDesc": "啟用後，部分介面將使用「液態玻璃」效果，這可能會影響效能",
+      "liquidGlassDesc": "開啟極致液態通透：半透明磨砂折射底、高光邊緣與 32px 景深模糊，極光指揮艙同步生效；關閉恢復乾淨實色卡片。",
       "liquidGlassBlurLabel": "模糊程度",
       "liquidGlassModeLabel": "玻璃模式",
       "liquidGlassModeNormal": "普通液態玻璃",
@@ -2587,7 +2645,7 @@
       "customBackground": "自訂背景",
       "customBackgroundLabel": "啟用自訂背景",
       "imageUrlPlaceholder": "輸入圖片URL或點擊上傳",
-      "maxImagesReached": "最多只能新增3張背景圖片",
+      "maxImagesReached": "最多只能新增4張背景圖片",
       "presetBackground": "預設背景",
       "imageBackground": "圖片背景",
       "dynamicBackground": "動態背景",
@@ -2638,8 +2696,8 @@
       "fontWeightBold": "加粗",
       "gridColumnsThree": "每行 3 個",
       "gridColumnsFour": "每行 4 個",
-      "motionAutoLabel": "效能自適應",
-      "motionAutoDesc": "依裝置效能與即時影格率自動下調動效檔位",
+      "motionAutoLabel": "效能自動調整",
+      "motionAutoDesc": "根據即時幀率自動增減動畫檔位並連動模糊負載；流暢後冷卻自動恢復升檔，切後台不誤判。手動改檔位會暫停自適應。",
       "motionAutoCurrent": "目前自動檔位：",
       "transparentTextureLabel": "透明質感",
       "transparentTextureDesc": "降低卡片底襯的實心程度，讓桌布透出來（是否磨砂由「液態玻璃」控制）",
@@ -2650,7 +2708,44 @@
       "fontWeightLabel": "字體粗細",
       "fontWeightDesc": "調整標題與正文的視覺重量；預設檔維持現狀。",
       "gridColumnsLabel": "每行卡片數量",
-      "gridColumnsDesc": "內建工具與系統最佳化頁的網格列數；預設每行 4 個。"
+      "gridColumnsDesc": "內建工具與系統最佳化頁的網格列數；預設每行 4 個。",
+      "bgBrightnessLabel": "背景亮度",
+      "bgSaturationLabel": "背景飽和度",
+      "bgTopFadeLabel": "頂部漸隱強度",
+      "islandRadiusLabel": "靈動島圓角",
+      "islandRadiusFollow": "跟隨全域",
+      "islandRadiusCompact": "緊湊 8px",
+      "islandRadiusRounded": "圓潤 18px",
+      "islandRadiusPill": "膠囊",
+      "islandSurfaceLabel": "靈動島卡片",
+      "islandSurfaceGlass": "毛玻璃",
+      "islandSurfaceSolid": "實色",
+      "auroraDensityLabel": "版面密度",
+      "auroraDensityDesc": "緊湊會縮小間距與內邊距；舒適保留預設間距。",
+      "auroraDensityComfortable": "舒適",
+      "auroraDensityCompact": "緊湊",
+      "auroraSectionsLabel": "區塊顯示",
+      "auroraSectionHero": "頂部橫幅（問候與線上狀態）",
+      "auroraSectionMetrics": "系統監控指標",
+      "auroraSectionHealth": "健康度與建議",
+      "auroraSectionQuickActions": "快捷工具入口",
+      "hideMusicIslandWhilePlaying": "播放時隱藏音樂靈動島",
+      "hideMusicIslandWhilePlayingDesc": "開啟後，音樂播放期間不在頂部顯示音樂控制靈動島。",
+      "motionAutoRunning": "自適應運行中",
+      "motionAutoPaused": "已因手動選擇檔位而暫停",
+      "motionAutoOff": "已關閉",
+      "motionAutoLevelOff": "關閉動畫",
+      "motionAutoLevelStandard": "精簡動效",
+      "motionAutoLevelRich": "均衡動效",
+      "motionAutoLevelMax": "全效動效",
+      "motionAutoSampling": "幀率取樣中…",
+      "motionAutoFps": "實測 {{fps}} FPS · 平均幀間隔 {{ms}} ms",
+      "motionReasonSampling": "正在分析目前幀率與掉幀情況，樣本足夠後自動調整。",
+      "motionReasonStable": "幀率穩定，保留完整動效；若持續流暢可自動恢復更高檔位。",
+      "motionReasonSlow": "偵測到連續掉幀，已自動減少動畫與模糊負載以保流暢。",
+      "motionReasonSevere": "偵測到明顯卡頓，已快速降低動畫與模糊負載。",
+      "motionReasonReducedMotion": "系統已開啟「減少動態效果」，目前保持關閉動畫。",
+      "motionResumeBtn": "恢復自適應"
     },
     "sponsorSettings": {
       "title": "支持開發者",
@@ -2724,7 +2819,9 @@
         "retry": "重試",
         "downloadedBytes": "已下載 {{size}}",
         "noSizeHint": "伺服器未提供檔案大小，正在持續下載",
-        "alreadyDownloading": "正在後台下載，可在彈窗裡檢視進度"
+        "alreadyDownloading": "正在後台下載，可在彈窗裡檢視進度",
+        "cancelDownload": "取消下載",
+        "cancelDownloadFailed": "取消下載失敗"
       },
       "eggProgress": "彩蛋觸發中 {{current}}/5",
       "eggRemaining": "還差 {{remaining}} 次",
@@ -3113,7 +3210,16 @@
     "deleteSuccess": "已刪除",
     "deleteFailed": "刪除失敗",
     "deleteConfirm": "確定要刪除預設「{{name}}」嗎？",
-    "noImported": "暫無匯入的預設"
+    "noImported": "暫無匯入的預設",
+    "presetSavedPendingEngine": "預設已儲存",
+    "presetSavedPendingEngineDesc": "音效引擎未執行，啟動引擎後將自動套用",
+    "presetApplyFailed": "預設套用失敗",
+    "builtinPresetNames": {
+      "flat": "平直（原聲）",
+      "electronic_dubstep": "電音 / Dubstep",
+      "vocal_boost": "人聲增強",
+      "bass_boost": "低音增強"
+    }
   },
   "hiddenFeatures": {
     "title": "Windows 隱藏功能",
@@ -3772,7 +3878,12 @@
     "scriptSave": "另存新檔",
     "scriptSaved": "已儲存到",
     "scriptNeedPath": "先填儲存路徑",
-    "scriptFail": "腳本操作失敗"
+    "scriptFail": "腳本操作失敗",
+    "add": "新增",
+    "runAutoclean": "立即自動清理",
+    "runServiceCheck": "立即服務檢查",
+    "save": "儲存",
+    "saved": "已儲存"
   },
   "pingMonitor": {
     "title": "網路延遲監測",
@@ -4315,7 +4426,14 @@
     "pushChannel": "遠端推送管道",
     "webhookPlaceholder": "webhook https 位址",
     "pidPrefix": "（PID",
-    "restoreWarn": "還原會用備份覆蓋來源目錄中的現有檔案，不可復原；先核對乾跑計畫。"
+    "restoreWarn": "還原會用備份覆蓋來源目錄中的現有檔案，不可復原；先核對乾跑計畫。",
+    "levelOk": "正常",
+    "levelInfo": "提示",
+    "levelWarn": "警告",
+    "levelBad": "異常",
+    "levelHigh": "高風險",
+    "sourceAi": "AI 診斷",
+    "sourceOffline": "本地規則"
   },
   "macro": {
     "listTitle": "巨集清單",
@@ -4759,7 +4877,8 @@
     "failed": "操作失敗",
     "reportTitle": "一鍵匯出體檢報告",
     "reportDesc": "把十項體檢結論彙總成一段純文字，截圖不方便時直接貼群裡問。",
-    "reportMake": "生成並複製"
+    "reportMake": "生成並複製",
+    "days": "{{n}} 天"
   },
   "steam": {
     "playtimeHm": "{{hours}}小時{{mins}}分鐘",
@@ -4999,7 +5118,29 @@
       "note2": "• 被佔用的檔案會自動跳過，不會影響系統執行"
     },
     "scanning": "掃描中...",
-    "junkScanning": "正在深度掃描..."
+    "junkScanning": "正在深度掃描...",
+    "autoCleanTitle": "自動清理",
+    "autoCleanOn": "開啟",
+    "autoCleanOff": "關閉",
+    "autoCleanEnable": "啟用自動清理（僅限安全分類）",
+    "autoCleanIntervalMin": "間隔（分鐘）",
+    "autoCleanIdleMin": "空閒（分鐘，0 = 關閉）",
+    "autoCleanFreeThresholdGb": "剩餘空間閾值（GB，0 = 關閉）",
+    "autoCleanRunBtn": "立即執行一次自動清理檢查",
+    "autoCleanRan": "已執行自動清理",
+    "autoCleanNotTriggered": "未觸發自動清理",
+    "autoCleanCheckLocksBtn": "查詢所選檔案佔用進程",
+    "autoCleanPersistHint": "設定即時保存到本機；僅在開啟且滿足間隔/空閒/閾值條件時執行。",
+    "lockNoPathsToast": "沒有可查詢的檔案路徑",
+    "closedConfirmedProcesses": "已關閉所選進程數",
+    "lockDialogTitle": "佔用檔案的進程",
+    "lockDialogEmpty": "沒有進程正在佔用所選檔案。",
+    "lockDialogCloseBtn": "關閉",
+    "lockDialogCloseSelectedBtn": "結束所選進程並重試",
+    "reconEstimated": "預估釋放",
+    "reconFreed": "實際釋放",
+    "reconFilesUnit": "個檔案",
+    "reconFailed": "失敗"
   },
   "syscheck": {
     "seconds": "{{n}} 秒",
@@ -5151,9 +5292,10 @@
       "folder": "資料夾",
       "desktop": "桌面空白",
       "drive": "磁碟",
-      "allFiles": "所有檔案系統"
+      "allFiles": "所有檔案系統",
+      "uwp": "UWP 應用"
     },
-    "readOnlyHint": "帶「唯讀」標籤的 Windows 11 程式級條目由應用程式套件或程式內建覆寫註冊，不能在這裡隱藏；請在對應應用程式設定中關閉。",
+    "readOnlyHint": "打包應用程式（Windows 11 程式級）項目可直接停用/還原，重新啟動檔案總管後生效；帶「唯讀」標籤的程式級共享命令需在對應應用程式內關閉。",
     "readOnly": "唯讀",
     "readOnlyAction": "唯讀，需在應用程式內關閉",
     "kind": {
@@ -5163,7 +5305,7 @@
       "program": "程式級"
     },
     "readOnlyReason": {
-      "packaged_com": "由 Windows 11 應用程式套件/稀疏套件註冊，不能在這裡隱藏；請在對應應用程式設定中關閉。",
+      "packaged_com": "由 Windows 11 應用程式套件/稀疏套件註冊，可透過按鈕在目前使用者層級封鎖；重新啟動檔案總管後生效。",
       "program_builtin": "由程式級共用命令註冊，直接修改可能影響系統或其他選單；請在對應應用程式內關閉。"
     },
     "guardTab": "右鍵選單防護",
@@ -5336,6 +5478,8 @@
     },
     "phase": {
       "downloading": "下載中",
+      "cancelDownload": "取消下載",
+      "cancelDownloadFailed": "取消下載失敗",
       "verifying": "正在校驗 Microsoft 簽章",
       "installing": "安裝中"
     },
@@ -5695,7 +5839,11 @@
     "rescanLogin": "請重新掃碼登入",
     "backToDelta": "返回三角洲專區",
     "weGameTitle": "三角洲行動 · WeGame 資料",
-    "loggedIn": "已登入"
+    "loggedIn": "已登入",
+    "noCollectibles": "暫無藏品",
+    "noMatchData": "暫無對局數據",
+    "noMatches": "沒有符合條件的對局",
+    "noMatchesFiltered": "目前篩選條件下沒有對局"
   },
   "verticalOverlay": {
     "enableItemsHint": "請在設定中啟用顯示項"
@@ -5714,7 +5862,7 @@
     "refreshInterval": "重新整理間隔 {{seconds}} 秒",
     "autoRefreshDynamic": "每 {{seconds}} 秒自動重新整理",
     "moreContent": "快捷內容",
-    "moreContentHint": "公告、互動與本機工具卡片完整保留，可繼續使用原有開關控制。",
+    "moreContentHint": "預設收起，避免擠壓指揮艙主區；展開後仍可繼續使用原有卡片開關。",
     "liveTelemetry": "即時遙測",
     "offline": "遙測離線",
     "updatedAt": "更新於 {{time}}",
@@ -5766,7 +5914,11 @@
     "gradeExcellent": "極佳",
     "gradeGood": "良好",
     "gradeWatch": "需關注",
-    "gradeRisk": "高風險"
+    "gradeRisk": "高風險",
+    "expandExtra": "展開快捷內容",
+    "collapseExtra": "收起快捷內容",
+    "cleanEyebrow": "LUNATH BOX · 實用首頁",
+    "cleanSubtitle": "常用功能直接平鋪，公告與更新日誌收進了左側「公告」頁，想看隨時點開。"
   },
   "overlay": {
     "notDetected": "未偵測到",
@@ -6264,7 +6416,16 @@
     "installTitle": "安裝 PawnIO 驅動",
     "installing": "正在安裝 PawnIO 驅動",
     "installingHint": "正在安裝驅動，請稍候...",
-    "restartHint": "請重啟 Lunath Box 後，即可獲取 CPU 溫度等感測器資料。"
+    "restartHint": "請重啟 Lunath Box 後，即可獲取 CPU 溫度等感測器資料。",
+    "repairBtn": "修復驅動",
+    "startServiceBtn": "啟動服務",
+    "installConfirmBtn": "開始安裝",
+    "repairTitle": "修復 PawnIO 驅動",
+    "startServiceTitle": "啟動 PawnIO 驅動服務",
+    "missingDesc": "偵測到 PawnIO 已登錄安裝，但核心驅動檔案缺失（可能被安全軟體隔離）。點擊下方按鈕重新安裝驅動檔案以恢復感測器資料讀取。",
+    "stoppedDesc": "PawnIO 驅動已安裝，但背景服務目前未執行。點擊啟動服務即可恢復感測器資料讀取，無需重複安裝。",
+    "stillNotRunning": "驅動安裝流程已執行，但核心驅動目前仍未進入執行狀態。請在 Windows 安全性中心的「保護歷程記錄」中檢查驅動檔案是否被隔離並還原，或重新啟動電腦後再試。",
+    "installDoneActive": "PawnIO 驅動已安裝並確認執行中，感測器資料通道已就緒。"
   },
   "textCodec": {
     "badgeLocal": "本地處理",
@@ -6611,7 +6772,8 @@
       "noCrash": "未發現藍色畫面或非正常關機記錄",
       "noFindings": "無可輸出的歸因結論",
       "noDumps": "轉儲目錄為空，可能尚未開啟小記憶體轉儲"
-    }
+    },
+    "cacheHitsLabel": "快取命中"
   },
   "memoryCleanupPro": {
     "title": "節省記憶體監控 · 新記憶體清理",
@@ -6793,5 +6955,164 @@
       "timeout": "提交逾時，請稍後重試。",
       "server": "提交失敗，請稍後重試。"
     }
+  },
+  "errors": {
+    "backend": {
+      "unknown": "未知錯誤，請稍後重試",
+      "cannotReadSendFile": "無法讀取要傳送的檔案",
+      "receiveDirMissing": "接收目錄不存在，請檢查儲存路徑",
+      "codeMustBe": "傳輸碼格式不正確，請核對後重試",
+      "cannotListenLan": "無法在區域網路監聽連線，請檢查網路",
+      "portInUse": "連接埠已被占用，請關閉占用程式後重試",
+      "permissionDenied": "權限不足，請檢查檔案或目錄權限",
+      "fileNotFound": "找不到指定檔案",
+      "pathMissing": "路徑不存在或已失效",
+      "fileTooLarge": "檔案過大，超出可處理大小",
+      "diskFull": "磁碟空間不足，請清理後重試",
+      "checksumMismatch": "雜湊校驗不符，下載可能已損毀",
+      "networkUnreachable": "網路不可達，請檢查網路連線",
+      "timeout": "連線逾時，請稍後重試",
+      "connectionRefused": "連線被拒絕，請檢查對端服務",
+      "remoteComputer": "無法連線遠端電腦",
+      "registry": "登錄檔操作失敗，請檢查系統權限",
+      "invalidParameter": "參數無效，請檢查輸入項",
+      "unsupported": "目前環境不支援此操作",
+      "operationCanceled": "操作已被取消",
+      "checksumFailed": "資料校驗失敗，請重試",
+      "ioError": "讀寫資料失敗，請檢查裝置狀態"
+    }
+  },
+  "uiStyle": {
+    "classic": {
+      "name": "經典側邊欄",
+      "desc": "現有佈局：左側懸浮圖示欄 + 頂部標題欄"
+    },
+    "dock": {
+      "name": "懸浮工具塢",
+      "desc": "底部膠囊工具塢，內容全寬鋪開，把寬度留給頁面"
+    },
+    "console": {
+      "name": "工作控制台",
+      "desc": "左側分組導覽 + 等寬字型 + 底部狀態列，像一台調參台"
+    },
+    "mosaic": {
+      "name": "磁貼牆",
+      "desc": "頂部分段導覽，首頁改成大磁貼牆，搜尋優先"
+    },
+    "paper": {
+      "name": "素紙",
+      "desc": "極窄文字導覽、大留白、無玻璃擬態，只留排版"
+    },
+    "glass": {
+      "name": "次元玻璃",
+      "desc": "豎排圖示膠囊側邊欄 + 全站桌布透出 + 卡片統一毛玻璃"
+    },
+    "prism": {
+      "name": "稜鏡晶體",
+      "desc": "斜切稜柱導覽 + 菱形導覽節點，晶體切面質感"
+    }
+  },
+  "lanTransfer": {
+    "trigger": "區域網路傳輸",
+    "modalTitle": "區域網路高速傳輸",
+    "pickDir": "接收資料夾",
+    "startReceive": "開啟接收",
+    "stopReceive": "停止接收",
+    "codeHint": "8–16 位專屬傳輸碼（字母數字，需與對方一致）",
+    "codePlaceholder": "留空自動生成",
+    "copyCode": "複製專屬碼",
+    "pairLabel": "配對串",
+    "pairEmpty": "開啟接收後生成 QR 碼與配對串",
+    "copyPair": "一鍵複製配對資訊",
+    "scanPair": "掃碼配對",
+    "tabSend": "傳送與佇列",
+    "tabPeers": "裝置搜尋與測速",
+    "tabHistory": "傳輸紀錄",
+    "targetPlaceholder": "目標裝置 IP:連接埠（如 192.168.1.23:52712）",
+    "importPlaceholder": "貼上對方 QR 碼/配對連結，一鍵匯入位址與專屬碼",
+    "importPair": "匯入配對",
+    "conflictLabel": "同名衝突策略：",
+    "conflictRename": "自動重新命名 (1)（預設，不覆寫）",
+    "conflictSkip": "略過同名檔案",
+    "conflictAsk": "詢問我",
+    "retry": "重試",
+    "remove": "移除",
+    "discoverBtn": "搜尋同碼區域網路裝置",
+    "diagnoseBtn": "測速/診斷",
+    "sendBtn": "傳送",
+    "refresh": "重新整理",
+    "clearHistory": "清空紀錄",
+    "emptyHistory": "暫無傳輸紀錄",
+    "dirSend": "↑ 傳送",
+    "dirRecv": "↓ 接收",
+    "failReason": "失敗原因：",
+    "close": "關閉",
+    "pickSendHint": "選好檔案後會自動加入佇列並立即傳送；點擊右側閃電圖示可先進行鏈路測速。",
+    "pickSend": "選擇檔案",
+    "leaveHint": "提示：開啟接收後離開本頁會自動停止監聽，避免在背景持續占用連接埠。",
+    "noPeers": "暫未發現同碼線上裝置，可在上方手動輸入對方 IP:連接埠（點擊重新整理自動發現）",
+    "copyOk": "已複製到剪貼簿",
+    "toolDesc": "透過區域網路專屬碼在手機與電腦之間高速互傳檔案，支援掃碼配對、斷點續傳與速率診斷。",
+    "copyFailed": "複製失敗，請手動選取複製",
+    "receiveCardTitle": "接收設定",
+    "pairCardTitle": "掃碼與配對",
+    "receivingBadge": "正在監聽",
+    "idleBadge": "未開啟接收",
+    "noDirSelected": "尚未選擇接收目錄（點擊左側按鈕選擇）",
+    "startedMsg": "已開始監聽，連接埠",
+    "stoppedMsg": "已停止區域網路接收監聽",
+    "needDirMsg": "請先選擇接收目錄再開啟監聽",
+    "needCodeMsg": "請先填寫或開啟生成專屬傳輸碼",
+    "needPeerMsg": "請先填寫對方 IP:連接埠（或在發現頁選擇裝置）",
+    "needTargetMsg": "請先填寫目標裝置位址再測速",
+    "pickFileDialogTitle": "選擇要傳送的檔案（可多選）",
+    "startedOnPort": "已開始監聽，連接埠 {{port}}",
+    "foundPeers": "發現 {{count}} 台同碼裝置",
+    "pairInvalid": "配對資訊無效：請貼上完整的 lunathbox-lan://pair 連結或 JSON 配對串",
+    "pairImported": "已匯入配對目標 {{peer}}，可直接選擇檔案傳送",
+    "qStatusPending": "等待中",
+    "qStatusSending": "傳送中",
+    "qStatusDone": "已完成",
+    "qStatusSkipped": "已略過",
+    "qStatusFailed": "失敗",
+    "resSuccess": "成功",
+    "resFailed": "失敗",
+    "resSkipped": "已略過",
+    "preparingSend": "準備傳送…",
+    "waitingSend": "等待傳送",
+    "skippedSameName": "已略過同名檔案",
+    "skippedByUser": "已取消，略過此檔案",
+    "resumedFrom": "{{size}} から再開",
+    "renamedTo": "已重新命名 {{name}}",
+    "conflictConfirmMsg": "目標裝置已存在同名檔案「{{name}}」。點擊「確定」自動重新命名後傳送；點擊「取消」略過該檔案。",
+    "queueSummary": "本次佇列處理完成：成功 {{ok}} 個，略過 {{skip}} 個，失敗 {{fail}} 個",
+    "myIpLabel": "本機區域網路 IP（告訴別人這個 IP）",
+    "noLocalIp": "未偵測到區域網路 IPv4",
+    "copyIp": "複製 IP",
+    "copyAddr": "複製位址",
+    "myListenAddrLabel": "本機監聽位址（對方填此 IP:連接埠）",
+    "portAfterStart": "開啟接收後自動分配連接埠（預設 52712 起）",
+    "peerFillLabel": "對方裝置「目標 IP:連接埠」請填：",
+    "copyPairTip": "複製完整配對連結（可貼到下方匯入框一鍵填入）",
+    "localIpSendHint": "你的本機區域網路 IP 是 {{ip}}（這是別人傳給你的位址；給別的裝置傳檔案請在下方填對方的 IP:連接埠）",
+    "receiveDirLabel": "接收儲存目錄",
+    "changeDir": "選擇目錄",
+    "sendCodeLabel": "對方傳輸碼",
+    "sendCodePlaceholder": "輸入對方裝置顯示的 8–16 位傳輸碼，或在下方匯入配對自動填入",
+    "sendCodeRequired": "請先填寫對方裝置顯示的傳輸碼（或在下方貼上對方配對連結匯入），再選擇檔案傳送",
+    "codeRestartHint": "本機接收碼的修改將在下次開啟接收服務時生效；上方 QR Code 與配對字串始終對應正在執行的接收服務。"
+  },
+  "noticeCenter": {
+    "title": "公告與資訊",
+    "subtitle": "官方公告、版本更新日誌與日常資訊集中在這裡，點開就能直接看。",
+    "changelogTitle": "版本更新日誌",
+    "noChangelog": "暫無更新日誌",
+    "newsSection": "今日熱門與每日一言",
+    "personalSection": "個性化小工具",
+    "communitySection": "社群與支援",
+    "switchHint": "以上小卡片的顯示與隱藏仍由「設定」裡的對應開關控制",
+    "latestLabel": "最新公告",
+    "viewAll": "點擊查看官方公告與更新日誌",
+    "openNotice": "公告與資訊"
   }
 }

@@ -1,0 +1,1 @@
+import{f as n,p as c,h as x,o as h,j as l,a as f,l as p}from"./index-B7NtzZ6t.js";import{a as T}from"./input-yRXDWS7d.js";const g=["h","minH","height","minHeight"],u=n((a,e)=>{const t=c("Textarea",a),{className:r,rows:s,...o}=x(a),m=T(o),i=s?h(t,g):t;return l.jsx(f.textarea,{ref:e,rows:s,...m,className:p("chakra-textarea",r),__css:i})});u.displayName="Textarea";export{u as T};

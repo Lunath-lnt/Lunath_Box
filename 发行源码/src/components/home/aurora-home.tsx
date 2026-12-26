@@ -45,7 +45,12 @@ import {
   type AuroraHistorySample,
   type AuroraTimelinePoint,
 } from "@/lib/aurora-health";
+import { normalizeSensorTemp } from "@/lib/hardware-metric";
 import { hexToRgba } from "@/lib/color-utils";
+import {
+  useAuroraPreferences,
+
+} from "@/lib/aurora-settings";
 
 interface MonitorSample {
   t?: number | null;
@@ -138,6 +143,7 @@ function MetricTile({
   percent,
   color,
   icon: Icon,
+  dense,
 }: {
   label: string;
   value: string;
@@ -145,13 +151,14 @@ function MetricTile({
   percent: number | null;
   color: string;
   icon: React.ElementType;
+  dense?: boolean;
 }) {
   const muted = useColorModeValue("gray.600", "gray.400");
   const track = useColorModeValue("rgba(15,23,42,0.08)", "rgba(255,255,255,0.1)");
   return (
     <Box
       className="lunath-aurora-metric"
-      p={4}
+      p={dense ? 3 : 4}
       minW={0}
       role="group"
       aria-label={label}
@@ -303,6 +310,9 @@ export function AuroraHome({
   const telemetryBusyRef = useRef(false);
   const historyBusyRef = useRef(false);
   const refreshIntervalMs = useAuroraRefreshInterval();
+  const { density, sections } = useAuroraPreferences();
+  const dense = density === "compact";
+  const panelPadding = dense ? 3 : 5;
 
   const loadTelemetry = useCallback(async () => {
     if (telemetryBusyRef.current) return;
@@ -329,9 +339,9 @@ export function AuroraHome({
 
       const nextTelemetry: AuroraHealthMetrics = {
         cpuUsage: finite(sample?.cpu),
-        cpuTemp: finite(sample?.cpuTemp),
+        cpuTemp: normalizeSensorTemp(sample?.cpuTemp),
         gpuUsage: finite(sample?.gpuUsage),
-        gpuTemp: finite(sample?.gpuTemp),
+        gpuTemp: normalizeSensorTemp(sample?.gpuTemp),
         memoryUsage,
         diskUsage,
       };
@@ -484,7 +494,8 @@ export function AuroraHome({
   );
 
   return (
-    <VStack align="stretch" spacing={7} pb={4}>
+    <VStack align="stretch" spacing={dense ? 3 : 7} pb={4} data-aurora-density={density}>
+      {sections.hero && (
       <Flex
         className="lunath-aurora-hero"
         justify="space-between"
@@ -548,7 +559,9 @@ export function AuroraHome({
           </Button>
         </HStack>
       </Flex>
+      )}
 
+      {sections.metrics && (
       <Grid
         templateColumns={{ base: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" }}
         gap={3}
@@ -560,6 +573,7 @@ export function AuroraHome({
           percent={telemetry.cpuUsage}
           color="#37a7ff"
           icon={Cpu}
+          dense={dense}
         />
         <MetricTile
           label={t("auroraHome.gpu")}
@@ -568,6 +582,7 @@ export function AuroraHome({
           percent={telemetry.gpuUsage}
           color="#21c98d"
           icon={Monitor}
+          dense={dense}
         />
         <MetricTile
           label={t("auroraHome.memory")}
@@ -576,6 +591,7 @@ export function AuroraHome({
           percent={telemetry.memoryUsage}
           color="#ffb13d"
           icon={MemoryStick}
+          dense={dense}
         />
         <MetricTile
           label={t("auroraHome.storage")}
@@ -584,11 +600,14 @@ export function AuroraHome({
           percent={telemetry.diskUsage}
           color="#d96bff"
           icon={HardDrive}
+          dense={dense}
         />
       </Grid>
+      )}
 
+      {sections.health && (
       <Grid templateColumns={{ base: "1fr", xl: "minmax(340px, 410px) minmax(0, 1fr)" }} gap={4}>
-        <Flex className="lunath-aurora-panel" direction="column" gap={4} p={5}>
+        <Flex className="lunath-aurora-panel" direction="column" gap={4} p={panelPadding}>
           <Flex align="center" gap={5}>
             <Box
               className="lunath-aurora-ring"
@@ -670,7 +689,7 @@ export function AuroraHome({
           </Box>
         </Flex>
 
-        <Box className="lunath-aurora-panel" p={5} minW={0}>
+        <Box className="lunath-aurora-panel" p={panelPadding} minW={0}>
           <HStack justify="space-between" mb={3}>
             <HStack spacing={2}>
               <ShieldCheck size={17} color={activeColor} />
@@ -771,7 +790,9 @@ export function AuroraHome({
           )}
         </Box>
       </Grid>
+      )}
 
+      {sections.quickActions && (
       <Box>
         <HStack justify="space-between" mb={3}>
           <HStack spacing={2}>
@@ -806,6 +827,7 @@ export function AuroraHome({
           ))}
         </Grid>
       </Box>
+      )}
 
       <HStack spacing={2} color={muted} fontSize="xs" wrap="wrap">
         <Thermometer size={13} />

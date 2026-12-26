@@ -41,15 +41,15 @@ function usedLiteralKeys(): string[] {
 describe("多语言键覆盖率", () => {
   const used = usedLiteralKeys();
 
-  it("六套语言包对运行时代码字面量键的覆盖率均达到 95%", () => {
+  it("六套语言包对运行时代码字面量键的覆盖率均达到 100%", () => {
     for (const locale of LOCALES) {
       const bundle = JSON.parse(
         readFileSync(resolve(process.cwd(), `src/locales/${locale}.json`), "utf8"),
       ) as unknown;
       const present = flattenKeys(bundle);
       const covered = used.filter((key) => present.has(key));
-      const ratio = covered.length / Math.max(1, used.length);
-      expect(ratio, `${locale}: ${covered.length}/${used.length}`).toBeGreaterThanOrEqual(0.95);
+      expect(covered.length, `${locale} missing: ${used.filter((key) => !present.has(key)).join(", ")}`)
+        .toBe(used.length);
     }
   });
 

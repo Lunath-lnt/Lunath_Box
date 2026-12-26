@@ -8,7 +8,10 @@ export interface FloatingDropdownTriggerRect {
 }
 
 export interface FloatingDropdownPosition {
+  /** 向下展开时的 fixed top（px）；向上展开时菜单使用 bottom 锚定，调用方应忽略 top。 */
   top: number;
+  /** 向上展开时的 fixed bottom（px）：让菜单底边紧贴触发框顶边上方 gap 处，不随菜单最大高度漂移。 */
+  bottom?: number;
   left: number;
   width: number;
   maxHeight: number;
@@ -24,6 +27,8 @@ export function computeFloatingDropdownPosition(input: {
   gap?: number;
   minWidth?: number;
   preferredMaxHeight?: number;
+  itemCount?: number;
+  itemHeight?: number;
 }): FloatingDropdownPosition {
   const padding = Math.max(0, input.padding ?? 8);
   const gap = Math.max(0, input.gap ?? 6);
@@ -39,11 +44,15 @@ export function computeFloatingDropdownPosition(input: {
     viewportHeight - input.trigger.bottom - padding - gap,
   );
   const above = Math.max(0, input.trigger.top - padding - gap);
-  const preferUpThreshold = Math.min(preferredMaxHeight, 220);
+  // 按实际选项数估算菜单所需高度：3 个选项约 136px，不再被写死的 220px 阈值误判为“下方放不下”。
+  const estimatedHeight =
+    input.itemCount && input.itemCount > 0
+      ? Math.min(preferredMaxHeight, input.itemCount * (input.itemHeight ?? 40) + 16)
+      : 220;
   const opensUp =
     input.direction === "up" ||
     (input.direction === "auto" &&
-      below < preferUpThreshold &&
+      below < estimatedHeight &&
       above > below);
   const availableHeight = opensUp ? above : below;
 
@@ -55,6 +64,9 @@ export function computeFloatingDropdownPosition(input: {
     1,
     Math.min(preferredMaxHeight, availableHeight, usableHeight),
   );
+  // 向上展开绝不按 maxHeight 推 top（内容短于 maxHeight 时菜单会飞到半空），
+  // 改为返回 bottom 锚点：菜单底边固定在 trigger.top - gap。
+  const bottom = opensUp ? viewportHeight - input.trigger.top + gap : undefined;
   const rawTop = opensUp
     ? input.trigger.top - gap - maxHeight
     : input.trigger.bottom + gap;
@@ -67,5 +79,5 @@ export function computeFloatingDropdownPosition(input: {
     Math.min(input.trigger.left, viewportWidth - padding - width),
   );
 
-  return { top, left, width, maxHeight, opensUp };
+  return { top, bottom, left, width, maxHeight, opensUp };
 }

@@ -1,7 +1,9 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Lunath Box",
-  "version": "14.0.0",
+  "version": "14.4.0",
+
+
 
 
 
@@ -21,6 +23,7 @@
     "beforeDevCommand": "npm run dev"
   },
   "app": {
+    "withGlobalTauri": false,
     "windows": [
       {
         "title": "Lunath Box",

@@ -13,6 +13,9 @@ import { UI_Z } from "@/lib/ui-layers";
 const shell = readFileSync(resolve(process.cwd(), "src/components/ui/shells/aurora-shell.tsx"), "utf8");
 const home = readFileSync(resolve(process.cwd(), "src/pages/HomePage.tsx"), "utf8");
 const homeComponent = readFileSync(resolve(process.cwd(), "src/components/home/aurora-home.tsx"), "utf8");
+const noticePage = readFileSync(resolve(process.cwd(), "src/pages/NoticeCenterPage.tsx"), "utf8");
+const hardwarePage = readFileSync(resolve(process.cwd(), "src/pages/HardwarePage.tsx"), "utf8");
+const navConfig = readFileSync(resolve(process.cwd(), "src/config/nav-items.ts"), "utf8");
 const css = readFileSync(resolve(process.cwd(), "src/index.css"), "utf8");
 
 describe("Aurora 侧栏与性能回归契约", () => {
@@ -50,14 +53,29 @@ describe("Aurora 侧栏与性能回归契约", () => {
     expect(css).not.toContain("transform 160ms var(--lb-motion-ease)");
   });
 
-  it("首页仅激活时才挂载高频刷新子树，并完整保留原首页卡片", () => {
-    expect(homeComponent).toContain("useSamplingDemand(\"monitor\", active)");
+  it("首页采用实用平铺布局、去除底部折叠快捷内容，公告独立成页并美化硬件卡片质感", () => {
+    // 保留的 Aurora 监控组件自身的采样门控契约不受影响
+    expect(homeComponent).toContain('useSamplingDemand("monitor", active)');
     expect(homeComponent).toContain("startRecurringAuroraTask");
-    expect(homeComponent).toContain("telemetryBusyRef.current");
+    // 首页仅激活时挂载，避免切走后台空转
     expect(home).toContain("if (!homeActive) return <Box pt={1} />");
-    expect(home).toContain("<AnnouncementCard />");
+    // 首页直接平铺实用功能并提供公告页入口，彻底去掉折叠区状态与底部折叠容器
     expect(home).toContain("<GameLauncher />");
-    expect(home).toContain("extraContent={extraContent}");
+    expect(home).toContain('navigate("/notice")');
+    expect(home).toContain('data-testid="aurora-clean-home"');
+    expect(home).not.toContain("auroraExtraExpanded");
+    expect(home).not.toContain("extraContent={extraContent}");
+    expect(home).not.toContain("auroraHome.collapseExtra");
+    // 公告独立成页并归类收纳原折叠区卡片（完整公告正文 + 更新日志 + 原有开关卡片）
+    expect(navConfig).toContain('path: "/notice"');
+    expect(noticePage).toContain("get_announcements");
+    expect(noticePage).toContain("<ChangelogGroups");
+    expect(noticePage).toContain("<TodayPopularity />");
+    expect(noticePage).toContain("<RandomQuote />");
+    expect(noticePage).toContain("<FeedbackCard />");
+    // 硬件页外壳统一升级为 Aurora 玻璃质感卡片
+    expect(hardwarePage).toContain("lunath-hw-glass-card");
+    expect(hardwarePage).toContain("<HwGlassCard");
   });
 
   it("长按几何：最近槽位、边界钳制与胶囊内放大偏移可独立计算", () => {

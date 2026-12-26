@@ -21,7 +21,7 @@ export interface UiStyleMeta {
   swatch: [string, string, string];
   /**
    * 可选的多语言 key。留空时设置页直接渲染上面的 name / desc 字面量，
-   * 前七套风格保持原样；新加的 nova 走这条，文案全部交给 locales。
+   * 全部 9 套风格均提供 nameKey/descKey，设置页与 toast 统一走语言包。
    */
   nameKey?: string;
   descKey?: string;
@@ -41,42 +41,56 @@ export const UI_STYLES: UiStyleMeta[] = [
     name: "经典侧栏",
     desc: "现有布局：左侧悬浮图标栏 + 顶部标题栏",
     swatch: ["#3B82F6", "#E5E7EB", "#FFFFFF"],
+    nameKey: "uiStyle.classic.name",
+    descKey: "uiStyle.classic.desc",
   },
   {
     id: "dock",
     name: "悬浮坞",
     desc: "底部胶囊工具坞，内容全宽铺开，把宽度让给页面",
     swatch: ["#8B5CF6", "#111827", "#F9FAFB"],
+    nameKey: "uiStyle.dock.name",
+    descKey: "uiStyle.dock.desc",
   },
   {
     id: "console",
     name: "任务控制台",
     desc: "左侧分组导航 + 等宽字体 + 底部状态栏，像一台调参台",
     swatch: ["#22D3EE", "#0F172A", "#1E293B"],
+    nameKey: "uiStyle.console.name",
+    descKey: "uiStyle.console.desc",
   },
   {
     id: "mosaic",
     name: "磁贴墙",
     desc: "顶部分段导航，主页改成大磁贴墙，搜索优先",
     swatch: ["#F59E0B", "#FEF3C7", "#1F2937"],
+    nameKey: "uiStyle.mosaic.name",
+    descKey: "uiStyle.mosaic.desc",
   },
   {
     id: "paper",
     name: "素纸",
     desc: "极窄文字导航、大留白、无玻璃拟态，只留排版",
     swatch: ["#0F766E", "#FAFAF9", "#A8A29E"],
+    nameKey: "uiStyle.paper.name",
+    descKey: "uiStyle.paper.desc",
   },
   {
     id: "glass",
     name: "次元玻璃",
     desc: "竖排图标胶囊侧栏 + 全站壁纸透出 + 卡片统一毛玻璃",
     swatch: ["#F375B5", "#DBEAFE", "#FFFFFF"],
+    nameKey: "uiStyle.glass.name",
+    descKey: "uiStyle.glass.desc",
   },
   {
     id: "prism",
     name: "棱镜晶体",
     desc: "斜切棱柱导航 + 菱形导航节点，晶体切面质感",
     swatch: ["#22D3EE", "#C4B5FD", "#F0FDFA"],
+    nameKey: "uiStyle.prism.name",
+    descKey: "uiStyle.prism.desc",
   },
   {
     // 第 8 套：极简控制台。与前七套最本质的差别不在配色而在结构——

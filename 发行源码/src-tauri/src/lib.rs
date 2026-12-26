@@ -30,6 +30,7 @@ mod game_filter;
 mod game_launcher;
 mod game_mode;
 mod game_process_optimize;
+mod game_priority_snapshot;
 mod game_win_key;
 mod gpu_rename;
 mod macro_engine;
@@ -55,6 +56,7 @@ mod nvidia_recording;
 mod optimization;
 mod power_settings;
 mod remote_monitor;
+pub mod lan_transfer;
 mod runtime_repair;
 mod vac_repair;
 mod vtx_virtualization;
@@ -127,7 +129,7 @@ pub(crate) use lunathbox_core::{
 pub use lunathbox_display_filter as display_filter;
 pub use lunathbox_music_api as music_api;
 pub use lunathbox_runtime_monitor::{
-    delta_force, game_fps, game_ping, hardware_report, overlay_panel, vertical_overlay,
+    delta_force, game_fps, game_ping, hardware_report, hardware_report_formats, overlay_panel, vertical_overlay,
 };
 
 /// 主窗口可见性状态（用于最小化/托盘时暂停动态背景视频）
@@ -589,6 +591,17 @@ pub fn run() {
                 let _ = game_process_optimize::init(app_handle_for_game_opt).await;
             });
 
+            // 定时/空闲/阈值自动清理后台调度（默认关闭，仅按用户勾选的安全分类执行）
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    tokio::time::sleep(std::time::Duration::from_secs(300)).await;
+                    if let Ok(res) = storage_clean::run_auto_clean_tick().await {
+                        if res.triggered {
+                            log::info!("storage auto-clean freed {} bytes (skipped {})", res.freed_bytes, res.skipped_count);
+                        }
+                    }
+                }
+            });
             // 初始化启动进程优化（恢复持久化配置并启动后台监控线程）
             let app_handle_for_startup_opt = app.handle().clone();
             tauri::async_runtime::spawn(async move {
@@ -1053,6 +1066,17 @@ pub fn run() {
         remote_monitor::cmd_enable_remote_monitor,
         remote_monitor::cmd_disable_remote_monitor,
         remote_monitor::cmd_set_remote_style,
+        // === 局域网高速传输（专属传输码） ===
+        lan_transfer::cmd_transfer_status,
+        lan_transfer::cmd_start_receive,
+        lan_transfer::cmd_stop_receive,
+        lan_transfer::cmd_inspect_send_file,
+        lan_transfer::cmd_discover_peers,
+        lan_transfer::cmd_discover_lan_devices,
+        lan_transfer::cmd_send_lan_file,
+        lan_transfer::cmd_lan_diagnose,
+        lan_transfer::cmd_get_lan_transfer_history,
+        lan_transfer::cmd_clear_lan_transfer_history,
         downloader::download_file,
         downloader::open_system_browser,
         downloader::open_installer,
@@ -1413,6 +1437,8 @@ pub fn run() {
         game_process_optimize::list_running_processes,
         game_process_optimize::check_game_optimize_admin,
         game_process_optimize::get_affinity_topology,
+        game_priority_snapshot::cmd_get_game_priority_snapshot_info,
+        game_priority_snapshot::cmd_restore_game_priority_snapshot,
         game_mode::game_mode_get_config,
         game_mode::game_mode_set_preset,
         game_mode::game_mode_set_manual,
@@ -1433,6 +1459,7 @@ pub fn run() {
         audio_eq::stop_eq_engine,
         audio_eq::get_eq_engine_status,
         audio_eq::get_eq_presets,
+        audio_eq::get_builtin_eq_presets,
         audio_eq::apply_eq_preset,
         audio_eq::import_eq_preset,
         audio_eq::delete_eq_preset,
@@ -1492,6 +1519,7 @@ pub fn run() {
         pawnio_driver::check_pawnio_status,
         pawnio_driver::install_pawnio_driver,
         pawnio_driver::uninstall_pawnio_driver,
+        pawnio_driver::start_pawnio_service,
         peripheral_drivers::get_peripheral_drivers,
         peripheral_drivers::get_peripheral_driver_icon,
 
@@ -1504,6 +1532,8 @@ pub fn run() {
         vertical_overlay::resize_vertical_overlay,
 
         hardware_report::export_hardware_report,
+        hardware_report_formats::export_hardware_report_markdown,
+        hardware_report_formats::export_hardware_report_png,
         hardware_report::get_hardware_recording_status,
         hardware_report::clear_hardware_data,
         sampling_commands::set_sampling_demand,
@@ -1694,6 +1724,11 @@ pub fn run() {
             storage_clean::scan_storage_items,
             storage_clean::clean_storage_items,
             storage_clean::empty_recycle_bin_cmd,
+            storage_clean::get_auto_clean_settings,
+            storage_clean::set_auto_clean_settings,
+        storage_clean::run_auto_clean_tick,
+            storage_clean::lookup_locked_processes,
+            storage_clean::terminate_confirmed_processes,
             storage_clean::rebuild_icon_cache,
             // === 垃圾清理 / 大文件扫描(移植自 light-c-main) ===
             storage_scan::scan_junk_categories,

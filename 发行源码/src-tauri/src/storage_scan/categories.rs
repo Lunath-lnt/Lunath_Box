@@ -40,6 +40,16 @@ pub enum JunkCategory {
     GraphicsShaderCache,
     /// 开发工具下载/构建缓存
     DeveloperToolCache,
+    /// AI 工具可再生缓存（VS Code / Cursor / Claude / Codex 等编辑器缓存叶目录）
+    AiToolCache,
+    /// 游戏启动器网页与界面缓存（Steam / Epic / Battle.net）
+    LauncherCache,
+    /// 包管理器独立缓存（pnpm cache 与 store）
+    PackageManagerCache,
+    /// 用户崩溃转储 (%LOCALAPPDATA%\CrashDumps 的 *.dmp)
+    CrashDumps,
+    /// 临时目录旧日志 (*.log)
+    OldLogs,
     /// Winapp2 社区规则条目(携带条目名,由 deep_scan 专用引擎扫描)
     Winapp2(String),
 }
@@ -64,6 +74,11 @@ impl JunkCategory {
             JunkCategory::WindowsInternetCache => "Windows 网络缓存",
             JunkCategory::GraphicsShaderCache => "图形着色器缓存",
             JunkCategory::DeveloperToolCache => "开发工具缓存",
+            JunkCategory::AiToolCache => "AI 工具缓存",
+            JunkCategory::LauncherCache => "启动器缓存",
+            JunkCategory::PackageManagerCache => "包管理器缓存",
+            JunkCategory::CrashDumps => "崩溃转储",
+            JunkCategory::OldLogs => "旧日志",
             JunkCategory::Winapp2(name) => name.as_str(),
         }
     }
@@ -109,6 +124,21 @@ impl JunkCategory {
             JunkCategory::DeveloperToolCache => {
                 "npm、pip、NuGet、Go、Yarn 的可再下载或重建缓存，不含项目源码、依赖清单和安装目录"
             }
+            JunkCategory::AiToolCache => {
+                "VS Code、Cursor、Claude、Codex 等 AI/代码工具的 Cache、Code Cache、CachedData、GPUCache，不含登录态、凭据、会话或扩展数据"
+            }
+            JunkCategory::LauncherCache => {
+                "Steam、Epic Games、Battle.net 启动器的网页界面缓存，删除后自动重建，不触碰游戏本体与存档"
+            }
+            JunkCategory::PackageManagerCache => {
+                "pnpm-cache 与 pnpm store 包下载缓存，可在下次安装时自动下载重建，不触碰项目 node_modules"
+            }
+            JunkCategory::CrashDumps => {
+                "当前用户应用崩溃转储 %LOCALAPPDATA%\\CrashDumps 下的 *.dmp 文件，排查崩溃后可删除"
+            }
+            JunkCategory::OldLogs => {
+                "临时目录下的旧 .log 日志文件，不含系统关键配置与用户文档"
+            }
             JunkCategory::Winapp2(_) => "来自 Winapp2 社区规则库的应用残留垃圾",
         }
     }
@@ -127,6 +157,11 @@ impl JunkCategory {
             JunkCategory::WindowsErrorReports => 2,
             JunkCategory::ThirdPartyAppCache => 2,
             JunkCategory::DeveloperToolCache => 2,
+            JunkCategory::AiToolCache => 2,
+            JunkCategory::LauncherCache => 1,
+            JunkCategory::PackageManagerCache => 2,
+            JunkCategory::CrashDumps => 3,
+            JunkCategory::OldLogs => 1,
             JunkCategory::WindowsInternetCache => 1,
             JunkCategory::GraphicsShaderCache => 1,
             JunkCategory::RecycleBin => 3,
@@ -183,7 +218,33 @@ impl JunkCategory {
                 ScanPath::env_path("SYSTEMROOT", Some("Minidump")),
                 ScanPath::env_path("SYSTEMROOT", Some("MEMORY.DMP")),
                 ScanPath::env_path("SYSTEMROOT", Some("LiveKernelReports")),
-                ScanPath::env_path("LOCALAPPDATA", Some("CrashDumps")),
+            ],
+            JunkCategory::CrashDumps => {
+                vec![ScanPath::env_path("LOCALAPPDATA", Some("CrashDumps"))]
+            }
+            JunkCategory::OldLogs => {
+                vec![ScanPath::env_path("LOCALAPPDATA", Some("Temp"))]
+            }
+            JunkCategory::AiToolCache => vec![
+                ScanPath::env_path("APPDATA", Some("Code\\Cache")),
+                ScanPath::env_path("APPDATA", Some("Code\\Code Cache")),
+                ScanPath::env_path("APPDATA", Some("Code\\CachedData")),
+                ScanPath::env_path("APPDATA", Some("Code\\GPUCache")),
+                ScanPath::env_path("APPDATA", Some("Cursor\\Cache")),
+                ScanPath::env_path("APPDATA", Some("Cursor\\Code Cache")),
+                ScanPath::env_path("APPDATA", Some("Cursor\\CachedData")),
+                ScanPath::env_path("APPDATA", Some("Claude\\Cache")),
+                ScanPath::env_path("APPDATA", Some("Claude\\Code Cache")),
+            ],
+            JunkCategory::LauncherCache => vec![
+                ScanPath::env_path("LOCALAPPDATA", Some("Steam\\htmlcache")),
+                ScanPath::env_path("LOCALAPPDATA", Some("EpicGamesLauncher\\Saved\\webcache")),
+                ScanPath::env_path("LOCALAPPDATA", Some("Battle.net\\Cache")),
+                ScanPath::env_path("APPDATA", Some("Battle.net\\Cache")),
+            ],
+            JunkCategory::PackageManagerCache => vec![
+                ScanPath::env_path("LOCALAPPDATA", Some("pnpm-cache")),
+                ScanPath::env_path("LOCALAPPDATA", Some("pnpm\\store")),
             ],
             JunkCategory::ThirdPartyAppCache => third_party_cache_scan_paths(),
             JunkCategory::FontCache => vec![ScanPath::env_path(
@@ -251,6 +312,11 @@ impl JunkCategory {
             JunkCategory::WindowsInternetCache => vec!["*"],
             JunkCategory::GraphicsShaderCache => vec!["*"],
             JunkCategory::DeveloperToolCache => vec!["*"],
+            JunkCategory::AiToolCache => vec!["*"],
+            JunkCategory::LauncherCache => vec!["*"],
+            JunkCategory::PackageManagerCache => vec!["*"],
+            JunkCategory::CrashDumps => vec!["*.dmp"],
+            JunkCategory::OldLogs => vec!["*.log"],
             JunkCategory::Winapp2(_) => Vec::new(),
         }
     }
@@ -267,8 +333,13 @@ impl JunkCategory {
             JunkCategory::WindowsDefenderCache,
             JunkCategory::ThumbnailCache,
             JunkCategory::LogFiles,
+            JunkCategory::CrashDumps,
             JunkCategory::MemoryDump,
+            JunkCategory::AiToolCache,
+            JunkCategory::LauncherCache,
+            JunkCategory::PackageManagerCache,
             JunkCategory::ThirdPartyAppCache,
+            JunkCategory::OldLogs,
             JunkCategory::FontCache,
             JunkCategory::WindowsErrorReports,
             JunkCategory::WindowsInternetCache,
@@ -399,25 +470,7 @@ fn third_party_cache_scan_paths() -> Vec<ScanPath> {
         "Microsoft\\Teams",
         &electron_leaves,
     );
-    push_app_caches(
-        &mut paths,
-        "APPDATA",
-        "Code",
-        &[
-            "Cache",
-            "CachedData",
-            "CachedExtensionVSIXs",
-            "Code Cache",
-            "GPUCache",
-            "DawnCache",
-            "DawnGraphiteCache",
-            "DawnWebGPUCache",
-            "GrShaderCache",
-        ],
-    );
     for (env_var, root) in [
-        ("LOCALAPPDATA", "Steam\\htmlcache"),
-        ("LOCALAPPDATA", "EpicGamesLauncher\\Saved\\webcache"),
         ("LOCALAPPDATA", "Netease\\CloudMusic\\Cache"),
         ("APPDATA", "Tencent\\QQMusic\\Cache"),
     ] {
@@ -635,6 +688,31 @@ mod tests {
         }
         for removed in ["旧版Windows安装", "安装程序临时文件", "剪贴板缓存"] {
             assert!(!names.iter().any(|name| name == removed), "危险分类应下线: {}", removed);
+        }
+    }
+
+    #[test]
+    fn five_new_categories_present_and_paths_disjoint_from_third_party_and_memory() {
+        let names: Vec<String> = JunkCategory::all().iter().map(|c| c.display_name().to_string()).collect();
+        for expected in ["AI 工具缓存", "启动器缓存", "包管理器缓存", "崩溃转储", "旧日志"] {
+            assert!(names.contains(&expected.to_string()), "缺少专属分类: {}", expected);
+        }
+        let collect_paths = |cat: &JunkCategory| -> Vec<String> {
+            cat.get_scan_paths().into_iter().map(|p| {
+                let base = p.sub_path.unwrap_or(p.base);
+                base.to_lowercase()
+            }).collect()
+        };
+        let third: Vec<String> = collect_paths(&JunkCategory::ThirdPartyAppCache);
+        assert!(!third.iter().any(|p| p.contains("code\\cache") || p.contains("steam\\htmlcache")), "第三方缓存仍与专属分类重叠: {:?}", third);
+        for cat in [JunkCategory::AiToolCache, JunkCategory::LauncherCache, JunkCategory::CrashDumps] {
+            for p in collect_paths(&cat) {
+                assert!(!third.contains(&p), "与第三方缓存重叠: {}", p);
+            }
+        }
+        let mem = collect_paths(&JunkCategory::MemoryDump);
+        for p in collect_paths(&JunkCategory::CrashDumps) {
+            assert!(!mem.contains(&p), "与内存转储重叠: {}", p);
         }
     }
 

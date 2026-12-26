@@ -59,6 +59,8 @@ $publicFiles = @(
     "文档/README.md",
     "文档/CHANGELOG.md",
     "文档/Lunath_Box_v13.3.0_更新日志.txt",
+    "文档/Lunath_Box_v14.0.0_更新日志.txt",
+    "文档/Lunath_Box_v14.4.0_更新日志.txt",
     "文档/工具/RELEASE.md",
     "文档/架构/PROJECT.md",
     "文档/协议/LEGAL.md",

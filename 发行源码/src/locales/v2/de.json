@@ -591,10 +591,6 @@
       "title": "Wi-Fi Sense deaktivieren",
       "desc": "Kein automatisches Verbinden mit offenen Hotspots und kein Teilen, besser für Datenschutz und Verbindungsstabilität."
     },
-    "lockTcpAutoTuning": {
-      "title": "TCP-Auto-Tuning fest deaktivieren",
-      "desc": "TcpAutotuningLevel fest auf deaktiviert; kann in manchen Spielen die Latenz senken, Neustart nötig."
-    },
     "disableECN": {
       "title": "ECN deaktivieren",
       "desc": "Explizite Überlastanzeige aus, vermeidet Kompatibilitätsprobleme mit manchen Routern, Neustart nötig."
@@ -890,5 +886,28 @@
       "background": "Hintergrunddienste",
       "extreme": "Vordergrund extrem"
     }
+  },
+  "riskNotes": {
+    "n0": "Niedriges Risiko: ändert nur Einstellungen, jederzeit rückgängig machbar.",
+    "n1": "Ändert Grafiktreiber-Stack-Parameter; Neustart erforderlich. Bei Problemen über Wiederherstellung zurücksetzen.",
+    "n2": "Deaktiviert den zugehörigen Systemdienst; nach Neustart wirksam. Abhängige Funktionen fallen aus.",
+    "n3": "Ändert Systemeinstellungen; einzelne Software kann sich anders verhalten. Jederzeit rückgängig machbar.",
+    "n4": "Schreibt GPU-Treiberparameter; Neustart erforderlich. Bei Treiberproblemen über Wiederherstellung auf Standard zurücksetzen.",
+    "n5": "Ändert Systemparameter; Neustart erforderlich. Jederzeit rückgängig machbar.",
+    "n6": "Fixiert GPU-P-State auf Höchstleistung; Leerlaufverbrauch und Temperatur steigen deutlich an.",
+    "n7": "Ändert Systemeinstellungen; Neustart erforderlich. Einzelne Software kann sich anders verhalten.",
+    "n8": "Deaktiviert DCOM; Software, die auf OLE-Automatisierung oder Remote-Management angewiesen ist, meldet Fehler.",
+    "n9": "Deaktiviert SMBv2; LAN-Dateifreigabe und Netzwerkdruck können ausfallen.",
+    "n10": "Ändert Dateisystemparameter; kann bei Fehlkonfiguration die Plattenstabilität beeinträchtigen. Neustart erforderlich.",
+    "n11": "Deaktiviert UAC; alle Programme laufen standardmäßig mit erhöhten Rechten, Malware kann sich still eskalieren.",
+    "n12": "Deaktiviert Control Flow Guard; Speicherlücken-Exploits lassen sich schwerer blockieren.",
+    "n13": "Deaktiviert SEHOP-Ausnahmekettenprüfung; die Ausnahmebehandlungskette lässt sich leichter kapern.",
+    "n14": "Deaktiviert den Windows-Firewall-Dienst; der Rechner ist dem Netzwerk direkt ausgesetzt.",
+    "n15": "Ändert Netzwerkstack-Parameter; kann Verbindungsstabilität oder LAN-Freigabe beeinflussen.",
+    "n16": "Ändert Netzwerkstack-Parameter; kann Verbindungsstabilität oder LAN-Freigabe beeinflussen. Neustart erforderlich.",
+    "n17": "Deaktiviert Spectre/Meltdown-Mitigations; Risiko von Side-Channel-Angriffen steigt.",
+    "n18": "Aktiviert große Seiten; manche Spiele und Treiber sind inkompatibel und können Bluescreen oder Startfehler auslösen.",
+    "n19": "Ändert Speicherverwaltungsparameter; falsche Werte können Bluescreen verursachen. Neustart erforderlich.",
+    "n20": "Löscht die Auslagerungsdatei beim Herunterfahren nicht; Herunterfahren verlangsamt sich, Datei bleibt auf der Platte."
   }
 }

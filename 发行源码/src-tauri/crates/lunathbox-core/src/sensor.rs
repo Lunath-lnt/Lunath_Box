@@ -192,6 +192,81 @@ pub static SENSOR_BRIDGE: Mutex<Option<SensorBridge>> = Mutex::new(None);
 pub static LHM_EVER_SUCCEEDED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
+/// 连续健康读取至少持续这么久（秒）后，才重置自动重启计数与冷却基准（防重启风暴核心）。
+const HEALTHY_RESET_SECS: u64 = 60;
+
+/// 重启退避判定结果
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RestartBackoffDecision {
+    Allow,
+    Cooldown(u64),
+    Exhausted,
+}
+
+fn now_unix_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+}
+
+/// 第 N 次已发生后对应的冷却秒数（递增退避：30s → 60s → 120s → 240s，最长 300s 封顶）。
+pub fn restart_cooldown_secs_for_attempt(attempts: u32, base_cooldown_secs: u64) -> u64 {
+    if attempts <= 1 {
+        return base_cooldown_secs.min(300);
+    }
+    let shift = (attempts - 1).min(4);
+    let scaled = base_cooldown_secs.saturating_mul(1u64 << shift);
+    scaled.min(300)
+}
+
+/// 纯函数：根据已重启次数与上次重启时间，判断是否允许立即再次拉起子进程。
+pub fn evaluate_restart_backoff(
+    attempts: u32,
+    last_restart_secs: u64,
+    now_secs: u64,
+    max_attempts: u32,
+    base_cooldown_secs: u64,
+) -> RestartBackoffDecision {
+    if attempts >= max_attempts {
+        return RestartBackoffDecision::Exhausted;
+    }
+    let cooldown = restart_cooldown_secs_for_attempt(attempts, base_cooldown_secs);
+    let elapsed = now_secs.saturating_sub(last_restart_secs);
+    if last_restart_secs != 0 && elapsed < cooldown {
+        RestartBackoffDecision::Cooldown(cooldown - elapsed)
+    } else {
+        RestartBackoffDecision::Allow
+    }
+}
+
+/// 只有距上次重启已超过健康窗口（默认 60s）才允许清零计数；从未重启过视为健康。
+pub fn should_reset_restart_counter(last_restart_secs: u64, now_secs: u64, healthy_window_secs: u64) -> bool {
+    last_restart_secs == 0 || now_secs.saturating_sub(last_restart_secs) >= healthy_window_secs
+}
+
+/// 统一重启门禁：通过后预留一次重启配额（更新 LAST_RESTART_TIME、RESTART_ATTEMPT_COUNT +1）。
+/// 任何超时 / 崩溃路径都不得绕过本门禁清零计数或清零冷却时间。
+fn reserve_restart_slot() -> Result<(), String> {
+    use std::sync::atomic::Ordering::Relaxed;
+    let now = now_unix_secs();
+    let attempts = RESTART_ATTEMPT_COUNT.load(Relaxed);
+    let last = LAST_RESTART_TIME.load(Relaxed);
+    match evaluate_restart_backoff(attempts, last, now, MAX_RESTART_ATTEMPTS, RESTART_COOLDOWN_SECS) {
+        RestartBackoffDecision::Exhausted => Err(format!(
+            "LunathBoxMonitor 连续重启已达上限（{MAX_RESTART_ATTEMPTS} 次），已暂停自动拉起以防重启风暴；请检查 PawnIO 驱动状态后手动重试"
+        )),
+        RestartBackoffDecision::Cooldown(rem) => Err(format!(
+            "LunathBoxMonitor 重启冷却退避中（剩余 {rem}s），已限制高频拉起"
+        )),
+        RestartBackoffDecision::Allow => {
+            LAST_RESTART_TIME.store(now, Relaxed);
+            RESTART_ATTEMPT_COUNT.fetch_add(1, Relaxed);
+            Ok(())
+        }
+    }
+}
+
 /// 重启冷却（秒）：子进程崩溃后至少等待 30s 才尝试重启
 const RESTART_COOLDOWN_SECS: u64 = 30;
 /// 连续重启次数上限：超过此次数后不再自动重启
@@ -345,12 +420,75 @@ pub async fn get_lhm_cpu_load() -> Result<Option<u16>, String> {
     }
 }
 
+fn cpu_temp_name_score(name: &str) -> u32 {
+    let n = name.trim();
+    let lower = n.to_ascii_lowercase();
+    if n == "Core (Tctl/Tdie)" {
+        return 110;
+    }
+    if n == "CPU Package" || n == "Package" || lower == "intel package" {
+        return 105;
+    }
+    if n == "Tctl" || n == "Tdie" || lower == "core temperature" {
+        return 100;
+    }
+    if lower.contains("ccd") && lower.contains("tdie") {
+        return 92;
+    }
+    if lower.contains("ccd") {
+        return 85;
+    }
+    if n == "Core" || n == "CPU Core" || n == "CPU Temperature" || n == "CPU Cores" {
+        return 90;
+    }
+    if n == "CPU" {
+        return 88;
+    }
+    if lower.contains("tctl") || lower.contains("tdie") {
+        return 80;
+    }
+    if lower.contains("core") || lower.contains("cpu") {
+        return 70;
+    }
+    0
+}
+
+/// 统一 CPU 温度选取纯函数：过滤无效温度（<=1°C、>125°C、NaN/Inf、0），
+/// 兼容 Core (Tctl/Tdie)、CPU Package、Tctl、Tdie、CCD1 (Tdie)、CPU Core 等命名；
+/// CPU 硬件类型优先，SuperIO / Motherboard 作为兜底。
+pub fn pick_best_cpu_temperature(candidates: &[(String, String, f64)]) -> Option<f64> {
+    let mut best: Option<(u32, f64)> = None;
+    for (hw_type, name, value) in candidates {
+        if !value.is_finite() || *value <= 1.0 || *value > 125.0 {
+            continue;
+        }
+        let base = cpu_temp_name_score(name);
+        if base == 0 {
+            continue;
+        }
+        let hw_bonus = if hw_type.eq_ignore_ascii_case("CPU") {
+            20
+        } else if hw_type.eq_ignore_ascii_case("SuperIO") {
+            4
+        } else if hw_type.eq_ignore_ascii_case("Motherboard") {
+            0
+        } else {
+            continue;
+        };
+        let score = base + hw_bonus;
+        if best.map(|(s, _)| score > s).unwrap_or(true) {
+            best = Some((score, *value));
+        }
+    }
+    best.map(|(_, v)| v)
+}
+
 #[tauri::command]
 pub async fn get_lhm_cpu_status() -> Result<(Option<u16>, Option<f64>), String> {
     match read_lhm_sensors() {
         Ok(response) => {
             let mut load = None;
-            let mut temp = None;
+            let mut temp_candidates: Vec<(String, String, f64)> = Vec::new();
             for s in &response.sensors {
                 if s.hardware_type.eq_ignore_ascii_case("CPU")
                     && s.sensor_type == "Load"
@@ -358,23 +496,12 @@ pub async fn get_lhm_cpu_status() -> Result<(Option<u16>, Option<f64>), String> 
                 {
                     load = Some(s.value as u16);
                 }
-                // 温度可能来自 CPU/SuperIO/Motherboard 硬件类型（老AMD A系列通过SuperIO报告）
-                if s.sensor_type == "Temperature"
-                    && (s.hardware_type.eq_ignore_ascii_case("CPU")
-                        || s.hardware_type.eq_ignore_ascii_case("SuperIO")
-                        || s.hardware_type.eq_ignore_ascii_case("Motherboard"))
-                    && (s.name == "Core (Tctl/Tdie)"
-                        || s.name == "CPU Package"
-                        || s.name == "Tctl"
-                        || s.name == "Core"
-                        || s.name == "CPU"
-                        || s.name == "CPU Core"
-                        || s.name == "CPU Temperature")
-                    && temp.is_none()
-                {
-                    temp = Some(s.value);
+                // 收集候选温度（含 CCD1 (Tdie) / Tdie 等命名），统一走优先级评分并过滤 0/异常值
+                if s.sensor_type == "Temperature" {
+                    temp_candidates.push((s.hardware_type.clone(), s.name.clone(), s.value));
                 }
             }
+            let temp = pick_best_cpu_temperature(&temp_candidates);
             Ok((load, temp))
         }
         Err(e) => {
@@ -470,56 +597,51 @@ fn read_lhm_sensors_inner() -> Result<SensorsResponse, String> {
                     .duration_since(std::time::UNIX_EPOCH)
                     .unwrap_or_default()
                     .as_secs();
-                let last = LAST_RESTART_TIME.load(std::sync::atomic::Ordering::Relaxed);
+                let _ = now;
                 let attempts = RESTART_ATTEMPT_COUNT.load(std::sync::atomic::Ordering::Relaxed);
-
-                if attempts >= MAX_RESTART_ATTEMPTS {
-                    log::warn!("LunathBoxMonitor 子进程已退出，但已连续重启失败 {attempts} 次，放弃自动重启");
-                    *guard = None;
-                    return Err("LunathBoxMonitor 连续崩溃，已禁用".to_string());
+                *guard = None;
+                if let Err(msg) = reserve_restart_slot() {
+                    log::warn!("LunathBoxMonitor 子进程退出但未允许重启: {msg}");
+                    return Err(msg);
                 }
-
-                if now - last < RESTART_COOLDOWN_SECS {
-                    log::warn!(
-                        "LunathBoxMonitor 子进程已退出，冷却中（距上次重启 {}s，需等待 {}s）",
-                        now - last,
-                        RESTART_COOLDOWN_SECS - (now - last)
-                    );
-                    *guard = None;
-                    return Err("LunathBoxMonitor 冷却中，请稍后重试".to_string());
-                }
-
                 log::warn!(
-                    "LunathBoxMonitor 子进程已退出，尝试重启（第 {} 次）...",
+                    "LunathBoxMonitor 子进程已退出，按退避策略尝试重启（第 {} 次）...",
                     attempts + 1
                 );
-                *guard = None;
-                LAST_RESTART_TIME.store(now, std::sync::atomic::Ordering::Relaxed);
-                RESTART_ATTEMPT_COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 drop(guard);
                 match ensure_bridge() {
-                    Ok(_) => {
-                        RESTART_ATTEMPT_COUNT.store(0, std::sync::atomic::Ordering::Relaxed);
-                        return Err("子进程已重启，请重试".to_string());
-                    }
+                    Ok(_) => return Err("子进程已重启，请重试".to_string()),
                     Err(e) => return Err(e),
                 }
             }
-            // 重启成功或进程正常，重置计数
-            RESTART_ATTEMPT_COUNT.store(0, std::sync::atomic::Ordering::Relaxed);
-            let mut response = match bridge.read_sensors() {
-                Ok(resp) => resp,
-                Err(e) => {
-                    // 子进程卡死（读取超时）/ 空响应 / EOF：强制重启，避免管道阻塞导致永久无数据
-                    if e.contains("超时") || e.contains("空响应") || e.contains("EOF") {
-                        log::warn!("LunathBoxMonitor 读取异常，强制重启子进程: {e}");
-                        let _ = bridge.child.kill();
-                        let _ = bridge.child.wait();
-                        // 清空 bridge，让下次调用重新拉起子进程
-                        *guard = None;
+            let read_result = bridge.read_sensors();
+            let mut response = match read_result {
+                Ok(resp) => {
+                    // 只有持续健康读取超过健康窗口（60s）后才重置重启计数，绝不读取前无条件清零
+                    let now_secs = now_unix_secs();
+                    let last_restart = LAST_RESTART_TIME.load(std::sync::atomic::Ordering::Relaxed);
+                    if should_reset_restart_counter(last_restart, now_secs, HEALTHY_RESET_SECS) {
                         RESTART_ATTEMPT_COUNT.store(0, std::sync::atomic::Ordering::Relaxed);
                         LAST_RESTART_TIME.store(0, std::sync::atomic::Ordering::Relaxed);
-                        return Err(format!("LunathBoxMonitor 读取异常，已重启子进程: {e}"));
+                    }
+                    resp
+                }
+                Err(e) => {
+                    // 子进程卡死（读取超时）/ 空响应 / EOF：清理僵死子进程，但绝不清零重启计数与冷却时间，
+                    // 让下一次拉起必须经过 reserve_restart_slot() 的递增退避与次数上限校验。
+                    if e.contains("超时") || e.contains("空响应") || e.contains("EOF") {
+                        log::warn!("LunathBoxMonitor 读取异常，终止僵死子进程并进入退避冷却: {e}");
+                        let _ = bridge.child.kill();
+                        let _ = bridge.child.wait();
+                        *guard = None;
+                        LAST_RESTART_TIME.store(now_unix_secs(), std::sync::atomic::Ordering::Relaxed);
+                        let fails = RESTART_ATTEMPT_COUNT
+                            .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+                            + 1;
+                        let cooldown = restart_cooldown_secs_for_attempt(fails, RESTART_COOLDOWN_SECS);
+                        return Err(format!(
+                            "LunathBoxMonitor 读取异常（第 {fails} 次，冷却退避 {cooldown}s 后才允许重启）: {e}"
+                        ));
                     }
                     return Err(e);
                 }
@@ -535,7 +657,10 @@ fn read_lhm_sensors_inner() -> Result<SensorsResponse, String> {
             Ok(response)
         }
         None => {
-            // 尝试启动
+            // 空槽拉起同样必须经过统一退避门禁（防超时清理后绕过冷却立即重拉）
+            if let Err(msg) = reserve_restart_slot() {
+                return Err(msg);
+            }
             drop(guard);
             match ensure_bridge() {
                 Ok(true) => Err("子进程已启动，请重试".to_string()),
@@ -839,4 +964,76 @@ pub fn read_lhm_sensors() -> Result<SensorsResponse, String> {
         *guard = Some((std::time::Instant::now(), data.clone()));
     }
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn cpu_temp_accepts_ccd_tdie_package_and_filters_zero() {
+        let c1 = vec![
+            ("CPU".into(), "CCD1 (Tdie)".into(), 62.0),
+            ("CPU".into(), "CPU Package".into(), 55.0),
+        ];
+        assert_eq!(pick_best_cpu_temperature(&c1), Some(55.0));
+
+        let c2 = vec![
+            ("CPU".into(), "Core (Tctl/Tdie)".into(), 0.0),
+            ("CPU".into(), "CCD1 (Tdie)".into(), 62.0),
+            ("SuperIO".into(), "CPU".into(), 48.0),
+        ];
+        assert_eq!(pick_best_cpu_temperature(&c2), Some(62.0));
+
+        let c3 = vec![("CPU".into(), "Tdie".into(), 61.5)];
+        assert_eq!(pick_best_cpu_temperature(&c3), Some(61.5));
+
+        let c4 = vec![("SuperIO".into(), "CPU Temperature".into(), 51.0)];
+        assert_eq!(pick_best_cpu_temperature(&c4), Some(51.0));
+
+        let c5 = vec![
+            ("CPU".into(), "Core (Tctl/Tdie)".into(), 0.0),
+            ("CPU".into(), "CPU Package".into(), -2.0),
+            ("CPU".into(), "Tctl".into(), f64::NAN),
+            ("CPU".into(), "CCD1 (Tdie)".into(), 0.0),
+        ];
+        assert_eq!(pick_best_cpu_temperature(&c5), None);
+    }
+
+    #[test]
+    fn restart_backoff_is_monotonic_and_stops_at_max_attempts() {
+        let mut last = 1000u64;
+        let mut attempts = 0u32;
+        let mut actual_times = vec![last];
+        for _ in 0..MAX_RESTART_ATTEMPTS {
+            let cd = restart_cooldown_secs_for_attempt(attempts, RESTART_COOLDOWN_SECS);
+            let before = evaluate_restart_backoff(attempts, last, last + cd.saturating_sub(1), MAX_RESTART_ATTEMPTS, RESTART_COOLDOWN_SECS);
+            assert!(matches!(before, RestartBackoffDecision::Cooldown(_)), "cooldown window must reject restart");
+
+            let after = evaluate_restart_backoff(attempts, last, last + cd, MAX_RESTART_ATTEMPTS, RESTART_COOLDOWN_SECS);
+            assert_eq!(after, RestartBackoffDecision::Allow);
+            last += cd;
+            attempts += 1;
+            actual_times.push(last);
+        }
+        let mut gaps: Vec<u64> = Vec::new();
+        for w in actual_times.windows(2) {
+            gaps.push(w[1] - w[0]);
+        }
+        for w in gaps.windows(2) {
+            assert!(w[1] >= w[0], "consecutive restart intervals must be monotonic non-decreasing: {:?}", gaps);
+        }
+        assert!(gaps.last().copied().unwrap_or(0) > gaps.first().copied().unwrap_or(0), "backoff must grow beyond base cooldown: {:?}", gaps);
+        assert_eq!(
+            evaluate_restart_backoff(attempts, last, last + 99999, MAX_RESTART_ATTEMPTS, RESTART_COOLDOWN_SECS),
+            RestartBackoffDecision::Exhausted
+        );
+    }
+
+    #[test]
+    fn restart_counter_only_resets_after_healthy_window() {
+        assert!(should_reset_restart_counter(0, 100, HEALTHY_RESET_SECS));
+        assert!(!should_reset_restart_counter(1000, 1059, HEALTHY_RESET_SECS));
+        assert!(should_reset_restart_counter(1000, 1060, HEALTHY_RESET_SECS));
+        assert!(restart_cooldown_secs_for_attempt(100, RESTART_COOLDOWN_SECS) <= 300);
+    }
 }

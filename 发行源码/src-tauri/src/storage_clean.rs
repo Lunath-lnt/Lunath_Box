@@ -25,6 +25,9 @@ pub struct CleanItem {
     pub risk_level: u8,
     #[serde(default)]
     pub safety_note: String,
+    /// 清理前预估文件数（仅统计白名单内普通文件）。
+    #[serde(default)]
+    pub estimated_files: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -40,6 +43,24 @@ pub struct CleanResult {
     pub message: String,
     pub freed_bytes: u64,
     pub skipped_files: Vec<String>,
+    /// 清理前预估字节数。
+    #[serde(default)]
+    pub estimated_bytes: u64,
+    /// 清理前预估文件数。
+    #[serde(default)]
+    pub estimated_files: u64,
+    /// 实际释放字节数（与 freed_bytes 一致，便于前端对账）。
+    #[serde(default)]
+    pub cleaned_bytes: u64,
+    /// 实际删除文件数。
+    #[serde(default)]
+    pub freed_files: u64,
+    /// 跳过（被占用 / 不在白名单）条目数。
+    #[serde(default)]
+    pub skipped_count: u64,
+    /// 删除失败条目数（与跳过条目数口径一致）。
+    #[serde(default)]
+    pub failed_count: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -194,11 +215,13 @@ fn scan_quick_spec(spec: &QuickCleanSpec, policy: &CleanupPolicy) -> CleanItem {
             description: spec.description.to_string(),
             risk_level: spec.risk_level,
             safety_note: spec.safety_note.to_string(),
+            estimated_files: 0,
         };
     }
 
     let mut exists = false;
     let mut size_bytes = 0u64;
+    let mut file_count = 0u64;
     let mut seen = HashSet::new();
     for target in &spec.targets {
         if matches!(spec.id, "temp_user" | "temp_system")
@@ -214,6 +237,7 @@ fn scan_quick_spec(spec: &QuickCleanSpec, policy: &CleanupPolicy) -> CleanItem {
                 normalize_path_key(&path).unwrap_or_else(|| path.to_string_lossy().to_lowercase());
             if seen.insert(key) {
                 size_bytes += size;
+                file_count += 1;
             }
         }
     }
@@ -228,6 +252,7 @@ fn scan_quick_spec(spec: &QuickCleanSpec, policy: &CleanupPolicy) -> CleanItem {
         description: spec.description.to_string(),
         risk_level: spec.risk_level,
         safety_note: spec.safety_note.to_string(),
+        estimated_files: file_count,
     }
 }
 
@@ -353,7 +378,26 @@ fn clean_recycle_bin_now() -> Result<(u64, Vec<String>), String> {
     run_recycle_cleanup_with(current_user_visible_size, empty_all_recycle_bins)
 }
 
+const AUTO_CLEAN_MIN_FILE_AGE_SECS: u64 = 3600;
+
+fn is_file_older_than(path: &Path, min_age_secs: u64, now_ts: i64) -> bool {
+    let Ok(meta) = fs::symlink_metadata(path) else { return false };
+    if !meta.file_type().is_file() { return false }
+    let Ok(modified) = meta.modified() else { return false };
+    let Ok(dur) = modified.duration_since(std::time::UNIX_EPOCH) else { return false };
+    now_ts - (dur.as_secs() as i64) >= (min_age_secs as i64)
+}
+
 fn clean_quick_spec(spec: &QuickCleanSpec, policy: &CleanupPolicy) -> (u64, Vec<String>) {
+    clean_quick_spec_filtered(spec, policy, None, 0)
+}
+
+fn clean_quick_spec_filtered(
+    spec: &QuickCleanSpec,
+    policy: &CleanupPolicy,
+    min_age_secs: Option<u64>,
+    now_ts: i64,
+) -> (u64, Vec<String>) {
     if spec.kind == QuickCleanKind::RecycleBin {
         return match clean_recycle_bin_now() {
             Ok(result) => result,
@@ -372,10 +416,20 @@ fn clean_quick_spec(spec: &QuickCleanSpec, policy: &CleanupPolicy) -> (u64, Vec<
             skipped.push(target.root.to_string_lossy().to_string());
             continue;
         }
+        if spec.id == "ai_tool_cache" && !is_safe_ai_tool_cache_path(&target.root) {
+            skipped.push(target.root.to_string_lossy().to_string());
+            continue;
+        }
         let entries = collect_target_entries(target, policy);
         skipped.extend(entries.skipped);
         dirs.extend(entries.dirs);
         for (path, _) in entries.files {
+            if let Some(age) = min_age_secs {
+                if !is_file_older_than(&path, age, now_ts) {
+                    skipped.push(path.to_string_lossy().to_string());
+                    continue;
+                }
+            }
             let key =
                 normalize_path_key(&path).unwrap_or_else(|| path.to_string_lossy().to_lowercase());
             if seen.insert(key) {
@@ -484,6 +538,95 @@ fn file_spec(
         kind: QuickCleanKind::Files,
         targets,
     }
+}
+
+/// AI 编程工具的明确缓存子目录（仅缓存叶子目录，不含账号配置 / 会话 / 项目历史）。
+pub(crate) fn ai_tool_cache_roots(
+    local: Option<&PathBuf>,
+    roaming: Option<&PathBuf>,
+) -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    let roaming_apps: &[(&str, &[&str])] = &[
+        ("Code", &["Cache", "Code Cache", "CachedData", "GPUCache"]),
+        ("Cursor", &["Cache", "Code Cache", "CachedData"]),
+        ("Claude", &["Cache", "Code Cache"]),
+        ("Trae", &["Cache", "Code Cache", "CachedData"]),
+    ];
+    if let Some(roaming) = roaming {
+        for (app, leaves) in roaming_apps {
+            for leaf in *leaves {
+                roots.push(roaming.join(app).join(leaf));
+            }
+        }
+    }
+    // npm / Yarn 统一归 dev_tool_cache 与 package_manager_cache，避免与 AI 工具缓存重叠。
+    let _ = local;
+    roots
+}
+
+pub(crate) fn launcher_cache_roots_from(local: Option<&Path>, roaming: Option<&Path>) -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    if let Some(local) = local {
+        roots.push(local.join("Steam").join("htmlcache"));
+        roots.push(local.join("EpicGamesLauncher").join("Saved").join("webcache"));
+        roots.push(local.join("Battle.net").join("Cache"));
+    }
+    if let Some(roaming) = roaming {
+        roots.push(roaming.join("Battle.net").join("Cache"));
+        roots.push(roaming.join("uplay").join("cache"));
+    }
+    roots
+}
+
+pub(crate) fn package_manager_cache_roots_from(local: Option<&Path>) -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    if let Some(local) = local {
+        // pnpm 独立缓存与内容寻址存储（与 dev_tool_cache 的 npm/pip/NuGet/Yarn 不重叠）。
+        roots.push(local.join("pnpm-cache"));
+        roots.push(local.join("pnpm").join("store"));
+    }
+    roots
+}
+
+pub(crate) fn extra_cache_and_launcher_roots() -> Vec<PathBuf> {
+    let local = get_local_app_data().map(PathBuf::from);
+    let roaming = get_roaming_app_data().map(PathBuf::from);
+    let mut all = launcher_cache_roots_from(local.as_deref(), roaming.as_deref());
+    all.extend(package_manager_cache_roots_from(local.as_deref()));
+    all.extend(
+        ai_tool_cache_roots(local.as_ref(), roaming.as_ref())
+            .into_iter()
+            .filter(|root| is_safe_ai_tool_cache_path(root)),
+    );
+    all
+}
+
+/// 判断某路径是否属于安全的 AI 工具缓存目录。
+///
+/// 仅允许已知应用下的缓存叶子目录；`.codex` 根目录、`auth.json`、会话、项目、
+/// 历史记录、登录数据等一律拒绝。
+pub fn is_safe_ai_tool_cache_path(path: &Path) -> bool {
+    let lower = path.to_string_lossy().to_lowercase();
+    for bad in [
+        ".codex",
+        "auth.json",
+        "sessions",
+        "projects",
+        "history",
+        "login data",
+        "cookies",
+        "config",
+    ] {
+        if lower.contains(bad) {
+            return false;
+        }
+    }
+    let leaf = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+    matches!(leaf.as_str(), "cache" | "code cache" | "cacheddata" | "gpucache" | "npm-cache")
 }
 
 fn build_quick_clean_specs() -> Vec<QuickCleanSpec> {
@@ -740,6 +883,67 @@ fn build_quick_clean_specs() -> Vec<QuickCleanSpec> {
             "开发工具下载与构建缓存，删除后需重新下载或重建",
             "仅限明确缓存目录；不含项目源码、依赖清单、全局依赖包和用户配置。",
             dev_targets,
+        ));
+    }
+
+    let ai_targets = ai_tool_cache_roots(local.as_ref(), roaming.as_ref())
+        .into_iter()
+        .filter(|root| is_safe_ai_tool_cache_path(root))
+        .map(|root| clean_target(root, &["*"], true))
+        .collect::<Vec<_>>();
+    // 分类常驻展示（未安装对应软件时显示 0 占用但入口可见可勾选），不再因本机目录暂缺而隐藏分类。
+    specs.push(file_spec(
+        "ai_tool_cache",
+        "AI 工具缓存",
+        "VS Code / Cursor / Claude / Trae 缓存".to_string(),
+        false,
+        2,
+        "AI 编程与编辑器界面的可再生缓存目录",
+        "仅限明确缓存子目录；不触碰账号配置、auth.json、会话、项目与历史记录。",
+        ai_targets,
+    ));
+
+    let launcher_targets = launcher_cache_roots_from(local.as_deref(), roaming.as_deref())
+        .into_iter()
+        .map(|root| clean_target(root, &["*"], true))
+        .collect::<Vec<_>>();
+    specs.push(file_spec(
+        "launcher_cache",
+        "启动器缓存",
+        "Steam / Epic / Battle.net 启动器网页与界面缓存".to_string(),
+        false,
+        2,
+        "游戏启动器的网页与界面缓存，删除后自动重建",
+        "仅清理启动器缓存子目录，不触碰游戏安装目录、存档与登录配置。",
+        launcher_targets,
+    ));
+
+    let pm_targets = package_manager_cache_roots_from(local.as_deref())
+        .into_iter()
+        .map(|root| clean_target(root, &["*"], true))
+        .collect::<Vec<_>>();
+    specs.push(file_spec(
+        "package_manager_cache",
+        "包管理器缓存",
+        "pnpm store 与包元数据缓存".to_string(),
+        false,
+        2,
+        "包管理器下载缓存，删除后安装依赖时需重新下载",
+        "仅清理 pnpm 缓存目录，不含项目 node_modules、源码与 lock 文件。",
+        pm_targets,
+    ));
+
+    if let Some(temp) = get_temp_path() {
+        let log_targets = vec![clean_target(temp.clone(), &["*.log"], false)];
+        specs.push(file_spec(
+            "old_logs",
+            "旧日志",
+            "临时目录顶层 .log 文件".to_string(),
+            false,
+            2,
+            "应用遗留于临时目录的旧日志文件（自动清理跳过近 1 小时内写入的文件）",
+            "仅匹配 %TEMP% 顶层 *.log 普通文件，拒绝联接点，不触碰子目录日志配置。",
+            log_targets,
         ));
     }
 
@@ -1315,6 +1519,16 @@ fn clean_item_ids_with_specs(
     specs: &[QuickCleanSpec],
     policy: &CleanupPolicy,
 ) -> (u64, Vec<String>) {
+    clean_item_ids_with_specs_filtered(item_ids, specs, policy, None, 0)
+}
+
+fn clean_item_ids_with_specs_filtered(
+    item_ids: Vec<String>,
+    specs: &[QuickCleanSpec],
+    policy: &CleanupPolicy,
+    min_age_secs: Option<u64>,
+    now_ts: i64,
+) -> (u64, Vec<String>) {
     let mut total_freed = 0u64;
     let mut all_skipped: Vec<String> = Vec::new();
 
@@ -1322,7 +1536,7 @@ fn clean_item_ids_with_specs(
         let Some(spec) = specs.iter().find(|spec| spec.id == id) else {
             continue;
         };
-        let (freed, skipped) = clean_quick_spec(spec, policy);
+        let (freed, skipped) = clean_quick_spec_filtered(spec, policy, min_age_secs, now_ts);
         total_freed += freed;
         all_skipped.extend(skipped);
     }
@@ -1333,7 +1547,24 @@ fn clean_item_ids_with_specs(
 pub async fn clean_storage_items(item_ids: Vec<String>) -> Result<CleanResult, String> {
     let policy = CleanupPolicy::from_system();
     let specs = build_quick_clean_specs();
+
+    // 清理前预估：按勾选分类扫描白名单内文件数与字节数。
+    let selected: Vec<&QuickCleanSpec> = dedupe_item_ids(item_ids.clone())
+        .iter()
+        .filter_map(|id| specs.iter().find(|spec| spec.id == *id))
+        .collect();
+    let estimated_bytes = selected
+        .iter()
+        .map(|spec| scan_quick_spec(spec, &policy).size_bytes)
+        .sum::<u64>();
+    let estimated_files = selected
+        .iter()
+        .map(|spec| scan_quick_spec(spec, &policy).estimated_files)
+        .sum::<u64>();
+
     let (total_freed, all_skipped) = clean_item_ids_with_specs(item_ids, &specs, &policy);
+    let skipped_count = all_skipped.len() as u64;
+    let freed_files = estimated_files.saturating_sub(skipped_count);
 
     let message = if all_skipped.is_empty() {
         format_size_message(total_freed)
@@ -1350,6 +1581,12 @@ pub async fn clean_storage_items(item_ids: Vec<String>) -> Result<CleanResult, S
         message,
         freed_bytes: total_freed,
         skipped_files: all_skipped,
+        estimated_bytes,
+        estimated_files,
+        cleaned_bytes: total_freed,
+        freed_files,
+        skipped_count,
+        failed_count: skipped_count,
     })
 }
 
@@ -1373,6 +1610,12 @@ pub async fn empty_recycle_bin_cmd() -> Result<CleanResult, String> {
         message,
         freed_bytes: freed,
         skipped_files: skipped,
+        estimated_bytes: freed,
+        estimated_files: 1,
+        cleaned_bytes: freed,
+        freed_files: 1,
+        skipped_count: 0,
+        failed_count: 0,
     })
 }
 
@@ -1396,12 +1639,579 @@ fn format_size_message(bytes: u64) -> String {
     }
 }
 
+// ---------------------------------------------------------------------------
+// 自动清理设置（定时 / 空闲 / 磁盘阈值）与占用进程查询
+// ---------------------------------------------------------------------------
+
+fn default_interval_minutes() -> u64 {
+    60
+}
+
+/// 自动清理设置；仅允许安全分类白名单，默认关闭。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AutoCleanSettings {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default = "default_interval_minutes")]
+    pub interval_minutes: u64,
+    /// 空闲多少分钟后才允许自动清理；0 表示不启用空闲条件。
+    #[serde(default)]
+    pub idle_minutes: u64,
+    /// 可用空间低于该阈值（GB）才触发；0 表示不启用磁盘阈值条件。
+    #[serde(default)]
+    pub free_threshold_gb: f64,
+    /// 允许自动清理的安全分类 id 白名单。
+    #[serde(default)]
+    pub safe_categories: Vec<String>,
+}
+
+impl Default for AutoCleanSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            interval_minutes: default_interval_minutes(),
+            idle_minutes: 0,
+            free_threshold_gb: 0.0,
+            safe_categories: Vec::new(),
+        }
+    }
+}
+
+/// 纯判定：是否应触发一次自动清理。
+///
+/// 语义：
+/// - 开关关闭 => false；
+/// - 距上次运行不足间隔 => false；
+/// - 启用空闲条件且当前空闲时长不足 => false；
+/// - 启用磁盘阈值且可用空间仍高于阈值 => false；
+/// - 其余情况 => true。
+pub fn should_auto_clean(
+    now_ts: i64,
+    last_run_ts: i64,
+    idle_secs: u64,
+    free_gb: f64,
+    settings: &AutoCleanSettings,
+) -> bool {
+    if !settings.enabled {
+        return false;
+    }
+    let interval_secs = (settings.interval_minutes.max(1)) * 60;
+    if now_ts.saturating_sub(last_run_ts) < interval_secs as i64 {
+        return false;
+    }
+    if settings.idle_minutes > 0 && idle_secs < settings.idle_minutes * 60 {
+        return false;
+    }
+    if settings.free_threshold_gb > 0.0 && free_gb > settings.free_threshold_gb {
+        return false;
+    }
+    true
+}
+
+static AUTO_CLEAN_TEST_DIR: std::sync::OnceLock<std::sync::Mutex<Option<PathBuf>>> = std::sync::OnceLock::new();
+
+fn auto_clean_dir() -> Option<PathBuf> {
+    if let Some(dir) = AUTO_CLEAN_TEST_DIR
+        .get_or_init(|| std::sync::Mutex::new(None))
+        .lock()
+        .unwrap()
+        .clone()
+    {
+        return Some(dir);
+    }
+    dirs::data_dir().map(|dir| dir.join("LunathBox"))
+}
+
+fn auto_clean_settings_path() -> Option<PathBuf> {
+    auto_clean_dir().map(|dir| dir.join("auto-clean-settings.json"))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+struct AutoCleanState {
+    #[serde(default)]
+    last_run_ts: i64,
+}
+
+fn auto_clean_state_path() -> Option<PathBuf> {
+    auto_clean_dir().map(|dir| dir.join("auto-clean-state.json"))
+}
+
+fn read_auto_clean_last_run() -> i64 {
+    let Some(path) = auto_clean_state_path() else { return 0 };
+    fs::read(&path)
+        .ok()
+        .and_then(|b| serde_json::from_slice::<AutoCleanState>(&b).ok())
+        .map(|s| s.last_run_ts)
+        .unwrap_or(0)
+}
+
+fn write_auto_clean_last_run(ts: i64) {
+    let Some(path) = auto_clean_state_path() else { return };
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    if let Ok(json) = serde_json::to_string(&AutoCleanState { last_run_ts: ts }) {
+        let tmp = path.with_extension("json.tmp");
+        if fs::write(&tmp, json).is_ok() {
+            let _ = fs::rename(&tmp, &path);
+        }
+    }
+}
+
+#[cfg(windows)]
+#[repr(C)]
+struct LastInputInfo {
+    cb_size: u32,
+    dw_time: u32,
+}
+
+#[cfg(windows)]
+#[link(name = "user32")]
+extern "system" {
+    fn GetLastInputInfo(plii: *mut LastInputInfo) -> i32;
+}
+
+#[cfg(windows)]
+#[link(name = "kernel32")]
+extern "system" {
+    fn GetTickCount() -> u32;
+}
+
+#[cfg(windows)]
+fn system_idle_seconds() -> u64 {
+    let mut info = LastInputInfo {
+        cb_size: std::mem::size_of::<LastInputInfo>() as u32,
+        dw_time: 0,
+    };
+    unsafe {
+        if GetLastInputInfo(&mut info) != 0 {
+            return GetTickCount().wrapping_sub(info.dw_time) as u64 / 1000;
+        }
+    }
+    0
+}
+
+#[cfg(not(windows))]
+fn system_idle_seconds() -> u64 { 0 }
+
+fn system_drive_free_gb() -> f64 {
+    let disks = sysinfo::Disks::new_with_refreshed_list();
+    let c_root = Path::new("C:\\");
+    for d in disks.list() {
+        if d.mount_point() == c_root {
+            return d.available_space() as f64 / 1_000_000_000.0;
+        }
+    }
+    disks
+        .list()
+        .first()
+        .map(|d| d.available_space() as f64 / 1_000_000_000.0)
+        .unwrap_or(0.0)
+}
+
+/// 过滤自动清理勾选项：只允许当前内置快速清理规格表中存在的安全 id。
+pub fn select_auto_clean_ids(settings: &AutoCleanSettings, specs: &[QuickCleanSpec]) -> Vec<String> {
+    settings
+        .safe_categories
+        .iter()
+        .filter(|id| specs.iter().any(|s| s.id == id.as_str()))
+        .cloned()
+        .collect::<Vec<_>>()
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AutoCleanTickResult {
+    pub triggered: bool,
+    pub freed_bytes: u64,
+    pub skipped_count: u64,
+    pub reason: String,
+}
+
+fn read_last_run_from_file(path: Option<&std::path::Path>) -> i64 {
+    let Some(p) = path else { return 0 };
+    fs::read(p)
+        .ok()
+        .and_then(|b| serde_json::from_slice::<AutoCleanState>(&b).ok())
+        .map(|s| s.last_run_ts)
+        .unwrap_or(0)
+}
+
+fn write_last_run_to_file(path: Option<&std::path::Path>, ts: i64) -> Result<(), String> {
+    let Some(p) = path else { return Err("无法获取自动清理状态路径".to_string()) };
+    if let Some(parent) = p.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let json = serde_json::to_string(&AutoCleanState { last_run_ts: ts }).map_err(|e| e.to_string())?;
+    let tmp = p.with_extension("json.tmp");
+    fs::write(&tmp, json).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, p).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+pub fn run_auto_clean_tick_blocking() -> Result<AutoCleanTickResult, String> {
+    let Some(path) = auto_clean_settings_path() else {
+        return Err("无法获取应用数据目录".to_string());
+    };
+    let settings = match fs::read(&path) {
+        Ok(bytes) => serde_json::from_slice::<AutoCleanSettings>(&bytes)
+            .map_err(|e| format!("自动清理设置解析失败: {e}"))?,
+        Err(_) => AutoCleanSettings::default(),
+    };
+    let now_ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs() as i64;
+    run_auto_clean_tick_with(
+        &settings,
+        &build_quick_clean_specs(),
+        &CleanupPolicy::from_system(),
+        system_idle_seconds(),
+        system_drive_free_gb(),
+        now_ts,
+        auto_clean_state_path().as_deref(),
+    )
+}
+
+/// 可注入时钟与规格表的调度 tick：满足阈值时真删过期临时文件，跳过近期文件与受保护目录。
+fn run_auto_clean_tick_with(
+    settings: &AutoCleanSettings,
+    specs: &[QuickCleanSpec],
+    policy: &CleanupPolicy,
+    idle_secs: u64,
+    free_gb: f64,
+    now_ts: i64,
+    state_path: Option<&std::path::Path>,
+) -> Result<AutoCleanTickResult, String> {
+    let last_run = read_last_run_from_file(state_path);
+    if !should_auto_clean(now_ts, last_run, idle_secs, free_gb, settings) {
+        return Ok(AutoCleanTickResult {
+            triggered: false,
+            freed_bytes: 0,
+            skipped_count: 0,
+            reason: "未满足自动清理条件".to_string(),
+        });
+    }
+    let ids = select_auto_clean_ids(settings, specs);
+    if ids.is_empty() {
+        return Ok(AutoCleanTickResult {
+            triggered: false,
+            freed_bytes: 0,
+            skipped_count: 0,
+            reason: "未选择安全自动清理分类".to_string(),
+        });
+    }
+    let (freed, skipped) =
+        clean_item_ids_with_specs_filtered(ids, specs, policy, Some(AUTO_CLEAN_MIN_FILE_AGE_SECS), now_ts);
+    write_last_run_to_file(state_path, now_ts)?;
+    Ok(AutoCleanTickResult {
+        triggered: true,
+        freed_bytes: freed,
+        skipped_count: skipped.len() as u64,
+        reason: "已按安全分类执行自动清理".to_string(),
+    })
+}
+
+#[tauri::command]
+pub async fn run_auto_clean_tick() -> Result<AutoCleanTickResult, String> {
+    tauri::async_runtime::spawn_blocking(run_auto_clean_tick_blocking)
+        .await
+        .map_err(|e| format!("自动清理任务异常: {e}"))?
+}
+
+#[tauri::command]
+pub async fn get_auto_clean_settings() -> Result<AutoCleanSettings, String> {
+    let Some(path) = auto_clean_settings_path() else {
+        return Ok(AutoCleanSettings::default());
+    };
+    let Ok(bytes) = fs::read(&path) else {
+        return Ok(AutoCleanSettings::default());
+    };
+    serde_json::from_slice::<AutoCleanSettings>(&bytes)
+        .map_err(|e| format!("自动清理设置解析失败: {e}"))
+}
+
+#[tauri::command]
+pub async fn set_auto_clean_settings(settings: AutoCleanSettings) -> Result<(), String> {
+    let Some(path) = auto_clean_settings_path() else {
+        return Err("无法获取应用数据目录".to_string());
+    };
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("创建设置目录失败: {e}"))?;
+    }
+    let serialized = serde_json::to_string_pretty(&settings)
+        .map_err(|e| format!("序列化设置失败: {e}"))?;
+    // 临时文件 + 原子替换，避免写入中断留下损坏 JSON。
+    let tmp = path.with_extension("json.tmp");
+    fs::write(&tmp, serialized).map_err(|e| format!("写入临时设置失败: {e}"))?;
+    fs::rename(&tmp, &path).map_err(|e| format!("替换设置文件失败: {e}"))?;
+    Ok(())
+}
+
+/// 占用进程信息（由 Restart Manager 查询，或按 PID 兜底解析）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LockOwner {
+    pub pid: u32,
+    pub name: String,
+    pub path: String,
+}
+
+#[cfg(windows)]
+#[repr(C)]
+struct RmUniqueProcess {
+    dw_process_id: u32,
+    dw_session_id: u32,
+    system_time: [u16; 8],
+}
+
+#[cfg(windows)]
+#[repr(C)]
+struct RmProcessInfo {
+    process: RmUniqueProcess,
+    str_app_name: [u16; 256],
+    str_service_short_name: [u16; 64],
+    application_type: i32,
+    app_status: u32,
+    ts_session_id: u32,
+    b_restartable: i32,
+}
+
+#[cfg(windows)]
+#[link(name = "rstrtmgr")]
+extern "system" {
+    fn RmStartSession(
+        p_session_handle: *mut u32,
+        dw_flags: u32,
+        str_session_key: *mut u16,
+    ) -> i32;
+    fn RmRegisterResources(
+        p_session_handle: u32,
+        n_files: u32,
+        rgs_filenames: *const *const u16,
+        n_applications: u32,
+        rg_applications: *const std::ffi::c_void,
+        n_services: u32,
+        rgs_service_names: *const std::ffi::c_void,
+    ) -> i32;
+    fn RmGetList(
+        p_session_handle: u32,
+        pn_proc_info_needed: *mut u32,
+        pn_proc_info: *mut u32,
+        rg_affected_apps: *mut RmProcessInfo,
+        lpdw_reboot_reasons: *mut u32,
+    ) -> i32;
+    fn RmEndSession(p_session_handle: u32) -> i32;
+}
+
+#[cfg(windows)]
+fn wide_string(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+#[cfg(windows)]
+fn decode_utf16(buf: &[u16]) -> String {
+    let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+    String::from_utf16_lossy(&buf[..end])
+}
+
+#[cfg(windows)]
+fn resolve_process_name(pid: u32, rm_name: &str) -> (String, String) {
+    use sysinfo::{Pid, ProcessRefreshKind, RefreshKind, System};
+    let sys = System::new_with_specifics(RefreshKind::new().with_processes(ProcessRefreshKind::new()));
+    if let Some(proc) = sys.process(Pid::from_u32(pid)) {
+        let name = proc.name().to_string();
+        let exe = proc.exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+        if !name.is_empty() {
+            return (name, exe);
+        }
+    }
+    (rm_name.to_string(), String::new())
+}
+
+#[cfg(windows)]
+struct RmSessionGuard(u32);
+
+#[cfg(windows)]
+impl Drop for RmSessionGuard {
+    fn drop(&mut self) {
+        unsafe { RmEndSession(self.0) };
+    }
+}
+
+#[cfg(windows)]
+fn lookup_locked_processes_blocking(paths: &[String]) -> Result<Vec<LockOwner>, String> {
+    const MAX_PATHS: usize = 64;
+    let paths: Vec<&str> = paths.iter().map(|p| p.as_str()).take(MAX_PATHS).collect();
+    if paths.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let mut handle: u32 = 0;
+    let mut session_key = [0u16; 256];
+    let start = unsafe { RmStartSession(&mut handle, 0, session_key.as_mut_ptr()) };
+    if start != 0 {
+        return Err(format!("Restart Manager 会话启动失败: {start}"));
+    }
+    let _session = RmSessionGuard(handle);
+
+    let wide: Vec<Vec<u16>> = paths.iter().map(|p| wide_string(p)).collect();
+    let ptrs: Vec<*const u16> = wide.iter().map(|w| w.as_ptr()).collect();
+
+    let reg = unsafe {
+        RmRegisterResources(
+            handle,
+            ptrs.len() as u32,
+            ptrs.as_ptr(),
+            0,
+            std::ptr::null(),
+            0,
+            std::ptr::null(),
+        )
+    };
+    if reg != 0 {
+        return Err(format!("Restart Manager 注册资源失败: {reg}"));
+    }
+
+    let mut needed: u32 = 0;
+    let mut count: u32 = 0;
+    let mut reboot_reason: u32 = 0;
+    let status = unsafe {
+        RmGetList(
+            handle,
+            &mut needed,
+            &mut count,
+            std::ptr::null_mut(),
+            &mut reboot_reason,
+        )
+    };
+    if status != 234 && status != 0 {
+        return Err(format!("Restart Manager 查询失败: {status}"));
+    }
+
+    let mut owners: Vec<LockOwner> = Vec::new();
+    if needed == 0 {
+        return Ok(owners);
+    }
+    let mut infos: Vec<RmProcessInfo> = Vec::with_capacity(needed as usize);
+    infos.resize_with(needed as usize, || RmProcessInfo {
+        process: RmUniqueProcess {
+            dw_process_id: 0,
+            dw_session_id: 0,
+            system_time: [0; 8],
+        },
+        str_app_name: [0; 256],
+        str_service_short_name: [0; 64],
+        application_type: 0,
+        app_status: 0,
+        ts_session_id: 0,
+        b_restartable: 0,
+    });
+    count = needed;
+    let status = unsafe {
+        RmGetList(
+            handle,
+            &mut needed,
+            &mut count,
+            infos.as_mut_ptr(),
+            &mut reboot_reason,
+        )
+    };
+    if status != 0 {
+        return Err(format!("Restart Manager 读取占用进程失败: {status}"));
+    }
+
+    let mut seen = std::collections::HashSet::new();
+    for info in &infos[..count as usize] {
+        let pid = info.process.dw_process_id;
+        if pid == 0 || !seen.insert(pid) {
+            continue;
+        }
+        let rm_name = decode_utf16(&info.str_app_name);
+        let (name, path) = resolve_process_name(pid, &rm_name);
+        owners.push(LockOwner { pid, name, path });
+    }
+    Ok(owners)
+}
+
+#[cfg(not(windows))]
+fn lookup_locked_processes_blocking(_paths: &[String]) -> Result<Vec<LockOwner>, String> {
+    Ok(Vec::new())
+}
+
+/// 查询占用给定文件/目录的进程。仅查询，不结束任何进程。
+#[tauri::command]
+pub async fn lookup_locked_processes(paths: Vec<String>) -> Result<Vec<LockOwner>, String> {
+    tauri::async_runtime::spawn_blocking(move || lookup_locked_processes_blocking(&paths))
+        .await
+        .map_err(|e| format!("占用进程查询失败: {e}"))?
+}
+
+/// 前端用户二次确认后结束指定进程（后端绝不自动调用）。
+#[tauri::command]
+pub async fn terminate_confirmed_processes(pids: Vec<u32>) -> Result<Vec<u32>, String> {
+    use sysinfo::{Pid, ProcessRefreshKind, RefreshKind, System};
+    let mut sys = System::new_with_specifics(RefreshKind::new().with_processes(ProcessRefreshKind::new()));
+    sys.refresh_processes();
+    let mut terminated = Vec::new();
+    for pid in pids {
+        if let Some(proc) = sys.process(Pid::from_u32(pid)) {
+            if proc.kill() {
+                terminated.push(pid);
+            }
+        }
+    }
+    Ok(terminated)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::*;
+    #[test]
+    fn deep_category_roots_are_in_cleanup_policy_whitelist() {
+        let policy = crate::storage_scan::safety_constants::CleanupPolicy::from_system();
+        if let Some(local) = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from) {
+            assert!(policy.is_allowed_cleanup_file(&local.join("pnpm-cache").join("files").join("00").join("sample-index.json")));
+            assert!(policy.is_allowed_cleanup_file(&local.join("CrashDumps").join("sample.dmp")));
+            assert!(policy.is_allowed_cleanup_file(&local.join("Steam").join("htmlcache").join("data_0")));
+        }
+        if let Some(roaming) = std::env::var_os("APPDATA").map(std::path::PathBuf::from) {
+            assert!(policy.is_allowed_cleanup_file(&roaming.join("Cursor").join("Cache").join("cache_1")));
+            assert!(!crate::storage_clean::is_safe_ai_tool_cache_path(&roaming.join(".codex").join("auth.json")));
+        }
+    }    use super::*;
     use crate::storage_scan::safety_constants::test_support::{
         create_junction, remove_junction, TestLayout,
     };
+
+    #[test]
+    fn auto_clean_tick_respects_enabled_interval_and_safe_filter() {
+        let tmp = std::env::temp_dir().join(format!("lb-autoclean-test-{}", std::process::id()));
+        std::fs::create_dir_all(&tmp).unwrap();
+        *AUTO_CLEAN_TEST_DIR.get_or_init(|| std::sync::Mutex::new(None)).lock().unwrap() = Some(tmp.clone());
+        // 默认关闭 -> 不触发
+        assert!(!run_auto_clean_tick_blocking().unwrap().triggered);
+        let specs = build_quick_clean_specs();
+        let valid_id = specs.first().unwrap().id.to_string();
+        let settings = AutoCleanSettings {
+            enabled: true,
+            interval_minutes: 60,
+            idle_minutes: 0,
+            free_threshold_gb: 0.0,
+            safe_categories: vec![valid_id.clone(), "../danger".to_string()],
+        };
+        set_auto_clean_settings_sync_for_test(&settings);
+        let ids = select_auto_clean_ids(&settings, &specs);
+        assert_eq!(ids, vec![valid_id.clone()]);
+        write_auto_clean_last_run(4_000_000_000);
+        // 刚运行过（距上次时间不足间隔）-> 不触发真实清理
+        assert!(!run_auto_clean_tick_blocking().unwrap().triggered);
+        assert_eq!(read_auto_clean_last_run(), 4_000_000_000);
+        *AUTO_CLEAN_TEST_DIR.get().unwrap().lock().unwrap() = None;
+        std::fs::remove_dir_all(&tmp).ok();
+    }
+
+    fn set_auto_clean_settings_sync_for_test(settings: &AutoCleanSettings) {
+        let path = auto_clean_settings_path().unwrap();
+        std::fs::write(path, serde_json::to_string(settings).unwrap()).unwrap();
+    }
 
     fn test_spec(
         id: &'static str,
@@ -1700,5 +2510,197 @@ mod tests {
         .unwrap();
         assert_eq!(freed, 0);
         assert_eq!(skipped.len(), 1);
+    }
+
+    #[test]
+    fn ai_tool_cache_path_safety_rejects_sensitive_paths() {
+        let cases = [
+            (r"C:\Users\me\AppData\Roaming\Code\Cache", true),
+            (r"C:\Users\me\AppData\Roaming\Code\Code Cache", true),
+            (r"C:\Users\me\AppData\Roaming\Code\CachedData", true),
+            (r"C:\Users\me\AppData\Roaming\Code\GPUCache", true),
+            (r"C:\Users\me\AppData\Roaming\Cursor\Code Cache", true),
+            (r"C:\Users\me\AppData\Roaming\Claude\Cache", true),
+            (r"C:\Users\me\AppData\Roaming\Trae\CachedData", true),
+            (r"C:\Users\me\.codex", false),
+            (r"C:\Users\me\AppData\Roaming\Claude\auth.json", false),
+            (r"C:\Users\me\AppData\Roaming\Code\sessions", false),
+            (r"C:\Users\me\AppData\Roaming\Code\projects", false),
+            (r"C:\Users\me\AppData\Roaming\Code\history", false),
+            (r"C:\Users\me\AppData\Roaming\Code\login data", false),
+        ];
+        for (p, expected) in cases {
+            assert_eq!(is_safe_ai_tool_cache_path(Path::new(p)), expected, "{}", p);
+        }
+    }
+
+    #[test]
+    fn should_auto_clean_respects_switch_interval_idle_threshold() {
+        let mut s = AutoCleanSettings {
+            enabled: true,
+            interval_minutes: 60,
+            idle_minutes: 0,
+            free_threshold_gb: 0.0,
+            safe_categories: Vec::new(),
+        };
+        // 距上次运行不足间隔
+        assert!(!should_auto_clean(1000, 1000, 0, 100.0, &s));
+        assert!(should_auto_clean(1000 + 3600, 1000, 0, 100.0, &s));
+
+        // 开关关闭
+        s.enabled = false;
+        assert!(!should_auto_clean(10000, 1000, 0, 100.0, &s));
+        s.enabled = true;
+
+        // 空闲条件
+        s.idle_minutes = 10;
+        assert!(!should_auto_clean(10000, 1000, 5 * 60, 100.0, &s));
+        assert!(should_auto_clean(10000, 1000, 15 * 60, 100.0, &s));
+
+        // 磁盘阈值条件
+        s.free_threshold_gb = 20.0;
+        assert!(!should_auto_clean(10000, 1000, 15 * 60, 30.0, &s));
+        assert!(should_auto_clean(10000, 1000, 15 * 60, 10.0, &s));
+    }
+
+    #[test]
+    fn ai_tool_cache_spec_is_registered() {
+        let specs = build_quick_clean_specs();
+        let ids: Vec<&str> = specs.iter().map(|spec| spec.id).collect();
+        assert!(ids.contains(&"ai_tool_cache"));
+        for spec in specs.iter().filter(|s| s.id == "ai_tool_cache") {
+            assert!(!spec.targets.is_empty());
+            assert!(!spec.safety_note.is_empty());
+        }
+    }
+
+    #[test]
+    fn five_requested_categories_have_matching_ids_and_unique_display_names() {
+        let specs = build_quick_clean_specs();
+        for id in ["ai_tool_cache", "launcher_cache", "package_manager_cache", "crash_dumps", "old_logs"] {
+            assert!(specs.iter().any(|s| s.id == id), "缺少分类 id: {id}");
+        }
+        let mut names: std::collections::HashSet<&str> = std::collections::HashSet::new();
+        for s in &specs {
+            assert!(names.insert(s.name), "分类 display_name 重复: {}", s.name);
+        }
+    }
+
+    #[test]
+    fn ai_tool_cache_guard_blocks_credentials_sessions_and_non_cache_dirs() {
+        assert!(is_safe_ai_tool_cache_path(Path::new("C:\\Users\\u\\AppData\\Roaming\\Code\\Cache")));
+        assert!(is_safe_ai_tool_cache_path(Path::new("C:\\Users\\u\\AppData\\Roaming\\Cursor\\CachedData")));
+        assert!(!is_safe_ai_tool_cache_path(Path::new("C:\\Users\\u\\.codex\\auth.json")));
+        assert!(!is_safe_ai_tool_cache_path(Path::new("C:\\Users\\u\\AppData\\Roaming\\Code\\User")));
+    }
+
+    #[test]
+    fn auto_clean_tick_deletes_old_files_skips_recent_and_protected_and_persists_state() {
+        use std::fs::FileTimes;
+        let now_real = std::time::SystemTime::now();
+        let now_ts = now_real.duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
+        let base = std::env::temp_dir().join(format!("lb-auto-sandbox-{}-{}", std::process::id(), now_ts));
+        let sandbox = base.join("cache_sandbox");
+        let protected_dir = base.join("protected_outside");
+        fs::create_dir_all(&sandbox).unwrap();
+        fs::create_dir_all(&protected_dir).unwrap();
+        let old_file = sandbox.join("expired.tmp");
+        let recent_file = sandbox.join("fresh.tmp");
+        let cookie_file = sandbox.join("Cookies");
+        let outside_file = protected_dir.join("untouched.tmp");
+        for p in [&old_file, &recent_file, &cookie_file, &outside_file] {
+            fs::write(p, b"0123456789abcdef").unwrap();
+        }
+        let f = fs::OpenOptions::new().write(true).open(&old_file).unwrap();
+        let two_hours_ago = now_real - std::time::Duration::from_secs(7200);
+        f.set_times(FileTimes::new().set_modified(two_hours_ago)).unwrap();
+        drop(f);
+        assert!(is_file_older_than(&old_file, 3600, now_ts));
+        assert!(!is_file_older_than(&recent_file, 3600, now_ts));
+
+        let policy = CleanupPolicy::from_system();
+        let spec = QuickCleanSpec {
+            id: "package_manager_cache",
+            name: "测试沙箱缓存",
+            path_label: sandbox.to_string_lossy().to_string(),
+            requires_admin: false,
+            risk_level: 2,
+            description: "sandbox",
+            safety_note: "sandbox",
+            kind: QuickCleanKind::Files,
+            targets: vec![clean_target(sandbox.clone(), &["*"], true)],
+        };
+        let specs = vec![spec];
+        let settings = AutoCleanSettings {
+            enabled: true,
+            interval_minutes: 60,
+            idle_minutes: 0,
+            free_threshold_gb: 0.0,
+            safe_categories: vec!["package_manager_cache".to_string(), "danger_unknown".to_string()],
+        };
+        let state_file = base.join("auto-clean-state.json");
+        let r1 = run_auto_clean_tick_with(&settings, &specs, &policy, 999_999, 999.0, now_ts, Some(&state_file)).unwrap();
+        assert!(r1.triggered);
+        assert!(r1.freed_bytes >= 16);
+        assert!(!old_file.exists(), "过期沙箱文件必须被真删");
+        assert!(recent_file.exists(), "近 1 小时内写入的近期文件必须跳过");
+        assert!(cookie_file.exists(), "敏感浏览器文件必须被安全策略跳过");
+        assert!(outside_file.exists(), "目标规格之外的目录文件不得被触碰");
+        assert_eq!(read_last_run_from_file(Some(&state_file)), now_ts);
+
+        // 冷却期内不重复触发
+        let r2 = run_auto_clean_tick_with(&settings, &specs, &policy, 999_999, 999.0, now_ts + 120, Some(&state_file)).unwrap();
+        assert!(!r2.triggered);
+
+        // 注入时钟前进 2 小时后，recent 文件也已过期 -> 被自动清理删除
+        let r3 = run_auto_clean_tick_with(&settings, &specs, &policy, 999_999, 999.0, now_ts + 7200, Some(&state_file)).unwrap();
+        assert!(r3.triggered);
+        assert!(!recent_file.exists(), "时钟推进超过年龄阈值后近期文件应转为可清理");
+
+        // 不满足阈值（空闲不足）时一个文件都不删
+        fs::write(sandbox.join("later.tmp"), b"data").unwrap();
+        let mut idle_strict = settings.clone();
+        idle_strict.idle_minutes = 30;
+        let r4 = run_auto_clean_tick_with(&idle_strict, &specs, &policy, 10, 999.0, now_ts + 20_000, Some(&state_file)).unwrap();
+        assert!(!r4.triggered);
+        assert!(sandbox.join("later.tmp").exists());
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn restart_manager_reports_exclusive_lock_holder_pid_and_recovers_after_release() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = std::env::temp_dir().join(format!("lb-rm-lock-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let file_path = dir.join("locked-by-me.bin");
+        fs::write(&file_path, b"lock payload").unwrap();
+        let paths = vec![file_path.to_string_lossy().to_string()];
+        let my_pid = std::process::id();
+
+        // dwShareMode = 0 独占句柄锁住文件
+        let handle = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .share_mode(0)
+            .open(&file_path)
+            .expect("acquire exclusive lock");
+        let mut found_pid = false;
+        for _ in 0..4 {
+            if let Ok(owners) = lookup_locked_processes_blocking(&paths) {
+                if owners.iter().any(|o| o.pid == my_pid) {
+                    found_pid = true;
+                    break;
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(250));
+        }
+        assert!(found_pid, "Restart Manager 必须查到独占锁定文件的当前测试进程 PID {}", my_pid);
+        drop(handle);
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let after = lookup_locked_processes_blocking(&paths).unwrap_or_default();
+        assert!(!after.iter().any(|o| o.pid == my_pid), "释放独占句柄后不应再报本进程占用");
+        let _ = fs::remove_dir_all(&dir);
     }
 }

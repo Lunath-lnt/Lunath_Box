@@ -26,8 +26,6 @@ import { useAdaptiveTextColor } from "@/hooks/use-adaptive-text-color";
 import { useDynamicIsland } from "@/components/ui/dynamic-island";
 import { useAppStartupCore } from "@/contexts/app-startup-context";
 import { useBackground } from "@/contexts/background-context";
-import { LiquidGlassCard } from "@/components/special/liquid-glass-card";
-import { useCardFrost } from "@/components/ui/shells/shared";
 import HardwareDetailModal, { type SpecItem } from "@/components/HardwareDetailModal";
 import type { CpuInfo, GpuInfo, MemoryInfo, MotherboardInfo, DiskDetailInfo, SoundCardInfo, NetworkCardInfo, MonitorInfo } from "@/lib/hardware";
 import {
@@ -46,10 +44,12 @@ import {
   Copy,
   Pencil,
 } from "lucide-react";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
 import { useHardwareReportExport } from "@/lib/use-hardware-report-export";
+import { isValidSensorTemp, pickSensorTempMetric, pickValidMetric } from "@/lib/hardware-metric";
+import { isPawnIoRunning, planPawnIoAction, type PawnIoStatusSnapshot } from "@/lib/pawnio-state";
 import { PawnioInstallModal } from "@/components/PawnioInstallModal";
 import { BrandLogo } from "@/components/hardware-brand-logo";
 import { RemoteMonitorDialog } from "@/components/remote-monitor-dialog";
@@ -209,6 +209,60 @@ function Sparkline({ data, color }: { data: number[]; color: string }) {
   );
 }
 
+/** 沿用 Aurora 新首页 (.lunath-aurora-panel) 的玻璃视觉语言，只升级外壳质感，不改变内部排版与下拉 Portal */
+function HwGlassCard({
+  children,
+  liquidGlassEnabled,
+  onClick,
+}: {
+  children: React.ReactNode;
+  liquidGlassEnabled: boolean;
+  onClick?: () => void;
+}) {
+  const glassBg = useColorModeValue(
+    liquidGlassEnabled
+      ? "linear-gradient(145deg, rgba(255, 255, 255, 0.78), rgba(246, 250, 255, 0.64))"
+      : "linear-gradient(145deg, rgba(255, 255, 255, 0.94), rgba(246, 250, 255, 0.90))",
+    liquidGlassEnabled
+      ? "linear-gradient(145deg, rgba(20, 29, 42, 0.80), rgba(11, 17, 26, 0.70))"
+      : "linear-gradient(145deg, rgba(21, 29, 42, 0.94), rgba(13, 19, 29, 0.92))",
+  );
+  const glassBorder = useColorModeValue("rgba(255, 255, 255, 0.86)", "rgba(255, 255, 255, 0.10)");
+  const glassShadow = useColorModeValue(
+    "0 1px 0 rgba(255, 255, 255, 0.88) inset, 0 18px 38px -28px rgba(15, 23, 42, 0.46)",
+    "0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 20px 44px -28px rgba(0, 0, 0, 0.82)",
+  );
+  const hoverBorder = "color-mix(in srgb, var(--theme-primary, #3b82f6) 34%, rgba(255, 255, 255, 0.55))";
+  const hoverShadow = useColorModeValue(
+    "0 1px 0 rgba(255, 255, 255, 0.92) inset, 0 22px 44px -26px rgba(15, 23, 42, 0.34)",
+    "0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 24px 48px -26px rgba(0, 0, 0, 0.86)",
+  );
+  const blur = liquidGlassEnabled ? "blur(22px) saturate(1.4)" : "blur(16px) saturate(1.25)";
+
+  return (
+    <Box
+      className="lunath-hw-glass-card"
+      borderRadius="18px"
+      overflow="hidden"
+      position="relative"
+      bg={glassBg}
+      border="1px solid"
+      borderColor={glassBorder}
+      boxShadow={glassShadow}
+      backdropFilter={blur}
+      cursor={onClick ? "pointer" : undefined}
+      onClick={onClick}
+      transition="border-color var(--lb-motion-base, 240ms) var(--lb-motion-ease, ease), box-shadow var(--lb-motion-base, 240ms) var(--lb-motion-ease, ease)"
+      sx={{
+        WebkitBackdropFilter: blur,
+        _hover: { borderColor: hoverBorder, boxShadow: hoverShadow },
+      }}
+    >
+      {children}
+    </Box>
+  );
+}
+
 function StatCard({
   title,
   titleContent,
@@ -246,11 +300,16 @@ function StatCard({
           )}
         </HStack>
         <HStack spacing={2} align="baseline">
-          <Text fontSize="3xl" fontWeight="bold" color={textColor}>
+          <Text
+            fontSize="3xl"
+            fontWeight="bold"
+            color={textColor}
+            style={{ fontVariantNumeric: "tabular-nums" }}
+          >
             {value}
           </Text>
           {subValue && (
-            <Text fontSize="xs" color={subTextColor}>
+            <Text fontSize="xs" color={subTextColor} style={{ fontVariantNumeric: "tabular-nums" }}>
               {subValue}
             </Text>
           )}
@@ -262,33 +321,11 @@ function StatCard({
     </Box>
   );
 
-  const frost = useCardFrost(cardBg);
-
-  if (liquidGlassEnabled) {
-    return (
-      <LiquidGlassCard
-        borderRadius="xl"
-        overflow="hidden"
-        position="relative"
-        borderColor="white"
-      >
-        {cardContent}
-      </LiquidGlassCard>
-    );
-  }
-
+  void cardBg;
   return (
-    <Box
-      bg={frost.bg}
-      className={frost.className}
-      borderRadius="xl"
-      border="1px solid"
-      borderColor="white"
-      overflow="hidden"
-      position="relative"
-    >
+    <HwGlassCard liquidGlassEnabled={liquidGlassEnabled}>
       {cardContent}
-    </Box>
+    </HwGlassCard>
   );
 }
 
@@ -333,9 +370,20 @@ function DetailCard({
   const cardContent = (
     <Box position="relative" overflow="hidden" p={4} minH="7.375rem">
       <VStack align="start" spacing={2} position="relative" zIndex={2}>
-        <HStack spacing={2} width="full">
-          <IconComponent size={16} color={iconColor} />
-          <Text fontSize="sm" fontWeight="bold" color={textColor} flex={1} minW={0} noOfLines={1}>
+        <HStack spacing={2.5} width="full" minH="30px">
+          <Box
+            w="30px"
+            h="30px"
+            borderRadius="10px"
+            display="flex"
+            alignItems="center"
+            justifyContent="center"
+            flexShrink={0}
+            style={{ color: iconColor, background: `color-mix(in srgb, ${iconColor} 12%, transparent)` }}
+          >
+            <IconComponent size={16} color={iconColor} />
+          </Box>
+          <Text fontSize="sm" fontWeight="700" color={textColor} flex={1} minW={0} noOfLines={1}>
             {title}
           </Text>
           <BrandLogo text={brandText} />
@@ -368,37 +416,11 @@ function DetailCard({
     </Box>
   );
 
-  const frost = useCardFrost(cardBg);
-
-  if (liquidGlassEnabled) {
-    return (
-      <LiquidGlassCard
-        borderRadius="xl"
-        overflow="hidden"
-        position="relative"
-        borderColor="white"
-        cursor={onClick ? "pointer" : undefined}
-        onClick={onClick}
-      >
-        {cardContent}
-      </LiquidGlassCard>
-    );
-  }
-
+  void cardBg;
   return (
-    <Box
-      bg={frost.bg}
-      className={frost.className}
-      borderRadius="xl"
-      border="1px solid"
-      borderColor="white"
-      overflow="hidden"
-      position="relative"
-      cursor={onClick ? "pointer" : undefined}
-      onClick={onClick}
-    >
+    <HwGlassCard liquidGlassEnabled={liquidGlassEnabled} onClick={onClick}>
       {cardContent}
-    </Box>
+    </HwGlassCard>
   );
 }
 
@@ -426,6 +448,17 @@ export default function HardwarePage() {
 
   const [cpuLoad, setCpuLoad] = useState<number | null>(null);
   const [cpuTemp, setCpuTemp] = useState<number | null>(null);
+  const [pawnioStatus, setPawnioStatus] = useState<PawnIoStatusSnapshot | null>(null);
+  const refreshPawnioStatus = useCallback(async () => {
+    try {
+      setPawnioStatus(await invoke<PawnIoStatusSnapshot>("check_pawnio_status"));
+    } catch {
+      /* 状态接口暂不可用时保留上次状态 */
+    }
+  }, []);
+  useEffect(() => {
+    void refreshPawnioStatus();
+  }, [refreshPawnioStatus]);
   const [gpuSensors, setGpuSensors] = useState<GpuSensorData[]>([]);
   const [activeGpuIndex, setActiveGpuIndex] = useState(0);
   const [gpuPowerLimits, setGpuPowerLimits] = useState<Record<string, number | null>>({});
@@ -550,13 +583,15 @@ export default function HardwarePage() {
         const cpuTempVal = overlay.cpu_temp ?? null;
         const memPercent = overlay.memory_usage ?? null;
 
-        if (cpuLoadVal !== null) {
-          setCpuLoad(cpuLoadVal);
-          setCpuSparkline((prev) => [...prev.slice(1), cpuLoadVal]);
-        }
-        if (cpuTempVal !== null) {
-          setCpuTemp(Math.round(cpuTempVal));
-        }
+        setCpuLoad((prev) => pickValidMetric(cpuLoadVal, prev));
+        setCpuSparkline((prev) => {
+          const next = pickValidMetric(cpuLoadVal, prev[prev.length - 1] ?? null);
+          return [...prev.slice(1), next ?? 0];
+        });
+        setCpuTemp((prev) => {
+          const next = pickSensorTempMetric(cpuTempVal, prev);
+          return next === null ? null : Math.round(next);
+        });
         if (memPercent !== null) {
           setMemSparkline((prev) => [...prev.slice(1), Math.round(memPercent)]);
         }
@@ -630,7 +665,14 @@ export default function HardwarePage() {
 
   // 从多 GPU 列表中取当前活跃 GPU 的数据
   const activeGpuData = gpuSensors.length > 0 ? (gpuSensors[activeGpuIndex] ?? gpuSensors[0]) : null;
-  const gpuTemp = activeGpuData?.temperature ?? null;
+  const rawGpuTemp = activeGpuData?.temperature ?? null;
+  const gpuTemp = isValidSensorTemp(rawGpuTemp) ? rawGpuTemp : null;
+  const pawnioPlan = planPawnIoAction(pawnioStatus);
+  const pawnioBtnText = pawnioPlan.mode === "start"
+    ? t("hardware.driverStart")
+    : pawnioPlan.mode === "repair"
+      ? t("hardware.driverRepair")
+      : t("hardware.driverInstall");
   const gpuUsage = activeGpuData?.usage ?? null;
   const memUsage = memoryStatus ? Math.round(memoryStatus.usage_percent) : null;
   const memUsed = memoryStatus ? (memoryStatus.used / 1024).toFixed(1) : "--";
@@ -975,19 +1017,21 @@ export default function HardwarePage() {
           >
             {t("hardware.allSensorStatus")}
           </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            colorScheme="blue"
-            flexShrink={0}
-            px={2}
-            iconSpacing={1.5}
-            whiteSpace="nowrap"
-            leftIcon={<Download size={15} />}
-            onClick={onPawnioModalOpen}
-          >
-            {t("hardware.installDriverCpuTemp")}
-          </Button>
+          {!isPawnIoRunning(pawnioStatus) && (
+            <Button
+              size="sm"
+              variant="outline"
+              colorScheme="blue"
+              flexShrink={0}
+              px={2}
+              iconSpacing={1.5}
+              whiteSpace="nowrap"
+              leftIcon={<Download size={15} />}
+              onClick={onPawnioModalOpen}
+            >
+              {pawnioBtnText}
+            </Button>
+          )}
           <Button
             size="sm"
             variant="outline"
@@ -1017,21 +1061,28 @@ export default function HardwarePage() {
           >
             {t("hardware.clearHistory") || "清除采样历史"}
           </Button>
-          <Button
-            leftIcon={<Download size={16} />}
-            size="sm"
-            variant="outline"
-            flexShrink={0}
-            px={2}
-            iconSpacing={1.5}
-            whiteSpace="nowrap"
-            color={headingColor}
-            borderColor={btnBorderColor}
-            onClick={exportReport}
-            isLoading={isExporting}
-          >
-            {t("hardwareReport.export") || "导出报告"}
-          </Button>
+          <Menu placement="bottom-end" isLazy gutter={4}>
+            <MenuButton
+              as={Button}
+              leftIcon={<Download size={16} />}
+              size="sm"
+              variant="outline"
+              flexShrink={0}
+              px={2}
+              iconSpacing={1.5}
+              whiteSpace="nowrap"
+              color={headingColor}
+              borderColor={btnBorderColor}
+              isLoading={isExporting}
+            >
+              {t("hardwareReport.export") || "导出报告"}
+            </MenuButton>
+            <MenuList>
+              <MenuItem onClick={() => exportReport("html")}>HTML (.html)</MenuItem>
+              <MenuItem onClick={() => exportReport("markdown")}>Markdown (.md)</MenuItem>
+              <MenuItem onClick={() => exportReport("png")}>PNG (.png)</MenuItem>
+            </MenuList>
+          </Menu>
         </Flex>
       </Flex>
 
@@ -1046,7 +1097,7 @@ export default function HardwarePage() {
           <StatCard
             title="CPU"
             value={`${cpuLoad ?? "--"}%`}
-            subValue={cpuTemp !== null ? `${t("hardware.temperature")} ${Math.round(cpuTemp)}${t("hardware.temperatureUnit")}` : undefined}
+            subValue={isValidSensorTemp(cpuTemp) ? `${t("hardware.temperature")} ${Math.round(cpuTemp)}${t("hardware.temperatureUnit")}` : `${t("hardware.temperature")} ${t("hardware.cpuTempNotReady")}`}
             color="#3b82f6"
             sparklineData={cpuSparkline}
             icon={Cpu}
@@ -1146,11 +1197,11 @@ export default function HardwarePage() {
             )}
             value={`${gpuUsage ?? "--"}%`}
             subValue={
-              gpuTemp !== null
+              isValidSensorTemp(gpuTemp)
                 ? `${t("hardware.temperature")} ${Math.round(gpuTemp)}${t("hardware.temperatureUnit")}`
                 : gpuSensors.length === 0 && (hardwareInfo?.gpu?.length ?? 0) > 0
                   ? t("hardware.sensorUnavailable") || "传感器数据不可用"
-                  : undefined
+                  : `${t("hardware.temperature")} ${t("hardware.cpuTempNotReady")}`
             }
             color="#22c55e"
             sparklineData={gpuSparkline}
@@ -1322,6 +1373,8 @@ export default function HardwarePage() {
       <PawnioInstallModal
         isOpen={isPawnioModalOpen}
         onClose={onPawnioModalClose}
+        statusState={pawnioStatus?.state ?? null}
+        onSuccess={() => { void refreshPawnioStatus(); }}
       />
 
       <AlertDialog

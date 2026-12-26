@@ -325,7 +325,7 @@ async function demoRequest<T>(path: string, init?: RequestInit): Promise<T> {
       .filter((x): x is number => typeof x === "number" && Number.isFinite(x));
     return {
       service: "lunath-cloudlink",
-      version: "14.0.0",
+      version: "14.3.2",
       serverTime: Date.now(),
       uptimeSec: 86400,
       retentionDays: TRASH_RETENTION_DAYS,

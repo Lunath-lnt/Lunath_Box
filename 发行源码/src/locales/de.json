@@ -121,7 +121,21 @@
     "vtxVirtualization": "VT-X-Virtualisierungsreparatur",
     "contextMenu": "Kontextmenü",
     "vacRepair": "CS:GO VAC-Reparatur",
-    "screenTest": "Bildschirmtest"
+    "screenTest": "Bildschirmtest",
+    "short": {
+      "home": "Start",
+      "hardware": "Hardware",
+      "tools": "Werkzeuge",
+      "builtinTools": "Integrierte Tools",
+      "optimization": "Optimierung",
+      "music": "Musik",
+      "wallpaperEngine": "Hintergrundbild",
+      "epicFree": "Epic Gratis",
+      "custom": "Benutzerdefiniert",
+      "settings": "Einstellungen",
+      "notice": "News"
+    },
+    "notice": "News"
   },
   "customPage": {
     "title": "Benutzerdefinierte Seite",
@@ -470,7 +484,8 @@
       "laptopUnlockRestartHint": "Entsperrungskonfiguration wurde geschrieben. Bitte starten Sie den PC neu und versuchen Sie den Import der Energiepläne erneut.",
       "unlocking": "Wird entsperrt...",
       "importSuccessCount": "{{n}} Energiepläne importiert",
-      "importFailCount": "{{n}} Energiepläne konnten nicht importiert werden"
+      "importFailCount": "{{n}} Energiepläne konnten nicht importiert werden",
+      "importFailCounted": "{{count}} Energiepläne konnten nicht importiert werden und wurden gezählt"
     },
     "memoryCleanup": {
       "title": "Speicherbereinigung",
@@ -578,7 +593,9 @@
         "affinityDescription": "Delta Force-Prozess allen CPU-Kernen außer CPU0 zuweisen, um die Multikernleistung zu maximieren und Kern 0 für das System zu reservieren",
         "success": "Delta Force-Priorität auf Echtzeit erhöht",
         "notRunning": "Delta Force-Spiel läuft nicht",
-        "affinitySuccess": "Delta Force-Kernzuweisung optimiert"
+        "affinitySuccess": "Delta Force-Kernzuweisung optimiert",
+        "button": "Delta Force boosten",
+        "optimizing": "Booste..."
       },
       "aceSection": {
         "title": "ACE Anti-Cheat Optimierung",
@@ -593,7 +610,9 @@
         "notRunning": "Keine laufenden ACE-Prozesse gefunden",
         "affinitySuccess": "{{count}} ACE-Prozesse auf Einzelkern beschränkt",
         "desc": "Senkt {{name}} auf niedrige Priorität, damit das Spiel mehr CPU erhält.",
-        "affinityDesc": "Beschränkt {{name}} auf E-Cores; große Kerne bleiben für das Spiel frei."
+        "affinityDesc": "Beschränkt {{name}} auf E-Cores; große Kerne bleiben für das Spiel frei.",
+        "button": "ACE begrenzen",
+        "limiting": "Begrenze..."
       },
       "aceEfficiency": {
         "title": "Windows-Energiesparmodus",
@@ -780,6 +799,37 @@
     "startupProcessOptimize": {
       "title": "Startprozess-Boost",
       "description": "Gewählte Programme beim Start boosten: CPU-/GPU-/Speicher-/Festplatten-I/O-Priorität automatisch erhöhen und beim Beenden zurücksetzen; optional permanenter Boost."
+    },
+    "peripheralOptimize": {
+      "pageTitle": "Peripherie-Optimierung",
+      "pageDesc": "Maus- und Tastatur-Registry-Parameter optimieren, um die Eingabelatenz zu senken",
+      "mouseSection": "Maus-Registry-Optimierung",
+      "mouseDesc": "Dezimalwert von Win32PrioritySeparation festlegen",
+      "keyboardSection": "Tastatur-Registry-Optimierung",
+      "keyboardDesc": "Dezimalwert von KeyboardDataQueueSize festlegen (Ereignispuffer, Standard 100; kleiner = geringere Latenz, zu klein kann Tasten verlieren)",
+      "mouseQueueSection": "Maus-Puffer-Optimierung",
+      "mouseQueueDesc": "Dezimalwert von MouseDataQueueSize festlegen (Ereignispuffer, Standard 100; kleiner = geringere Latenz, zu klein kann Ereignisse verlieren)",
+      "recommended": "Empfohlen",
+      "mouseValue26": "Langes Quantum + fest: wenige Kontextwechsel, am smoothesten, Hintergrundaufgaben stabil",
+      "mouseValue36": "Kurzes Quantum + gleichwertig: niedrigste Eingabelatenz, keine Vordergrund-Bevorzugung",
+      "mouseValue38": "Kurzes Quantum + ca. 3-faches Vordergrund-Quantum: Windows-offizielles Schema „Programme“, ausgewogene Wahl",
+      "mouseValue40": "Kurzes Quantum + gleichwertig: faire Zuteilung, keine Vordergrund-Bevorzugung",
+      "keyboardValue16": "Kleinster Puffer: niedrigste Latenz, bei starker Tastenfolge möglicherweise Tastenverlust",
+      "keyboardValue18": "Kleiner Puffer: geringe Latenz, stabile Folge, ausgewogene Wahl",
+      "keyboardValue20": "Mittlerer Puffer: stabilere Folge, etwas höhere Latenz",
+      "keyboardValue22": "Größerer Puffer: kaum Tastenverlust, höchste Latenz",
+      "mouseQueueValue16": "Kleinster Puffer: niedrigste Latenz, bei schnellen Bewegungen Ereignisverlust möglich",
+      "mouseQueueValue18": "Kleiner Puffer: geringe Latenz, stabile Verfolgung, ausgewogene Wahl",
+      "mouseQueueValue20": "Mittlerer Puffer: stabilere Verfolgung, etwas höhere Latenz",
+      "mouseQueueValue22": "Größerer Puffer: kaum Ereignisverlust, höchste Latenz",
+      "apply": "Auf Registry anwenden",
+      "applying": "Anwenden...",
+      "success": "Registry-Optimierung angewendet",
+      "error": "Optimierung fehlgeschlagen",
+      "revert": "Standard wiederherstellen",
+      "reverting": "Wiederherstellen...",
+      "revertSuccess": "Auf Systemstandard zurückgesetzt",
+      "currentValue": "Aktuell"
     }
   },
   "home": {
@@ -979,7 +1029,11 @@
     "chassisType": "Gehäusetyp",
     "version": "Version",
     "noDetail": "Keine detaillierten Informationen vorhanden",
-    "sensorUnavailable": "Sensordaten nicht verfügbar"
+    "sensorUnavailable": "Sensordaten nicht verfügbar",
+    "driverInstall": "Treiber installieren",
+    "driverRepair": "Treiber reparieren",
+    "driverStart": "Treiber starten",
+    "cpuTempNotReady": "--"
   },
   "tools": {
     "title": "Werkzeuge",
@@ -1104,7 +1158,9 @@
       "installed": "Installiert",
       "notInstalled": "Nicht installiert",
       "downloading": "Lädt herunter...",
-      "scanning": "Scanne..."
+      "scanning": "Scanne...",
+      "cancelDownload": "Download abbrechen",
+      "cancelDownloadFailed": "Abbrechen des Downloads fehlgeschlagen"
     },
     "buttons": {
       "openTool": "Werkzeug öffnen",
@@ -1663,7 +1719,10 @@
       "ammoGrade": "Munitionsgrad"
     },
     "reportedState": "Gemeldet",
-    "mapSettings": "Karteneinstellungen"
+    "mapSettings": "Karteneinstellungen",
+    "stats": "Spielstatistiken",
+    "statsDesc": "Mehrdimensionale Analyse von Spielen, Sammlerstücken und Beute",
+    "toolDesc": "Tägliche Passwörter, Waffencodes, Zufallsausrüstung und Statistiken"
   },
   "dlssPreset": {
     "title": "Delta Force DLSS-Einstellungen",
@@ -1916,7 +1975,8 @@
     "fromFolder": "Aus Ordner hinzufügen",
     "fromFolderDesc": "Alle .exe im Ordner rekursiv scannen und Standardoptimierungen anwenden.",
     "fromExeCardDesc": "Einzelne .exe wählen; starten und optimieren per Klick.",
-    "saveFailed": "Speichern fehlgeschlagen: {{e}}"
+    "saveFailed": "Speichern fehlgeschlagen: {{e}}",
+    "restoreSnapshot": "Prioritäts-Snapshot wiederherstellen"
   },
   "gpuRename": {
     "cpuRename": "CPU-Umbenennung",
@@ -2320,7 +2380,8 @@
     "optimizing": "Wird ausgeführt...",
     "operationError": "Vorgang fehlgeschlagen.",
     "loading": "Wird geladen...",
-    "noticeContent": "Hier werden ausschließlich Systemeinstellungen geändert. Prüfen Sie jeden Punkt vor dem Einschalten und wählen Sie passend zu Ihrem Gerät.\n\nWas Sie nicht verstehen, besser ausgeschaltet lassen; im Zweifel beim Standard bleiben.\n\nSinkt die Bildrate nach der Optimierung, mit „Wiederherstellen\" unten alles zurückrollen."
+    "noticeContent": "Hier werden ausschließlich Systemeinstellungen geändert. Prüfen Sie jeden Punkt vor dem Einschalten und wählen Sie passend zu Ihrem Gerät.\n\nWas Sie nicht verstehen, besser ausgeschaltet lassen; im Zweifel beim Standard bleiben.\n\nSinkt die Bildrate nach der Optimierung, mit „Wiederherstellen\" unten alles zurückrollen.",
+    "batchPartial": "Einige Optimierungselemente wurden nicht übernommen"
   },
   "shaderCache": {
     "title": "Shader-Cache-Bereinigung",
@@ -2355,7 +2416,8 @@
     "cleanError": "Bereinigung fehlgeschlagen",
     "scanError": "Scan fehlgeschlagen",
     "noVendorSelected": "Bitte mindestens einen GPU-Hersteller auswählen",
-    "rebootPending": "{{count}} Datei(en) sind belegt und werden nach dem Neustart gelöscht."
+    "rebootPending": "{{count}} Datei(en) sind belegt und werden nach dem Neustart gelöscht.",
+    "cleanConfirmWarn": "Verwendete Dateien werden nach dem Neustart gelöscht; ein geleerter Cache kann nicht wiederhergestellt werden."
   },
   "settings": {
     "general": "Allgemein",
@@ -2533,7 +2595,7 @@
       "auroraRefreshLabel": "Startseiten-Aktualisierung",
       "auroraRefreshDesc": "Mindestens 0,5 Sekunden, ohne Obergrenze. Pausiert außerhalb der Startseite oder im Hintergrund und aktualisiert beim Zurückkehren sofort.",
       "auroraRefreshCustom": "Benutzerdefiniertes Aktualisierungsintervall in Sekunden",
-      "auroraGlassFixed": "Aurora verwendet immer die vollständige Glasoptik, unabhängig von Glas-, Unschärfe- oder Transparenzeinstellungen. Animationen folgen weiterhin den globalen Einstellungen.",
+      "auroraGlassFixed": "Aurora-Leitstand folgt jetzt dem Liquid-Glas-Schalter und der Unschärfe oben: Ein ergibt ultra-transparentes Glas, Aus saubere Volltonkarten. Animationen folgen weiterhin den globalen Einstellungen.",
       "quality": "Darstellung",
       "motionLabel": "Oberflächenanimationen",
       "motionDesc": "Übergänge bei Seitenwechsel, Hover und Drücken. Standardmäßig Aus, wenn das System reduzierte Bewegung anfordert.",
@@ -2568,7 +2630,7 @@
       "importFontFailed": "Schriftartimport fehlgeschlagen",
       "liquidGlass": "Flüssiges Glas",
       "liquidGlassLabel": "Flüssiges Glas",
-      "liquidGlassDesc": "Wenn aktiviert, verwenden einige Oberflächen den \"Flüssiges Glas\"-Effekt, der die Leistung beeinträchtigen kann",
+      "liquidGlassDesc": "Aktiviert maximale Liquid-Transparenz: milchiges Refraktionsglas, Glanzkanten und 32px-Tiefenunschärfe überall inklusive Aurora; Aus stellt solide Karten wieder her.",
       "liquidGlassBlurLabel": "Unschärfeintensität",
       "liquidGlassModeLabel": "Glasmodus",
       "liquidGlassModeNormal": "Normales Flüssiges Glas",
@@ -2583,7 +2645,7 @@
       "customBackground": "Benutzerdefinierter Hintergrund",
       "customBackgroundLabel": "Benutzerdefinierten Hintergrund aktivieren",
       "imageUrlPlaceholder": "Bild-URL eingeben oder zum Hochladen klicken",
-      "maxImagesReached": "Maximal 3 Hintergrundbilder erlaubt",
+      "maxImagesReached": "Maximal 4 Hintergrundbilder hinzufügbar",
       "presetBackground": "Voreingestellter Hintergrund",
       "imageBackground": "Bildhintergrund",
       "dynamicBackground": "Dynamischer Hintergrund",
@@ -2619,8 +2681,8 @@
       },
       "resetQualityDefaults": "Reset to defaults",
       "fontSizeLabel": "Schriftgröße",
-      "motionAutoLabel": "Adaptive Leistung",
-      "motionAutoDesc": "Bewegungsstufe automatisch anhand von Geräteleistung und Live-Bildrate senken.",
+      "motionAutoLabel": "Leistungs-Anpassung",
+      "motionAutoDesc": "Passt Animationsstufen und Weichzeichnungslast in Echtzeit an die FPS an, erholt sich nach Abkühlphasen und ignoriert Hintergrundtabs. Manuelle Stufen pausieren die Automatik.",
       "motionAutoCurrent": "Aktuelle automatische Stufe: ",
       "transparentTextureLabel": "Transparente Textur",
       "transparentTextureDesc": "Macht Kartenhintergründe durchlässiger, sodass das Hintergrundbild durchscheint (Mattglas wird über „Liquid Glass\" gesteuert).",
@@ -2646,7 +2708,44 @@
       "gridColumnsFour": "4 pro Zeile",
       "themeSystem": "System folgen",
       "themeLight": "Hell",
-      "themeDark": "Dunkel"
+      "themeDark": "Dunkel",
+      "bgBrightnessLabel": "Hintergrund-Helligkeit",
+      "bgSaturationLabel": "Hintergrund-Sättigung",
+      "bgTopFadeLabel": "Stärke des oberen Verlaufs",
+      "islandRadiusLabel": "Ecken des Insel-Buttons",
+      "islandRadiusFollow": "Global",
+      "islandRadiusCompact": "Kompakt 8px",
+      "islandRadiusRounded": "Gerundet 18px",
+      "islandRadiusPill": "Pillenform",
+      "islandSurfaceLabel": "Insel-Oberfläche",
+      "islandSurfaceGlass": "Mattglas",
+      "islandSurfaceSolid": "Vollton",
+      "auroraDensityLabel": "Layout-Dichte",
+      "auroraDensityDesc": "Kompakt reduziert Abstand und Innenabstand; Komfortabel behält den Standardabstand.",
+      "auroraDensityComfortable": "Komfortabel",
+      "auroraDensityCompact": "Kompakt",
+      "auroraSectionsLabel": "Angezeigte Bereiche",
+      "auroraSectionHero": "Banner oben (Begrüßung und Status)",
+      "auroraSectionMetrics": "System-Metriken",
+      "auroraSectionHealth": "Gesundheit und Empfehlungen",
+      "auroraSectionQuickActions": "Schnellzugriffe",
+      "hideMusicIslandWhilePlaying": "Musik-Insel bei Wiedergabe ausblenden",
+      "hideMusicIslandWhilePlayingDesc": "Aktiviert wird die Musik-Steuerleiste während der Wiedergabe oben ausgeblendet.",
+      "motionAutoRunning": "Automatik aktiv",
+      "motionAutoPaused": "Durch manuelle Stufe pausiert",
+      "motionAutoOff": "Aus",
+      "motionAutoLevelOff": "Ohne Animationen",
+      "motionAutoLevelStandard": "Reduziert",
+      "motionAutoLevelRich": "Ausgewogen",
+      "motionAutoLevelMax": "Volle Effekte",
+      "motionAutoSampling": "Bildrate wird gemessen…",
+      "motionAutoFps": "Gemessen: {{fps}} FPS · Ø Framezeit {{ms}} ms",
+      "motionReasonSampling": "Bildrate und Ruckler werden analysiert; die Anpassung beginnt nach ausreichender Messung.",
+      "motionReasonStable": "Stabile Bildrate – Animationen bleiben erhalten; anhaltendes Flüssigkeit stellt höhere Stufen wieder her.",
+      "motionReasonSlow": "Anhaltender FPS-Verlust erkannt – Animationen und Weichzeichnung automatisch reduziert.",
+      "motionReasonSevere": "Deutliche Ruckler erkannt – Animationen und Weichzeichnung schnell reduziert.",
+      "motionReasonReducedMotion": "Systemeinstellung „Bewegung reduzieren“ ist aktiv; Animationen bleiben aus.",
+      "motionResumeBtn": "Automatik fortsetzen"
     },
     "sponsorSettings": {
       "title": "Entwickler unterstützen",
@@ -2720,7 +2819,9 @@
         "retry": "Erneut versuchen",
         "downloadedBytes": "{{size}} heruntergeladen",
         "noSizeHint": "Der Server hat keine Dateigröße angegeben; der Download läuft weiter.",
-        "alreadyDownloading": "Download läuft im Hintergrund — im Dialog den Fortschritt ansehen."
+        "alreadyDownloading": "Download läuft im Hintergrund — im Dialog den Fortschritt ansehen.",
+        "cancelDownload": "Download abbrechen",
+        "cancelDownloadFailed": "Download konnte nicht abgebrochen werden"
       },
       "feedbackTitle": "Feedback",
       "qqGroup": "QQ-Gruppe",
@@ -3109,7 +3210,16 @@
     "deleteSuccess": "Gelöscht",
     "deleteFailed": "Löschen fehlgeschlagen",
     "deleteConfirm": "Voreinstellung „{{name}}\" wirklich löschen?",
-    "noImported": "Keine importierten Voreinstellungen vorhanden"
+    "noImported": "Keine importierten Voreinstellungen vorhanden",
+    "presetSavedPendingEngine": "Preset gespeichert",
+    "presetSavedPendingEngineDesc": "Audio-Engine läuft nicht; wird beim Start automatisch angewendet",
+    "presetApplyFailed": "Preset konnte nicht angewendet werden",
+    "builtinPresetNames": {
+      "flat": "Neutral",
+      "electronic_dubstep": "Elektronik / Dubstep",
+      "vocal_boost": "Vokal-Boost",
+      "bass_boost": "Bass-Boost"
+    }
   },
   "hiddenFeatures": {
     "title": "Versteckte Windows-Funktionen",
@@ -3768,7 +3878,12 @@
     "scriptSave": "Speichern unter",
     "scriptSaved": "Gespeichert unter",
     "scriptNeedPath": "Zuerst Speicherpfad angeben",
-    "scriptFail": "Skript fehlgeschlagen"
+    "scriptFail": "Skript fehlgeschlagen",
+    "add": "Hinzufügen",
+    "runAutoclean": "Automatische Bereinigung jetzt starten",
+    "runServiceCheck": "Dienstprüfung jetzt starten",
+    "save": "Speichern",
+    "saved": "Gespeichert"
   },
   "pingMonitor": {
     "title": "Latenz-Monitor",
@@ -4311,7 +4426,14 @@
     "pushChannel": "Remote-Push-Kanal",
     "webhookPlaceholder": "webhook-HTTPS-URL",
     "pidPrefix": "(PID",
-    "restoreWarn": "Wiederherstellung überschreibt Quelldateien mit dem Backup; unwiderruflich. Zuerst Dry-Run-Plan prüfen."
+    "restoreWarn": "Wiederherstellung überschreibt Quelldateien mit dem Backup; unwiderruflich. Zuerst Dry-Run-Plan prüfen.",
+    "levelOk": "OK",
+    "levelInfo": "Info",
+    "levelWarn": "Warnung",
+    "levelBad": "Kritisch",
+    "levelHigh": "Hohes Risiko",
+    "sourceAi": "KI-Diagnose",
+    "sourceOffline": "Lokale Regeln"
   },
   "macro": {
     "listTitle": "Makros",
@@ -4755,7 +4877,8 @@
     "failed": "Fehlgeschlagen",
     "reportTitle": "Checkup-Bericht exportieren",
     "reportDesc": "Fasst die zehn Urteile in einem Klartextblock zusammen — beim Nachfragen praktischer als Screenshots.",
-    "reportMake": "Erstellen und kopieren"
+    "reportMake": "Erstellen und kopieren",
+    "days": "{{n}} Tage"
   },
   "steam": {
     "playtimeHm": "{{hours}} Stunden {{mins}} Minuten",
@@ -4995,7 +5118,29 @@
       "note2": "• Belegte Dateien werden automatisch übersprungen und beeinträchtigen den Betrieb nicht"
     },
     "scanning": "Wird gesucht...",
-    "junkScanning": "Tiefensuche läuft..."
+    "junkScanning": "Tiefensuche läuft...",
+    "autoCleanTitle": "Automatische Bereinigung",
+    "autoCleanOn": "Ein",
+    "autoCleanOff": "Aus",
+    "autoCleanEnable": "Automatische Bereinigung aktivieren (nur sichere Kategorien)",
+    "autoCleanIntervalMin": "Intervall (Min.)",
+    "autoCleanIdleMin": "Leerlauf (Min., 0 = aus)",
+    "autoCleanFreeThresholdGb": "Freispeicher-Schwelle (GB, 0 = aus)",
+    "autoCleanRunBtn": "Auto-Bereinigung jetzt prüfen",
+    "autoCleanRan": "Auto-Bereinigung ausgeführt",
+    "autoCleanNotTriggered": "Auto-Bereinigung nicht ausgelöst",
+    "autoCleanCheckLocksBtn": "Prozesse prüfen, die Dateien sperren",
+    "autoCleanPersistHint": "Einstellungen werden lokal gespeichert und nur bei aktivem Status und erfüllten Bedingungen ausgeführt.",
+    "lockNoPathsToast": "Keine Dateipfade angegeben",
+    "closedConfirmedProcesses": "Geschlossene Prozesse",
+    "lockDialogTitle": "Prozesse, die Dateien sperren",
+    "lockDialogEmpty": "Kein Prozess hält die ausgewählten Dateien belegt.",
+    "lockDialogCloseBtn": "Schließen",
+    "lockDialogCloseSelectedBtn": "Ausgewählte beenden und erneut versuchen",
+    "reconEstimated": "Geschätzt",
+    "reconFreed": "Freigegeben",
+    "reconFilesUnit": "Dateien",
+    "reconFailed": "Fehlgeschlagen"
   },
   "syscheck": {
     "seconds": "{{n}} s",
@@ -5147,9 +5292,10 @@
       "folder": "Ordner",
       "desktop": "Leerer Desktop",
       "drive": "Laufwerk",
-      "allFiles": "Gesamtes Dateisystem"
+      "allFiles": "Gesamtes Dateisystem",
+      "uwp": "UWP-App"
     },
-    "readOnlyHint": "Mit „Schreibgeschützt“ markierte Windows-11-Einträge auf Programmebene werden über App-/Sparse-Pakete oder programminterne Overrides registriert. Sie lassen sich hier nicht ausblenden; deaktiviere sie in der jeweiligen App.",
+    "readOnlyHint": "Paketanwendungen (Windows-11 Programmebene) können direkt blockiert/wiederhergestellt werden; die Änderung wird nach dem Neustart des Explorers wirksam. „Schreibgeschützte“ freigegebene Programm-Befehle müssen in der jeweiligen App deaktiviert werden.",
     "readOnly": "Schreibgeschützt",
     "readOnlyAction": "Schreibgeschützt – in der App deaktivieren",
     "kind": {
@@ -5159,7 +5305,7 @@
       "program": "Programmebene"
     },
     "readOnlyReason": {
-      "packaged_com": "Über ein Windows-11-App-/Sparse-Paket registriert. Kann hier nicht ausgeblendet werden; deaktiviere den Eintrag in den Einstellungen der App.",
+      "packaged_com": "Über ein Windows-11-App-/Sparse-Paket registriert. Kann für den aktuellen Benutzer blockiert werden; Explorer neu starten, damit es wirksam wird.",
       "program_builtin": "Als gemeinsamer Befehl auf Programmebene registriert. Direkte Änderungen können Windows oder andere Menüs beeinträchtigen; deaktiviere ihn in der App."
     },
     "guardTab": "Kontextmenü-Schutz",
@@ -5693,7 +5839,11 @@
     "rescanLogin": "Zum Anmelden erneut scannen.",
     "backToDelta": "Zurück zur Delta-Force-Hub",
     "weGameTitle": "Delta Force · WeGame-Daten",
-    "loggedIn": "Angemeldet"
+    "loggedIn": "Angemeldet",
+    "noCollectibles": "Noch keine Sammlerstücke",
+    "noMatchData": "Keine Spieldaten vorhanden",
+    "noMatches": "Keine passenden Spiele gefunden",
+    "noMatchesFiltered": "Keine Spiele für den aktuellen Filter"
   },
   "verticalOverlay": {
     "enableItemsHint": "Anzeige-Elemente in den Einstellungen aktivieren."
@@ -5712,7 +5862,7 @@
     "refreshInterval": "Aktualisierung alle {{seconds}} s",
     "autoRefreshDynamic": "Automatisch alle {{seconds}} s aktualisieren",
     "moreContent": "Weitere Inhalte",
-    "moreContentHint": "Ankündigungen, Community-Widgets und lokale Werkzeuge bleiben vollständig über die vorhandenen Schalter verfügbar.",
+    "moreContentHint": "Standardmäßig eingeklappt, um den Cockpit-Bereich frei zu halten; erweitern für die gewohnten Karten.",
     "liveTelemetry": "Live-Telemetrie",
     "offline": "Telemetrie offline",
     "updatedAt": "Aktualisiert {{time}}",
@@ -5764,7 +5914,11 @@
     "gradeExcellent": "Ausgezeichnet",
     "gradeGood": "Gut",
     "gradeWatch": "Beobachten",
-    "gradeRisk": "Kritisch"
+    "gradeRisk": "Kritisch",
+    "expandExtra": "Schnellinhalte erweitern",
+    "collapseExtra": "Schnellinhalte einklappen",
+    "cleanEyebrow": "LUNATH BOX · STARTSEITE",
+    "cleanSubtitle": "Wichtige Funktionen direkt im Blick. Ankündigungen und Updates finden Sie auf der linken Seite im Bereich „News“."
   },
   "overlay": {
     "notDetected": "Nicht erkannt",
@@ -6262,7 +6416,16 @@
     "installTitle": "PawnIO-Treiber installieren",
     "installing": "PawnIO-Treiber wird installiert",
     "installingHint": "Treiber wird installiert, bitte warten...",
-    "restartHint": "Starten Sie Lunath Box neu, um CPU-Temperatur und andere Sensordaten zu erhalten."
+    "restartHint": "Starten Sie Lunath Box neu, um CPU-Temperatur und andere Sensordaten zu erhalten.",
+    "repairBtn": "Treiber reparieren",
+    "startServiceBtn": "Dienst starten",
+    "installConfirmBtn": "Jetzt installieren",
+    "repairTitle": "PawnIO-Treiber reparieren",
+    "startServiceTitle": "PawnIO-Dienst starten",
+    "missingDesc": "PawnIO ist als installiert registriert, aber die Treiberdatei fehlt (möglicherweise von einer Sicherheitssoftware in Quarantäne gestellt). Installieren Sie die Treiberdateien neu, um Sensorwerte wieder zu lesen.",
+    "stoppedDesc": "PawnIO ist installiert, aber der Hintergrunddienst läuft nicht. Starten Sie den Dienst hier, um Sensorwerte ohne Neuinstallation wieder zu aktivieren.",
+    "stillNotRunning": "Der Installationsvorgang wurde ausgeführt, aber der Kernel-Treiber läuft noch nicht. Prüfen Sie im Windows-Sicherheitscenter unter „Schutzverlauf“, ob die Treiberdatei isoliert wurde, stellen Sie sie wieder her oder starten Sie den PC neu.",
+    "installDoneActive": "Der PawnIO-Treiber ist installiert und läuft nachweislich. Der Sensorkanal ist bereit."
   },
   "textCodec": {
     "badgeLocal": "Lokale Verarbeitung",
@@ -6609,7 +6772,8 @@
       "noCrash": "Keine BSOD- oder ungeplanten Herunterfahrten gefunden",
       "noFindings": "Keine auszuweisenden Ursachen gefunden",
       "noDumps": "Dump-Ordner ist leer; die kleine Speicherabzugsdatei ist womöglich nicht aktiviert"
-    }
+    },
+    "cacheHitsLabel": "Cache-Treffer"
   },
   "memoryCleanupPro": {
     "title": "Speicherspar-Monitor · Neue Bereinigung",
@@ -6791,5 +6955,164 @@
       "timeout": "Zeitüberschreitung beim Senden. Bitte später erneut versuchen.",
       "server": "Senden fehlgeschlagen. Bitte später erneut versuchen."
     }
+  },
+  "errors": {
+    "backend": {
+      "unknown": "Unbekannter Fehler, bitte später erneut versuchen",
+      "cannotReadSendFile": "Sende-Datei konnte nicht gelesen werden",
+      "receiveDirMissing": "Empfangsordner existiert nicht; Speicherpfad prüfen",
+      "codeMustBe": "Der Code ist ungültig; bitte prüfen und erneut versuchen",
+      "cannotListenLan": "Verbindungsüberwachung im LAN fehlgeschlagen; Netzwerk prüfen",
+      "portInUse": "Port wird bereits verwendet; Programm schließen und erneut versuchen",
+      "permissionDenied": "Keine ausreichende Berechtigung; Datei-/Ordnerrechte prüfen",
+      "fileNotFound": "Die angegebene Datei wurde nicht gefunden",
+      "pathMissing": "Pfad existiert nicht oder ist nicht mehr gültig",
+      "fileTooLarge": "Datei ist zu groß für die Verarbeitung",
+      "diskFull": "Speicherplatz reicht nicht; aufräumen und erneut versuchen",
+      "checksumMismatch": "Prüfsumme stimmt nicht; der Download könnte beschädigt sein",
+      "networkUnreachable": "Netzwerk nicht erreichbar; Verbindung prüfen",
+      "timeout": "Zeitüberschreitung; bitte später erneut versuchen",
+      "connectionRefused": "Verbindung abgelehnt; Remotedienst prüfen",
+      "remoteComputer": "Remotecomputer nicht erreichbar",
+      "registry": "Registrierungsfehler; Systemberechtigungen prüfen",
+      "invalidParameter": "Ungültiger Parameter; Eingabe prüfen",
+      "unsupported": "Vorgang wird in dieser Umgebung nicht unterstützt",
+      "operationCanceled": "Vorgang abgebrochen",
+      "checksumFailed": "Datenprüfung fehlgeschlagen; bitte erneut versuchen",
+      "ioError": "Ein-/Ausgabe-Fehler; Gerätestatus prüfen"
+    }
+  },
+  "uiStyle": {
+    "classic": {
+      "name": "Klassische Seitenleiste",
+      "desc": "Klassisches Layout: schwebende Icon-Leiste links und Titelleiste oben"
+    },
+    "dock": {
+      "name": "Schwebendes Dock",
+      "desc": "Kapsel-Dock unten mit voller Breite für den Inhalt und maximalem Platz für die Seiten"
+    },
+    "console": {
+      "name": "Aufgabenkonsole",
+      "desc": "Gruppierte Navigation links, Monospace-Schrift und Statusleiste unten wie eine Steuerkonsole"
+    },
+    "mosaic": {
+      "name": "Kachelwand",
+      "desc": "Segmentierte Navigation oben mit großer Kachel-Startseite und Suchfokus"
+    },
+    "paper": {
+      "name": "Reines Papier",
+      "desc": "Schmale Textnavigation, viel Weißraum und reine Typografie ohne Glaseffekte"
+    },
+    "glass": {
+      "name": "Dimensionsglas",
+      "desc": "Vertikale Icon-Kapselleiste, durchscheinendes Hintergrundbild und einheitlich mattierte Karten"
+    },
+    "prism": {
+      "name": "Prismakristall",
+      "desc": "Schräg geschnittene Prismen-Navigation mit Rautenknoten und Kristallfacetten-Textur"
+    }
+  },
+  "lanTransfer": {
+    "trigger": "LAN-Übertragung",
+    "modalTitle": "LAN-Hochgeschwindigkeitsübertragung",
+    "pickDir": "Empfangsordner",
+    "startReceive": "Empfang starten",
+    "stopReceive": "Empfang stoppen",
+    "codeHint": "8–16-stelliger Code (alphanumerisch, muss übereinstimmen)",
+    "codePlaceholder": "Leer lassen für automatische Generierung",
+    "copyCode": "Code kopieren",
+    "pairLabel": "Pairing-Text",
+    "pairEmpty": "Empfang starten, um QR-Code und Pairing-Text anzuzeigen",
+    "copyPair": "Pairing-Info kopieren",
+    "scanPair": "QR scannen",
+    "tabSend": "Senden & Warteschlange",
+    "tabPeers": "Geräte & Tempotest",
+    "tabHistory": "Verlauf",
+    "targetPlaceholder": "Ziel-IP:Port (z. B. 192.168.1.23:52712)",
+    "importPlaceholder": "QR-Code / Pairing-Link einfügen zum Importieren",
+    "importPair": "Pairing importieren",
+    "conflictLabel": "Namenskonflikt:",
+    "conflictRename": "Automatisch umbenennen (1) (kein Überschreiben)",
+    "conflictSkip": "Duplikat überspringen",
+    "conflictAsk": "Nachfragen",
+    "retry": "Wiederholen",
+    "remove": "Entfernen",
+    "discoverBtn": "Geräte mit gleichem Code suchen",
+    "diagnoseBtn": "Tempotest / Diagnose",
+    "sendBtn": "Senden",
+    "refresh": "Aktualisieren",
+    "clearHistory": "Verlauf leeren",
+    "emptyHistory": "Keine Übertragungsprotokolle",
+    "dirSend": "↑ Gesendet",
+    "dirRecv": "↓ Empfangen",
+    "failReason": "Grund:",
+    "close": "Schließen",
+    "pickSendHint": "Ausgewählte Dateien werden sofort in die Warteschlange gesendet. Der Blitz-Button testet vorab die Geschwindigkeit.",
+    "pickSend": "Dateien wählen",
+    "leaveHint": "Hinweis: Verlassen dieser Seite beendet den Empfang automatisch, damit kein Port im Hintergrund offen bleibt.",
+    "noPeers": "Keine Geräte mit demselben Code gefunden. IP:Port oben manuell eingeben oder Suche aktualisieren.",
+    "copyOk": "In die Zwischenablage kopiert",
+    "toolDesc": "Dateien im lokalen Netzwerk per Code zwischen Smartphone und PC übertragen, mit QR-Kopplung und Fortsetzung.",
+    "copyFailed": "Kopieren fehlgeschlagen, bitte manuell kopieren",
+    "receiveCardTitle": "Empfangseinstellungen",
+    "pairCardTitle": "QR & Kopplung",
+    "receivingBadge": "Lauscht",
+    "idleBadge": "Nicht aktiv",
+    "noDirSelected": "Kein Empfangsoverzeichnis gewählt",
+    "startedMsg": "Empfang gestartet auf Port",
+    "stoppedMsg": "LAN-Empfang gestoppt",
+    "needDirMsg": "Bitte zuerst einen Empfangsordner wählen",
+    "needCodeMsg": "Bitte Code eingeben oder Empfang starten",
+    "needPeerMsg": "Bitte IP:Port des Ziels eingeben",
+    "needTargetMsg": "Bitte Zieladresse für den Test eingeben",
+    "pickFileDialogTitle": "Zu sendende Dateien wählen (Mehrfachauswahl)",
+    "startedOnPort": "Empfang gestartet auf Port {{port}}",
+    "foundPeers": "{{count}} Gerät(e) mit gleichem Code gefunden",
+    "pairInvalid": "Ungültige Pairing-Daten: vollständigen lunathbox-lan://pair-Link oder JSON einfügen",
+    "pairImported": "Ziel {{peer}} importiert. Jetzt Dateien zum Senden wählen.",
+    "qStatusPending": "Wartet",
+    "qStatusSending": "Sendet",
+    "qStatusDone": "Fertig",
+    "qStatusSkipped": "Übersprungen",
+    "qStatusFailed": "Fehlgeschlagen",
+    "resSuccess": "Erfolg",
+    "resFailed": "Fehlgeschlagen",
+    "resSkipped": "Übersprungen",
+    "preparingSend": "Vorbereitung…",
+    "waitingSend": "Senden ausstehend",
+    "skippedSameName": "Namensgleiche Datei übersprungen",
+    "skippedByUser": "Abgebrochen, Datei übersprungen",
+    "resumedFrom": "Fortgesetzt ab {{size}}",
+    "renamedTo": "Umbenannt in {{name}}",
+    "conflictConfirmMsg": "Auf dem Zielgerät existiert bereits „{{name}}“. OK zum Umbenennen und Senden, Abbrechen zum Überspringen.",
+    "queueSummary": "Warteschlange abgeschlossen: {{ok}} erfolgreich, {{skip}} übersprungen, {{fail}} fehlgeschlagen",
+    "myIpLabel": "Eigene LAN-IP (an andere weitergeben)",
+    "noLocalIp": "Keine LAN-IPv4 gefunden",
+    "copyIp": "IP kopieren",
+    "copyAddr": "Adresse kopieren",
+    "myListenAddrLabel": "Eigene Empfangsadresse (IP:Port)",
+    "portAfterStart": "Port wird beim Start vergeben (ab 52712)",
+    "peerFillLabel": "Zielgerät trägt hier IP:Port ein:",
+    "copyPairTip": "Vollständigen Pairing-Link kopieren",
+    "localIpSendHint": "Eigene LAN-IP: {{ip}} (für eingehende Dateien). Zum Senden unten die IP:Port des Ziels eingeben.",
+    "receiveDirLabel": "Speicherort für Empfang",
+    "changeDir": "Ordner wählen",
+    "sendCodeLabel": "Code des Partners",
+    "sendCodePlaceholder": "Geben Sie den 8–16-stelligen Code des anderen Geräts ein oder importieren Sie unten einen Pairing-Link",
+    "sendCodeRequired": "Geben Sie zuerst den auf dem Zielgerät angezeigten Übertragungscode ein (oder importieren Sie dessen Pairing-Link unten), bevor Sie eine Datei auswählen.",
+    "codeRestartHint": "Änderungen am eigenen Empfangscode werden beim nächsten Start des Empfangsdienstes wirksam. Der QR-Code und die Pairing-Zeichenfolge oben entsprechen immer dem aktuell laufenden Dienst."
+  },
+  "noticeCenter": {
+    "title": "Ankündigungen & News",
+    "subtitle": "Offizielle Ankündigungen, Versionshinweise und aktuelle Infos übersichtlich an einem Ort.",
+    "changelogTitle": "Änderungsprotokoll",
+    "noChangelog": "Keine Änderungshinweise vorhanden",
+    "newsSection": "Trends & Tageszitat",
+    "personalSection": "Persönliche Widgets",
+    "communitySection": "Community & Support",
+    "switchHint": "Die Sichtbarkeit dieser Karten wird weiterhin über die entsprechenden Schalter in den Einstellungen gesteuert",
+    "latestLabel": "Neueste",
+    "viewAll": "Offizielle Ankündigungen und Änderungshinweise ansehen",
+    "openNotice": "News & Updates"
   }
 }

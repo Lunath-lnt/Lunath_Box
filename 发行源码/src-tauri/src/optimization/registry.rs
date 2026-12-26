@@ -721,33 +721,70 @@ fn batch_apply_reg_files(names: &[String], restore: bool) -> (usize, Vec<(String
     (success_count, failed)
 }
 
+/// 批量优化 / 恢复结构化结果（不改动共用 PerfTweakResult 结构，避免影响其它 30+ 命令）
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BatchTweakResult {
+    pub success: bool,
+    pub succeeded: Vec<String>,
+    pub failed: Vec<String>,
+    pub message: String,
+}
+
+/// 按输入 names 原顺序计算真实成功列表（并发收集顺序是乱的，不能直接收集迭代顺序）；
+/// 只要存在失败项 success 即为 false（部分失败不再冒充全量成功）。
+fn build_batch_tweak_summary(
+    names: &[String],
+    failed: Vec<(String, String)>,
+    restore: bool,
+) -> BatchTweakResult {
+    let failed_set: std::collections::HashSet<&str> =
+        failed.iter().map(|(n, _)| n.as_str()).collect();
+    let succeeded: Vec<String> = names
+        .iter()
+        .filter(|n| !failed_set.contains(n.as_str()))
+        .cloned()
+        .collect();
+    let success_count = succeeded.len();
+    let failed_names: Vec<String> = names
+        .iter()
+        .filter(|n| failed_set.contains(n.as_str()))
+        .cloned()
+        .collect();
+
+    let message = if failed.is_empty() {
+        if restore {
+            format!("成功恢复 {} 项优化", success_count)
+        } else {
+            format!("成功应用 {} 项优化", success_count)
+        }
+    } else {
+        format!(
+            "成功 {} 项，失败 {} 项: {}",
+            success_count,
+            failed_names.len(),
+            failed_names.join(", ")
+        )
+    };
+
+    BatchTweakResult {
+        success: failed.is_empty(),
+        succeeded,
+        failed: failed_names,
+        message,
+    }
+}
+
 /// 批量应用注册表优化
 #[tauri::command]
-pub async fn batch_apply_registry_tweaks(names: Vec<String>) -> Result<PerfTweakResult, String> {
+pub async fn batch_apply_registry_tweaks(names: Vec<String>) -> Result<BatchTweakResult, String> {
     if !cfg!(target_os = "windows") {
         return Err("此功能仅支持 Windows 系统".to_string());
     }
 
     tokio::task::spawn_blocking(move || {
-        let (success_count, failed) = batch_apply_reg_files(&names, false);
-
-        if failed.is_empty() {
-            Ok(PerfTweakResult {
-                success: true,
-                message: format!("成功应用 {} 项优化", success_count),
-            })
-        } else {
-            let failed_names: Vec<String> = failed.iter().map(|(n, _)| n.clone()).collect();
-            Ok(PerfTweakResult {
-                success: failed.len() < names.len(),
-                message: format!(
-                    "成功 {} 项，失败 {} 项: {}",
-                    success_count,
-                    failed.len(),
-                    failed_names.join(", ")
-                ),
-            })
-        }
+        let (_success_count, failed) = batch_apply_reg_files(&names, false);
+        Ok(build_batch_tweak_summary(&names, failed, false))
     })
     .await
     .map_err(|e| format!("批量优化线程异常: {}", e))?
@@ -755,31 +792,14 @@ pub async fn batch_apply_registry_tweaks(names: Vec<String>) -> Result<PerfTweak
 
 /// 批量恢复注册表优化
 #[tauri::command]
-pub async fn batch_restore_registry_tweaks(names: Vec<String>) -> Result<PerfTweakResult, String> {
+pub async fn batch_restore_registry_tweaks(names: Vec<String>) -> Result<BatchTweakResult, String> {
     if !cfg!(target_os = "windows") {
         return Err("此功能仅支持 Windows 系统".to_string());
     }
 
     tokio::task::spawn_blocking(move || {
-        let (success_count, failed) = batch_apply_reg_files(&names, true);
-
-        if failed.is_empty() {
-            Ok(PerfTweakResult {
-                success: true,
-                message: format!("成功恢复 {} 项优化", success_count),
-            })
-        } else {
-            let failed_names: Vec<String> = failed.iter().map(|(n, _)| n.clone()).collect();
-            Ok(PerfTweakResult {
-                success: failed.len() < names.len(),
-                message: format!(
-                    "成功 {} 项，失败 {} 项: {}",
-                    success_count,
-                    failed.len(),
-                    failed_names.join(", ")
-                ),
-            })
-        }
+        let (_success_count, failed) = batch_apply_reg_files(&names, true);
+        Ok(build_batch_tweak_summary(&names, failed, true))
     })
     .await
     .map_err(|e| format!("批量恢复线程异常: {}", e))?
@@ -989,5 +1009,35 @@ mod tests {
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].name, "__lunathbox_no_such_tweak__");
         assert!(!results[0].applied, "文件缺失的优化项应报告为未应用");
+    }
+
+    #[test]
+    fn batch_summary_reports_partial_failure_and_exact_succeeded_names() {
+        let names = vec!["a.reg".to_string(), "b.reg".to_string(), "c.reg".to_string()];
+        let partial = build_batch_tweak_summary(
+            &names,
+            vec![("b.reg".to_string(), "denied".to_string())],
+            false,
+        );
+        assert!(!partial.success, "partial failure must report success=false");
+        assert_eq!(partial.succeeded, vec!["a.reg".to_string(), "c.reg".to_string()]);
+        assert_eq!(partial.failed, vec!["b.reg".to_string()]);
+        assert!(partial.message.contains("2"));
+
+        let all_failed = build_batch_tweak_summary(
+            &names,
+            vec![
+                ("a.reg".to_string(), "err".into()),
+                ("b.reg".to_string(), "err".into()),
+                ("c.reg".to_string(), "err".into()),
+            ],
+            true,
+        );
+        assert!(!all_failed.success);
+        assert!(all_failed.succeeded.is_empty());
+
+        let all_ok = build_batch_tweak_summary(&names, vec![], true);
+        assert!(all_ok.success);
+        assert_eq!(all_ok.succeeded, names);
     }
 }

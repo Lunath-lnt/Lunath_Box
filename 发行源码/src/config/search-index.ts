@@ -90,6 +90,14 @@ export const searchIndex: SearchItem[] = [
     keywords: ["首页", "主页", "home", "main"],
   },
   {
+    id: "notice-center",
+    nameKey: "sidebar.notice",
+    path: "/notice",
+    icon: ScrollText,
+    category: "page",
+    keywords: ["公告", "通知", "资讯", "更新日志", "notice", "announcement", "news", "changelog"],
+  },
+  {
     id: "hardware",
     nameKey: "sidebar.hardware",
     path: "/hardware",
@@ -117,6 +125,22 @@ export const searchIndex: SearchItem[] = [
     icon: Package,
     category: "page",
     keywords: ["内置", "工具", "builtin", "tools"],
+  },
+  {
+    id: "lan-transfer",
+    nameKey: "lanTransfer.trigger",
+    path: "/builtin-tools/lan-transfer",
+    icon: Network,
+    category: "builtin-tool",
+    keywords: ["局域网", "传输", "文件互传", "扫码", "lan", "transfer", "wifi", "手机传电脑"],
+  },
+  {
+    id: "delta-force",
+    nameKey: "deltaForce.title",
+    path: "/delta-force",
+    icon: Swords,
+    category: "builtin-tool",
+    keywords: ["三角洲", "三角洲行动", "每日密码", "改枪码", "随机装备", "战绩", "delta", "delta force"],
   },
   {
     id: "optimization",

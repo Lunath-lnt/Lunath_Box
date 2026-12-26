@@ -64,7 +64,7 @@ pub struct EventRecord {
     pub group: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct DumpInfo {
     pub path: String,
     pub file_size: u64,
@@ -147,6 +147,12 @@ pub struct BsodEvidence {
     pub summary: Summary,
     pub errors: Vec<String>,
     pub generated_at: String,
+    /// 本次扫描耗时（毫秒）。
+    #[serde(default)]
+    pub scan_duration_ms: u64,
+    /// 本次扫描命中增量缓存的转储文件数。
+    #[serde(default)]
+    pub cache_hits: usize,
 }
 
 // ============================================================================
@@ -343,11 +349,109 @@ struct RawEvent {
     props: Option<Vec<String>>,
     group: Option<String>,
 }
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 struct RawDumpFile {
     path: Option<String>,
     size: Option<u64>,
     mtime: Option<String>,
+}
+
+const BSOD_CACHE_VERSION: u32 = 1;
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+struct CacheEntry {
+    size: u64,
+    mtime: String,
+    info: DumpInfo,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+struct BsodCache {
+    version: u32,
+    entries: std::collections::HashMap<String, CacheEntry>,
+}
+
+/// 缓存键：按文件完整路径（大小写不敏感）。
+fn cache_key(path: &str) -> String {
+    path.trim().to_lowercase()
+}
+
+/// 缓存条目是否仍与当前文件大小 / 修改时间一致。
+fn entry_matches(entry: &CacheEntry, size: u64, mtime: &str) -> bool {
+    entry.size == size && entry.mtime == mtime
+}
+
+fn bsod_cache_path() -> Option<std::path::PathBuf> {
+    dirs::cache_dir().map(|dir| dir.join("LunathBox").join("bsod-cache.json"))
+}
+
+fn load_bsod_cache() -> BsodCache {
+    let Some(path) = bsod_cache_path() else {
+        return BsodCache::default();
+    };
+    load_bsod_cache_from(&path)
+}
+
+fn load_bsod_cache_from(path: &std::path::Path) -> BsodCache {
+    let Ok(bytes) = fs::read(path) else {
+        return BsodCache::default();
+    };
+    let cached: BsodCache = match serde_json::from_slice(&bytes) {
+        Ok(v) => v,
+        Err(_) => return BsodCache::default(),
+    };
+    if cached.version != BSOD_CACHE_VERSION {
+        return BsodCache::default();
+    }
+    cached
+}
+
+fn resolve_cached_dump<F>(cache: &mut BsodCache, path: &str, size: u64, mtime: &str, parse: F) -> (DumpInfo, bool)
+where
+    F: FnOnce(&str, u64, &str) -> DumpInfo,
+{
+    let key = cache_key(path);
+    if let Some(entry) = cache.entries.get(&key) {
+        if entry_matches(entry, size, mtime) {
+            return (entry.info.clone(), true);
+        }
+    }
+    let info = parse(path, size, mtime);
+    cache.entries.insert(
+        key,
+        CacheEntry {
+            size,
+            mtime: mtime.to_string(),
+            info: info.clone(),
+        },
+    );
+    (info, false)
+}
+
+fn save_bsod_cache(cache: &BsodCache) {
+    let Some(path) = bsod_cache_path() else {
+        return;
+    };
+    save_bsod_cache_to(&path, cache);
+}
+
+fn save_bsod_cache_to(path: &std::path::Path, cache: &BsodCache) {
+    let path = path.to_path_buf();
+    let path = &path;
+    let Some(parent) = path.parent() else {
+        return;
+    };
+    if fs::create_dir_all(parent).is_err() {
+        return;
+    }
+    let Ok(serialized) = serde_json::to_string(cache) else {
+        return;
+    };
+    let tmp = path.with_extension("json.tmp");
+    if fs::write(&tmp, serialized).is_err() {
+        return;
+    }
+    let _ = fs::rename(&tmp, path);
 }
 
 // ============================================================================
@@ -362,6 +466,7 @@ pub async fn bsod_collect_evidence() -> Result<BsodEvidence, String> {
 }
 
 fn collect_evidence_sync() -> Result<BsodEvidence, String> {
+    let started = std::time::Instant::now();
     let mut errors: Vec<String> = Vec::new();
 
     let raw: RawPs = match run_ps_collect() {
@@ -425,17 +530,23 @@ fn collect_evidence_sync() -> Result<BsodEvidence, String> {
         })
         .collect();
 
-    let dumps: Vec<DumpInfo> = raw
-        .dump_files
-        .unwrap_or_default()
-        .into_iter()
-        .map(|d| {
-            let path = d.path.unwrap_or_default();
-            let size = d.size.unwrap_or(0);
-            let mtime = d.mtime.unwrap_or_default();
-            parse_dump_file(&path, size, &mtime)
-        })
-        .collect();
+    let mut cache = load_bsod_cache();
+    let mut cache_hits: usize = 0;
+    let mut dumps: Vec<DumpInfo> = Vec::with_capacity(
+        raw.dump_files.as_ref().map(|v| v.len()).unwrap_or(0),
+    );
+    for d in raw.dump_files.clone().unwrap_or_default() {
+        let path = d.path.unwrap_or_default();
+        let size = d.size.unwrap_or(0);
+        let mtime = d.mtime.unwrap_or_default();
+        let (info, hit) = resolve_cached_dump(&mut cache, &path, size, &mtime, parse_dump_file);
+        if hit {
+            cache_hits += 1;
+        }
+        dumps.push(info);
+    }
+    cache.version = BSOD_CACHE_VERSION;
+    save_bsod_cache(&cache);
 
     let (crashes, findings, summary) = analyze(&system, &config, &dumps, &events, &errors);
 
@@ -449,6 +560,8 @@ fn collect_evidence_sync() -> Result<BsodEvidence, String> {
         summary,
         errors,
         generated_at: now_local_string(),
+        scan_duration_ms: started.elapsed().as_millis() as u64,
+        cache_hits,
     })
 }
 
@@ -1549,5 +1662,90 @@ mod tests {
         assert!(!is_disk_provider("Microsoft-Windows-Kernel-Power"));
         assert!(!is_disk_provider("Service Control Manager"));
         assert!(!is_disk_provider("Microsoft-Windows-Store"));
+    }
+
+    #[test]
+    fn cache_key_is_case_insensitive_and_matches() {
+        let a = cache_key(r"C:\Windows\Minidump\091826-1.dmp");
+        let b = cache_key(r"c:\windows\minidump\091826-1.dmp");
+        assert_eq!(a, b);
+    }
+
+    #[test]
+    fn cache_entry_hit_when_size_and_mtime_match() {
+        let info = DumpInfo {
+            path: r"C:\Windows\Minidump\a.dmp".to_string(),
+            file_size: 12345,
+            mtime: "2026-12-25 10:00:00".to_string(),
+            ..Default::default()
+        };
+        let entry = CacheEntry {
+            size: 12345,
+            mtime: "2026-12-25 10:00:00".to_string(),
+            info,
+        };
+        assert!(entry_matches(&entry, 12345, "2026-12-25 10:00:00"));
+        // mtime 变化 => 失效
+        assert!(!entry_matches(&entry, 12345, "2026-12-25 11:00:00"));
+        // size 变化 => 失效
+        assert!(!entry_matches(&entry, 99999, "2026-12-25 10:00:00"));
+    }
+
+    #[test]
+    fn bsod_cache_second_scan_hits_and_mtime_size_change_invalidates_and_disk_roundtrips() {
+        fn fake_parse(path: &str, size: u64, mtime: &str) -> DumpInfo {
+            DumpInfo {
+                path: path.to_string(),
+                file_size: size,
+                mtime: mtime.to_string(),
+                format: "FULL".to_string(),
+                bugcheck: Some(0x50),
+                bugcheck_hex: "0x00000050".to_string(),
+                args: vec![],
+                exception_address: None,
+                arch: "x64".to_string(),
+                os_build: "22631".to_string(),
+                processor_count: 8,
+                ok: true,
+                error: String::new(),
+                is_live: false,
+            }
+        }
+        let mut cache = BsodCache { version: BSOD_CACHE_VERSION, ..Default::default() };
+        let mut parses = 0usize;
+        let files = [("C:\\dumps\\a.dmp", 100u64, "m1"), ("C:\\dumps\\b.dmp", 200u64, "m2")];
+        for (p, s, m) in files {
+            let (_, hit) = resolve_cached_dump(&mut cache, p, s, m, |p, s, m| { parses += 1; fake_parse(p, s, m) });
+            assert!(!hit);
+        }
+        assert_eq!(parses, 2);
+
+        let dir = std::env::temp_dir().join(format!("lb-bsod-cache-test-{}", std::process::id()));
+        let _ = fs::create_dir_all(&dir);
+        let cfile = dir.join("bsod-cache.json");
+        save_bsod_cache_to(&cfile, &cache);
+        assert!(cfile.exists() && fs::metadata(&cfile).unwrap().len() > 0);
+        let mut reloaded = load_bsod_cache_from(&cfile);
+        assert_eq!(reloaded.version, BSOD_CACHE_VERSION);
+        assert_eq!(reloaded.entries.len(), 2);
+
+        parses = 0;
+        let mut hits = 0;
+        for (p, s, m) in files {
+            let (info, hit) = resolve_cached_dump(&mut reloaded, p, s, m, |p, s, m| { parses += 1; fake_parse(p, s, m) });
+            assert!(hit);
+            if hit { hits += 1; }
+            assert_eq!(info.bugcheck, Some(0x50));
+        }
+        assert_eq!(parses, 0);
+        assert_eq!(hits, 2);
+
+        // mtime 改变 + size 改变 -> 缓存失效重扫
+        let (_, hit1) = resolve_cached_dump(&mut reloaded, "C:\\dumps\\a.dmp", 100, "m1-new", |p, s, m| { parses += 1; fake_parse(p, s, m) });
+        let (_, hit2) = resolve_cached_dump(&mut reloaded, "C:\\dumps\\b.dmp", 201, "m2", |p, s, m| { parses += 1; fake_parse(p, s, m) });
+        assert!(!hit1 && !hit2);
+        assert_eq!(parses, 2);
+        let _ = fs::remove_file(&cfile);
+        let _ = fs::remove_dir(&dir);
     }
 }

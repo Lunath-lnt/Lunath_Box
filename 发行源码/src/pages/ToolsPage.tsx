@@ -272,17 +272,20 @@ function ThirdPartyToolCard({
 
   const handleRun = async () => {
     try {
-      if (customToolPath) {
-        await invoke("launch_game", { gamePath: customToolPath });
+      const trimmedCustom = (customToolPath || "").trim();
+      if (trimmedCustom && /\.exe$/i.test(trimmedCustom)) {
+        await invoke("launch_game", { gamePath: trimmedCustom });
       } else {
         await invoke("run_tool", { toolId: tool.id });
       }
     } catch (error) {
       console.error("Failed to run tool:", error);
+      const detail = typeof error === "string" ? error : error instanceof Error ? error.message : String(error);
       toast({
         title: t("tools.messages.runFailed"),
+        description: detail && detail !== "undefined" && detail !== "[object Object]" ? detail : undefined,
         status: "error",
-        duration: 3000,
+        duration: 5000,
         isClosable: true,
       });
     }

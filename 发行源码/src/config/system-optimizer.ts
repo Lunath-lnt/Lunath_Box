@@ -92,6 +92,8 @@ export interface OptimizerConflictGroup {
   target: string;
   /** 组内涉及的 .reg 名（不含扩展名） */
   names: string[];
+  /** 出现过的不同目标值（后端返回，与 names 无一一对应） */
+  values?: string[];
 }
 
 /** 已知单选组：win32Priority 三档只能生效一个（后端 .reg 侧登记为单选组，不是缺陷） */

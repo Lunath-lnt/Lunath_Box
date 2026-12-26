@@ -55,4 +55,36 @@ describe("浮层下拉框定位", () => {
     expect(position.top).toBeGreaterThanOrEqual(8);
     expect(position.top + position.maxHeight).toBeLessThanOrEqual(152);
   });
+
+  it("少量选项下方空间足够时向下紧贴触发框，不误判为向上展开（回归：选择文件弹窗菜单飞到标题）", () => {
+    // 复刻用户截图场景：3 个选项，触发框在视口中下部，下方约 262px 空间（足够 136px 菜单）
+    const position = computeFloatingDropdownPosition({
+      trigger: { top: 674, bottom: 714, left: 450, width: 280 },
+      viewportWidth: 1452,
+      viewportHeight: 990,
+      direction: "auto",
+      itemCount: 3,
+    });
+
+    expect(position.opensUp).toBe(false);
+    expect(position.top).toBe(714 + 6);
+    expect(position.bottom).toBeUndefined();
+  });
+
+  it("向上展开时使用 bottom 锚定触发框顶边，菜单底边紧贴触发框而不是按 maxHeight 推顶边飞上天", () => {
+    const position = computeFloatingDropdownPosition({
+      trigger: { top: 590, bottom: 630, left: 100, width: 240 },
+      viewportWidth: 900,
+      viewportHeight: 650,
+      direction: "auto",
+      itemCount: 3,
+      preferredMaxHeight: 420,
+    });
+
+    expect(position.opensUp).toBe(true);
+    // 菜单底边距离视口底部的距离 => 视口坐标系下菜单底边恰好是 trigger.top - gap (584)
+    expect(position.bottom).toBeDefined();
+    expect(650 - (position.bottom as number)).toBe(590 - 6);
+    expect(position.maxHeight).toBeLessThanOrEqual(590 - 8 - 6);
+  });
 });

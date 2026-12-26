@@ -99,9 +99,10 @@ const menuCategoryLabels: Record<string, string> = {
   desktop: "桌面空白",
   drive: "磁盘",
   allFiles: "所有文件系统",
+  uwp: "UWP 应用",
 };
 
-const menuCategoryOrder = ["all", "file", "folder", "desktop", "drive", "allFiles"] as const;
+const menuCategoryOrder = ["all", "file", "folder", "desktop", "drive", "allFiles", "uwp"] as const;
 
 const menuKindLabels: Record<string, string> = {
   verb: "传统 verb",
@@ -119,7 +120,7 @@ const menuKindColorSchemes: Record<string, string> = {
 
 const readOnlyReasonLabels: Record<string, string> = {
   packaged_com:
-    "由 Windows 11 应用包/稀疏包注册，不能在这里隐藏；请在对应应用设置中关闭。",
+    "由 Windows 11 应用包/稀疏包注册，可通过下方按钮在当前用户级屏蔽；重启资源管理器后生效。",
   program_builtin:
     "由程序级共享命令注册，直接修改可能影响系统或其他菜单；请在对应应用内关闭。",
 };
@@ -265,13 +266,15 @@ export default function ContextMenuManagerPage() {
   }, [scanMenu, scanPc, loadDrives]);
 
   const handleHideMenu = async (item: ContextMenuItem) => {
-    if (item.read_only || menuItemKind(item) === "packaged") return;
+    if (item.read_only) return;
     const key = menuItemKey(item);
     setOperatingKeys((prev) => new Set(prev).add(key));
     try {
       await invoke("hide_context_menu_item", { item });
       toast({
         title: t("contextMenu.hideSuccess", { name: item.name }),
+        description:
+          menuItemKind(item) === "packaged" ? t("contextMenu.driveRestartHint") : undefined,
         status: "success",
         duration: 2000,
         isClosable: true,
@@ -295,13 +298,15 @@ export default function ContextMenuManagerPage() {
   };
 
   const handleRestoreMenu = async (item: ContextMenuItem) => {
-    if (item.read_only || menuItemKind(item) === "packaged") return;
+    if (item.read_only) return;
     const key = menuItemKey(item);
     setOperatingKeys((prev) => new Set(prev).add(key));
     try {
       await invoke("restore_context_menu_item", { item });
       toast({
         title: t("contextMenu.restoreSuccess", { name: item.name }),
+        description:
+          menuItemKind(item) === "packaged" ? t("contextMenu.driveRestartHint") : undefined,
         status: "success",
         duration: 2000,
         isClosable: true,
@@ -530,7 +535,7 @@ export default function ContextMenuManagerPage() {
               <Text color={subTextColor} fontSize="xs" lineHeight="short">
                 {t(
                   "contextMenu.readOnlyHint",
-                  "带「只读」标签的 Windows 11 程序级条目由应用包或程序内置覆盖注册，不能在这里隐藏；请在对应应用设置中关闭。"
+                  "打包应用（Windows 11 程序级）条目可直接禁用/恢复，重启资源管理器后生效；带「只读」标签的程序级共享命令需在对应应用内关闭。"
                 )}
               </Text>
 
@@ -573,11 +578,13 @@ export default function ContextMenuManagerPage() {
                           "contextMenu.kind." + kind,
                           menuKindLabels[kind] || kind
                         );
-                        const reasonKey = item.read_only_reason || "packaged_com";
-                        const reasonText = t(
-                          "contextMenu.readOnlyReason." + reasonKey,
-                          readOnlyReasonLabels[reasonKey] || readOnlyReasonLabels.packaged_com
-                        );
+                        const reasonKey = item.read_only_reason || "";
+                        const reasonText = reasonKey
+                          ? t(
+                              "contextMenu.readOnlyReason." + reasonKey,
+                              readOnlyReasonLabels[reasonKey] || ""
+                            )
+                          : "";
                         const readOnlyAction = t(
                           "contextMenu.readOnlyAction",
                           "只读，需在应用内关闭"

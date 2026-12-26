@@ -1,0 +1,85 @@
+{
+  "zh": {
+    "shaderCache": {
+      "cleanConfirmWarn": "被占用的文件将在重启后删除，缓存清理后不可恢复。"
+    },
+    "settings": {
+      "aboutSettings": {
+        "updateModal": {
+          "cancelDownload": "取消下载",
+          "cancelDownloadFailed": "取消下载失败"
+        }
+      }
+    },
+    "deltaForce": {
+      "statsDesc": "战绩 / 藏品 / 出货多维数据分析",
+      "stats": "战绩分析"
+    },
+    "optimization": {
+      "powerManagement": {
+        "importFailCounted": "{{count}} 个电源计划导入失败，已计入结果"
+      }
+    },
+    "guard": {
+      "days": "{{n}} 天"
+    },
+    "deltaStats": {
+      "noCollectibles": "暂无藏品",
+      "noMatchesFiltered": "当前筛选条件下没有对局",
+      "noMatchData": "暂无对局数据",
+      "noMatches": "没有符合条件的对局"
+    },
+    "securityCenter": {
+      "save": "保存",
+      "runServiceCheck": "立即服务检查",
+      "add": "添加",
+      "saved": "已保存",
+      "runAutoclean": "立即自动清理"
+    }
+  }
+  ,"en": {
+    "deltaForce": {"stats": "Match stats", "statsDesc": "Multi-dimensional analysis of matches, collectibles and drops"},
+    "deltaStats": {"noCollectibles": "No collectibles yet", "noMatchData": "No match data available", "noMatches": "No matches found", "noMatchesFiltered": "No matches match the current filter"},
+    "guard": {"days": "{{n}} days"},
+    "optimization": {"powerManagement": {"importFailCounted": "{{count}} power plans failed to import and were counted"}},
+    "securityCenter": {"add": "Add", "runAutoclean": "Run auto-clean now", "runServiceCheck": "Run service check now", "save": "Save", "saved": "Saved"},
+    "shaderCache": {"cleanConfirmWarn": "Files in use will be removed after restart; cleared cache cannot be restored."},
+    "settings": {"aboutSettings": {"updateModal": {"cancelDownload": "Cancel download", "cancelDownloadFailed": "Failed to cancel download"}}}
+  }
+  ,"ja": {
+    "deltaForce": {"stats": "戦績分析", "statsDesc": "戦績・コレクション・ドロップの多次元分析"},
+    "deltaStats": {"noCollectibles": "コレクションはまだありません", "noMatchData": "対局データがありません", "noMatches": "条件に一致する対局がありません", "noMatchesFiltered": "現在の絞り込み条件に一致する対局がありません"},
+    "guard": {"days": "{{n}} 日"},
+    "optimization": {"powerManagement": {"importFailCounted": "{{count}} 件の電源プランのインポートに失敗し、結果に計上されました"}},
+    "securityCenter": {"add": "追加", "runAutoclean": "今すぐ自動クリーンを実行", "runServiceCheck": "今すぐサービスチェックを実行", "save": "保存", "saved": "保存しました"},
+    "shaderCache": {"cleanConfirmWarn": "使用中のファイルは再起動後に削除されます。キャッシュ削除は元に戻せません。"},
+    "settings": {"aboutSettings": {"updateModal": {"cancelDownload": "ダウンロードをキャンセル", "cancelDownloadFailed": "ダウンロードのキャンセルに失敗しました"}}}
+  }
+  ,"zh-TW": {
+    "deltaForce": {"stats": "戰績分析", "statsDesc": "戰績 / 藏品 / 出貨多維數據分析"},
+    "deltaStats": {"noCollectibles": "暫無藏品", "noMatchData": "暫無對局數據", "noMatches": "沒有符合條件的對局", "noMatchesFiltered": "目前篩選條件下沒有對局"},
+    "guard": {"days": "{{n}} 天"},
+    "optimization": {"powerManagement": {"importFailCounted": "{{count}} 個電源計劃匯入失敗，已計入結果"}},
+    "securityCenter": {"add": "新增", "runAutoclean": "立即自動清理", "runServiceCheck": "立即服務檢查", "save": "儲存", "saved": "已儲存"},
+    "shaderCache": {"cleanConfirmWarn": "被佔用的檔案將在重新啟動後刪除，快取清理後無法復原。"},
+    "settings": {"aboutSettings": {"updateModal": {"cancelDownload": "取消下載", "cancelDownloadFailed": "取消下載失敗"}}}
+  }
+  ,"de": {
+    "deltaForce": {"stats": "Spielstatistiken", "statsDesc": "Mehrdimensionale Analyse von Spielen, Sammlerstücken und Beute"},
+    "deltaStats": {"noCollectibles": "Noch keine Sammlerstücke", "noMatchData": "Keine Spieldaten vorhanden", "noMatches": "Keine passenden Spiele gefunden", "noMatchesFiltered": "Keine Spiele für den aktuellen Filter"},
+    "guard": {"days": "{{n}} Tage"},
+    "optimization": {"powerManagement": {"importFailCounted": "{{count}} Energiepläne konnten nicht importiert werden und wurden gezählt"}},
+    "securityCenter": {"add": "Hinzufügen", "runAutoclean": "Automatische Bereinigung jetzt starten", "runServiceCheck": "Dienstprüfung jetzt starten", "save": "Speichern", "saved": "Gespeichert"},
+    "shaderCache": {"cleanConfirmWarn": "Verwendete Dateien werden nach dem Neustart gelöscht; ein geleerter Cache kann nicht wiederhergestellt werden."},
+    "settings": {"aboutSettings": {"updateModal": {"cancelDownload": "Download abbrechen", "cancelDownloadFailed": "Download konnte nicht abgebrochen werden"}}}
+  }
+  ,"fr": {
+    "deltaForce": {"stats": "Statistiques de partie", "statsDesc": "Analyse multidimensionnelle des parties, collections et butins"},
+    "deltaStats": {"noCollectibles": "Aucun objet de collection", "noMatchData": "Aucune donnée de partie", "noMatches": "Aucune partie correspondante", "noMatchesFiltered": "Aucune partie pour le filtre actuel"},
+    "guard": {"days": "{{n}} jours"},
+    "optimization": {"powerManagement": {"importFailCounted": "{{count}} plan(s) d’alimentation n’ont pas pu être importés et ont été comptés"}},
+    "securityCenter": {"add": "Ajouter", "runAutoclean": "Lancer le nettoyage automatique", "runServiceCheck": "Lancer la vérification des services", "save": "Enregistrer", "saved": "Enregistré"},
+    "shaderCache": {"cleanConfirmWarn": "Les fichiers utilisés seront supprimés après redémarrage ; le cache effacé ne peut pas être restauré."},
+    "settings": {"aboutSettings": {"updateModal": {"cancelDownload": "Annuler le téléchargement", "cancelDownloadFailed": "Échec de l’annulation du téléchargement"}}}
+  }
+}

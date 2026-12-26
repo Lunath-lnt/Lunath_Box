@@ -207,7 +207,8 @@
     "reportDesc": "Collects the ten verdicts into one plain-text block — easier than screenshots when asking for help.",
     "reportMake": "Build and copy",
     "cooldownMinutes": "{{n}} min",
-    "timerWillRun": "Will run {{action}} in {{minutes}} minutes."
+    "timerWillRun": "Will run {{action}} in {{minutes}} minutes.",
+    "days": "{{n}} days"
   },
   "common": {
     "appName": "Lunath Box",
@@ -331,7 +332,21 @@
     "cloudDrive": "Cloud Drive Direct Link",
     "autoclicker": "Auto Clicker",
     "nvidiaDriver": "GPU Settings (NVIDIA only)",
-    "resolutionConverter": "Resolution"
+    "resolutionConverter": "Resolution",
+    "short": {
+      "home": "Home",
+      "hardware": "Hardware",
+      "tools": "Tools",
+      "builtinTools": "Built-in Tools",
+      "optimization": "Optimize",
+      "music": "Music",
+      "wallpaperEngine": "Wallpaper",
+      "epicFree": "Epic Free",
+      "custom": "Custom",
+      "settings": "Settings",
+      "notice": "Notice"
+    },
+    "notice": "Notice"
   },
   "customPage": {
     "title": "Custom Dashboard",
@@ -589,7 +604,10 @@
       "serviceActionError": "Failed to change service start type",
       "serviceAdminRequired": "Administrator rights required to change service start type",
       "tipTitle": "Tip",
-      "tipDescription": "View and manage auto-start items. Disabling unneeded ones speeds up boot — be careful: some are required by the system."
+      "tipDescription": "View and manage auto-start items. Disabling unneeded ones speeds up boot — be careful: some are required by the system.",
+      "deleteSuccess": "Deleted: {{name}}",
+      "deleteError": "Delete failed",
+      "delete": "Delete"
     },
     "systemOptimize": {
       "title": "System Optimization",
@@ -773,7 +791,8 @@
       "laptopUnlockRestartHint": "Unlock configuration has been written. Please restart your PC and try importing power plans again.",
       "unlocking": "Unlocking...",
       "importSuccessCount": "{{n}} power plans imported",
-      "importFailCount": "{{n}} power plans failed to import"
+      "importFailCount": "{{n}} power plans failed to import",
+      "importFailCounted": "{{count}} power plans failed to import and were counted"
     },
     "memoryCleanupPro": {
       "title": "Memory Saver · New Cleanup",
@@ -911,7 +930,9 @@
         "affinityDescription": "Assigns Delta Force to every core except CPU0 — full multi-core performance while core 0 stays with the system.",
         "success": "Delta Force priority boosted to real-time",
         "notRunning": "Delta Force game not running",
-        "affinitySuccess": "Delta Force core allocation optimized"
+        "affinitySuccess": "Delta Force core allocation optimized",
+        "button": "Boost Delta Force",
+        "optimizing": "Boosting..."
       },
       "aceSection": {
         "title": "ACE Anti-Cheat Optimize",
@@ -926,7 +947,9 @@
         "notRunning": "No running ACE processes found",
         "affinitySuccess": "Restricted {{count}} ACE process(es) to single core",
         "desc": "Lowers {{name}} to low priority so the game gets more CPU.",
-        "affinityDesc": "Restricts {{name}} to E-cores so big cores stay free for the game."
+        "affinityDesc": "Restricts {{name}} to E-cores so big cores stay free for the game.",
+        "button": "Limit ACE",
+        "limiting": "Limiting..."
       },
       "aceEfficiency": {
         "title": "Scheduling Optimization",
@@ -1104,7 +1127,9 @@
       "loading": "Loading...",
       "line1": "While gaming",
       "line2": "Block Win key",
-      "desc": "Automatically block the Win key while gaming to prevent accidental presses"
+      "desc": "Automatically block the Win key while gaming to prevent accidental presses",
+      "title": "Disable Win key in game",
+      "subtitle": "Automatically block the Win key while playing to prevent accidental desktop exits"
     },
     "randomImage": {
       "loading": "Loading...",
@@ -1289,7 +1314,11 @@
     "processColumnCpu": "CPU",
     "processColumnMemory": "Memory",
     "processColumnDiskRead": "Disk Read",
-    "processColumnDiskWrite": "Disk Write"
+    "processColumnDiskWrite": "Disk Write",
+    "driverInstall": "Install Driver",
+    "driverRepair": "Repair Driver",
+    "driverStart": "Start Driver",
+    "cpuTempNotReady": "--"
   },
   "tools": {
     "addCustomTool": "Add tool",
@@ -1975,7 +2004,10 @@
     "enterValidFee": "Enter a valid build fee",
     "submitting": "Submitting...",
     "reportedState": "Reported",
-    "mapSettings": "Map settings"
+    "mapSettings": "Map settings",
+    "stats": "Match stats",
+    "statsDesc": "Multi-dimensional analysis of matches, collectibles and drops",
+    "toolDesc": "Daily passwords, weapon codes, random loadouts, and match stats"
   },
   "dlssPreset": {
     "title": "Delta Force DLSS Settings",
@@ -2544,9 +2576,10 @@
       "folder": "Folder",
       "desktop": "Blank desktop",
       "drive": "Drive",
-      "allFiles": "All file system"
+      "allFiles": "All file system",
+      "uwp": "UWP app"
     },
-    "readOnlyHint": "Items marked Read-only are registered by Windows 11 app/sparse packages or program-level overrides. They cannot be hidden here; turn them off in the corresponding app.",
+    "readOnlyHint": "Packaged (Windows 11) items can be blocked/restored directly; changes take effect after restarting Explorer. Items marked Read-only are program-level shared commands; turn them off in the corresponding app.",
     "readOnly": "Read-only",
     "readOnlyAction": "Read-only; turn it off in the app",
     "kind": {
@@ -2556,7 +2589,7 @@
       "program": "Program-level"
     },
     "readOnlyReason": {
-      "packaged_com": "Registered by a Windows 11 app/sparse package. It cannot be hidden here; turn it off in the app's settings.",
+      "packaged_com": "Registered by a Windows 11 app/sparse package. It can be blocked for the current user; restart Explorer to apply.",
       "program_builtin": "Registered as a shared program-level command. Changing it directly may affect Windows or other menus; turn it off in the app."
     }
   },
@@ -2763,7 +2796,8 @@
     "fromFolder": "Add From Folder",
     "fromFolderDesc": "Scan all .exe in the folder recursively and apply default optimizations.",
     "fromExeCardDesc": "Pick a single .exe; launch and optimize in one click.",
-    "saveFailed": "Save failed: {{e}}"
+    "saveFailed": "Save failed: {{e}}",
+    "restoreSnapshot": "Restore Priority Snapshot"
   },
   "speedtest": {
     "title": "Speed Test",
@@ -2972,7 +3006,8 @@
       "noCrash": "No BSOD or unexpected shutdown records found",
       "noFindings": "No conclusions to display",
       "noDumps": "Dump directory is empty; small memory dump may not be enabled"
-    }
+    },
+    "cacheHitsLabel": "Cache hits"
   },
   "gpuRename": {
     "cpuRename": "CPU Rename",
@@ -3213,7 +3248,7 @@
       "auroraRefreshLabel": "Home refresh rate",
       "auroraRefreshDesc": "Minimum 0.5 seconds with no upper limit. Pauses away from Home or while hidden, then refreshes immediately on return.",
       "auroraRefreshCustom": "Custom refresh interval in seconds",
-      "auroraGlassFixed": "Aurora always uses the full glass surface regardless of glass, blur, or transparency settings. Motion still follows the global settings.",
+      "auroraGlassFixed": "Aurora Command Deck now follows the Liquid Glass switch and blur setting above: on gives ultra-translucent refractive glass, off restores clean solid cards. Motion still follows global settings.",
       "quality": "Interface Feel",
       "motionLabel": "Interface Motion",
       "motionDesc": "Transitions for page changes, hover and press. Defaults to Off when the system asks for reduced motion.",
@@ -3248,12 +3283,12 @@
       "importFontFailed": "Failed to import font",
       "liquidGlass": "Liquid Glass",
       "liquidGlassLabel": "Liquid Glass",
-      "motionAutoLabel": "Adaptive performance",
-      "motionAutoDesc": "Lowers the motion level automatically based on device performance and live frame rate",
+      "motionAutoLabel": "Performance Auto-Adjust",
+      "motionAutoDesc": "Adjusts motion tiers and blur load from real-time FPS, recovers upward after cooldown, ignores background tabs. Manual level changes pause adaptive mode.",
       "motionAutoCurrent": "Current automatic level: ",
       "transparentTextureLabel": "Transparent texture",
       "transparentTextureDesc": "Makes card backings less opaque so the wallpaper shows through (frosting is controlled by Liquid Glass).",
-      "liquidGlassDesc": "Some UI uses the Liquid Glass effect when on; it may affect performance.",
+      "liquidGlassDesc": "Enable ultra-liquid clarity: translucent frosted refraction, specular edges and 32px depth blur across the app including Aurora; off restores clean solid cards.",
       "liquidGlassBlurLabel": "Blur Intensity",
       "liquidGlassModeLabel": "Glass Mode",
       "liquidGlassModeNormal": "Normal Liquid Glass",
@@ -3268,7 +3303,7 @@
       "customBackground": "Custom Background",
       "customBackgroundLabel": "Enable Custom Background",
       "imageUrlPlaceholder": "Enter image URL or click to upload",
-      "maxImagesReached": "Maximum of 3 background images allowed",
+      "maxImagesReached": "You can add up to 4 background images",
       "presetBackground": "Preset Background",
       "carouselLabel": "Auto Carousel",
       "carouselDesc": "Auto-switch presets every 10 seconds",
@@ -3326,7 +3361,44 @@
       "fontWeightLabel": "Font Weight",
       "fontWeightDesc": "Adjusts the visual weight of headings and body text; the default level keeps the current look.",
       "gridColumnsLabel": "Cards per Row",
-      "gridColumnsDesc": "Grid columns on the Built-in Tools and System Optimization pages; 4 per row by default."
+      "gridColumnsDesc": "Grid columns on the Built-in Tools and System Optimization pages; 4 per row by default.",
+      "bgBrightnessLabel": "Background brightness",
+      "bgSaturationLabel": "Background saturation",
+      "bgTopFadeLabel": "Top fade strength",
+      "islandRadiusLabel": "Island corner radius",
+      "islandRadiusFollow": "Follow global",
+      "islandRadiusCompact": "Compact 8px",
+      "islandRadiusRounded": "Rounded 18px",
+      "islandRadiusPill": "Pill",
+      "islandSurfaceLabel": "Island surface",
+      "islandSurfaceGlass": "Frosted glass",
+      "islandSurfaceSolid": "Solid",
+      "auroraDensityLabel": "Layout density",
+      "auroraDensityDesc": "Compact reduces spacing and padding; comfortable keeps the default spacing.",
+      "auroraDensityComfortable": "Comfortable",
+      "auroraDensityCompact": "Compact",
+      "auroraSectionsLabel": "Sections",
+      "auroraSectionHero": "Top banner (greeting and online status)",
+      "auroraSectionMetrics": "System metrics",
+      "auroraSectionHealth": "Health and recommendations",
+      "auroraSectionQuickActions": "Quick actions",
+      "hideMusicIslandWhilePlaying": "Hide music island while playing",
+      "hideMusicIslandWhilePlayingDesc": "When on, the music control island is hidden at the top during playback.",
+      "motionAutoRunning": "Adaptive active",
+      "motionAutoPaused": "Paused by manual level selection",
+      "motionAutoOff": "Off",
+      "motionAutoLevelOff": "No animations",
+      "motionAutoLevelStandard": "Reduced motion",
+      "motionAutoLevelRich": "Balanced motion",
+      "motionAutoLevelMax": "Full motion",
+      "motionAutoSampling": "Sampling frame rate…",
+      "motionAutoFps": "Measured {{fps}} FPS · avg frame {{ms}} ms",
+      "motionReasonSampling": "Analyzing frame rate and jank; adjustments start once enough frames are sampled.",
+      "motionReasonStable": "Frame rate is stable, keeping full motion; sustained smoothness restores higher tiers.",
+      "motionReasonSlow": "Sustained frame drops detected; automatically reducing animations and blur load for smoothness.",
+      "motionReasonSevere": "Noticeable stutter detected; quickly lowering animation and blur load.",
+      "motionReasonReducedMotion": "System Reduce Motion is enabled, keeping animations off.",
+      "motionResumeBtn": "Resume adaptive"
     },
     "networkSettings": {
       "title": "Network Latency Test",
@@ -3430,7 +3502,9 @@
         "alipayQrAlt": "Alipay QR code",
         "noReleaseNotes": "No release notes",
         "wechat": "WeChat",
-        "wechatQrAlt": "WeChat Pay QR code"
+        "wechatQrAlt": "WeChat Pay QR code",
+        "cancelDownload": "Cancel download",
+        "cancelDownloadFailed": "Failed to cancel download"
       },
       "eggProgress": "Easter egg {{current}}/5",
       "eggRemaining": "{{remaining}} more to go",
@@ -3906,7 +3980,8 @@
     "loading": "Loading...",
     "versionClassic": "Classic",
     "versionV2": "2.0",
-    "versionHint": "Switch between the classic and the 2.0 optimizer; your choice is remembered"
+    "versionHint": "Switch between the classic and the 2.0 optimizer; your choice is remembered",
+    "batchPartial": "Some optimization items were not applied"
   },
   "windowsUpdate": {
     "pageTitle": "Windows Update & Defender",
@@ -4007,7 +4082,8 @@
     "cleanSuccess": "Cleanup complete, freed {{size}}",
     "cleanError": "Cleanup failed",
     "scanError": "Scan failed",
-    "noVendorSelected": "Please select at least one GPU vendor"
+    "noVendorSelected": "Please select at least one GPU vendor",
+    "cleanConfirmWarn": "Files in use will be removed after restart; cleared cache cannot be restored."
   },
   "epic": {
     "title": "Epic Free Games",
@@ -4249,7 +4325,16 @@
     "fxSoundPreset": "FxSound preset",
     "exportSuccess": "Export succeeded",
     "exportFac": "Export .fac",
-    "saveAsPresetDesc": "Save current EQ as a new preset"
+    "saveAsPresetDesc": "Save current EQ as a new preset",
+    "presetSavedPendingEngine": "Preset saved",
+    "presetSavedPendingEngineDesc": "Audio engine is not running; will be applied automatically on start",
+    "presetApplyFailed": "Failed to apply preset",
+    "builtinPresetNames": {
+      "flat": "Flat",
+      "electronic_dubstep": "Electronic / Dubstep",
+      "vocal_boost": "Vocal Boost",
+      "bass_boost": "Bass Boost"
+    }
   },
   "nvidiaDriverDownload": {
     "title": "NVIDIA Driver Download",
@@ -4448,7 +4533,29 @@
     },
     "scanning": "Scanning...",
     "junkScanning": "Deep scanning...",
-    "originalPath": "Original location: {{path}}"
+    "originalPath": "Original location: {{path}}",
+    "autoCleanTitle": "Automatic cleanup",
+    "autoCleanOn": "On",
+    "autoCleanOff": "Off",
+    "autoCleanEnable": "Enable automatic cleanup (safe categories only)",
+    "autoCleanIntervalMin": "Interval (min)",
+    "autoCleanIdleMin": "Idle (min, 0 = off)",
+    "autoCleanFreeThresholdGb": "Free threshold (GB, 0 = off)",
+    "autoCleanRunBtn": "Run auto-clean check now",
+    "autoCleanRan": "Auto clean ran",
+    "autoCleanNotTriggered": "Auto clean not triggered",
+    "autoCleanCheckLocksBtn": "Check locked processes",
+    "autoCleanPersistHint": "Settings persist locally; runs only when enabled and interval/idle/threshold conditions are met.",
+    "lockNoPathsToast": "No locked paths provided",
+    "closedConfirmedProcesses": "Closed selected processes",
+    "lockDialogTitle": "Processes locking selected files",
+    "lockDialogEmpty": "No process is holding the selected files.",
+    "lockDialogCloseBtn": "Close",
+    "lockDialogCloseSelectedBtn": "Close selected & retry",
+    "reconEstimated": "Estimated",
+    "reconFreed": "Freed",
+    "reconFilesUnit": "files",
+    "reconFailed": "Failed"
   },
   "downloadAccel": {
     "urlLabel": "Download URL",
@@ -5083,7 +5190,12 @@
     "scriptSave": "Save as",
     "scriptSaved": "Saved to",
     "scriptNeedPath": "Fill the save path first",
-    "scriptFail": "Script failed"
+    "scriptFail": "Script failed",
+    "add": "Add",
+    "runAutoclean": "Run auto-clean now",
+    "runServiceCheck": "Run service check now",
+    "save": "Save",
+    "saved": "Saved"
   },
   "pingMonitor": {
     "title": "Latency Monitor",
@@ -5626,7 +5738,14 @@
     "pushChannel": "Remote push channel",
     "webhookPlaceholder": "webhook HTTPS URL",
     "pidPrefix": "(PID",
-    "restoreWarn": "Restore overwrites source files with the backup — irreversible. Review the dry-run plan first."
+    "restoreWarn": "Restore overwrites source files with the backup — irreversible. Review the dry-run plan first.",
+    "levelOk": "OK",
+    "levelInfo": "Info",
+    "levelWarn": "Warning",
+    "levelBad": "Critical",
+    "levelHigh": "High risk",
+    "sourceAi": "AI diagnosis",
+    "sourceOffline": "Local rules"
   },
   "macro": {
     "listTitle": "Macros",
@@ -6070,6 +6189,8 @@
     },
     "phase": {
       "downloading": "Downloading",
+      "cancelDownload": "Cancel download",
+      "cancelDownloadFailed": "Failed to cancel download",
       "verifying": "Verifying Microsoft signature",
       "installing": "Installing"
     },
@@ -6429,7 +6550,11 @@
     "rescanLogin": "Scan to sign in again.",
     "backToDelta": "Back to Delta Force hub",
     "weGameTitle": "Delta Force · WeGame data",
-    "loggedIn": "Signed in"
+    "loggedIn": "Signed in",
+    "noCollectibles": "No collectibles yet",
+    "noMatchData": "No match data available",
+    "noMatches": "No matches found",
+    "noMatchesFiltered": "No matches match the current filter"
   },
   "verticalOverlay": {
     "enableItemsHint": "Enable display items in Settings."
@@ -6448,7 +6573,7 @@
     "refreshInterval": "Refresh every {{seconds}}s",
     "autoRefreshDynamic": "Auto refresh every {{seconds}}s",
     "moreContent": "More content",
-    "moreContentHint": "Announcements, community widgets, and local tools remain fully available under their existing switches.",
+    "moreContentHint": "Collapsed by default to keep the cockpit focused; expand to use the existing cards.",
     "liveTelemetry": "Live telemetry",
     "offline": "Telemetry offline",
     "updatedAt": "Updated {{time}}",
@@ -6500,7 +6625,11 @@
     "gradeExcellent": "Excellent",
     "gradeGood": "Good",
     "gradeWatch": "Watch",
-    "gradeRisk": "At risk"
+    "gradeRisk": "At risk",
+    "expandExtra": "Expand quick content",
+    "collapseExtra": "Collapse quick content",
+    "cleanEyebrow": "LUNATH BOX · HOME",
+    "cleanSubtitle": "Your everyday tools laid out flat. Announcements and release notes now live in the dedicated Notice page on the left."
   },
   "overlay": {
     "notDetected": "Not detected",
@@ -6650,7 +6779,16 @@
     "installTitle": "Install the PawnIO driver",
     "installing": "Installing the PawnIO driver",
     "installingHint": "Installing the driver, please wait...",
-    "restartHint": "Restart Lunath Box to get CPU temperature and other sensor data."
+    "restartHint": "Restart Lunath Box to get CPU temperature and other sensor data.",
+    "repairBtn": "Repair driver",
+    "startServiceBtn": "Start service",
+    "installConfirmBtn": "Install now",
+    "repairTitle": "Repair PawnIO Driver",
+    "startServiceTitle": "Start PawnIO Driver Service",
+    "missingDesc": "PawnIO is registered as installed, but its kernel driver file is missing (it may have been quarantined by security software). Reinstall the driver files below to restore sensor readings.",
+    "stoppedDesc": "PawnIO is installed, but its background service is not running. Start the service below to restore sensor readings without reinstalling.",
+    "stillNotRunning": "The installation steps finished, but the kernel driver is still not running. Check Windows Security > Protection history to restore any quarantined driver file, or restart your PC and try again.",
+    "installDoneActive": "PawnIO driver is installed and verified running. Sensor data channel is ready."
   },
   "textCodec": {
     "badgeLocal": "Processed locally",
@@ -6817,5 +6955,164 @@
     "announcement": {
       "cachedNote": "Showing cached content from{{when}} (server not connected at the moment)"
     }
+  },
+  "errors": {
+    "backend": {
+      "unknown": "Unknown error, please try again later",
+      "cannotReadSendFile": "Cannot read the file to send",
+      "receiveDirMissing": "The receive directory does not exist; check the save path",
+      "codeMustBe": "The pairing code format is invalid; please verify and retry",
+      "cannotListenLan": "Cannot listen for connections on the LAN; check your network",
+      "portInUse": "Port already in use; close the program holding it and retry",
+      "permissionDenied": "Permission denied; check file or directory permissions",
+      "fileNotFound": "The specified file was not found",
+      "pathMissing": "The path does not exist or is no longer valid",
+      "fileTooLarge": "File is too large to process",
+      "diskFull": "Insufficient disk space; clean up and retry",
+      "checksumMismatch": "File checksum mismatch; the download may be corrupted",
+      "networkUnreachable": "Network unreachable; check your connection",
+      "timeout": "Connection timed out; please try again later",
+      "connectionRefused": "Connection refused; check the remote service",
+      "remoteComputer": "Cannot reach the remote computer",
+      "registry": "Registry operation failed; check system permissions",
+      "invalidParameter": "Invalid parameter; check your input",
+      "unsupported": "This operation is not supported in the current environment",
+      "operationCanceled": "The operation was canceled",
+      "checksumFailed": "Data check failed; please retry",
+      "ioError": "Data read/write failed; check the device status"
+    }
+  },
+  "uiStyle": {
+    "classic": {
+      "name": "Classic Sidebar",
+      "desc": "Classic layout: floating left icon bar + top title bar"
+    },
+    "dock": {
+      "name": "Floating Dock",
+      "desc": "Bottom capsule dock with full-width content and maximum space for pages"
+    },
+    "console": {
+      "name": "Task Console",
+      "desc": "Left grouped navigation, monospace font and bottom status bar like a tuning console"
+    },
+    "mosaic": {
+      "name": "Tile Mosaic",
+      "desc": "Top segmented navigation with a large tile wall homepage and search-first focus"
+    },
+    "paper": {
+      "name": "Plain Paper",
+      "desc": "Narrow text navigation, generous whitespace and pure typography without glass effects"
+    },
+    "glass": {
+      "name": "Dimension Glass",
+      "desc": "Vertical icon capsule sidebar, full-site wallpaper bleed and unified frosted glass cards"
+    },
+    "prism": {
+      "name": "Prism Crystal",
+      "desc": "Beveled prism navigation with diamond nodes and faceted crystal texture"
+    }
+  },
+  "lanTransfer": {
+    "trigger": "LAN Transfer",
+    "modalTitle": "LAN High-Speed Transfer",
+    "pickDir": "Receive Folder",
+    "startReceive": "Start Receive",
+    "stopReceive": "Stop Receive",
+    "codeHint": "8-16 char pair code (alphanumeric, must match peer)",
+    "codePlaceholder": "Auto-generated if blank",
+    "copyCode": "Copy Pair Code",
+    "pairLabel": "Pair string",
+    "pairEmpty": "Start receive to show QR code and pair string",
+    "copyPair": "Copy Pair Info",
+    "scanPair": "Scan to Pair",
+    "tabSend": "Send & Queue",
+    "tabPeers": "Peers & Speed Test",
+    "tabHistory": "Transfer History",
+    "targetPlaceholder": "Target IP:Port (e.g. 192.168.1.23:52712)",
+    "importPlaceholder": "Paste peer QR / pair link to import address and code",
+    "importPair": "Import Pair",
+    "conflictLabel": "Name Conflict:",
+    "conflictRename": "Auto rename (1) (default, no overwrite)",
+    "conflictSkip": "Skip duplicate",
+    "conflictAsk": "Ask me",
+    "retry": "Retry",
+    "remove": "Remove",
+    "discoverBtn": "Discover Same-Code Peers",
+    "diagnoseBtn": "Speed Test / Diagnose",
+    "sendBtn": "Send",
+    "refresh": "Refresh",
+    "clearHistory": "Clear History",
+    "emptyHistory": "No transfer records yet",
+    "dirSend": "↑ Sent",
+    "dirRecv": "↓ Received",
+    "failReason": "Reason:",
+    "close": "Close",
+    "pickSendHint": "Selected files are queued and sent right away. Use the lightning button to run a link speed test first.",
+    "pickSend": "Select Files",
+    "leaveHint": "Note: leaving this page stops LAN listening automatically so no hidden port stays open.",
+    "noPeers": "No peers with the same code found yet. Enter IP:port manually above or refresh discovery.",
+    "copyOk": "Copied to clipboard",
+    "toolDesc": "Transfer files between phone and PC over LAN with a private code, QR pairing, resume and speed diagnostics.",
+    "copyFailed": "Copy failed, please copy manually",
+    "receiveCardTitle": "Receive Settings",
+    "pairCardTitle": "QR & Pairing",
+    "receivingBadge": "Listening",
+    "idleBadge": "Not listening",
+    "noDirSelected": "No receive folder selected (use the button to choose)",
+    "startedMsg": "Listening on port",
+    "stoppedMsg": "LAN receiving stopped",
+    "needDirMsg": "Please choose a receive folder before starting",
+    "needCodeMsg": "Please enter a transfer code or start receiving first",
+    "needPeerMsg": "Enter the peer IP:port first (or pick a discovered device)",
+    "needTargetMsg": "Enter target address before running speed test",
+    "pickFileDialogTitle": "Select files to send (multiple allowed)",
+    "startedOnPort": "Listening on port {{port}}",
+    "foundPeers": "Found {{count}} device(s) with matching code",
+    "pairInvalid": "Invalid pairing info: paste a full lunathbox-lan://pair link or JSON pair string",
+    "pairImported": "Pairing target {{peer}} imported. Select files to send.",
+    "qStatusPending": "Pending",
+    "qStatusSending": "Sending",
+    "qStatusDone": "Done",
+    "qStatusSkipped": "Skipped",
+    "qStatusFailed": "Failed",
+    "resSuccess": "Success",
+    "resFailed": "Failed",
+    "resSkipped": "Skipped",
+    "preparingSend": "Preparing…",
+    "waitingSend": "Waiting to send",
+    "skippedSameName": "Skipped (same-name file exists)",
+    "skippedByUser": "Cancelled, file skipped",
+    "resumedFrom": "resumed from {{size}}",
+    "renamedTo": "Renamed to {{name}}",
+    "conflictConfirmMsg": "A file named \"{{name}}\" already exists on the target. Click OK to send with an automatic new name, or Cancel to skip.",
+    "queueSummary": "Queue finished: {{ok}} succeeded, {{skip}} skipped, {{fail}} failed",
+    "myIpLabel": "Your LAN IP (share with others)",
+    "noLocalIp": "No LAN IPv4 detected",
+    "copyIp": "Copy IP",
+    "copyAddr": "Copy address",
+    "myListenAddrLabel": "Your listen address (peer enters this)",
+    "portAfterStart": "Port assigned on start (default 52712+)",
+    "peerFillLabel": "Peer enters this as IP:port:",
+    "copyPairTip": "Copy full pairing link (paste into import box below)",
+    "localIpSendHint": "Your LAN IP is {{ip}} (for others to reach you). To send to another device, enter the peer's IP:port below.",
+    "receiveDirLabel": "Save received files to",
+    "changeDir": "Choose Folder",
+    "sendCodeLabel": "Peer transfer code",
+    "sendCodePlaceholder": "Enter the 8–16 character code shown on the other device, or import a pair link below",
+    "sendCodeRequired": "Enter the transfer code shown on the target device first (or import its pair link below), then pick a file to send.",
+    "codeRestartHint": "Changes to your local receive code take effect the next time you start receiving. The QR code and pair string above always match the currently running receive service."
+  },
+  "noticeCenter": {
+    "title": "Announcements & News",
+    "subtitle": "Official announcements, release notes and daily picks all in one place.",
+    "changelogTitle": "Release Notes",
+    "noChangelog": "No release notes available",
+    "newsSection": "Trending & Daily Quote",
+    "personalSection": "Personal Widgets",
+    "communitySection": "Community & Support",
+    "switchHint": "Visibility of these widgets is still controlled by their switches in Settings",
+    "latestLabel": "Latest",
+    "viewAll": "Click to read official announcements and release notes",
+    "openNotice": "News & Updates"
   }
 }

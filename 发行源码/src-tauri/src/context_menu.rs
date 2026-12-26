@@ -9,6 +9,8 @@
 //! `copy_key_recursive`，仅需对源键可读、目标键可写。
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
+use std::sync::OnceLock;
+use regex::Regex;
 use windows_sys::Win32::System::Registry::REG_SAM_FLAGS as RegAccess;
 use winreg::enums::*;
 use winreg::reg_value::RegValue;
@@ -151,6 +153,21 @@ fn friendly_name(raw: &str) -> String {
 
 fn read_string(key: &RegKey, name: &str) -> String {
     key.get_value(name).unwrap_or_default()
+}
+
+/// 兼容 REG_SZ 与 REG_DWORD（PackagedCom 的 ServerId 实测为 REG_DWORD 数值），
+/// 避免类型不匹配导致 ServerId 读成空串而跳过 Server\<id> 显示名。
+fn read_string_or_dword(key: &RegKey, name: &str) -> String {
+    if let Ok(s) = key.get_value::<String, _>(name) {
+        let trimmed = s.trim().to_string();
+        if !trimmed.is_empty() {
+            return trimmed;
+        }
+    }
+    if let Ok(n) = key.get_value::<u32, _>(name) {
+        return n.to_string();
+    }
+    String::new()
 }
 
 // ---------- 递归复制（替代 RegCopyTreeW） ----------
@@ -587,6 +604,14 @@ fn normalize_clsid(raw: &str) -> String {
     normalized
 }
 
+/// 去花括号、去尾横杠并小写的比对键，用于注册表 CLSID 与 Manifest Verb Clsid 跨格式对照。
+fn clsid_key(raw: &str) -> String {
+    let body = normalize_clsid(raw);
+    let body = body.strip_prefix('{').unwrap_or(&body);
+    let body = body.strip_suffix('}').unwrap_or(body);
+    body.to_string()
+}
+
 fn is_clsid_like(raw: &str) -> bool {
     let normalized = normalize_clsid(raw);
     let body = normalized.strip_prefix('{').unwrap_or(&normalized);
@@ -659,6 +684,143 @@ fn load_approved_handlers() -> HashMap<String, String> {
         }
     }
     approved
+}
+
+/// 系统 Shell 扩展屏蔽键（当前用户级，免管理员）。
+/// MSIX/打包应用的右键菜单扩展在此键登记 `{CLSID}` 字符串值即可被资源管理器屏蔽。
+const BLOCKED_EXTENSIONS_PATH: &str =
+    r"Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked";
+
+/// 读取 HKCU + HKLM 两处 Blocked 键里已被屏蔽的 CLSID（归一化小写集合）。
+fn load_blocked_clsids() -> HashSet<String> {
+    let mut blocked = HashSet::new();
+    for hive in ["HKCU", "HKLM"] {
+        let Ok(root) = open_hive_root(hive) else {
+            continue;
+        };
+        let Ok(key) = root.open_subkey_with_flags(BLOCKED_EXTENSIONS_PATH, KEY_READ) else {
+            continue;
+        };
+        for (clsid, _) in key.enum_values().flatten() {
+            let normalized = normalize_clsid(&clsid);
+            if !normalized.is_empty() {
+                blocked.insert(normalized);
+            }
+        }
+    }
+    blocked
+}
+
+fn is_clsid_blocked(clsid: &str, blocked: &HashSet<String>) -> bool {
+    blocked.contains(&normalize_clsid(clsid))
+}
+
+/// 把 CLSID 规整为 Blocked 键里带花括号的标准值名（hex 大写）。
+fn blocked_value_name(clsid: &str) -> Result<String, String> {
+    if !is_clsid_like(clsid) {
+        return Err(format!("Invalid CLSID: {clsid}"));
+    }
+    let body = clsid
+        .trim()
+        .trim_matches('"')
+        .trim_matches('{')
+        .trim_matches('}');
+    let upper: Vec<String> = body.split('-').map(|part| part.to_uppercase()).collect();
+    Ok(format!("{{{}}}", upper.join("-")))
+}
+
+/// 写入/移除当前用户级 Shell 扩展屏蔽项。
+/// 禁用：在 HKCU Blocked 键创建 `{CLSID}` 字符串值；恢复：删除该值（机器级 HKLM 屏蔽不改动）。
+fn set_packaged_blocked(clsid: &str, blocked: bool) -> Result<(), String> {
+    let value_name = blocked_value_name(clsid)?;
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let key = ensure_subkey(
+        &hkcu,
+        BLOCKED_EXTENSIONS_PATH,
+        KEY_SET_VALUE | KEY_CREATE_SUB_KEY | KEY_READ,
+    )?;
+    if blocked {
+        key.set_value::<String, _>(&value_name, &String::new())
+            .map_err(|e| format!("Failed to block {value_name}: {e}"))?;
+    } else {
+        // 值不存在即视为已恢复，删除失败不阻塞。
+        let _ = key.delete_value(&value_name);
+    }
+    Ok(())
+}
+
+/// MSIX/打包应用安装目录根（包全名即注册表 Package 键名）。
+const PACKAGED_APPX_ROOT: &str = r"C:\Program Files\WindowsApps";
+
+/// 从 Manifest XML 文本提取 `windows.fileExplorerContextMenus` 段声明的菜单 Verb CLSID（去花括号小写键）。
+/// 仅取该 Extension 段内的 Clsid，避免混入 `windows.comServer` 等后台 COM 服务类。
+fn extract_manifest_menu_clsids(xml: &str) -> HashSet<String> {
+    static CLSID_RE: OnceLock<Regex> = OnceLock::new();
+    let clsid_re = CLSID_RE.get_or_init(|| {
+        Regex::new(r#"Clsid="([0-9A-Fa-f-]{36})""#).expect("valid CLSID regex")
+    });
+    // 定位右键菜单扩展段；找不到该节点时回退全文件（容错旧清单）。
+    let window = match xml.find("windows.fileExplorerContextMenus") {
+        Some(idx) => {
+            let rest = &xml[idx..];
+            let end = rest
+                .find("</desktop4:Extension>")
+                .or_else(|| rest.find("</desktop5:Extension>"))
+                .map(|e| e + "</desktop4:Extension>".len())
+                .unwrap_or_else(|| rest.len());
+            &rest[..end]
+        }
+        None => xml,
+    };
+    let mut out = HashSet::new();
+    for cap in clsid_re.captures_iter(window) {
+        if let Some(m) = cap.get(1) {
+            out.insert(clsid_key(m.as_str()));
+        }
+    }
+    out
+}
+
+/// 读取包 `InstallLocation\AppxManifest.xml` 并解析菜单 Verb CLSID；Manifest 不可读时返回空集合。
+fn read_manifest_menu_clsids(package_full_name: &str) -> HashSet<String> {
+    extract_manifest_menu_clsids(&read_package_manifest_xml(package_full_name))
+}
+
+/// 读取包 `InstallLocation\AppxManifest.xml` 原文；不可读时返回空字符串。
+fn read_package_manifest_xml(package_full_name: &str) -> String {
+    let path = format!(r"{}\{}\AppxManifest.xml", PACKAGED_APPX_ROOT, package_full_name);
+    std::fs::read_to_string(&path).unwrap_or_default()
+}
+
+/// 从 Manifest `<Properties><DisplayName>` 提取包级友好显示名（如 ChatGPT），
+/// 跳过 `ms-resource:` / 未解析 `@` 资源引用，避免把资源键名展示给用户。
+fn extract_manifest_display_name(xml: &str) -> String {
+    if xml.is_empty() {
+        return String::new();
+    }
+    static DISPLAY_NAME_RE: OnceLock<Regex> = OnceLock::new();
+    let re = DISPLAY_NAME_RE.get_or_init(|| {
+        Regex::new(r"(?s)<Properties[^>]*>.*?<DisplayName>([^<]*)</DisplayName>")
+            .expect("valid DisplayName regex")
+    });
+    let Some(cap) = re.captures(xml) else {
+        return String::new();
+    };
+    let raw = cap
+        .get(1)
+        .map(|m| m.as_str())
+        .unwrap_or("")
+        .trim()
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'");
+    let lower = raw.trim().to_ascii_lowercase();
+    if raw.is_empty() || lower.starts_with("ms-resource:") {
+        return String::new();
+    }
+    friendly_or_empty(&raw)
 }
 
 fn resolve_com_handler(clsid: &str, approved: &HashMap<String, String>) -> ComHandlerInfo {
@@ -972,9 +1134,9 @@ fn scan_classes_root(
 
 fn scan_packaged_com(
     approved: &HashMap<String, String>,
-    clsid_categories: &HashMap<String, String>,
     items: &mut Vec<ContextMenuItem>,
 ) {
+    let blocked = load_blocked_clsids();
     let package_root_path = r"Software\Classes\PackagedCom\Package";
     for hive in ["HKCU", "HKLM"] {
         let Ok(root) = open_hive_root(hive) else {
@@ -991,13 +1153,35 @@ fn scan_packaged_com(
             let Ok(class_root) = package_key.open_subkey_with_flags("Class", KEY_READ) else {
                 continue;
             };
+            // 以包 Manifest 的 fileExplorerContextMenus 段为准：仅保留菜单 Verb 声明的 CLSID，
+            // 过滤 windows.comServer 等后台 COM 服务类噪音；Manifest 不可读时不列该包。
+            let manifest_xml = read_package_manifest_xml(&package_name);
+            let menu_clsids = extract_manifest_menu_clsids(&manifest_xml);
+            let manifest_display = extract_manifest_display_name(&manifest_xml);
             let package_display = package_label(&package_name);
+            let install_root = format!(r"{}\{}", PACKAGED_APPX_ROOT, package_name);
+            let install_root_exists = std::path::Path::new(&install_root).is_dir();
+            let resolve_packaged_path = |raw: &str| -> String {
+                if raw.is_empty()
+                    || raw.contains(":\\")
+                    || raw.starts_with(r"\\")
+                    || raw.starts_with('/')
+                    || !install_root_exists
+                {
+                    return raw.to_string();
+                }
+                format!(r"{}\{}", install_root, raw.trim_start_matches(['\\', '/']))
+            };
             for clsid in class_root.enum_keys().flatten() {
                 let Ok(class_key) = class_root.open_subkey_with_flags(&clsid, KEY_READ) else {
                     continue;
                 };
+                if !menu_clsids.contains(&clsid_key(&clsid)) {
+                    continue;
+                }
                 let dll_path = expand_env_vars(read_string(&class_key, "DllPath").trim());
-                let server_id = read_string(&class_key, "ServerId").trim().to_string();
+                // ServerId 在 Windows 10/11 PackagedCom 下通常为 REG_DWORD（如 0），必须兼容数值读取。
+                let server_id = read_string_or_dword(&class_key, "ServerId");
                 let (server_display, server_executable) = if server_id.is_empty() {
                     (String::new(), String::new())
                 } else {
@@ -1023,23 +1207,23 @@ fn scan_packaged_com(
                     .get(&normalized_clsid)
                     .cloned()
                     .unwrap_or_default();
+                // 优先使用对应 COM Server 的 DisplayName（如 ChatGPT），其次包级友好名与 Approved 名。
                 let name = first_nonempty(&[
-                    approved_name,
                     server_display,
+                    manifest_display.clone(),
+                    approved_name,
                     package_display.clone(),
                     clsid.clone(),
                 ]);
+                let resolved_dll = resolve_packaged_path(&dll_path);
+                let resolved_server_exe = resolve_packaged_path(&server_executable);
                 let command = first_nonempty(&[
-                    dll_path,
-                    server_executable,
+                    resolved_dll,
+                    resolved_server_exe,
                     clsid.clone(),
                 ]);
-                let category = clsid_categories
-                    .get(&normalized_clsid)
-                    .cloned()
-                    .unwrap_or_else(|| "allFiles".to_string());
-                let (read_only, read_only_reason) =
-                    read_only_decision("packaged", package_root_path);
+                let category = "uwp".to_string();
+                let is_hidden = is_clsid_blocked(&clsid, &blocked);
                 items.push(ContextMenuItem {
                     name,
                     verb: clsid,
@@ -1048,10 +1232,11 @@ fn scan_packaged_com(
                     category,
                     reg_path: format!(r"{}\{}\Class", package_root_path, package_name),
                     icon: String::new(),
-                    is_hidden: false,
+                    is_hidden,
                     kind: "packaged".to_string(),
-                    read_only,
-                    read_only_reason: read_only_reason.to_string(),
+                    // 打包应用的菜单扩展走当前用户级 Blocked 键屏蔽，可在本工具内禁用/恢复。
+                    read_only: false,
+                    read_only_reason: String::new(),
                 });
             }
         }
@@ -1095,7 +1280,7 @@ pub async fn scan_context_menu_items() -> Result<Vec<ContextMenuItem>, String> {
         }
     }
 
-    scan_packaged_com(&approved, &clsid_categories, &mut items);
+    scan_packaged_com(&approved, &mut items);
 
     let mut seen = HashSet::new();
     items.retain(|item| {
@@ -1166,11 +1351,6 @@ fn plan_context_menu_move(
     } else {
         item.kind.trim().to_ascii_lowercase()
     };
-    if kind == "packaged" {
-        return Err(format!(
-            "只读右键菜单项不能通过注册表修改（{READ_ONLY_REASON_PACKAGED_COM}），请在对应应用内关闭"
-        ));
-    }
 
     let visible_parent = item.reg_path.trim().trim_matches('\\');
     let with_classes_prefix = has_classes_prefix(visible_parent);
@@ -1229,6 +1409,13 @@ fn execute_context_menu_move(
     item: &ContextMenuItem,
     direction: MoveDirection,
 ) -> Result<bool, String> {
+    // 打包应用（MSIX/稀疏包）的菜单扩展：无独立可移动的注册表子树，
+    // 走当前用户级 Blocked 键屏蔽/恢复，不进入注册表子树移动计划。
+    if item.kind.trim().eq_ignore_ascii_case("packaged") {
+        let blocked = matches!(direction, MoveDirection::Hide);
+        set_packaged_blocked(&item.verb, blocked)?;
+        return Ok(true);
+    }
     let plan = plan_context_menu_move(item, direction)?;
     let root = open_hive_root(&plan.hive)?;
     // 两阶段移动：先校验源可读并复制到暂存、暂存旧目标，再替换目标；
@@ -1903,7 +2090,7 @@ mod tests {
     }
 
     #[test]
-    fn packaged_com_is_detected_and_marked_read_only() {
+    fn packaged_com_path_still_rejected_for_subtree_move() {
         let path =
             r"Software\Classes\PackagedCom\Package\Qoder_1.0_x64__abc\Class";
         assert_eq!(
@@ -1915,18 +2102,30 @@ mod tests {
             (true, READ_ONLY_REASON_PACKAGED_COM)
         );
 
-        let item = test_item(
+        // 伪造成 verb 但路径仍是 PackagedCom：子树移动计划仍必须拒绝（防绕过）。
+        let forged = test_item(
             "HKLM",
-            "packaged",
+            "verb",
             path,
             "{11111111-2222-3333-4444-555555555555}",
-            true,
-            READ_ONLY_REASON_PACKAGED_COM,
+            false,
+            "",
         );
-        let hide_err = plan_context_menu_move(&item, MoveDirection::Hide).unwrap_err();
-        assert!(hide_err.contains(READ_ONLY_REASON_PACKAGED_COM));
-        let restore_err = plan_context_menu_move(&item, MoveDirection::Restore).unwrap_err();
-        assert!(restore_err.contains(READ_ONLY_REASON_PACKAGED_COM));
+        let err = plan_context_menu_move(&forged, MoveDirection::Hide).unwrap_err();
+        assert!(err.contains(READ_ONLY_REASON_PACKAGED_COM));
+    }
+
+    #[test]
+    fn blocked_value_name_normalizes_and_rejects_bad_clsid() {
+        assert_eq!(
+            blocked_value_name("{d28d30e7-17f3-41d9-93f0-9bae6dc4884b}").unwrap(),
+            "{D28D30E7-17F3-41D9-93F0-9BAE6DC4884B}"
+        );
+        assert_eq!(
+            blocked_value_name("d28d30e7-17f3-41d9-93f0-9bae6dc4884b").unwrap(),
+            "{D28D30E7-17F3-41D9-93F0-9BAE6DC4884B}"
+        );
+        assert!(blocked_value_name("Qoder").is_err());
     }
 
     #[test]
@@ -2027,5 +2226,85 @@ mod tests {
         );
         assert!(is_clsid_like("{D7D43EA6-BCE2-489C-9A70-9027A42E1EFD-}"));
         assert!(!is_clsid_like("Qoder"));
+    }
+
+    #[test]
+    fn manifest_display_name_extracts_friendly_text_and_skips_resource_refs() {
+        let xml = r#"
+<Package>
+  <Properties>
+    <DisplayName>ChatGPT</DisplayName>
+    <PublisherDisplayName>OpenAI</PublisherDisplayName>
+  </Properties>
+</Package>"#;
+        assert_eq!(extract_manifest_display_name(xml), "ChatGPT");
+
+        let ms_res = r#"<Properties><DisplayName>ms-resource:AppStoreName</DisplayName></Properties>"#;
+        assert_eq!(extract_manifest_display_name(ms_res), "");
+
+        let escaped = r#"<Properties><DisplayName>A &amp; B</DisplayName></Properties>"#;
+        assert_eq!(extract_manifest_display_name(escaped), "A & B");
+    }
+
+    #[test]
+    fn read_string_or_dword_reads_reg_dword_server_id() {
+        let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+        let path = r"Software\LunathBox_ContextMenu_Test_ServerId";
+        let (key, _) = hkcu.create_subkey(path).expect("create temp key");
+        key.set_value("ServerId", &0u32).expect("write dword ServerId");
+        assert_eq!(read_string_or_dword(&key, "ServerId"), "0");
+        key.set_value("StringId", &String::from("2"))
+            .expect("write string id");
+        assert_eq!(read_string_or_dword(&key, "StringId"), "2");
+        drop(key);
+        let _ = hkcu.delete_subkey(path);
+    }
+
+    #[test]
+    fn clsid_key_strips_braces_and_lowercases() {
+        assert_eq!(
+            clsid_key("{D28D30E7-17F3-41D9-93F0-9BAE6DC4884B}"),
+            "d28d30e7-17f3-41d9-93f0-9bae6dc4884b"
+        );
+        assert_eq!(
+            clsid_key("d28d30e7-17f3-41d9-93f0-9bae6dc4884b"),
+            "d28d30e7-17f3-41d9-93f0-9bae6dc4884b"
+        );
+    }
+
+    #[test]
+    fn manifest_extract_keeps_menu_clsid_and_drops_com_server_clsid() {
+        let xml = r#"
+<com:Extension Category="windows.comServer">
+  <com:ComServer>
+    <com:SurrogateServer DisplayName="ChatGPT">
+      <com:Class Id="d28d30e7-17f3-41d9-93f0-9bae6dc4884b" Path="app/resources/native/windows-account.node" ThreadingModel="STA" />
+    </com:SurrogateServer>
+  </com:ComServer>
+</com:Extension>
+<desktop4:Extension Category="windows.fileExplorerContextMenus">
+  <desktop4:FileExplorerContextMenus>
+    <desktop5:ItemType Type="Directory">
+      <desktop5:Verb Id="OpenProjectInCodex" Clsid="D28D30E7-17F3-41D9-93F0-9BAE6DC4884B" />
+    </desktop5:ItemType>
+  </desktop4:FileExplorerContextMenus>
+</desktop4:Extension>
+<com:Extension Category="windows.comServer">
+  <com:ComServer>
+    <com:SurrogateServer>
+      <com:Class Id="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" />
+    </com:SurrogateServer>
+  </com:ComServer>
+</com:Extension>"#;
+        let ids = extract_manifest_menu_clsids(xml);
+        assert!(ids.contains("d28d30e7-17f3-41d9-93f0-9bae6dc4884b"));
+        assert!(!ids.contains("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"));
+    }
+
+    #[test]
+    fn manifest_extract_empty_when_no_menu_extension() {
+        let xml = r#"<com:Extension Category="windows.comServer"><com:ComServer><com:SurrogateServer><com:Class Id="11111111-2222-3333-4444-555555555555" /></com:SurrogateServer></com:ComServer></com:Extension>"#;
+        assert!(extract_manifest_menu_clsids(xml).is_empty());
+        assert!(read_manifest_menu_clsids("__nonexistent_package_no_such_pkg__").is_empty());
     }
 }

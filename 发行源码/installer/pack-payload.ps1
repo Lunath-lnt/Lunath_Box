@@ -165,16 +165,16 @@ if (Test-Path $PayloadZip) {
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 # SmallestSize 只多花约十几秒打包时间，却能把安装器体积压小数千万字节；
 # 解压仍是流式，不会改变载荷文件内容或安装后的功能。
-$zipLevel = [System.IO.Compression.CompressionLevel]::SmallestSize
-$fourArgOverload = [System.IO.Compression.ZipFile].GetMethods() | Where-Object {
-    $_.Name -eq 'CreateFromDirectory' -and $_.GetParameters().Count -eq 4
-} | Select-Object -First 1
-if ($fourArgOverload) {
-    # .NET Core/5+ 支持 includeBaseDirectory；Windows PowerShell 5.1 / .NET Framework 只暴露三参数重载。
-    [System.IO.Compression.ZipFile]::CreateFromDirectory($TempDir, $PayloadZip, $zipLevel, $false)
+Add-Type -AssemblyName System.IO.Compression
+$hasSmallest = [System.Enum]::IsDefined([System.IO.Compression.CompressionLevel], 'SmallestSize')
+if ($hasSmallest) {
+    $zipLevel = [System.IO.Compression.CompressionLevel]::SmallestSize
 } else {
-    [System.IO.Compression.ZipFile]::CreateFromDirectory($TempDir, $PayloadZip, $zipLevel)
+    # Windows PowerShell 5.1 (.NET Framework 4.x) 无 SmallestSize，回退到 Optimal。
+    $zipLevel = [System.IO.Compression.CompressionLevel]::Optimal
 }
+# .NET Framework 4.x 无三参数重载（仅 2/4/5 参数），四参数重载显式 includeBaseDirectory=$false。
+[System.IO.Compression.ZipFile]::CreateFromDirectory($TempDir, $PayloadZip, $zipLevel, $false)
 
 $zipSize = (Get-ChildItem $PayloadZip).Length
 $fileCount = (Get-ChildItem $TempDir -Recurse -File | Measure-Object).Count

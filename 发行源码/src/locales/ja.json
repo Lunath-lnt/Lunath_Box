@@ -121,7 +121,21 @@
     "speedtest": "ネットワーク速度測定",
     "contextMenu": "右クリックメニュー",
     "vacRepair": "CS:GO VAC 修復",
-    "screenTest": "画面テスト"
+    "screenTest": "画面テスト",
+    "short": {
+      "home": "ホーム",
+      "hardware": "ハードウェア",
+      "tools": "ツール",
+      "builtinTools": "内蔵ツール",
+      "optimization": "システム最適化",
+      "music": "音楽",
+      "wallpaperEngine": "壁紙",
+      "epicFree": "Epic 無料",
+      "custom": "カスタム",
+      "settings": "設定",
+      "notice": "通知"
+    },
+    "notice": "お知らせ"
   },
   "customPage": {
     "title": "カスタムページ",
@@ -470,7 +484,8 @@
       "laptopUnlockRestartHint": "解放設定を書き込みました。PCを再起動してから電源プランのインポートをやり直してください。",
       "unlocking": "ロック解除中...",
       "importSuccessCount": "電源プランを{{n}}件インポートしました",
-      "importFailCount": "{{n}}件の電源プランのインポートに失敗しました"
+      "importFailCount": "{{n}}件の電源プランのインポートに失敗しました",
+      "importFailCounted": "{{count}} 件の電源プランのインポートに失敗し、結果に計上されました"
     },
     "memoryCleanup": {
       "title": "メモリクリーンアップ",
@@ -578,7 +593,9 @@
         "affinityDescription": "デルタフォースプロセスをCPU0以外のすべてのコアに割り当て、マルチコアパフォーマンスを最大化しつつ、コア0をシステム用に確保",
         "success": "デルタフォースの優先度がリアルタイムに向上しました",
         "notRunning": "デルタフォースは実行されていません",
-        "affinitySuccess": "デルタフォースのコア割り当てを最適化しました"
+        "affinitySuccess": "デルタフォースのコア割り当てを最適化しました",
+        "button": "デルタフォースを最適化",
+        "optimizing": "最適化中…"
       },
       "aceSection": {
         "title": "ACEアンチチート最適化",
@@ -593,7 +610,9 @@
         "notRunning": "実行中のACEプロセスが見つかりません",
         "affinitySuccess": "{{count}} 個のACEプロセスをシングルコアに制限しました",
         "desc": "{{name}} の優先度を「低」に下げ、CPUをゲームに譲ります。",
-        "affinityDesc": "{{name}} をEコア（小核）のみに制限し、大型コアをゲーム用に確保します。"
+        "affinityDesc": "{{name}} をEコア（小核）のみに制限し、大型コアをゲーム用に確保します。",
+        "button": "ACE を制限",
+        "limiting": "制限中…"
       },
       "aceEfficiency": {
         "title": "Windows効率モード",
@@ -780,6 +799,37 @@
     "startupProcessOptimize": {
       "title": "起動プロセス最適化",
       "description": "起動時にプロセスの優先度を自動的に引き上げ、終了後に自動的に元に戻します"
+    },
+    "peripheralOptimize": {
+      "pageTitle": "周辺機器最適化",
+      "pageDesc": "マウスとキーボードのレジストリ設定を最適化し、入力遅延を減らします",
+      "mouseSection": "マウスレジストリ最適化",
+      "mouseDesc": "Win32PrioritySeparation の10進値を設定",
+      "keyboardSection": "キーボードレジストリ最適化",
+      "keyboardDesc": "KeyboardDataQueueSize の10進値を設定（イベントバッファ、既定 100。小さいほど遅延が低く、小さすぎるとキー落ちする場合があります）",
+      "mouseQueueSection": "マウスキュー最適化",
+      "mouseQueueDesc": "MouseDataQueueSize の10進値を設定（イベントバッファ、既定 100。小さいほど遅延が低く、小さすぎるとイベント落ちする場合があります）",
+      "recommended": "推奨",
+      "mouseValue26": "長いタイムスライス + 固定：コンテキスト切り替え最少、最も滑らか、バックグラウンド処理が安定",
+      "mouseValue36": "短いタイムスライス + 前後台均等：入力遅延最低、フォアグラウンド優遇なし",
+      "mouseValue38": "短いタイムスライス + 前台約3倍：Windows 公式「プログラム」方式、バランス型",
+      "mouseValue40": "短いタイムスライス + 前後台均等：公平配分、フォアグラウンド優遇なし",
+      "keyboardValue16": "最小バッファ：遅延最低、連打時にキー落ちすることがあります",
+      "keyboardValue18": "小バッファ：低遅延で連打も安定、バランス型",
+      "keyboardValue20": "中バッファ：連打がより安定、遅延やや高い",
+      "keyboardValue22": "大バッファ：キー落ちしにくい、遅延最大",
+      "mouseQueueValue16": "最小バッファ：遅延最低、高速スワイプでイベント落ちすることがあります",
+      "mouseQueueValue18": "小バッファ：低遅延で追従安定、バランス型",
+      "mouseQueueValue20": "中バッファ：追従がより安定、遅延やや高い",
+      "mouseQueueValue22": "大バッファ：イベント落ちしにくい、遅延最大",
+      "apply": "レジストリに適用",
+      "applying": "適用中…",
+      "success": "レジストリ最適化を適用しました",
+      "error": "最適化に失敗しました",
+      "revert": "既定に復元",
+      "reverting": "復元中…",
+      "revertSuccess": "システム既定に復元しました",
+      "currentValue": "現在"
     }
   },
   "home": {
@@ -979,7 +1029,11 @@
     "processColumnDiskWrite": "ディスク書き込み",
     "maxPowerW": "最大消費電力",
     "livePowerW": "リアルタイム消費電力",
-    "sensorUnavailable": "センサーデータを取得できません"
+    "sensorUnavailable": "センサーデータを取得できません",
+    "driverInstall": "ドライバーをインストール",
+    "driverRepair": "ドライバーを修復",
+    "driverStart": "ドライバーを起動",
+    "cpuTempNotReady": "--"
   },
   "tools": {
     "title": "ツール",
@@ -1665,7 +1719,10 @@
       "ammoGrade": "弾薬グレード"
     },
     "reportedState": "報告済み",
-    "mapSettings": "マップ設定"
+    "mapSettings": "マップ設定",
+    "stats": "戦績分析",
+    "statsDesc": "戦績・コレクション・ドロップの多次元分析",
+    "toolDesc": "デイリーパスワード・武器コード・ランダム装備・戦績分析"
   },
   "dlssPreset": {
     "title": "デルタフォースDLSS設定",
@@ -2002,7 +2059,8 @@
     "fromFolder": "フォルダから一括追加",
     "fromFolderDesc": "選択フォルダ内のすべての .exe を再帰的にスキャンし、既定の最適化を適用します。",
     "fromExeCardDesc": "単一の .exe を選択。ワンクリックで起動＆最適化。",
-    "saveFailed": "保存に失敗しました: {{e}}"
+    "saveFailed": "保存に失敗しました: {{e}}",
+    "restoreSnapshot": "優先度スナップショットを復元"
   },
   "gpuRename": {
     "cpuRename": "CPU 名前変更",
@@ -2406,7 +2464,8 @@
     "conflictClose": "分かりました",
     "noticeTitle": "ご注意",
     "noticeAgree": "理解して始めます",
-    "noticeContent": "ここではシステムレベルの設定のみを変更します。項目をよく確認してから有効にし、自分の環境に合わせて選んでください。\n\n分からない項目は有効にせず、確信がなければ既定のままにしてください。\n\n最適化後にフレームレートが下がった場合は、下の「元に戻す」で一括で元に戻せます。"
+    "noticeContent": "ここではシステムレベルの設定のみを変更します。項目をよく確認してから有効にし、自分の環境に合わせて選んでください。\n\n分からない項目は有効にせず、確信がなければ既定のままにしてください。\n\n最適化後にフレームレートが下がった場合は、下の「元に戻す」で一括で元に戻せます。",
+    "batchPartial": "一部の最適化項目が適用されませんでした"
   },
   "shaderCache": {
     "title": "シェーダーキャッシュクリーンアップ",
@@ -2441,7 +2500,8 @@
     "cleanError": "クリーニングに失敗しました",
     "scanError": "スキャンに失敗しました",
     "noVendorSelected": "少なくとも1つのGPUベンダーを選択してください",
-    "rebootPending": "{{count}} 個のファイルが使用中のため、再起動後に自動的に削除されます"
+    "rebootPending": "{{count}} 個のファイルが使用中のため、再起動後に自動的に削除されます",
+    "cleanConfirmWarn": "使用中のファイルは再起動後に削除されます。キャッシュ削除は元に戻せません。"
   },
   "settings": {
     "general": "一般",
@@ -2619,7 +2679,7 @@
       "auroraRefreshLabel": "ホーム更新間隔",
       "auroraRefreshDesc": "最短 0.5 秒、上限なし。ホーム以外や非表示時は自動停止し、戻ると即時更新します。",
       "auroraRefreshCustom": "更新間隔（秒）を直接入力",
-      "auroraGlassFixed": "Aurora は液体ガラス・ぼかし・透明度の設定に関係なく常にガラス質感を使用します。動きは全体設定に従います。",
+      "auroraGlassFixed": "オーロラ司令室も上のリキッドガラススイッチとぼかし設定に従います：オンで極限の透明屈折質感、オフでクリーンな実色カードに戻ります。アニメーションは全体設定に従います。",
       "quality": "表示の質感",
       "motionLabel": "インターフェースの動き",
       "motionDesc": "ページ切替・ホバー・押下の遷移。システムの「視覚効果を減らす」が有効な場合は既定で「オフ」になります。",
@@ -2654,7 +2714,7 @@
       "importFontFailed": "フォントのインポートに失敗しました",
       "liquidGlass": "リキッドガラス",
       "liquidGlassLabel": "リキッドガラス",
-      "liquidGlassDesc": "有効にすると、一部のインターフェースで「リキッドガラス」効果を使用します。これによりパフォーマンスに影響する可能性があります",
+      "liquidGlassDesc": "極限のリキッド透明感をオンに：半透明すりガラス屈折・ハイライト縁・32pxぼかしを全画面（オーロラ含む）に適用し、オフで実色カードに戻します。",
       "liquidGlassBlurLabel": "ぼかし強度",
       "liquidGlassModeLabel": "ガラスモード",
       "liquidGlassModeNormal": "通常リキッドガラス",
@@ -2669,7 +2729,7 @@
       "customBackground": "カスタム背景",
       "customBackgroundLabel": "カスタム背景を有効化",
       "imageUrlPlaceholder": "画像URLを入力するか、クリックしてアップロード",
-      "maxImagesReached": "最大3枚の背景画像まで追加できます",
+      "maxImagesReached": "背景画像は最大4枚まで追加できます",
       "presetBackground": "プリセット背景",
       "imageBackground": "画像背景",
       "dynamicBackground": "動的背景",
@@ -2721,7 +2781,7 @@
       "gridColumnsThree": "1行 3 個",
       "gridColumnsFour": "1行 4 個",
       "motionAutoLabel": "パフォーマンス自動調整",
-      "motionAutoDesc": "デバイス性能とリアルタイムのフレームレートに応じてモーション段階を自動で下げます",
+      "motionAutoDesc": "リアルタイムのフレームレートに応じてアニメーション段階とぼかし負荷を自動調整し、冷却後に自動復帰します。バックグラウンドは誤検知しません。手動変更すると一時停止します。",
       "motionAutoCurrent": "現在の自動段階：",
       "transparentTextureLabel": "透過テクスチャ",
       "transparentTextureDesc": "カード下地の不透明度を下げて壁紙を透かします（ぼかしの有無は「リキッドグラス」で制御）",
@@ -2732,7 +2792,44 @@
       "fontWeightLabel": "文字の太さ",
       "fontWeightDesc": "見出しと本文の視覚的な重さを調整します。標準では現状を維持します。",
       "gridColumnsLabel": "1行あたりのカード数",
-      "gridColumnsDesc": "内蔵ツールとシステム最適化ページのグリッド列数。既定は1行4個です。"
+      "gridColumnsDesc": "内蔵ツールとシステム最適化ページのグリッド列数。既定は1行4個です。",
+      "bgBrightnessLabel": "背景の明るさ",
+      "bgSaturationLabel": "背景の彩度",
+      "bgTopFadeLabel": "トップフェード強度",
+      "islandRadiusLabel": "アイランドの角丸",
+      "islandRadiusFollow": "グローバルに追従",
+      "islandRadiusCompact": "コンパクト 8px",
+      "islandRadiusRounded": "丸み 18px",
+      "islandRadiusPill": "ピル",
+      "islandSurfaceLabel": "アイランドの表示",
+      "islandSurfaceGlass": "すりガラス",
+      "islandSurfaceSolid": "ソリッド",
+      "auroraDensityLabel": "レイアウト密度",
+      "auroraDensityDesc": "コンパクトは間隔とパディングを縮めます。快適は既定の間隔を保ちます。",
+      "auroraDensityComfortable": "快適",
+      "auroraDensityCompact": "コンパクト",
+      "auroraSectionsLabel": "表示セクション",
+      "auroraSectionHero": "トップバナー（挨拶とステータス）",
+      "auroraSectionMetrics": "システム指標",
+      "auroraSectionHealth": "健康度と提案",
+      "auroraSectionQuickActions": "クイック操作",
+      "hideMusicIslandWhilePlaying": "再生中ミュージックアイランドを隠す",
+      "hideMusicIslandWhilePlayingDesc": "オンにすると、再生中は上部に音楽コントロールアイランドを表示しません。",
+      "motionAutoRunning": "自動調整中",
+      "motionAutoPaused": "手動モード選択により一時停止中",
+      "motionAutoOff": "オフ",
+      "motionAutoLevelOff": "アニメーション無効",
+      "motionAutoLevelStandard": "控えめ",
+      "motionAutoLevelRich": "バランス",
+      "motionAutoLevelMax": "フル演出",
+      "motionAutoSampling": "フレームレート計測中…",
+      "motionAutoFps": "実測 {{fps}} FPS · 平均フレーム間隔 {{ms}} ms",
+      "motionReasonSampling": "フレームレートとカクつきを分析中です。十分なサンプルが集まると自動調整します。",
+      "motionReasonStable": "フレームレートは安定しており、現在の演出を維持します。滑らかさが続くと上位段階へ戻ります。",
+      "motionReasonSlow": "継続的なフレーム落ちを検出したため、滑らかさを保つよう演出とぼかし負荷を自動削減しました。",
+      "motionReasonSevere": "明らかなカクつきを検出したため、演出とぼかし負荷をすぐに下げました。",
+      "motionReasonReducedMotion": "システムの「視覚効果を減らす」が有効のため、演出をオフにしています。",
+      "motionResumeBtn": "自動調整を再開"
     },
     "sponsorSettings": {
       "title": "開発者を支援",
@@ -2806,7 +2903,9 @@
         "retry": "再試行",
         "downloadedBytes": "{{size}} ダウンロード済み",
         "noSizeHint": "サーバーからファイルサイズが通知されませんでした。ダウンロードを続けています",
-        "alreadyDownloading": "バックグラウンドでダウンロード中です。ダイアログで進捗を確認できます"
+        "alreadyDownloading": "バックグラウンドでダウンロード中です。ダイアログで進捗を確認できます",
+        "cancelDownload": "ダウンロードをキャンセル",
+        "cancelDownloadFailed": "ダウンロードのキャンセルに失敗しました"
       },
       "eggProgress": "イースターエッグ {{current}}/5",
       "eggRemaining": "あと {{remaining}} 回",
@@ -3195,7 +3294,16 @@
     "deleteSuccess": "削除しました",
     "deleteFailed": "削除に失敗しました",
     "deleteConfirm": "プリセット「{{name}}」を削除しますか?",
-    "noImported": "インポートされたプリセットはまだありません"
+    "noImported": "インポートされたプリセットはまだありません",
+    "presetSavedPendingEngine": "プリセットを保存しました",
+    "presetSavedPendingEngineDesc": "サウンドエンジン未実行のため、起動時に自動適用されます",
+    "presetApplyFailed": "プリセットの適用に失敗しました",
+    "builtinPresetNames": {
+      "flat": "フラット",
+      "electronic_dubstep": "エレクトロニック / Dubstep",
+      "vocal_boost": "ボーカル強調",
+      "bass_boost": "低音ブースト"
+    }
   },
   "storageClean": {
     "title": "ストレージクリーンアップ",
@@ -3370,7 +3478,29 @@
     },
     "scanning": "スキャン中...",
     "junkScanning": "不要ファイルをスキャン中...",
-    "originalPath": "元の場所: {{path}}"
+    "originalPath": "元の場所: {{path}}",
+    "autoCleanTitle": "自動クリーンアップ",
+    "autoCleanOn": "オン",
+    "autoCleanOff": "オフ",
+    "autoCleanEnable": "自動クリーンアップを有効化（安全なカテゴリのみ）",
+    "autoCleanIntervalMin": "間隔（分）",
+    "autoCleanIdleMin": "アイドル（分、0 = 無効）",
+    "autoCleanFreeThresholdGb": "空き容量しきい値（GB、0 = 無効）",
+    "autoCleanRunBtn": "自動クリーンアップを今すぐ確認",
+    "autoCleanRan": "自動クリーンアップを実行しました",
+    "autoCleanNotTriggered": "自動クリーンアップは未実行",
+    "autoCleanCheckLocksBtn": "選択ファイルをロック中のプロセスを確認",
+    "autoCleanPersistHint": "設定はローカルに保存され、有効かつ間隔・アイドル・しきい値の条件を満たす場合のみ実行されます。",
+    "lockNoPathsToast": "照会できるパスがありません",
+    "closedConfirmedProcesses": "終了したプロセス数",
+    "lockDialogTitle": "ファイルをロックしているプロセス",
+    "lockDialogEmpty": "選択したファイルを保持しているプロセスはありません。",
+    "lockDialogCloseBtn": "閉じる",
+    "lockDialogCloseSelectedBtn": "選択プロセスを終了して再試行",
+    "reconEstimated": "予想解放",
+    "reconFreed": "実際解放",
+    "reconFilesUnit": "ファイル",
+    "reconFailed": "失敗"
   },
   "downloadAccel": {
     "urlLabel": "ダウンロードURL",
@@ -3976,7 +4106,12 @@
     "scriptSave": "名前を付けて保存",
     "scriptSaved": "保存しました",
     "scriptNeedPath": "先に保存先を入力",
-    "scriptFail": "スクリプト操作に失敗"
+    "scriptFail": "スクリプト操作に失敗",
+    "add": "追加",
+    "runAutoclean": "今すぐ自動クリーンを実行",
+    "runServiceCheck": "今すぐサービスチェックを実行",
+    "save": "保存",
+    "saved": "保存しました"
   },
   "pingMonitor": {
     "title": "ネットワーク遅延モニタ",
@@ -4519,7 +4654,14 @@
     "pushChannel": "リモートプッシュチャネル",
     "webhookPlaceholder": "webhook HTTPS URL",
     "pidPrefix": "（PID",
-    "restoreWarn": "リストアはバックアップで元のファイルを上書きします。元に戻せません。先にドライラン計画を確認してください。"
+    "restoreWarn": "リストアはバックアップで元のファイルを上書きします。元に戻せません。先にドライラン計画を確認してください。",
+    "levelOk": "正常",
+    "levelInfo": "情報",
+    "levelWarn": "警告",
+    "levelBad": "異常",
+    "levelHigh": "高リスク",
+    "sourceAi": "AI 診断",
+    "sourceOffline": "ローカルルール"
   },
   "macro": {
     "listTitle": "マクロ一覧",
@@ -4963,7 +5105,8 @@
     "failed": "操作に失敗しました",
     "reportTitle": "チェックアップレポートを書き出し",
     "reportDesc": "10項目の判定を1つのプレーンテキストにまとめます。スクリーンショットが面倒なとき、そのまま貼って質問できます",
-    "reportMake": "生成してコピー"
+    "reportMake": "生成してコピー",
+    "days": "{{n}} 日"
   },
   "steam": {
     "playtimeHm": "{{hours}}時間{{mins}}分",
@@ -5180,9 +5323,10 @@
       "folder": "フォルダ",
       "desktop": "デスクトップ空白",
       "drive": "ドライブ",
-      "allFiles": "すべてのファイルシステム"
+      "allFiles": "すべてのファイルシステム",
+      "uwp": "UWP アプリ"
     },
-    "readOnlyHint": "「読み取り専用」の Windows 11 プログラムレベル項目はアプリ パッケージまたはプログラム組み込みの上書きで登録されています。ここでは非表示にできないため、該当アプリの設定でオフにしてください。",
+    "readOnlyHint": "パッケージ アプリ（Windows 11 プログラムレベル）は直接ブロック/復元できます。エクスプローラーを再起動すると反映されます。「読み取り専用」の共有コマンドは該当アプリでオフにしてください。",
     "readOnly": "読み取り専用",
     "readOnlyAction": "読み取り専用（アプリ内でオフにしてください）",
     "kind": {
@@ -5192,7 +5336,7 @@
       "program": "プログラムレベル"
     },
     "readOnlyReason": {
-      "packaged_com": "Windows 11 のアプリ パッケージ/スパース パッケージで登録されています。ここでは非表示にできないため、該当アプリの設定でオフにしてください。",
+      "packaged_com": "Windows 11 のアプリ パッケージ/スパース パッケージで登録されています。現在のユーザーに対してブロック可能です。エクスプローラーの再起動後に反映されます。",
       "program_builtin": "プログラムレベルの共有コマンドとして登録されています。直接変更するとシステムや他のメニューに影響する可能性があるため、該当アプリ内でオフにしてください。"
     },
     "guardTab": "右クリックメニューガード",
@@ -5365,6 +5509,8 @@
     },
     "phase": {
       "downloading": "ダウンロード中",
+      "cancelDownload": "ダウンロードをキャンセル",
+      "cancelDownloadFailed": "ダウンロードのキャンセルに失敗しました",
       "verifying": "Microsoft署名を検証中",
       "installing": "インストール中"
     },
@@ -5724,7 +5870,11 @@
     "rescanLogin": "再スキャンしてログインしてください",
     "backToDelta": "Delta Force ハブへ戻る",
     "weGameTitle": "Delta Force · WeGame データ",
-    "loggedIn": "ログイン済み"
+    "loggedIn": "ログイン済み",
+    "noCollectibles": "コレクションはまだありません",
+    "noMatchData": "対局データがありません",
+    "noMatches": "条件に一致する対局がありません",
+    "noMatchesFiltered": "現在の絞り込み条件に一致する対局がありません"
   },
   "verticalOverlay": {
     "enableItemsHint": "設定で表示項目を有効にしてください。"
@@ -5743,7 +5893,7 @@
     "refreshInterval": "更新間隔 {{seconds}} 秒",
     "autoRefreshDynamic": "{{seconds}} 秒ごとに自動更新",
     "moreContent": "クイックコンテンツ",
-    "moreContentHint": "お知らせ、交流、ローカルツールのカードはそのまま利用でき、既存のスイッチで制御できます。",
+    "moreContentHint": "指揮舱の主領域を圧迫しないよう既定では折りたたんでいます。展開すると従来のカードを利用できます。",
     "liveTelemetry": "リアルタイム計測",
     "offline": "計測オフライン",
     "updatedAt": "{{time}} 更新",
@@ -5795,7 +5945,11 @@
     "gradeExcellent": "優秀",
     "gradeGood": "良好",
     "gradeWatch": "注意",
-    "gradeRisk": "高リスク"
+    "gradeRisk": "高リスク",
+    "expandExtra": "クイック内容を展開",
+    "collapseExtra": "クイック内容を折りたたむ",
+    "cleanEyebrow": "LUNATH BOX · ホーム",
+    "cleanSubtitle": "よく使う機能をすぐに使えるよう並べ、お知らせと更新履歴は左側の「お知らせ」ページにまとめました。"
   },
   "overlay": {
     "notDetected": "未検出",
@@ -6293,7 +6447,16 @@
     "installTitle": "PawnIOドライバーをインストール",
     "installing": "PawnIOドライバーをインストール中",
     "installingHint": "ドライバーをインストール中です。しばらくお待ちください...",
-    "restartHint": "Lunath Box を再起動すると、CPU温度などのセンサーデータを取得できます。"
+    "restartHint": "Lunath Box を再起動すると、CPU温度などのセンサーデータを取得できます。",
+    "repairBtn": "ドライバーを修復",
+    "startServiceBtn": "サービスを開始",
+    "installConfirmBtn": "インストール開始",
+    "repairTitle": "PawnIO ドライバーの修復",
+    "startServiceTitle": "PawnIO ドライバーサービスの起動",
+    "missingDesc": "PawnIO はインストール済みとして登録されていますが、コアドライバーファイルが見つかりません（セキュリティソフトに隔離された可能性があります）。下のボタンでドライバーを再インストールしてセンサー値の取得を回復してください。",
+    "stoppedDesc": "PawnIO ドライバーはインストールされていますが、バックグラウンドサービスが停止しています。再インストールせずにサービスを開始してセンサー値を取得できます。",
+    "stillNotRunning": "インストール手順は完了しましたが、カーネルドライバーがまだ実行状態になっていません。Windows セキュリティの「保護の履歴」でドライバーファイルが隔離されていないか確認して復元するか、PC を再起動してから再試行してください。",
+    "installDoneActive": "PawnIO ドライバーのインストールと実行状態の確認が完了し、センサーデータを取得できるようになりました。"
   },
   "textCodec": {
     "badgeLocal": "ローカル処理",
@@ -6609,7 +6772,8 @@
       "noCrash": "BSOD や不正なシャットダウンの記録は見つかりませんでした",
       "noFindings": "出力できる分析結果はありません",
       "noDumps": "ダンプフォルダーが空です。小規模メモリダンプが有効になっていない可能性があります"
-    }
+    },
+    "cacheHitsLabel": "キャッシュヒット"
   },
   "memoryCleanupPro": {
     "title": "メモリ節約モニター · 新クリーンアップ",
@@ -6791,5 +6955,164 @@
       "timeout": "送信がタイムアウトしました。後で再試行してください。",
       "server": "送信に失敗しました。後で再試行してください。"
     }
+  },
+  "errors": {
+    "backend": {
+      "unknown": "不明なエラーです。後でもう一度お試しください",
+      "cannotReadSendFile": "送信ファイルを読み込めません",
+      "receiveDirMissing": "受信フォルダが存在しません。保存先を確認してください",
+      "codeMustBe": "ペアリングコードの形式が正しくありません。確認して再試行してください",
+      "cannotListenLan": "LAN で接続を待ち受けられません。ネットワークを確認してください",
+      "portInUse": "ポートは既に使用中です。占有プログラムを閉じて再試行してください",
+      "permissionDenied": "権限が不足しています。ファイルやフォルダの権限を確認してください",
+      "fileNotFound": "指定されたファイルが見つかりません",
+      "pathMissing": "パスが存在しないか無効になっています",
+      "fileTooLarge": "ファイルが大きすぎます",
+      "diskFull": "ディスク容量が不足しています。整理して再試行してください",
+      "checksumMismatch": "ハッシュが一致しません。ダウンロードが破損している可能性があります",
+      "networkUnreachable": "ネットワークに到達できません。接続を確認してください",
+      "timeout": "接続がタイムアウトしました。後でもう一度お試しください",
+      "connectionRefused": "接続が拒否されました。相手側のサービスを確認してください",
+      "remoteComputer": "リモートコンピューターに接続できません",
+      "registry": "レジストリの操作に失敗しました。システム権限を確認してください",
+      "invalidParameter": "パラメータが無効です。入力内容を確認してください",
+      "unsupported": "この操作は現在の環境ではサポートされていません",
+      "operationCanceled": "操作はキャンセルされました",
+      "checksumFailed": "データの検証に失敗しました。再試行してください",
+      "ioError": "データの読み書きに失敗しました。機器の状態を確認してください"
+    }
+  },
+  "uiStyle": {
+    "classic": {
+      "name": "クラシックサイドバー",
+      "desc": "定番レイアウト：左側のフローティングアイコンバーと上部タイトルバー"
+    },
+    "dock": {
+      "name": "フローティングドック",
+      "desc": "下部のカプセル型ドックでコンテンツを全幅表示し、ページに広いスペースを確保"
+    },
+    "console": {
+      "name": "タスクコンソール",
+      "desc": "左のグループナビ・等幅フォント・下部ステータスバーを備えた調整コンソール風"
+    },
+    "mosaic": {
+      "name": "タイルウォール",
+      "desc": "上部セグメントナビと大きなタイルホーム、検索重視のレイアウト"
+    },
+    "paper": {
+      "name": "シンプルペーパー",
+      "desc": "細いテキストナビと広い余白、ガラス効果を排した純粋なタイポグラフィ"
+    },
+    "glass": {
+      "name": "ディメンションガラス",
+      "desc": "縦型アイコンカプセルサイドバーと壁紙の透過、統一されたすりガラスカード"
+    },
+    "prism": {
+      "name": "プリズムクリスタル",
+      "desc": "斜めカットのプリズムナビと菱形ノードによるクリスタルカット質感"
+    }
+  },
+  "lanTransfer": {
+    "trigger": "LAN 転送",
+    "modalTitle": "LAN 高速転送",
+    "pickDir": "受信フォルダ",
+    "startReceive": "受信開始",
+    "stopReceive": "受信停止",
+    "codeHint": "8～16 桁のペアコード（英数字、相手と一致必須）",
+    "codePlaceholder": "空欄なら自動生成",
+    "copyCode": "ペアコードをコピー",
+    "pairLabel": "ペア文字列",
+    "pairEmpty": "受信を開始すると QR コードとペア文字列を表示",
+    "copyPair": "ペア情報をコピー",
+    "scanPair": "QR スキャン",
+    "tabSend": "送信とキュー",
+    "tabPeers": "端末探索と速度測定",
+    "tabHistory": "転送履歴",
+    "targetPlaceholder": "相手先 IP:ポート（例 192.168.1.23:52712）",
+    "importPlaceholder": "相手の QR / ペアリンクを貼り付けて一括読み込み",
+    "importPair": "ペアを読み込む",
+    "conflictLabel": "同名ファイル時：",
+    "conflictRename": "自動リネーム (1)（既定・上書きなし）",
+    "conflictSkip": "同名をスキップ",
+    "conflictAsk": "確認する",
+    "retry": "再試行",
+    "remove": "削除",
+    "discoverBtn": "同コード端末を検索",
+    "diagnoseBtn": "速度測定・診断",
+    "sendBtn": "送信",
+    "refresh": "更新",
+    "clearHistory": "履歴を消去",
+    "emptyHistory": "転送履歴はありません",
+    "dirSend": "↑ 送信",
+    "dirRecv": "↓ 受信",
+    "failReason": "失敗理由:",
+    "close": "閉じる",
+    "pickSendHint": "選択したファイルはキューに追加されすぐ送信されます。右の稲妻アイコンで事前に速度測定できます。",
+    "pickSend": "ファイルを選択",
+    "leaveHint": "ヒント：受信を開始した状態でこのページを離れると、ポートを開放し続けないよう自動的に受信を停止します。",
+    "noPeers": "同じコードのデバイスがまだ見つかりません。上で IP:ポート を直接入力するか、更新してください。",
+    "copyOk": "クリップボードにコピーしました",
+    "toolDesc": "専用コードでLAN内のスマホとPC間のファイルを高速転送。QRペアリング・再開転送・速度診断に対応。",
+    "copyFailed": "コピーに失敗しました。手動でコピーしてください",
+    "receiveCardTitle": "受信設定",
+    "pairCardTitle": "QR・ペアリング",
+    "receivingBadge": "受信待機中",
+    "idleBadge": "受信停止中",
+    "noDirSelected": "受信フォルダ未選択（ボタンで選択）",
+    "startedMsg": "受信開始ポート",
+    "stoppedMsg": "LAN受信を停止しました",
+    "needDirMsg": "先に受信フォルダを選択してください",
+    "needCodeMsg": "専用コードを入力するか受信を開始してください",
+    "needPeerMsg": "相手の IP:ポート を入力してください",
+    "needTargetMsg": "測定先アドレスを入力してください",
+    "pickFileDialogTitle": "送信するファイルを選択（複数可）",
+    "startedOnPort": "受信を開始しました。ポート {{port}}",
+    "foundPeers": "{{count}} 台の同コードデバイスを発見",
+    "pairInvalid": "ペアリング情報が無効です：lunathbox-lan://pair リンクまたは JSON を貼り付けてください",
+    "pairImported": "ペアリング先 {{peer}} を読み込みました。ファイルを選択して送信できます。",
+    "qStatusPending": "待機中",
+    "qStatusSending": "送信中",
+    "qStatusDone": "完了",
+    "qStatusSkipped": "スキップ",
+    "qStatusFailed": "失敗",
+    "resSuccess": "成功",
+    "resFailed": "失敗",
+    "resSkipped": "スキップ",
+    "preparingSend": "送信準備中…",
+    "waitingSend": "送信待ち",
+    "skippedSameName": "同名ファイルをスキップしました",
+    "skippedByUser": "キャンセルし、このファイルをスキップ",
+    "resumedFrom": "{{size}} から再開",
+    "renamedTo": "{{name}} に名前変更",
+    "conflictConfirmMsg": "宛先に同名ファイル「{{name}}」が存在します。OKで名前を変更して送信、キャンセルでスキップします。",
+    "queueSummary": "キュー処理完了：成功 {{ok}}、スキップ {{skip}}、失敗 {{fail}}",
+    "myIpLabel": "このPCのLAN IP（相手に伝えるIP）",
+    "noLocalIp": "LAN IPv4 が見つかりません",
+    "copyIp": "IPをコピー",
+    "copyAddr": "アドレスをコピー",
+    "myListenAddrLabel": "受信アドレス（相手の入力先）",
+    "portAfterStart": "受信開始時にポート自動割当（既定 52712〜）",
+    "peerFillLabel": "相手の「IP:ポート」入力欄：",
+    "copyPairTip": "完全なペアリングリンクをコピー",
+    "localIpSendHint": "このPCのLAN IP は {{ip}} です（相手から送信される先）。他の機器へ送るには下に相手の IP:ポート を入力します。",
+    "receiveDirLabel": "受信ファイルの保存先",
+    "changeDir": "フォルダ選択",
+    "sendCodeLabel": "相手の転送コード",
+    "sendCodePlaceholder": "相手の画面に表示されている 8〜16 桁の転送コードを入力するか、下でペアリング情報をインポートしてください",
+    "sendCodeRequired": "先に相手の画面に表示されている転送コードを入力するか（または下のペアリングリンクからインポート）、ファイルを選択して送信してください。",
+    "codeRestartHint": "本機の受信コードの変更は、次に受信サービスを開始したときに反映されます。上の QR コードとペア文字列は常に現在実行中の受信サービスのものです。"
+  },
+  "noticeCenter": {
+    "title": "お知らせ・ニュース",
+    "subtitle": "公式お知らせ、更新履歴、日々のトピックスをここにまとめました。",
+    "changelogTitle": "更新履歴",
+    "noChangelog": "更新履歴はまだありません",
+    "newsSection": "人気ランキング・一言",
+    "personalSection": "カスタムウィジェット",
+    "communitySection": "コミュニティ・サポート",
+    "switchHint": "これらのカードの表示・非表示は、設定内の各スイッチで引き続き切り替えられます",
+    "latestLabel": "最新のお知らせ",
+    "viewAll": "公式お知らせと更新履歴を見る",
+    "openNotice": "お知らせ・ニュース"
   }
 }

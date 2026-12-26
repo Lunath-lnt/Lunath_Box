@@ -24,12 +24,18 @@ static SETUP_LOCK: Mutex<()> = Mutex::new(());
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct PawnIoStatus {
-    /// 是否已安装
+    /// 注册表是否登记已安装（保留字段，兼容旧调用方）
     pub installed: bool,
     /// 已安装版本（如 "2.2.0"）
     pub version: Option<String>,
     /// 安装路径
     pub install_path: Option<String>,
+    /// 真实运行四态：not_installed | installed_stopped | running | files_missing | unknown
+    pub state: String,
+    /// SCM 中是否存在 PawnIO 服务（sc.exe query 成功）
+    pub service_exists: bool,
+    /// PawnIO.sys 物理驱动文件是否存在
+    pub driver_file_present: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -126,15 +132,122 @@ fn check_pawnio_installed() -> bool {
     get_pawnio_info().is_some()
 }
 
-/// 检查 PawnIO 驱动安装状态
-#[tauri::command]
-pub async fn check_pawnio_status() -> PawnIoStatus {
+/// 解析 sc.exe query 输出中的 STATE 状态码（4 = RUNNING, 1 = STOPPED，中英系统通用）。
+fn parse_sc_state_code(text: &str) -> Option<u32> {
+    for line in text.lines() {
+        let upper = line.to_ascii_uppercase();
+        if let Some(idx) = upper.find("STATE") {
+            let rest = &line[idx + 5..];
+            if let Some(colon) = rest.find(':') {
+                let after = rest[colon + 1..].trim_start();
+                let num_str: String = after.chars().take_while(|c| c.is_ascii_digit()).collect();
+                if let Ok(v) = num_str.parse::<u32>() {
+                    return Some(v);
+                }
+            }
+        }
+    }
+    None
+}
+
+/// 查询 SCM 中 PawnIO 服务状态：(服务是否存在, 状态码)。
+/// 只读执行 sc.exe query，绝不创建或修改服务。
+fn query_pawnio_scm_service() -> (bool, Option<u32>) {
+    let out = Command::new("sc.exe")
+        .args(["query", "PawnIO"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output();
+    match out {
+        Ok(o) if o.status.success() => {
+            let text = String::from_utf8_lossy(&o.stdout);
+            (true, parse_sc_state_code(&text))
+        }
+        _ => (false, None),
+    }
+}
+
+fn pawnio_service_running() -> bool {
+    query_pawnio_scm_service().1 == Some(4)
+}
+
+/// 检查 PawnIO.sys 物理文件是否存在（System32\drivers 或 DriverStore\FileRepository\pawnio*）
+fn driver_sys_file_present() -> bool {
+    let root = std::env::var_os("SystemRoot")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
+    let direct = root.join("System32").join("drivers").join("PawnIO.sys");
+    if direct.is_file() {
+        return true;
+    }
+    let repo = root.join("System32").join("DriverStore").join("FileRepository");
+    if let Ok(entries) = std::fs::read_dir(repo) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_lowercase();
+            if name.starts_with("pawnio") && entry.path().join("PawnIO.sys").is_file() {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// 纯函数：综合注册表、SCM 服务状态码、物理驱动文件计算真实四态（绝不只看注册表）。
+fn compute_pawnio_state_code(
+    service_state_code: Option<u32>,
+    service_exists: bool,
+    driver_file_present: bool,
+    registry_installed: bool,
+) -> &'static str {
+    if service_state_code == Some(4) {
+        return "running";
+    }
+    if (registry_installed || service_exists) && !driver_file_present {
+        return "files_missing";
+    }
+    if !registry_installed && !service_exists && !driver_file_present {
+        return "not_installed";
+    }
+    if driver_file_present || service_exists {
+        return "installed_stopped";
+    }
+    "not_installed"
+}
+
+fn query_pawnio_status_sync() -> PawnIoStatus {
     let info = get_pawnio_info();
+    let (service_exists, service_state_code) = query_pawnio_scm_service();
+    let driver_file_present = driver_sys_file_present();
+    let registry_installed = info.is_some();
+    let state = compute_pawnio_state_code(
+        service_state_code,
+        service_exists,
+        driver_file_present,
+        registry_installed,
+    )
+    .to_string();
     PawnIoStatus {
-        installed: info.is_some(),
+        installed: registry_installed,
         version: info.as_ref().and_then(|i| i.version.clone()),
         install_path: info.and_then(|i| i.install_path),
+        state,
+        service_exists,
+        driver_file_present,
     }
+}
+
+/// 检查 PawnIO 驱动真实运行状态（四态 + 服务存在性 + 驱动文件存在性）
+#[tauri::command]
+pub async fn check_pawnio_status() -> PawnIoStatus {
+    tauri::async_runtime::spawn_blocking(query_pawnio_status_sync)
+        .await
+        .unwrap_or_else(|_| PawnIoStatus {
+            installed: false,
+            version: None,
+            install_path: None,
+            state: "unknown".to_string(),
+            service_exists: false,
+            driver_file_present: false,
+        })
 }
 
 fn pawnio_setup_candidates(resource_dir: &Path, exe_dir: Option<&Path>) -> Vec<PathBuf> {
@@ -387,24 +500,159 @@ fn refresh_sensor_runtime(operation: PawnioOperation) {
     }
 }
 
+/// 两次非 already_running 安装/启动动作之间的最小间隔（秒），防止连续点击触发 UAC 风暴。
+const ACTION_RETRY_COOLDOWN_SECS: u64 = 60;
+static LAST_ACTION_ATTEMPT_UNIX: std::sync::Mutex<Option<u64>> =
+    std::sync::Mutex::new(None);
+
+fn now_unix_sec() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+}
+
+fn should_throttle_pawnio_action(
+    last_attempt: Option<u64>,
+    now: u64,
+    cooldown_secs: u64,
+) -> bool {
+    match last_attempt {
+        Some(last) => now.saturating_sub(last) < cooldown_secs,
+        None => false,
+    }
+}
+
+fn check_and_record_action_cooldown() -> Result<(), String> {
+    let mut guard = LAST_ACTION_ATTEMPT_UNIX.lock().unwrap_or_else(|p| p.into_inner());
+    let now = now_unix_sec();
+    if should_throttle_pawnio_action(*guard, now, ACTION_RETRY_COOLDOWN_SECS) {
+        let elapsed = now.saturating_sub(guard.unwrap_or(now));
+        let remain = ACTION_RETRY_COOLDOWN_SECS.saturating_sub(elapsed);
+        return Err(format!(
+            "PawnIO 驱动操作过于频繁，请在 {remain} 秒后重试（避免重复弹出管理员授权窗口）。"
+        ));
+    }
+    *guard = Some(now);
+    Ok(())
+}
+
+/// 生成启动已有 PawnIO 服务的 PowerShell 脚本（仅 sc.exe start PawnIO，绝不 create/delete 服务）。
+fn build_sc_start_powershell_script(needs_elevation: bool) -> String {
+    let verb = if needs_elevation { " -Verb RunAs" } else { "" };
+    format!(
+        "$ErrorActionPreference='Stop'; try {{ \
+         $p=Start-Process -FilePath 'sc.exe' -ArgumentList @('start','PawnIO') -PassThru -Wait -WindowStyle Hidden{verb}; \
+         if ($null -eq $p) {{ throw 'sc.exe did not return a process handle' }}; \
+         exit [int]$p.ExitCode \
+         }} catch {{ \
+         $hr=0; if ($_.Exception.HResult) {{ $hr=[int64]$_.Exception.HResult }}; \
+         if ($hr -eq -2147023673 -or $hr -eq 1223) {{ exit 1223 }}; \
+         exit 1 \
+         }}"
+    )
+}
+
+/// 内部静默启动已有 PawnIO 服务并等待 SCM RUNNING（不做节流检查，节流只在命令入口检查一次）。
+fn try_start_pawnio_service_quiet() -> Result<String, String> {
+    if pawnio_service_running() {
+        return Ok("already_installed".to_string());
+    }
+    let needs_elevation = !crate::optimization::is_admin();
+    let output = if needs_elevation {
+        Command::new("powershell")
+            .args([
+                "-NoLogo",
+                "-NoProfile",
+                "-NonInteractive",
+                "-WindowStyle",
+                "Hidden",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-Command",
+                &build_sc_start_powershell_script(true),
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+    } else {
+        Command::new("sc.exe")
+            .args(["start", "PawnIO"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+    };
+
+    let out = output.map_err(|e| format!("启动 PawnIO 服务命令执行失败: {e}"))?;
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    let combined = format!("{stdout}\n{stderr}");
+
+    // sc.exe start 成功返回 0，已在运行返回 1056 (ERROR_SERVICE_ALREADY_RUNNING)；服务处于启动中返回 1053 需进一步轮询状态
+    if !out.status.success() && !combined.contains("1056") {
+        if out.status.code() == Some(UAC_CANCELLED_EXIT_CODE) || stderr.contains("1223") {
+            return Err("已取消管理员授权，PawnIO 服务未启动。".to_string());
+        }
+        if out.status.code() == Some(5) || combined.contains("Access is denied") || combined.contains("拒绝访问") {
+            return Err("启动 PawnIO 服务被拒绝访问，请以管理员权限运行后重试。".to_string());
+        }
+        log::warn!("[pawnio] sc start returned code={:?}: {}", out.status.code(), clean_error_detail(&combined));
+    }
+
+    let running = wait_for_state(true, Duration::from_secs(12), VERIFY_POLL, pawnio_service_running);
+    if running {
+        refresh_sensor_runtime(PawnioOperation::Install);
+        Ok("started".to_string())
+    } else {
+        Err("PawnIO 服务启动命令已执行，但内核驱动尚未进入运行状态（STATE != RUNNING）。若驱动文件缺失或被安全软件隔离，请点击「修复驱动」重新安装；若曾被安全软件隔离，请在 Windows 安全中心「保护历史记录」中恢复 PawnIO 文件（请勿关闭实时防护）。".to_string())
+    }
+}
+
+fn wait_for_pawnio_running(timeout: Duration) -> bool {
+    wait_for_state(true, timeout, VERIFY_POLL, pawnio_service_running)
+}
+
 fn install_pawnio_driver_blocking(app: &tauri::AppHandle) -> Result<String, String> {
-    if check_pawnio_installed() {
+    // 1. 只有 SCM 真实处于 RUNNING 才允许直接秒回 already_installed（不再只看注册表！）
+    if pawnio_service_running() {
         return Ok("already_installed".to_string());
     }
 
+    // 2. 60s 重试节流
+    check_and_record_action_cooldown()?;
+
+    // 3. 已安装且驱动文件齐全但服务未运行时，优先直接启动已有服务（PawnIO 默认为 DEMAND_START 手动启动）
+    let before = query_pawnio_status_sync();
+    if before.state == "installed_stopped" {
+        if let Ok(r) = try_start_pawnio_service_quiet() {
+            if r == "started" || pawnio_service_running() {
+                return Ok("started".to_string());
+            }
+        }
+        // 直接启动失败则继续走安装器覆盖修复
+    }
+
+    // 4. 运行官方安装器 -install -silent（同时覆盖 files_missing 修复场景）
     let resource_path = locate_pawnio_setup(app)?;
     run_pawnio_setup(&resource_path, PawnioOperation::Install)?;
 
-    if !wait_for_pawnio_state(true) {
-        return Err(
-            "PawnIO 安装程序已退出，但未检测到有效的注册表安装信息，请检查安装程序输出或手动安装"
-                .to_string(),
-        );
+    // 5. 三重 VERIFY：注册表有效 + 物理驱动文件存在 + SCM 服务真实 RUNNING；
+    //    若安装器只写入 Manual 服务而未拉起，主动 sc start PawnIO 后再轮询确认。
+    if get_pawnio_info().is_some() && driver_sys_file_present() {
+        if pawnio_service_running() || try_start_pawnio_service_quiet().is_ok() {
+            if wait_for_pawnio_running(Duration::from_secs(15)) {
+                if get_pawnio_info().is_some() && driver_sys_file_present() {
+                    refresh_sensor_runtime(PawnioOperation::Install);
+                    return Ok("success".to_string());
+                }
+            }
+        }
     }
 
-    // 驱动安装完成后让监控子进程重新打开设备，前端下一次采样即可看到新传感器。
-    refresh_sensor_runtime(PawnioOperation::Install);
-    Ok("success".to_string())
+    // 未满足三重 VERIFY：绝不再返回假成功或假 already_installed
+    let after = query_pawnio_status_sync();
+    if after.state == "files_missing" {
+        return Err("PawnIO 安装程序已退出，但驱动文件 PawnIO.sys 仍缺失。驱动文件可能被 Windows Defender 或其他安全软件隔离：请在 Windows 安全中心「保护历史记录」中找到 PawnIO 相关项目并选择「还原」，随后重新点击「修复驱动」（请勿关闭 Defender 实时防护）。".to_string());
+    }
+    Err("PawnIO 安装程序已退出，但内核驱动服务未进入运行状态（三重校验未通过：服务未 RUNNING）。请重启电脑后再打开本软件重试「修复驱动」，或在 Windows 安全中心确认驱动文件未被隔离。".to_string())
 }
 
 fn uninstall_pawnio_driver_blocking(app: &tauri::AppHandle) -> Result<String, String> {
@@ -432,6 +680,20 @@ pub async fn install_pawnio_driver(app: tauri::AppHandle) -> Result<String, Stri
     tauri::async_runtime::spawn_blocking(move || install_pawnio_driver_blocking(&app))
         .await
         .map_err(|e| format!("PawnIO 安装任务异常: {e}"))?
+}
+
+/// 启动已安装但未运行的 PawnIO 服务（仅启动已有 SCM 服务，绝不创建新服务；带 60s 节流与真实 RUNNING 校验）
+#[tauri::command]
+pub async fn start_pawnio_service() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        if pawnio_service_running() {
+            return Ok("already_installed".to_string());
+        }
+        check_and_record_action_cooldown()?;
+        try_start_pawnio_service_quiet()
+    })
+    .await
+    .map_err(|e| format!("PawnIO 启动任务异常: {e}"))?
 }
 
 /// 卸载 PawnIO 驱动：提权运行 `-uninstall -silent` 并等待退出 → 轮询注册表移除 → 刷新传感器监控进程
@@ -565,5 +827,46 @@ mod tests {
         );
         assert!(reached);
         assert_eq!(calls, 2);
+    }
+
+    #[test]
+    fn pawnio_four_state_resolution_is_accurate() {
+        // 未安装：注册表无、SCM 无、文件无
+        assert_eq!(compute_pawnio_state_code(None, false, false, false), "not_installed");
+        // 已安装且运行中（STATE 4）
+        assert_eq!(compute_pawnio_state_code(Some(4), true, true, true), "running");
+        // 已安装、文件齐全、服务停止（STATE 1）
+        assert_eq!(compute_pawnio_state_code(Some(1), true, true, true), "installed_stopped");
+        // 本机真实案例：注册表卸载键残留、SCM 服务登记还在且停止，但 PawnIO.sys 物理文件丢失 → files_missing
+        assert_eq!(compute_pawnio_state_code(Some(1), true, false, true), "files_missing");
+        // 注册表声称已安装但服务和文件都没 → files_missing（假注册表绝不显示已安装就绪）
+        assert_eq!(compute_pawnio_state_code(None, false, false, true), "files_missing");
+    }
+
+    #[test]
+    fn sc_query_state_parser_handles_spacing_and_formats() {
+        assert_eq!(parse_sc_state_code("SERVICE_NAME: PawnIO \r\n        TYPE               : 1  KERNEL_DRIVER  \r\n        STATE              : 4  RUNNING \r\n"), Some(4));
+        assert_eq!(parse_sc_state_code("        STATE              : 1  STOPPED\n"), Some(1));
+        assert_eq!(parse_sc_state_code("[SC] EnumQueryServicesStatus:OpenService FAILED 1060:\n\nThe specified service does not exist as an installed service.\n"), None);
+    }
+
+    #[test]
+    fn pawnio_action_cooldown_blocks_repeat_within_60s() {
+        assert!(!should_throttle_pawnio_action(None, 1000, 60));
+        assert!(should_throttle_pawnio_action(Some(1000), 1030, 60));
+        assert!(should_throttle_pawnio_action(Some(1000), 1059, 60));
+        assert!(!should_throttle_pawnio_action(Some(1000), 1060, 60));
+    }
+
+    #[test]
+    fn sc_start_script_only_starts_existing_service_never_creates_or_deletes() {
+        let elevated = build_sc_start_powershell_script(true);
+        assert!(elevated.contains("'sc.exe'"));
+        assert!(elevated.contains("@('start','PawnIO')"));
+        assert!(elevated.contains("-Verb RunAs"));
+        assert!(!elevated.to_ascii_lowercase().contains(" create "));
+        assert!(!elevated.to_ascii_lowercase().contains(" delete "));
+        let plain = build_sc_start_powershell_script(false);
+        assert!(!plain.contains("-Verb RunAs"));
     }
 }

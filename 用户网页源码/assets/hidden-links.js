@@ -1,75 +1,136 @@
-/* Lunath Box 官网: 链接地址隐藏化 (站内 + 站外全覆盖)
-   把所有 <a> 的 href 移除, 改为 data-nav + 全局点击代理:
-   - 悬停时浏览器状态栏不再显示任何链接地址(含鸣谢卡片/仓库入口等外链)
-   - 右键"复制链接"已被全站禁用
-   - 站内链接当前页跳转; 站外链接(第三方域名 或 带 target)新标签打开
-   - 保留键盘可达(Enter)与中键新标签, 避免失去可用性 */
+/* Lunath Box 官网全站链接隐藏化与手型光标
+   规则：页面上的 <a> 一律不把 href 留在 DOM 上，因此鼠标放在任何链接/按钮上，
+   浏览器左下角都不会显示任何链接地址；点击行为保持不变。 */
 (function () {
-  var SELF = /^https?:\/\/([a-z0-9-]+\.)*box\.lunath\.top/i;
-  function isExternal(h, a) {
-    if (/^https?:/i.test(h)) return !SELF.test(h) || a.hasAttribute('target');
-    return a.hasAttribute('target');
+  'use strict';
+
+  function isDownloadUrl(pathname) {
+    var p = String(pathname || '').split('?')[0].split('#')[0];
+    return /\.(exe|apk|zip|crx|msi|dmg)$/i.test(p) || /^\/downloads\/[^/]+\.(?:exe|apk|zip|crx)$/i.test(p);
   }
-  function go(a, h) {
-    if (!h) return;
-    if (isExternal(h, a)) window.open(h, '_blank', 'noopener');
-    else location.href = h;
-  }
-  function strip(root) {
-    var list = (root || document).querySelectorAll('a[href]');
-    for (var i = 0; i < list.length; i++) {
-      var a = list[i];
-      var h = a.getAttribute('href');
-      if (!h || h === '#') continue;
-      if (/^(javascript|mailto|tel):/i.test(h)) continue;
-      a.setAttribute('data-nav', h);
-      a.removeAttribute('href');
-      a.classList.add('nav-hidden');
-      if (!a.hasAttribute('role')) a.setAttribute('role', 'link');
-      if (!a.hasAttribute('tabindex')) a.setAttribute('tabindex', '0');
+
+  function triggerDownload(href, name) {
+    try {
+      var u = new URL(href, location.href);
+      var a = document.createElement('a');
+      a.setAttribute('data-dl-tmp', '1');
+      a.href = u.href;
+      a.setAttribute('download', name || '');
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); }, 1500);
+    } catch (_) {
+      location.href = href;
     }
   }
+
+  function go(a, h, forceNewTab) {
+    if (!h) return;
+    if (/^javascript:/i.test(h)) return;
+    var u;
+    try { u = new URL(h, location.href); } catch (_) { return; }
+    if (isDownloadUrl(u.pathname)) {
+      triggerDownload(u.href, a.getAttribute('data-dl-name') || '');
+      return;
+    }
+    if (h.charAt(0) === '#') {
+      var target = document.getElementById(decodeURIComponent(h.slice(1)));
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    var wantBlank = forceNewTab || a.getAttribute('data-nav-blank') === '1';
+    if (wantBlank || u.origin !== location.origin) {
+      window.open(u.href, '_blank', 'noopener');
+    } else {
+      location.href = u.pathname + u.search + u.hash;
+    }
+  }
+
+  function stripOne(a) {
+    if (!a || a.nodeName !== 'A') return;
+    if (a.hasAttribute('data-dl-tmp')) return;
+    if (a.closest && a.closest('.lbx-exp-root')) return;
+    var h = a.getAttribute('href');
+    if (!h) return;
+    a.setAttribute('data-nav', h);
+    if (a.getAttribute('target') === '_blank') a.setAttribute('data-nav-blank', '1');
+    var nm = a.getAttribute('download');
+    if (nm && typeof nm === 'string' && nm !== '') a.setAttribute('data-dl-name', nm);
+    a.removeAttribute('href');
+    a.removeAttribute('target');
+    a.removeAttribute('download');
+    if (!a.hasAttribute('role') && !a.hasAttribute('data-open-experience')) a.setAttribute('role', 'link');
+    if (!a.hasAttribute('tabindex')) a.setAttribute('tabindex', '0');
+  }
+
+  function strip(rootEl) {
+    var scope = rootEl || document;
+    if (scope.nodeType === 1 && scope.nodeName === 'A') stripOne(scope);
+    var list = scope.querySelectorAll ? scope.querySelectorAll('a[href]') : [];
+    for (var i = 0; i < list.length; i++) stripOne(list[i]);
+  }
+
+  function injectCursorStyle() {
+    if (document.getElementById('lbx-link-cursor-style')) return;
+    var st = document.createElement('style');
+    st.id = 'lbx-link-cursor-style';
+    st.textContent = 'button:not(:disabled), .btn, a, [role="button"], [role="link"], [role="tab"], [data-open-experience], [data-open-repo], .plat-tab, summary { cursor: pointer !important; } button:disabled, .btn:disabled, [disabled] { cursor: default !important; }';
+    (document.head || document.documentElement).appendChild(st);
+  }
+
   document.addEventListener('click', function (e) {
-    var a = e.target.closest ? e.target.closest('a[data-nav]') : null;
+    var t = e.target;
+    if (!t || typeof t.closest !== 'function') return;
+    if (t.closest('.lbx-exp-root')) return;
+    if (t.closest('[data-open-experience], [data-open-repo], #navDl')) return;
+    var a = t.closest('a[data-nav]');
     if (!a) return;
     e.preventDefault();
-    go(a, a.getAttribute('data-nav'));
+    go(a, a.getAttribute('data-nav'), e.ctrlKey || e.metaKey || e.shiftKey);
   });
+
   document.addEventListener('auxclick', function (e) {
-    if (e.button !== 1) return; // 仅中键
-    var a = e.target.closest ? e.target.closest('a[data-nav]') : null;
+    if (e.button !== 1) return;
+    var t = e.target;
+    if (!t || typeof t.closest !== 'function') return;
+    var a = t.closest('a[data-nav]');
     if (!a) return;
     e.preventDefault();
-    window.open(a.getAttribute('data-nav'), '_blank', 'noopener');
+    var h = a.getAttribute('data-nav');
+    try { window.open(new URL(h, location.href).href, '_blank', 'noopener'); } catch (_) {}
   });
+
   document.addEventListener('keydown', function (e) {
-    if (e.key !== 'Enter') return;
-    var a = e.target && e.target.closest ? e.target.closest('a[data-nav]') : null;
-    if (!a || a !== e.target) return;
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var t = e.target;
+    if (!t || typeof t.closest !== 'function') return;
+    var a = t.closest('a[data-nav]');
+    if (!a || a !== t) return;
     e.preventDefault();
-    go(a, a.getAttribute('data-nav'));
+    go(a, a.getAttribute('data-nav'), e.ctrlKey || e.metaKey);
   });
+
   function start() {
-    strip();
-    // 脚本/接口动态插入的链接(如运行时渲染的卡片)同样处理；
-    // 运行时给 <a> 补写 href 的（如 float-bar.js 建链接后才赋值）也要抓，否则状态栏会漏地址
+    injectCursorStyle();
+    strip(document);
     if (window.MutationObserver) {
       new MutationObserver(function (muts) {
-        muts.forEach(function (m) {
+        for (var i = 0; i < muts.length; i++) {
+          var m = muts[i];
           if (m.type === 'attributes') {
-            var t = m.target;
-            if (t.tagName === 'A' && t.hasAttribute('href')) strip(t.parentNode || document);
-            return;
+            if (m.target && m.target.nodeName === 'A' && m.target.hasAttribute('href')) stripOne(m.target);
+          } else if (m.addedNodes && m.addedNodes.length) {
+            for (var j = 0; j < m.addedNodes.length; j++) {
+              var n = m.addedNodes[j];
+              if (n && n.nodeType === 1) strip(n);
+            }
           }
-          Array.prototype.forEach.call(m.addedNodes || [], function (n) {
-            if (!n || n.nodeType !== 1) return;
-            if (n.tagName === 'A' && n.hasAttribute('href')) strip(n.parentNode || document);
-            else if (n.querySelector && n.querySelector('a[href]')) strip(n);
-          });
-        });
+        }
       }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
     }
   }
+
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })();

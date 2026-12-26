@@ -10,6 +10,11 @@ import {
   startBackgroundRotation,
 } from "@/lib/background-rotation";
 import { resolveEffectiveSurfaceGlass } from "@/lib/aurora-surface";
+import {
+  clampBgBrightness,
+  clampBgSaturation,
+  clampBgTopFade,
+} from "@/lib/background-settings";
 import { useAppStartupCore } from "@/contexts/app-startup-context";
 
 type BackgroundMode = "none" | "preset" | "image" | "dynamic" | "mr";
@@ -32,6 +37,9 @@ const PRESET_BACKGROUNDS: PresetBackground[] = [
 type LiquidGlassMode = "normal" | "real";
 
 type MrColorMode = "theme" | "custom";
+
+type IslandRadiusMode = "follow" | "compact" | "rounded" | "pill";
+type IslandSurfaceMode = "glass" | "solid";
 
 interface BackgroundContextType {
   backgroundMode: BackgroundMode;
@@ -62,6 +70,16 @@ interface BackgroundContextType {
   mrCustomColor: string;
   /** 透明质感：卡片底衬多实（与"液态玻璃=有没有磨砂"是两件事），默认开 */
   transparentTexture: boolean;
+  /** 背景亮度（50–150%，默认 100） */
+  bgBrightness: number;
+  /** 背景饱和度（0–200%，默认 100） */
+  bgSaturation: number;
+  /** 顶部渐隐强度（0–100，默认 50） */
+  bgTopFadeStrength: number;
+  /** 灵动岛圆角风格：跟随全局 / 紧凑 8px / 圆润 18px / 胶囊 */
+  islandRadiusMode: "follow" | "compact" | "rounded" | "pill";
+  /** 灵动岛卡片渲染：毛玻璃 / 实色 */
+  islandSurface: "glass" | "solid";
   setBackgroundMode: (mode: BackgroundMode) => void;
   setCustomBgImages: (images: string[]) => void;
   addCustomBgImage: (image: string) => boolean;
@@ -80,6 +98,11 @@ interface BackgroundContextType {
   setMrColorMode: (mode: MrColorMode) => void;
   setMrCustomColor: (color: string) => void;
   setTransparentTexture: (enabled: boolean) => void;
+  setBgBrightness: (value: number) => void;
+  setBgSaturation: (value: number) => void;
+  setBgTopFadeStrength: (value: number) => void;
+  setIslandRadiusMode: (mode: IslandRadiusMode) => void;
+  setIslandSurface: (mode: IslandSurfaceMode) => void;
   /** 立即把待写配置落盘（页面隐藏/卸载前调用，避免防抖窗口内丢值） */
   flushNow: () => void;
 }
@@ -108,6 +131,11 @@ const BackgroundContext = createContext<BackgroundContextType>({
   mrColorMode: "theme",
   mrCustomColor: "#FF214F",
   transparentTexture: true,
+  bgBrightness: 100,
+  bgSaturation: 100,
+  bgTopFadeStrength: 50,
+  islandRadiusMode: "follow",
+  islandSurface: "glass",
   setBackgroundMode: () => {},
   setCustomBgImages: () => {},
   addCustomBgImage: () => false,
@@ -126,6 +154,11 @@ const BackgroundContext = createContext<BackgroundContextType>({
   setMrColorMode: () => {},
   setMrCustomColor: () => {},
   setTransparentTexture: () => {},
+  setBgBrightness: () => {},
+  setBgSaturation: () => {},
+  setBgTopFadeStrength: () => {},
+  setIslandRadiusMode: () => {},
+  setIslandSurface: () => {},
   flushNow: () => {},
 });
 
@@ -134,7 +167,12 @@ export function useBackground() {
 }
 
 
-const MAX_BG_IMAGES = 3;
+export const MAX_BG_IMAGES = 4;
+/** 添加自定义背景图纯状态迁移：前 4 张成功返回 added=true，第 5 张起拒绝且原数组不变。 */
+export function tryAppendCustomBgImage(prev: string[], image: string, max = MAX_BG_IMAGES): { next: string[]; added: boolean } {
+  if (prev.length >= max) return { next: prev, added: false };
+  return { next: [...prev, image], added: true };
+}
 
 function readUiStyle(): string {
   try {
@@ -165,6 +203,11 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
   const [mrCustomColor, setMrCustomColorState] = useState<string>("#FF214F");
   // 默认开（与"液态玻璃"那套一致：开关状态存 store，首屏按默认值渲染）
   const [transparentTexture, setTransparentTextureState] = useState(true);
+  const [bgBrightness, setBgBrightnessState] = useState(100);
+  const [bgSaturation, setBgSaturationState] = useState(100);
+  const [bgTopFadeStrength, setBgTopFadeStrengthState] = useState(50);
+  const [islandRadiusMode, setIslandRadiusModeState] = useState<IslandRadiusMode>("follow");
+  const [islandSurface, setIslandSurfaceState] = useState<IslandSurfaceMode>("glass");
   const [uiStyle, setUiStyle] = useState(readUiStyle);
 
   const { colorMode } = useColorMode();
@@ -209,6 +252,7 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
     const isDark = colorMode === "dark";
     // 供全局 CSS 按深浅主题取样的钩子（界面风格卡片配色依赖它，见 index.css）
     root.dataset.colorMode = colorMode;
+    root.dataset.liquidGlass = glass ? "1" : "0";
     const bg = glass
       ? isDark ? "rgba(28,28,32,0.66)" : "rgba(255,255,255,0.55)"
       : isDark ? "#262626" : "#ffffff";
@@ -256,6 +300,11 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
           hasLaunched,
           savedModeUserSet,
           savedTransparentTexture,
+          savedBgBrightness,
+          savedBgSaturation,
+          savedBgTopFade,
+          savedIslandRadiusMode,
+          savedIslandSurfaceMode,
         ] =
           await Promise.all([
             store.get<string>("background-mode"),
@@ -276,6 +325,11 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
             store.get<boolean>("has-launched"),
             store.get<boolean>("background-mode-user-set"),
             store.get<boolean>("transparent-texture-enabled"),
+            store.get<number>("bg-brightness"),
+            store.get<number>("bg-saturation"),
+            store.get<number>("bg-top-fade-strength"),
+            store.get<string>("island-radius-mode"),
+            store.get<string>("island-surface-mode"),
           ]);
 
         // 兼容旧版 liquid-glass-enhanced 设置
@@ -380,6 +434,21 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
         // 未存过时保持默认开
         if (savedTransparentTexture !== null && savedTransparentTexture !== undefined) {
           setTransparentTextureState(savedTransparentTexture);
+        }
+        if (Number.isFinite(savedBgBrightness) && savedBgBrightness !== null) {
+          setBgBrightnessState(Math.max(50, Math.min(150, savedBgBrightness)));
+        }
+        if (Number.isFinite(savedBgSaturation) && savedBgSaturation !== null) {
+          setBgSaturationState(Math.max(0, Math.min(200, savedBgSaturation)));
+        }
+        if (Number.isFinite(savedBgTopFade) && savedBgTopFade !== null) {
+          setBgTopFadeStrengthState(Math.max(0, Math.min(100, savedBgTopFade)));
+        }
+        if (savedIslandRadiusMode === "compact" || savedIslandRadiusMode === "rounded" || savedIslandRadiusMode === "pill") {
+          setIslandRadiusModeState(savedIslandRadiusMode);
+        }
+        if (savedIslandSurfaceMode === "solid") {
+          setIslandSurfaceState(savedIslandSurfaceMode);
         }
       } catch (error) {
         console.error("Failed to load background settings:", error);
@@ -507,8 +576,9 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
   }, [persist]);
 
   const setLiquidGlassBlurPersist = useCallback((blur: number) => {
-    setLiquidGlassBlur(blur);
-    persist("liquid-glass-blur", blur);
+    const clamped = Number.isFinite(blur) ? Math.max(1, Math.min(120, Math.round(blur))) : 1;
+    setLiquidGlassBlur(clamped);
+    persist("liquid-glass-blur", clamped);
   }, [persist]);
 
   const setLiquidGlassModePersist = useCallback((mode: LiquidGlassMode) => {
@@ -563,6 +633,34 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
     persist("transparent-texture-enabled", enabled);
   }, [persist]);
 
+  const setBgBrightnessPersist = useCallback((value: number) => {
+    const clamped = clampBgBrightness(value);
+    setBgBrightnessState(clamped);
+    persist("bg-brightness", clamped);
+  }, [persist]);
+
+  const setBgSaturationPersist = useCallback((value: number) => {
+    const clamped = clampBgSaturation(value);
+    setBgSaturationState(clamped);
+    persist("bg-saturation", clamped);
+  }, [persist]);
+
+  const setBgTopFadeStrengthPersist = useCallback((value: number) => {
+    const clamped = clampBgTopFade(value);
+    setBgTopFadeStrengthState(clamped);
+    persist("bg-top-fade-strength", clamped);
+  }, [persist]);
+
+  const setIslandRadiusModePersist = useCallback((mode: IslandRadiusMode) => {
+    setIslandRadiusModeState(mode);
+    persist("island-radius-mode", mode);
+  }, [persist]);
+
+  const setIslandSurfacePersist = useCallback((mode: IslandSurfaceMode) => {
+    setIslandSurfaceState(mode);
+    persist("island-surface-mode", mode);
+  }, [persist]);
+
   // 预设壁纸轮播：托管壁纸可见时完全停表，避免被盖住的图层持续重建并带动全局重渲染。
   // 轮播只改内部索引、不写盘；用户手动切换预设时才走持久化 setter。
   const managedUrlCount =
@@ -589,10 +687,9 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
   ]);
 
   const addCustomBgImage = useCallback((image: string): boolean => {
-    if (customBgImages.length >= MAX_BG_IMAGES) {
-      return false;
-    }
-    const newImages = [...customBgImages, image];
+    const result = tryAppendCustomBgImage(customBgImages, image);
+    if (!result.added) return false;
+    const newImages = result.next;
     setCustomBgImages(newImages);
     persist("custom-bg-images", newImages);
     return true;
@@ -638,6 +735,11 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
     mrColorMode,
     mrCustomColor,
     transparentTexture: effectiveTransparentTexture,
+    bgBrightness,
+    bgSaturation,
+    bgTopFadeStrength,
+    islandRadiusMode,
+    islandSurface,
     setBackgroundMode: setBackgroundModePersist,
     setCustomBgImages: setCustomBgImagesPersist,
     addCustomBgImage,
@@ -656,8 +758,13 @@ export function BackgroundProvider({ children }: { children: ReactNode }) {
     setMrColorMode: setMrColorModePersist,
     setMrCustomColor: setMrCustomColorPersist,
     setTransparentTexture: setTransparentTexturePersist,
+    setBgBrightness: setBgBrightnessPersist,
+    setBgSaturation: setBgSaturationPersist,
+    setBgTopFadeStrength: setBgTopFadeStrengthPersist,
+    setIslandRadiusMode: setIslandRadiusModePersist,
+    setIslandSurface: setIslandSurfacePersist,
     flushNow,
-  }), [backgroundMode, customBgImages, activeBgIndex, dynamicBgVideo, effectiveLiquidGlassEnabled, effectiveLiquidGlassBlur, effectiveLiquidGlassMode, effectiveIslandGlassEnabled, liquidGlassEnabled, liquidGlassBlur, liquidGlassMode, islandLiquidGlassEnabled, effectiveTransparentTexture, transparentTexture, backgroundBlur, activePresetIndex, carouselEnabled, carouselIntervalSec, jellyBounceEnabled, mrColorMode, mrCustomColor, setBackgroundModePersist, setCustomBgImagesPersist, addCustomBgImage, removeCustomBgImage, setActiveBgIndexPersist, setDynamicBgVideoPersist, setLiquidGlassEnabledPersist, setLiquidGlassBlurPersist, setLiquidGlassModePersist, setIslandLiquidGlassEnabledPersist, setBackgroundBlurPersist, setActivePresetIndexPersist, setCarouselEnabledPersist, setCarouselIntervalSecPersist, setJellyBounceEnabledPersist, setMrColorModePersist, setMrCustomColorPersist, setTransparentTexturePersist, flushNow]);
+  }), [backgroundMode, customBgImages, activeBgIndex, dynamicBgVideo, effectiveLiquidGlassEnabled, effectiveLiquidGlassBlur, effectiveLiquidGlassMode, effectiveIslandGlassEnabled, liquidGlassEnabled, liquidGlassBlur, liquidGlassMode, islandLiquidGlassEnabled, effectiveTransparentTexture, transparentTexture, backgroundBlur, activePresetIndex, carouselEnabled, carouselIntervalSec, jellyBounceEnabled, mrColorMode, mrCustomColor, bgBrightness, bgSaturation, bgTopFadeStrength, islandRadiusMode, islandSurface, setBackgroundModePersist, setCustomBgImagesPersist, addCustomBgImage, removeCustomBgImage, setActiveBgIndexPersist, setDynamicBgVideoPersist, setLiquidGlassEnabledPersist, setLiquidGlassBlurPersist, setLiquidGlassModePersist, setIslandLiquidGlassEnabledPersist, setBackgroundBlurPersist, setActivePresetIndexPersist, setCarouselEnabledPersist, setCarouselIntervalSecPersist, setJellyBounceEnabledPersist, setMrColorModePersist, setMrCustomColorPersist, setTransparentTexturePersist, setBgBrightnessPersist, setBgSaturationPersist, setBgTopFadeStrengthPersist, setIslandRadiusModePersist, setIslandSurfacePersist, flushNow]);
 
   return (
     <BackgroundContext.Provider value={value}>

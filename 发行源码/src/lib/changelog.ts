@@ -2,7 +2,7 @@
 
 import { fetchBox } from "@/lib/site";
 import { APP_VERSION } from "@/lib/app-version";
-import bundledV14 from "@/data/changelog-v14.json";
+import { IS_DEMO_BUILD } from "@/lib/build-flags";
 
 // 更新日志：与官网 changelog.html 读取同一份 /config/changelog.json，
 // 保证客户端「当前版本更新内容」和网页三段分组（修复 / 整理 / 开源）永远一致。
@@ -30,12 +30,49 @@ export interface ChangelogEntry {
 /**
  * 随客户端内置的当前版本更新日志。
  *
- * 远端 `/config/changelog.json` 可能尚未同步 14.0.0，或在断网时不可达；
+ * 远端 `/config/changelog.json` 可能尚未同步当前版本，或在断网时不可达；
  * 这份数据是当前版本的权威兜底，任何情况下都应出现在全量日志里。
+ * 各版本的具体更新条目由同目录的 `changelog-*.ts` 提供，避免把整段历史写死在运行时代码里。
  */
-export const BUILTIN_CHANGELOG: ChangelogEntry[] = [{ ...(bundledV14 as unknown as ChangelogEntry), version: APP_VERSION }];
+export const BUILTIN_CHANGELOG_MODULES: Record<string, () => Promise<{ default: ChangelogEntry[] }>> = {
+  "14.4.0": () => import("./changelog-14.4.0"),
+  "14.0.0": () => import("./changelog-14.0.0"),
+  "14.3.2": () => import("./changelog-14.3.2"),
+};
+
+async function loadBundledEntries(): Promise<ChangelogEntry[]> {
+  const groups = await Promise.all(
+    Object.values(BUILTIN_CHANGELOG_MODULES).map(async (loader) => {
+      const { default: entries } = await loader();
+      return entries.map((entry) => {
+        if (entry.groups) BUILTIN_CHANGELOG_GROUPS[entry.version] = entry.groups;
+        return { ...entry, latest: entry.version === APP_VERSION };
+      });
+    }),
+  );
+  return groups.flat();
+}
+
+let builtinCache: Promise<ChangelogEntry[]> | null = null;
+
+/** 返回随客户端内置的当前版本与基线版本更新日志，离线也可用（仅用于其它模块取内置数据）。 */
+async function builtinEntries(): Promise<ChangelogEntry[]> {
+  if (!builtinCache) builtinCache = loadBundledEntries();
+  return builtinCache;
+}
+
 let cache: { at: number; data: ChangelogEntry[] } | null = null;
 let pending: Promise<ChangelogEntry[]> | null = null;
+
+/** 同步内置条目索引：供纯函数合并与测试使用；完整分组由 `getBuiltinChangelog()` 异步加载。 */
+export const BUILTIN_CHANGELOG: ChangelogEntry[] = [
+  { version: "14.4.0", date: "2026-12-25", latest: true },
+  { version: "14.3.2", date: "2026-12-25" },
+  { version: "14.0.0", date: "2026-12-21" },
+];
+
+/** 异步加载后回填的完整分组，供离线与远端合并复用。 */
+const BUILTIN_CHANGELOG_GROUPS: Record<string, ChangelogGroup[]> = {};
 
 /** 把版本号统一成不带 v 前缀的形式，兼容历史数据里的 v / V / vv 前缀。 */
 export function normalizeChangelogVersion(version: string): string {
@@ -85,19 +122,37 @@ export function normalizeChangelogEntry(entry: ChangelogEntry): ChangelogEntry {
  * “最新”只属于真正版本最高的条目，避免旧客户端把自身版本误标为最新。
  */
 export function mergeChangelogEntries(remote: ChangelogEntry[] = []): ChangelogEntry[] {
-  const builtin = BUILTIN_CHANGELOG.map(normalizeChangelogEntry);
+  const builtin = BUILTIN_CHANGELOG.map((item) => ({
+    ...normalizeChangelogEntry(item),
+    ...(BUILTIN_CHANGELOG_GROUPS[item.version] ? { groups: BUILTIN_CHANGELOG_GROUPS[item.version] } : {}),
+  }));
   const builtinVersions = new Set(builtin.map((item) => item.version));
-  const seen = new Set(builtinVersions);
-  const history = (Array.isArray(remote) ? remote : [])
+  const seen = new Set(IS_DEMO_BUILD ? [] : builtinVersions);
+  const remoteNorm = (Array.isArray(remote) ? remote : [])
     .filter((item): item is ChangelogEntry => Boolean(item && typeof item === "object"))
-    .map(normalizeChangelogEntry)
+    .map(normalizeChangelogEntry);
+  const history = remoteNorm
     .filter((item) => {
       if (!item.version || seen.has(item.version)) return false;
       seen.add(item.version);
       return true;
     })
     .map((item) => ({ ...item, latest: false }));
-  const sorted = [...builtin, ...history].sort((a, b) =>
+  // 网页演示版以管理端 changelog.json 为唯一准绳，同版本条目也优先采用远端内容；
+  // 原生桌面客户端保持原有内置优先策略不变。
+  const baseList = IS_DEMO_BUILD
+    ? [
+        ...history,
+        ...builtin
+          .filter((item) => {
+            if (!item.version || seen.has(item.version)) return false;
+            seen.add(item.version);
+            return true;
+          })
+          .map((item) => ({ ...item, latest: false })),
+      ]
+    : [...builtin, ...history];
+  const sorted = baseList.sort((a, b) =>
     compareChangelogVersions(b.version, a.version),
   );
   const newest = sorted[0]?.version;
@@ -109,14 +164,17 @@ export async function fetchChangelog(force = false): Promise<ChangelogEntry[]> {
   if (!force && cache && Date.now() - cache.at < CACHE_TTL) return cache.data;
   if (pending) return pending;
   pending = (async () => {
-    const fallback = cache?.data ?? mergeChangelogEntries([]);
+    const fallback = cache?.data ?? mergeChangelogEntries(await builtinEntries());
     try {
       const response = await fetchBox("changelog", "/config/changelog.json", { cache: "no-store" });
       if (!response) return fallback;
       const data = await response.json();
       const list = Array.isArray(data) ? (data as ChangelogEntry[]) : [];
       if (list.length) {
-        const merged = mergeChangelogEntries(list);
+        const merged = mergeChangelogEntries([
+          ...list,
+          ...(await builtinEntries()),
+        ]);
         cache = { at: Date.now(), data: merged };
         return merged;
       }
@@ -128,6 +186,11 @@ export async function fetchChangelog(force = false): Promise<ChangelogEntry[]> {
     }
   })();
   return pending;
+}
+
+/** 返回随客户端内置的全部版本更新日志，离线也可用。 */
+export function getBuiltinChangelog(): Promise<ChangelogEntry[]> {
+  return builtinEntries();
 }
 
 /** 取指定版本的日志条目；版本号大小写与 v 前缀都不敏感，取不到时回退最新一条 */

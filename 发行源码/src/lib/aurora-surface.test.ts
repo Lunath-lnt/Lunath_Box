@@ -1,27 +1,27 @@
 import { describe, expect, it } from "vitest";
-import {
-  AURORA_FIXED_GLASS_BLUR,
-  AURORA_FIXED_GLASS_MODE,
-  resolveEffectiveSurfaceGlass,
-} from "./aurora-surface";
+import { resolveEffectiveSurfaceGlass } from "./aurora-surface";
 
-describe("Aurora 固定玻璃质感", () => {
-  it("忽略液态玻璃开关、模糊、模式和透明质感设置", () => {
-    expect(
-      resolveEffectiveSurfaceGlass("aurora", {
-        liquidGlassEnabled: false,
-        liquidGlassBlur: 1,
-        liquidGlassMode: "real",
-        islandLiquidGlassEnabled: false,
-        transparentTexture: true,
-      }),
-    ).toEqual({
+describe("Aurora 跟随液态玻璃开关", () => {
+  it("Aurora 开启液态玻璃时完整采用用户的模糊、模式与透明质感配置", () => {
+    const raw = {
       liquidGlassEnabled: true,
-      liquidGlassBlur: AURORA_FIXED_GLASS_BLUR,
-      liquidGlassMode: AURORA_FIXED_GLASS_MODE,
+      liquidGlassBlur: 32,
+      liquidGlassMode: "real" as const,
       islandLiquidGlassEnabled: true,
+      transparentTexture: true,
+    };
+    expect(resolveEffectiveSurfaceGlass("aurora", raw)).toEqual(raw);
+  });
+
+  it("Aurora 关闭液态玻璃时恢复非磨砂干净卡片，不再强制写死玻璃", () => {
+    const raw = {
+      liquidGlassEnabled: false,
+      liquidGlassBlur: 18,
+      liquidGlassMode: "normal" as const,
+      islandLiquidGlassEnabled: false,
       transparentTexture: false,
-    });
+    };
+    expect(resolveEffectiveSurfaceGlass("aurora", raw)).toEqual(raw);
   });
 
   it("其它风格继续遵守用户设置与 paper/nova 禁玻璃规则", () => {

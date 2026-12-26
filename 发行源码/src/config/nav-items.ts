@@ -1,4 +1,4 @@
-import { Home, Wrench, Settings, Cpu, TrendingUp, Package, Music, LayoutGrid, Monitor } from "lucide-react";
+import { Home, Wrench, Settings, Cpu, TrendingUp, Package, Music, LayoutGrid, Monitor, Megaphone } from "lucide-react";
 import type { ComponentType } from "react";
 import { IS_STORE_BUILD } from "@/lib/build-flags";
 import epicGamesIcon from "@/assets/epic-games.webp";
@@ -12,7 +12,7 @@ export interface NavItem {
   customIconDark?: string;
   customIconSize?: string;
   ariaLabel: string;
-  /** 风格化导航用的中文短名（不走 i18n，控制台/磁贴布局按字面渲染） */
+  /** 风格化导航用的短名（经 i18n 翻译，控制台/磁贴布局按字面渲染） */
   shortLabel: string;
   /** 控制台布局的分组归属 */
   group: "系统" | "优化" | "娱乐" | "其他";
@@ -21,6 +21,7 @@ export interface NavItem {
 }
 
 export const HIDEABLE_NAV_PATHS = [
+  "/notice",
   "/hardware",
   "/tools",
   "/builtin-tools",
@@ -53,20 +54,21 @@ type TFunc = (key: string) => string;
 /** 侧栏与各界面风格外壳共用的导航条目唯一来源 */
 export function buildNavItems(t: TFunc): NavItem[] {
   return [
-    { path: "/", icon: Home, ariaLabel: t("sidebar.home"), shortLabel: "首页", group: "系统" },
-    { path: "/hardware", icon: Cpu, ariaLabel: t("sidebar.hardware"), shortLabel: "硬件", group: "系统" },
+    { path: "/", icon: Home, ariaLabel: t("sidebar.home"), shortLabel: t("sidebar.short.home"), group: "系统" },
+    { path: "/notice", icon: Megaphone, ariaLabel: t("sidebar.notice"), shortLabel: t("sidebar.short.notice"), group: "系统" },
+    { path: "/hardware", icon: Cpu, ariaLabel: t("sidebar.hardware"), shortLabel: t("sidebar.short.hardware"), group: "系统" },
     ...(IS_STORE_BUILD
       ? []
-      : [{ path: "/tools", icon: Wrench, ariaLabel: t("sidebar.tools"), shortLabel: "工具", group: "其他" } as NavItem]),
-    { path: "/builtin-tools", icon: Package, ariaLabel: t("sidebar.builtinTools"), shortLabel: "内置工具", group: "其他" },
-    { path: "/optimization", icon: TrendingUp, ariaLabel: t("sidebar.optimization"), shortLabel: "系统优化", group: "优化" },
-    { path: "/music", icon: Music, ariaLabel: t("sidebar.music"), shortLabel: "在线音乐", group: "娱乐" },
+      : [{ path: "/tools", icon: Wrench, ariaLabel: t("sidebar.tools"), shortLabel: t("sidebar.short.tools"), group: "其他" } as NavItem]),
+    { path: "/builtin-tools", icon: Package, ariaLabel: t("sidebar.builtinTools"), shortLabel: t("sidebar.short.builtinTools"), group: "其他" },
+    { path: "/optimization", icon: TrendingUp, ariaLabel: t("sidebar.optimization"), shortLabel: t("sidebar.short.optimization"), group: "优化" },
+    { path: "/music", icon: Music, ariaLabel: t("sidebar.music"), shortLabel: t("sidebar.short.music"), group: "娱乐" },
     {
       // v13：三角洲板块下线，这个入口让给桌面动态壁纸
       path: "/wallpaper-engine",
       icon: Monitor,
       ariaLabel: t("sidebar.wallpaperEngine"),
-      shortLabel: "动态壁纸",
+      shortLabel: t("sidebar.short.wallpaperEngine"),
       group: "娱乐",
     },
     {
@@ -85,11 +87,11 @@ export function buildNavItems(t: TFunc): NavItem[] {
       icon: null,
       customIcon: epicGamesIcon,
       ariaLabel: t("sidebar.epicFree"),
-      shortLabel: "Epic 喜加一",
+      shortLabel: t("sidebar.short.epicFree"),
       group: "娱乐",
     },
-    { path: "/custom", icon: LayoutGrid, ariaLabel: t("sidebar.custom"), shortLabel: "自定义页面", group: "其他" },
-    { path: "/settings", icon: Settings, ariaLabel: t("sidebar.settings"), shortLabel: "设置", group: "系统" },
+    { path: "/custom", icon: LayoutGrid, ariaLabel: t("sidebar.custom"), shortLabel: t("sidebar.short.custom"), group: "其他" },
+    { path: "/settings", icon: Settings, ariaLabel: t("sidebar.settings"), shortLabel: t("sidebar.short.settings"), group: "系统" },
   ];
 }
 
@@ -105,9 +107,13 @@ export function sortNavItems(items: NavItem[], navOrder: string[] | null): NavIt
     const item = map.get(p);
     if (item) ordered.push(item);
   }
+  // 追加未在 order 中的新项：「公告」默认紧跟首页第二位，其余追加到中间末尾
   items.forEach((item) => {
     if (item.path === "/" || item.path === "/settings") return;
-    if (!ordered.find((i) => i.path === item.path)) ordered.push(item);
+    if (!ordered.find((i) => i.path === item.path)) {
+      if (item.path === "/notice") ordered.splice(1, 0, item);
+      else ordered.push(item);
+    }
   });
   const settings = map.get("/settings");
   if (settings) ordered.push(settings);

@@ -60,6 +60,7 @@ export const PAGE_PARENT: Record<string, string> = {
   "/checkup": "/builtin-tools",
   "/custom-optimize": "/builtin-tools",
   "/builtin-tools/cloud-drive": "/builtin-tools",
+  "/builtin-tools/lan-transfer": "/builtin-tools",
   // NVIDIA 驱动页内打开的下载页（层级上属于驱动页子页）
   "/nvidia-driver-download": "/nvidia-driver",
   // 优化页子页

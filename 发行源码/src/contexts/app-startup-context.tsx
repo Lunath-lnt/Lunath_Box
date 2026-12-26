@@ -8,6 +8,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { store } from "@/lib/store";
 import { type HardwareInfo, getHardwareInfo } from "@/lib/hardware";
+import { localizeBackendError } from "@/lib/localize-backend-error";
 import i18n from "@/lib/i18n";
 import { runStartupQueue } from "@/lib/startup-scheduler";
 import {
@@ -23,12 +24,15 @@ declare global {
   }
 }
 
-/** 从 invoke 错误中提取可读的中文提示，避免显示 [object Object] */
+/** 从 invoke 错误中提取可读提示；后端常见报错经本地化层映射，未匹配保留原文。 */
 function extractError(error: unknown, fallback = "快捷键保存失败"): string {
-  if (typeof error === "string") return error.trim() || fallback;
-  if (error instanceof Error && error.message) return error.message;
-  const msg = String(error);
-  return msg && msg.trim() && msg !== "[object Object]" ? msg : fallback;
+  if (typeof error === "string") {
+    const raw = error.trim();
+    return raw ? localizeBackendError(raw, i18n.t) : fallback;
+  }
+  if (error instanceof Error && error.message) return localizeBackendError(error.message, i18n.t);
+  const msg = String(error ?? "");
+  return msg && msg.trim() && msg !== "[object Object]" ? localizeBackendError(msg, i18n.t) : fallback;
 }
 
 export const DEFAULT_OVERLAY_HOTKEY = "Shift+F10";

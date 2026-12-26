@@ -22,6 +22,7 @@ import { fetchLatestRelease, compareVersions, type ReleaseInfo } from "@/lib/upd
 import { fetchBox } from "@/lib/site";
 import { IS_STORE_BUILD } from "@/lib/build-flags";
 import { APP_VERSION_TAG } from "@/lib/app-version";
+import { localizeBackendError } from "@/lib/localize-backend-error";
 import i18n from "i18next";
 /** 界面文案：i18next 就绪后走语言包；未就绪（模块单测）回退中文原文并做 {{var}} 插值 */
 const tSafe = (key: string, zh: string, opts?: Record<string, string>): string => {
@@ -128,7 +129,7 @@ function explainDownloadError(error: unknown): string {
   if (raw.toLowerCase().includes("stalled")) return tSafe("appUpdate.download.stalled", "下载停滞超过 30 秒，网络可能已中断，请检查网络后重试。");
   if (raw.toLowerCase().includes("incomplete")) return tSafe("appUpdate.download.incomplete", "下载不完整（文件被截断），残包已删除，请重试。");
   if (raw.toLowerCase().includes("network") || raw.includes("connect")) return tSafe("appUpdate.download.connectFailed", "连不上下载服务器，请检查网络或代理后重试。");
-  return tSafe("appUpdate.download.failed", "下载失败：{{error}}", { error: raw.slice(0, 160) });
+  return tSafe("appUpdate.download.failed", "下载失败：{{error}}", { error: localizeBackendError(raw, i18n.t).slice(0, 160) });
 }
 
 interface UpdateContextValue {
