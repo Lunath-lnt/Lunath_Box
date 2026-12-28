@@ -4,7 +4,7 @@
 
 ## v14.4.0 · 2026-12-26
 
-> 下载：https://box.lunath.cn/download.html ｜ GitCode 发行版：https://gitcode.com/Lunath/Lunath_Box/releases/tag/v14.4.0 ｜ 安装包 154,537,875 字节 ｜ SHA256 `6b14a2d3b46b54dc325ef804af845af3d0270f303039e4bb78e8d9d9b4032909`
+> 下载：https://box.lunath.cn/download.html ｜ GitCode 发行版：https://github.com/Lunath-lnt/Lunath_Box/releases/tag/v14.4.0 ｜ 安装包 154,537,875 字节 ｜ SHA256 `6b14a2d3b46b54dc325ef804af845af3d0270f303039e4bb78e8d9d9b4032909`
 
 **新增**
 - 液态玻璃开关：外观设置中的液态开关开启后呈现极致通透的玻璃质感与高光层次，关闭则恢复干净磨砂卡片质感（含 Aurora 主题完整响应）。
@@ -33,7 +33,7 @@
 - 守护与工具页交互真实性：温控冷却时间下拉、自动降低优先级开关与总开关接入真实保存并在失败时回滚；硬盘健康徽标、运维中心等级与来源徽标补齐多语言；第三方工具非 exe 路径不再误走游戏启动，启动失败展示后端具体原因。
 ## v14.0.0 · 2026-12-21
 
-> 下载：https://box.lunath.cn/download.html ｜ GitCode 发行版：https://gitcode.com/Lunath/Lunath_Box/releases/tag/v14.0.0 ｜ 安装包 152,791,910 字节 ｜ SHA256 `2d22eac59ccbb12fc894a11a6bec26da1886c7b84872e6eca4fb166dee3fee3f`
+> 下载：https://box.lunath.cn/download.html ｜ GitCode 发行版：https://github.com/Lunath-lnt/Lunath_Box/releases/tag/v14.0.0 ｜ 安装包 152,791,910 字节 ｜ SHA256 `2d22eac59ccbb12fc894a11a6bec26da1886c7b84872e6eca4fb166dee3fee3f`
 
 **新增**
 - 全新 Aurora 极光指挥舱旗舰界面：纵向悬浮指挥轨、当前页面面包屑、CPU / GPU / 内存 / 存储实时指标、系统健康评分、30 分钟健康时间线与智能建议集中呈现。
@@ -88,7 +88,7 @@
 - 系统要求：Windows 10 / 11 x86_64，使用 WebView2 运行；安装包未做 Authenticode 数字签名，首次运行如出现 SmartScreen 提示可选择“仍要运行”。
 ## v13.3.0 · 2026-12-16
 
-> 下载：https://box.lunath.cn/download.html ｜ GitCode 发行版：https://gitcode.com/Lunath/Lunath_Box/releases/tag/v13.3.0 ｜ 安装包 152,692,537 字节 ｜ SHA256 `39d8709de8e2a83bb4dafe4ffb45085a5a6fa8466c3e94096e457791b2f95574`
+> 下载：https://box.lunath.cn/download.html ｜ GitCode 发行版：https://github.com/Lunath-lnt/Lunath_Box/releases/tag/v13.3.0 ｜ 安装包 152,692,537 字节 ｜ SHA256 `39d8709de8e2a83bb4dafe4ffb45085a5a6fa8466c3e94096e457791b2f95574`
 
 **新增与调整**
 - 客户端新增云盘直链页面，支持蓝奏云与蓝奏云优享；登录会话与解析在云端完成，客户端不保存网盘登录态。
@@ -116,7 +116,7 @@
 
 ## v13.2.1 · 2026-12-09
 
-> 下载：https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.2.1/Lunath_Box_13.2.1.exe ｜ 安装包 162,389,504 字节 ｜ SHA256 3052DABA3D334C74FD0CCD863EDDD41E6076EB78F1500D4A86BD21D6EFAB9723
+> 下载：https://github.com/Lunath-lnt/Lunath_Box/releases/download/v13.2.1/Lunath_Box_13.2.1.exe ｜ 安装包 162,389,504 字节 ｜ SHA256 3052DABA3D334C74FD0CCD863EDDD41E6076EB78F1500D4A86BD21D6EFAB9723
 
 **调整**
 - 安装器与卸载器统一为同一套界面：卸载器原来是一套独立设计（角落 logo + 居中标语），看起来不像同一款软件，现已完全复用安装器的视觉体系。
@@ -144,7 +144,7 @@
 - 客户端、安装器、卸载器统一升级至 13.2.1。
 ## v13.2.0 · 2026-12-09
 
-> 下载：https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.2.0/Lunath_Box_13.2.0.exe ｜ 安装包 162,126,336 字节 ｜ SHA256 EBB7D814FFFF41925D02636A222C9A260A7430BA0DD8E1FCA739249492B6C453
+> 下载：https://github.com/Lunath-lnt/Lunath_Box/releases/download/v13.2.0/Lunath_Box_13.2.0.exe ｜ 安装包 162,126,336 字节 ｜ SHA256 EBB7D814FFFF41925D02636A222C9A260A7430BA0DD8E1FCA739249492B6C453
 
 **调整**
 - 请求地址由 lunath.top 迁移至 box.lunath.cn，客户端、官网与管理端统一切换。主口改用 443（实测最快、无需跳转），1314 作为同机备用口；移除从未在防火墙放行的 2053 与已降级为 301 跳转的 8445，请求不再多走一跳。
@@ -182,7 +182,7 @@
 - 客户端、安装器、卸载器及各处版本信息统一为 13.2.0。
 ## v13.1.0 · 2026-11-24
 
-> 下载：主 https://dl.lunath.top:8445/lzyyx/lunathbox1310 ｜ 备 https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.1.0/Lunath_Box_13.1.0.exe ｜ 安装包 158,127,104 字节 ｜ SHA256 65088D1F67A68BD98A21F3821A691481417B9E0A402B014C6BAC2B6070668B68
+> 下载：https://github.com/Lunath-lnt/Lunath_Box/releases/download/v13.1.0/Lunath_Box_13.1.0.exe ｜ 安装包 158,127,104 字节 ｜ SHA256 65088D1F67A68BD98A21F3821A691481417B9E0A402B014C6BAC2B6070668B68
 
 **新增**
 - 启动进程优化支持整文件夹导入：递归扫描所选目录内的全部程序，自动跳过重复项并按默认方案加入，重启客户端后仍然保留。
@@ -220,7 +220,7 @@
 
 ## v13.0.2 · 2026-11-20
 
-> 下载：主 https://dl.lunath.top:8445/lzyyx/lunathbox1302 ｜ 备 https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.0.2/Lunath_Box_13.0.2.exe ｜ 安装包 160,112,640 字节 ｜ SHA256 3866CA5F4B8C38E963B7453D7F18E6F1D92C49FC1C9CA6405A59D8D2E00F7BC3
+> 下载：https://github.com/Lunath-lnt/Lunath_Box/releases/download/v13.0.2/Lunath_Box_13.0.2.exe ｜ 安装包 160,112,640 字节 ｜ SHA256 3866CA5F4B8C38E963B7453D7F18E6F1D92C49FC1C9CA6405A59D8D2E00F7BC3
 
 **新增**
 - 动态壁纸支持常见格式视频导入：MP4、WebM、MKV、MOV、AVI、WMV、FLV、M4V、TS、M2TS、MTS、VOB、MPG、MPEG、3GP、3G2、ASF、RM、RMVB 都能选；不兼容时自动转换成可播放格式，不覆盖原视频。
@@ -246,7 +246,7 @@
 
 ## v13.0.1 · 2026-11-17
 
-> 下载：主 https://dl.lunath.top:8445/lzyyx/lunathbox1301 ｜ 备 https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.0.1/Lunath_Box_13.0.1.exe ｜ 安装包 69,215,744 字节
+> 下载：https://github.com/Lunath-lnt/Lunath_Box/releases/download/v13.0.1/Lunath_Box_13.0.1.exe ｜ 安装包 69,215,744 字节
 
 **v13.0.1 更新日志**：
 
@@ -271,9 +271,9 @@
 - 快捷键偶发误触发；个别 Win 组合键被误判无效。
 - 官网与演示站的若干显示问题。
 
-## v13.0.0 · 2026-11-16-2
+## v13.0.0 · 2026-11-16（未发布）
 
-> 下载：备用 https://gitcode.com/Lunath/Lunath_Box/releases/download/v13.0.0/Lunath_Box_13.0.0.exe ｜ 安装包 67,849,728 字节 ｜ 主链上传后回填
+> 状态：开发记录，未正式发布（没有对应标签、发行版与安装包存档）；如需安装请使用 v13.0.1 或更新版本。
 
 - **新增** 桌面动态壁纸：独立窗口组件把视频贴到桌面图标层之下播放，不占主程序内存；支持导入视频、填充方式、静音与音量。
 - **新增** 动态壁纸分辨率转码导出：按 720P/1080P/2K/4K/带鱼屏等目标分辨率重新编码并另存为新文件（用 WebView2 内置编码，不加外挂 ffmpeg）。
@@ -308,7 +308,7 @@
 
 ## v12.8.5 · 2026-11-16
 
-> 下载：主链 https://dl.lunath.top:8445/lzyyx/lunathbox1285 ｜ 备用 https://gitcode.com/Lunath/Lunath_Box/releases/download/v12.8.5/Lunath_Box_12.8.5.exe ｜ 66,211,840 字节
+> 下载：https://github.com/Lunath-lnt/Lunath_Box/releases/download/v12.8.5/Lunath_Box_12.8.5.exe ｜ 66,211,840 字节
 
 - **新增** 设置-外观新增「每行卡片数量」三/四切换，内置工具与系统优化页共用，默认每行 4 个。
 - **新增** 界面字号四档：紧凑、标准、较大、特大，默认标准。
